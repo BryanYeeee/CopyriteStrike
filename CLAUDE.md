@@ -1,0 +1,79 @@
+# Copyrite Strike
+
+Browser-based 3D third-person arena fighter. Combat lineage: Pokkén Tournament, Super Smash Bros. Movement lineage: Warframe (momentum, flow), Hollow Knight: Silksong (responsiveness). Principle: **shared foundation, unique expression**: every fighter runs on the same motor, input, camera, collision and ability systems, and adds its own mechanics through extension points.
+
+**Current phase: 1, the movement foundation.** One fighter (Spidass), an urban sunset sandbox, and a live tuning panel. Right now, how the movement feels is the whole product. Progress is tracked in `docs/phase-1-roadmap.md`: the first unchecked task is the next one.
+
+Out of scope until the roadmap says otherwise: combat, damage, health, combos, more fighters, multiplayer, AI, large maps, asset pipelines, animation libraries, post-processing. Build the interfaces those will need, and nothing more.
+
+## Stack and commands
+TypeScript (strict) · Vite · three.js (`WebGLRenderer`) · `@dimforge/rapier3d-compat` · Vitest. No UI framework, ECS library, GUI library or state-management library.
+
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Dev server at http://localhost:5173 |
+| `npm run check` | `tsc --noEmit` + `vitest run`. Must pass before a task is done |
+| `npm run build` | Production build |
+
+URL params: `?fighter=spidass` (default) · `?debug=1` (opens the panel and HUD on load).
+
+## Source layout
+```
+src/
+  main.ts          bootstrap: Rapier init, then Game
+  core/            Game (composition root), GameLoop (fixed step), EventBus, constants, math helpers
+  config/          param schema helpers, TuningStore (live values + persistence), presets, common sections
+  input/           bindings (the only place keys are named), InputManager, ActionBuffer, TapHoldResolver
+  physics/         Rapier wrapper: world, queries, CharacterBody (kinematic capsule + KCC)
+  movement/        MovementMotor, core states, pure locomotion math, intents, movement tuning schemas
+  fighters/        FighterDefinition/Ability types, registry, createFighter; one folder per fighter
+  world/           level description → meshes + colliders, AnchorRegistry
+  render/          renderer, lighting, sky, materials, performance governor
+  camera/          third-person camera
+  presentation/    shared procedural rig + pose library
+  debug/           DebugDraw, Telemetry, HUD, speed graph, tuning panel
+```
+
+## Docs: read only what the task touches
+| File | Read when the task involves |
+|---|---|
+| `docs/architecture.md` | the loop, module boundaries, fighters, abilities, events, the physics wrapper, adding a fighter |
+| `docs/movement-system.md` | movement states, locomotion math, jump/slide/roll/swing, collision response, camera, movement defaults |
+| `docs/input-and-controls.md` | controls, bindings, pointer lock, buffering, tap/hold, browser quirks |
+| `docs/tuning-and-debug.md` | adding tunables, the F1 panel, persistence, presets, HUD, telemetry, debug draw |
+| `docs/visual-direction.md` | rendering, lighting, sky/fog, the sandbox level, character look, performance budget |
+| `docs/phase-1-roadmap.md` | choosing or finishing a task |
+
+## Architecture rules
+1. **Fixed-step simulation** at `SIM_HZ` (60) with render interpolation. Sim code never reads frame delta or wall-clock time. Render code never writes sim state.
+2. **Kinematic player.** A capsule driven by a custom `MovementMotor`. Rapier's character controller only does collide-and-slide and queries. The player is never a dynamic rigid body.
+3. **States, not conditionals.** Movement is a registry of `MovementState` objects (core: `ground`, `air`, `slide`, `roll`). Ability modules register fighter-specific states such as `spidass.webSwing`. Shared code never branches on a fighter id.
+4. **Fighters are composition.** A `FighterDefinition` is body dimensions, tuning overrides, capabilities, an ability-slot map and a presenter factory. Adding a fighter means a new folder in `src/fighters/` plus one registry line.
+5. **Config is authoritative and live.** Every tunable is declared in a typed section schema and owned by `TuningStore`. Systems keep a reference to the live values object and read fields at use time. Never copy a tunable into a field at init, and never hardcode a tuning number. Constants that can't be tuned live in `core/constants.ts` or the fighter definition.
+6. **A new tunable is a schema entry** with label, unit, min/max/step and default. The F1 panel renders it automatically.
+7. **Semantic input.** DOM events → `InputManager` → one `InputFrame` per tick. Keys are named only in `src/input/bindings.ts`, using `KeyboardEvent.code`.
+8. **Presentation is read-only.** Poses, the rig, camera effects and the tether read motor snapshots and events. They never change velocity, state or timers.
+9. **One source per level solid.** Each solid is declared once and generates both its mesh and its collider.
+10. **No allocation in hot paths.** Tick and render code reuse module-scope scratch vectors and quaternions.
+
+## Conventions
+- Units: m, s, m/s, m/s². Config angles are in degrees, converted at use. Durations are in seconds, never ticks.
+- +Y is up. Yaw 0 faces −Z (the three.js camera convention): forward = (−sin yaw, 0, −cos yaw). The character's origin is at its feet. Models face −Z in local space.
+- Sim code may use three.js *math* classes (`Vector3`, `Quaternion`, `MathUtils`) but never scene or render classes. No `Math.random()` or `performance.now()` in sim code; use sim time.
+- Every Rapier call goes through `src/physics/`, because its API changes between versions.
+- One responsibility per file, about 300 lines at most. Pure math lives in its own file with Vitest tests.
+
+## Controls (Spidass)
+WASD move (camera-relative) · Space jump / double jump · Shift: hold to sprint, tap to dodge-roll · Ctrl slide (C is also bound) · hold RMB to web swing · LMB, MMB, Q, E, 0–9 reserved for abilities · F1 tuning panel · F2 HUD · F3 debug draw · F4 respawn.
+
+## Working rules for implementation sessions
+1. Read this file, then only the docs the task touches. Don't regenerate or restate the architecture.
+2. Look for an existing system before writing one, and extend it rather than duplicate it.
+3. Stay inside the task's scope. Prefer targeted edits to rewriting working code.
+4. Add no dependency or abstraction without a concrete present need, and state that need in your summary.
+5. Tunables go through `TuningStore` schemas (and so into the panel), never into scattered constants.
+6. Run `npm run check`. For feel or visual work, also run the dev server and check in the browser: clean console, about 60 FPS, sane HUD values.
+7. Update docs only when the architecture, controls or status change. Tick the roadmap checkbox once a task's "Done when" is met.
+8. End with a short summary: files changed, key decisions, open issues or tuning notes. Don't paste whole files.
+
+**Baking tuned values:** when the user pastes JSON exported from the F1 panel, write fighter-scoped values into that fighter's `definition.ts` tuning overrides and common values into the section schema defaults. Then tell the user to press *Reset all*, so their stored overrides don't hide the new defaults.

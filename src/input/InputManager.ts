@@ -1,0 +1,144 @@
+// DOM events → InputState → one InputFrame per tick.
+import type { InputTuning } from '../config/sections/input';
+import { SIM_DT } from '../core/constants';
+import type { EventBus } from '../core/EventBus';
+import type { GameEvents } from '../core/events';
+import type { ActionId, InputFrame } from './actions';
+import { DEFAULT_BINDINGS, type Bindings } from './bindings';
+import { isTextEntry, lockPointer } from './domHelpers';
+import { InputState } from './InputState';
+
+/** Browsers occasionally spike under pointer lock; larger moves are discarded (px). */
+const MAX_MOUSE_DELTA = 400;
+const MOUSE_CODES = ['Mouse0', 'Mouse1', 'Mouse2'];
+
+type DebugEvent = 'debug:togglePanel' | 'debug:toggleHud' | 'debug:toggleDraw' | 'debug:respawn';
+const DEBUG_EVENTS: Partial<Record<ActionId, DebugEvent>> = {
+  'debug.panel': 'debug:togglePanel',
+  'debug.hud': 'debug:toggleHud',
+  'debug.draw': 'debug:toggleDraw',
+  'debug.respawn': 'debug:respawn',
+};
+
+export class InputManager {
+  /** Mouse movement for the current render frame (px). */
+  readonly mouseDelta = { x: 0, y: 0 };
+
+  private readonly state: InputState;
+  private readonly pending = { x: 0, y: 0 };
+  private readonly lockListeners = new Set<(locked: boolean) => void>();
+  private hasPlayed = false;
+
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly settings: InputTuning,
+    private readonly events: EventBus<GameEvents>,
+    bindings: Bindings = DEFAULT_BINDINGS,
+  ) {
+    this.state = new InputState(bindings);
+    this.listen();
+  }
+
+  get locked(): boolean {
+    return document.pointerLockElement === this.canvas;
+  }
+
+  requestLock(): void {
+    void lockPointer(this.canvas, this.settings.rawMouse);
+  }
+
+  releaseLock(): void {
+    if (this.locked) document.exitPointerLock();
+  }
+
+  onLockChange(listener: (locked: boolean) => void): void {
+    this.lockListeners.add(listener);
+  }
+
+  beginFrame(): void {
+    this.mouseDelta.x = this.pending.x;
+    this.mouseDelta.y = this.pending.y;
+    this.pending.x = this.pending.y = 0;
+  }
+
+  sampleTick(cameraYaw: number, cameraPitch: number): InputFrame {
+    return this.state.sample(cameraYaw, cameraPitch, SIM_DT);
+  }
+
+  private reset(): void {
+    this.state.clear();
+    this.pending.x = this.pending.y = 0;
+  }
+
+  private onKeyDown(event: KeyboardEvent): void {
+    const actions = this.state.actionsFor(event.code);
+    if (!actions) return;
+    const debugEvent = actions.map((a) => DEBUG_EVENTS[a]).find((e) => e !== undefined);
+    if (isTextEntry(event.target)) {
+      if (debugEvent) event.preventDefault(); // no browser help or find, and no hotkey
+      return;
+    }
+    event.preventDefault();
+    if (event.repeat) return;
+    if (debugEvent) {
+      this.events.emit(debugEvent);
+      return;
+    }
+    this.hasPlayed = true;
+    this.state.press(event.code);
+  }
+
+  private listen(): void {
+    window.addEventListener('keydown', (e) => this.onKeyDown(e));
+    // Releases are always processed, or keys would stick when focus moves.
+    window.addEventListener('keyup', (e) => {
+      if (this.state.actionsFor(e.code) && !isTextEntry(e.target)) e.preventDefault();
+      this.state.release(e.code);
+    });
+
+    window.addEventListener('mousedown', (e) => {
+      if (e.button === 1 || e.button > 2) e.preventDefault(); // autoscroll, back/forward
+      if (this.locked) this.state.press(`Mouse${e.button}`);
+      // The click that takes the lock never becomes an ability press.
+      else if (e.target === this.canvas) this.requestLock();
+    });
+    window.addEventListener('mouseup', (e) => {
+      if (e.button > 2) e.preventDefault();
+      this.state.release(`Mouse${e.button}`);
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!this.locked) return;
+      if (Math.abs(e.movementX) > MAX_MOUSE_DELTA || Math.abs(e.movementY) > MAX_MOUSE_DELTA) return;
+      this.pending.x += e.movementX;
+      this.pending.y += e.movementY;
+    });
+
+    window.addEventListener('contextmenu', (e) => {
+      if (!isTextEntry(e.target)) e.preventDefault();
+    });
+    window.addEventListener('auxclick', (e) => e.preventDefault());
+    window.addEventListener('wheel', (e) => this.locked && e.preventDefault(), { passive: false });
+
+    window.addEventListener('blur', () => this.reset());
+    document.addEventListener('visibilitychange', () => document.hidden && this.reset());
+    document.addEventListener('pointerlockchange', () => {
+      const locked = this.locked;
+      if (locked) {
+        this.hasPlayed = true;
+        (document.activeElement as HTMLElement | null)?.blur();
+      } else {
+        for (const code of MOUSE_CODES) this.state.release(code);
+        this.pending.x = this.pending.y = 0;
+      }
+      for (const listener of this.lockListeners) listener(locked);
+    });
+
+    window.addEventListener('beforeunload', (e) => {
+      if (!this.settings.confirmLeave || !this.hasPlayed) return;
+      e.preventDefault();
+      e.returnValue = '';
+    });
+    // Don't let the guard block the dev server's full reload.
+    import.meta.hot?.on('vite:beforeFullReload', () => (this.hasPlayed = false));
+  }
+}

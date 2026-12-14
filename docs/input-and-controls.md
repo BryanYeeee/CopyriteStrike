@@ -1,0 +1,83 @@
+# Input and controls
+
+## 1. Default bindings (`src/input/bindings.ts` is authoritative)
+| Action id | Default codes | Notes |
+|---|---|---|
+| `move.forward` / `move.back` / `move.left` / `move.right` | KeyW / KeyS / KeyA / KeyD | camera-relative |
+| `jump` | Space | jump / double jump |
+| `sprintDodge` | ShiftLeft, ShiftRight | hold = sprint, tap = dodge roll |
+| `slide` | ControlLeft, KeyC | Ctrl per design; C is the safe alternative (§5) |
+| `ability.primary` / `ability.secondary` / `ability.tertiary` | Mouse0 / Mouse2 / Mouse1 | LMB / RMB / MMB. Spidass: secondary = web swing (hold) |
+| `ability.q` / `ability.e` | KeyQ / KeyE | reserved |
+| `ability.d1` … `ability.d0` | Digit1 … Digit0 | reserved |
+| `debug.panel` | F1 | handled on keydown; works while paused |
+| `debug.hud` | F2 | |
+| `debug.draw` | F3 | master toggle for debug draw |
+| `debug.respawn` | F4 | |
+
+- Bindings are a plain data object `Record<ActionId, string[]>`. An action can have several codes. A rebinding UI can persist this object later.
+- Keys are matched with `KeyboardEvent.code` (physical and layout-independent; Shift doesn't turn Digit1 into "!"). Mouse buttons use the codes `Mouse0` (left), `Mouse1` (middle) and `Mouse2` (right).
+- Fighters never mention keys, only `AbilitySlot`s. The `ability.<slot>` action feeds that slot.
+
+## 2. Pipeline
+DOM events → `InputManager` (held set, latched edges, mouse delta) → `sampleTick(cameraYaw, cameraPitch)` once per tick → `InputFrame` → `IntentResolver` (movement) and slotted abilities.
+
+```ts
+interface ButtonState { held: boolean; pressed: boolean; released: boolean; heldTime: number }
+interface InputFrame {
+  move: { x: number; y: number };    // x right, y forward; diagonal normalized to length 1
+  cameraYaw: number;                  // radians, sampled at tick start
+  cameraPitch: number;
+  button(action: ActionId): ButtonState;
+}
+```
+- `pressed` and `released` are each true on exactly one tick, even when the event happened between ticks or a frame runs several ticks. A press and release within one tick sets both.
+- `heldTime` accumulates in sim time.
+- Mouse delta is consumed per *render frame* by the camera, not per tick.
+- Debug actions are dispatched straight from keydown as events (`debug:*`), so they work while the sim is paused.
+
+## 3. Movement intents (`movement/intents.ts`)
+```ts
+interface MovementIntents {
+  wishDir: Vector3;          // world, horizontal, unit (zero when there's no input)
+  wishMag: number;           // 0..1
+  cameraForward: Vector3;    // full 3D, for abilities (anchor search, future flight)
+  jumpHeld: boolean; slideHeld: boolean; sprintHeld: boolean; sprintConfirmed: boolean;
+  consume(action: 'jump' | 'slide' | 'dodge', window: number): boolean;
+}
+```
+- `wishDir = normalize(forward·move.y + right·move.x)`, where forward = (−sin yaw, 0, −cos yaw) and right = (cos yaw, 0, −sin yaw).
+- **Tap vs hold on `sprintDodge`** (`TapHoldResolver`, threshold `input.tapThreshold`):
+  - `sprintHeld` is true from the first held tick. This *optimistic sprint* means there's no activation delay.
+  - A release with `heldTime < tapThreshold` pushes `dodge` into the ActionBuffer, so the roll fires on release.
+  - `sprintConfirmed` (held ≥ threshold) is used only by presentation (the sprint-lean blend), so a tap never flashes the sprint pose.
+  - Tradeoff: a dodge costs the length of the tap itself (≈ 80–120 ms) in latency. That's the standard price of hold-to-run/tap-to-roll on one key (Souls-likes do the same), and it rules out accidental rolls. The optimistic sprint during the tap window is harmless (≤ 0.18 s of extra acceleration).
+- **ActionBuffer** records the sim-time press of `jump`, `slide` and `dodge`. `consume(action, window)` returns true *once* if the press is within `window` and hasn't been consumed yet. Windows: jump → `air.jumpBufferTime`; slide and dodge → `input.actionBufferTime`.
+
+## 4. Pointer lock, focus, panel isolation
+- Clicking the canvas calls `requestPointerLock({ unadjustedMovement: true })` (raw mouse, no OS acceleration), falling back to a plain request if that's rejected. The click that acquires the lock is swallowed: it never becomes an ability press.
+- Mouse buttons reach abilities only while the pointer is locked.
+- When the lock is lost (Esc) and the panel is closed, a "Click to play" overlay appears. The sim keeps running.
+- On `blur` or `visibilitychange` → hidden, all held state is cleared (no stuck keys) and the mouse delta is dropped.
+- Opening the panel releases pointer lock. Keyboard movement keeps working, so you can tune and test at once, except while focus is in a text or number field or a `<select>`: InputManager ignores those key presses (releases are always processed). Sliders, checkboxes and buttons don't block keys. Mouse events that target the panel never reach the game.
+- Discard absurd mouse deltas (more than 400 px in one event): browsers occasionally spike under pointer lock.
+
+## 5. Browser defaults and hazards
+**Suppressed with `preventDefault`:** keydown for every bound key (Space scroll, F1 help, F3 find, Ctrl+S/D/A, …), `contextmenu`, middle-button mousedown (autoscroll), mouse buttons 3/4 (back/forward navigation), `wheel` while locked.
+
+**These can't be suppressed:**
+- **Ctrl+W and Ctrl+Shift+W close the tab or window** in Chrome, Edge and Firefox. Slide (Ctrl) + forward (W) + sprint (Shift) produces exactly those combinations. Mitigations, all part of phase 1:
+  1. A `beforeunload` guard while playing (`input.confirmLeave`, on by default), so the browser asks before closing.
+  2. A "Fullscreen" button on the play overlay: `document.documentElement.requestFullscreen()` + `navigator.keyboard.lock()` (Chromium only). In that mode the page receives Ctrl+W.
+  3. `KeyC` is bound to slide as well.
+- **Windows Sticky Keys:** five Shift taps open the Sticky Keys prompt, and rapid dodge-rolling will trigger it. The fix is on the OS side: Settings → Accessibility → Keyboard → Sticky keys → turn off the keyboard shortcut. The play overlay mentions this once.
+- Esc always releases pointer lock.
+- Never bind F5, F6, F11 or F12.
+
+## 6. `input` section (common)
+| Key | Unit | Default | Range | Notes |
+|---|---|---|---|---|
+| tapThreshold | s | 0.18 | 0.08–0.4 | Shift tap vs hold |
+| actionBufferTime | s | 0.15 | 0–0.4 | slide / dodge buffer |
+| confirmLeave | bool | true | | beforeunload guard |
+| rawMouse | bool | true | | takes effect on the next pointer lock |

@@ -1,0 +1,14 @@
+#ui > .hud {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  max-width: calc(100vw - 390px);
+  padding: 4px 8px;
+  font: 12px/1.5 ui-monospace, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: pre-wrap;
+  background: rgba(8, 10, 18, 0.6);
+  border-radius: 4px;
+  pointer-events: none;
+}
+#ui > .hud[hidden] { display: none; }
