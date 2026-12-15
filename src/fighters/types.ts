@@ -32,7 +32,7 @@ export interface FighterDefinition {
   id: string;
   displayName: string;
   body: BodyDimensions & { tetherOrigin: number };
-  capabilities: { sprint: boolean; slide: boolean; roll: boolean };
+  capabilities: { sprint: boolean; slide: boolean; roll: boolean; airRoll: boolean };
   tuning?: TuningOverrides;
   abilities: Partial<Record<AbilitySlot, () => AbilityModule>>;
   createPresenter(ctx: PresenterContext): CharacterPresenter;
@@ -42,6 +42,8 @@ export interface PresenterContext {
   readonly def: FighterDefinition;
   readonly events: EventBus<GameEvents>;
   readonly tuning: MovementTuningSet;
+  /** For the presenter's own sections. */
+  readonly store: TuningStore;
 }
 
 export interface CharacterPresenter {

@@ -4,7 +4,8 @@ import type { TuningValue } from '../config/params';
 export interface GameEvents {
   'movement:stateChanged': { from: string; to: string };
   'movement:jumped': { kind: 'ground' | 'coyote' | 'slide' | 'buffered' };
-  'movement:airJumped': { flip: 'front' | 'back' };
+  'movement:airJumped': { flip: 'front' | 'back' | 'left' | 'right'; dir: { x: number; z: number } };
+  'movement:airRolled': { dir: { x: number; z: number } };
   'movement:landed': { impactSpeed: number };
   'movement:slideStarted': { speed: number };
   'movement:slideEnded': { speed: number };

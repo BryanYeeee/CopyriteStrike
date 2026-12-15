@@ -17,6 +17,10 @@ export function createSnapshot(): MotorSnapshot {
     profile: 'standing',
     headBlocked: false,
     airJumpsLeft: 0,
+    airRollsLeft: 0,
+    wallTouching: false,
+    wallNormal: new Vector3(0, 0, 1),
+    aimDir: new Vector3(0, 0, -1),
     sprintHeld: false,
     sprintConfirmed: false,
     attachPoint: null,
@@ -37,6 +41,10 @@ export function copySnapshot(from: MotorSnapshot, to: MotorSnapshot): void {
   to.profile = from.profile;
   to.headBlocked = from.headBlocked;
   to.airJumpsLeft = from.airJumpsLeft;
+  to.airRollsLeft = from.airRollsLeft;
+  to.wallTouching = from.wallTouching;
+  to.wallNormal.copy(from.wallNormal);
+  to.aimDir.copy(from.aimDir);
   to.sprintHeld = from.sprintHeld;
   to.sprintConfirmed = from.sprintConfirmed;
   to.attachPoint = from.attachPoint;

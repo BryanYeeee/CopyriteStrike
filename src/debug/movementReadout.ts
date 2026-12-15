@@ -17,7 +17,8 @@ export function movementReadout(fighter: Fighter, telemetry: Telemetry): string 
       ` · headBlocked ${s.headBlocked ? 'yes' : 'no'}`,
     `speedH ${Math.hypot(s.velocity.x, s.velocity.z).toFixed(1)} m/s · vy ${s.velocity.y.toFixed(1)}` +
       ` · grounded ${s.grounded ? 'yes' : 'no'} · slope ${s.slopeDeg.toFixed(0)}°`,
-    `air jumps ${s.airJumpsLeft} · coyote ${coyote > 0 ? coyote.toFixed(2) : '–'}` +
+    `air jumps ${s.airJumpsLeft} · air rolls ${s.airRollsLeft}` +
+      ` · wall ${s.wallTouching ? 'yes' : '–'} · coyote ${coyote > 0 ? coyote.toFixed(2) : '–'}` +
       ` · buffered: jump ${buffered('jump', motor.tuning.air.jumpBufferTime)}` +
       ` slide ${buffered('slide', input.actionBufferTime)}` +
       ` dodge ${buffered('dodge', input.actionBufferTime)}`,

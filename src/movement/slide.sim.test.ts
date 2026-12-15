@@ -20,15 +20,18 @@ function sprinting(options?: SimOptions) {
 describe('slide', () => {
   it('boosts on entry, slows by friction and ends without stopping dead', () => {
     const sim = sprinting();
+    const { slideEntryBoost, slideBoostMaxSpeed, slideFriction } = sim.motor.tuning.slide;
+    const before = sim.speed();
+    const boosted = Math.max(before, Math.min(before + slideEntryBoost, slideBoostMaxSpeed));
     sim.hold('slide');
     sim.step();
     expect(sim.motor.stateId).toBe('slide');
     expect(sim.motor.profile).toBe('low');
-    expect(sim.speed()).toBeCloseTo(21, 0);
+    expect(sim.speed()).toBeCloseTo(boosted, 0);
     sim.releaseAll();
     sim.hold('slide');
     sim.run(0.5);
-    expect(sim.speed()).toBeCloseTo(21 - 10 * 0.5, 0);
+    expect(sim.speed()).toBeCloseTo(boosted - slideFriction * 0.5, 0);
     let exitSpeed = 0;
     sim.events.on('movement:slideEnded', ({ speed }) => (exitSpeed = speed));
     sim.run(1.5);
@@ -89,7 +92,11 @@ describe('slide', () => {
     const before = sim.speed();
     sim.run(0.8);
     expect(sim.motor.stateId).toBe('slide');
-    expect(sim.speed()).toBeGreaterThan(before - 10 * 0.8 + 6);
+    // Most of the pull down the slope is there, on top of what friction takes.
+    const { gravity } = sim.motor.tuning.air;
+    const pull = gravity * Math.sin(rad) * Math.cos(rad);
+    const { slideFriction } = sim.motor.tuning.slide;
+    expect(sim.speed()).toBeGreaterThan(before + (pull * 0.7 - slideFriction) * 0.8);
   });
 
   describe('under the lab tunnel', () => {
@@ -127,6 +134,8 @@ describe('slide', () => {
     it('is never stuck when the slide dies inside', () => {
       const sim = approach();
       sim.store.set('spidass.slide', 'slideFriction', 30);
+      sim.run(0.05);
+      sim.release('move.forward', 'sprintDodge'); // nothing but the slide carries it in
       sim.run(1.5);
       sim.releaseAll();
       sim.run(0.5);

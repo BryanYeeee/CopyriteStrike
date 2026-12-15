@@ -4,21 +4,15 @@ import type { EventBus } from '../core/EventBus';
 import type { GameEvents } from '../core/events';
 import type { CharacterBody, Profile } from '../physics/CharacterBody';
 import { createHit } from '../physics/PhysicsWorld';
+import { readContacts } from './contacts';
 import type { MovementIntents } from './intents';
 import { copySnapshot, createSnapshot, interpolateSnapshot } from './snapshot';
 import type { MovementTuningSet } from './tuning';
 import type {
-  GroundInfo, MotorApi, MotorContext, MotorSnapshot, MovementState,
+  GroundInfo, MotorApi, MotorContext, MotorSnapshot, MovementState, WallInfo,
 } from './types';
 
-/** Normals flatter than this count as walls for velocity projection. */
-const WALL_NORMAL_Y = 0.7;
-const BLOCKED_EPSILON = 1e-4;
-/** Walls are vertical; a contact tilted up more than this is an edge or a slope. */
-const EDGE_NORMAL_Y = 0.05;
-
 const _desired = new Vector3();
-const _horizontal = new Vector3();
 
 export class MovementMotor implements MotorApi, MotorContext {
   readonly velocity = new Vector3();
@@ -27,12 +21,14 @@ export class MovementMotor implements MotorApi, MotorContext {
     grounded: false, normal: new Vector3(0, 1, 0), slopeDeg: 0,
     justLanded: false, leftGround: false, impactSpeed: 0, timeSinceGrounded: 0,
   };
+  readonly wall: WallInfo = { touching: false, normal: new Vector3(0, 0, 1), timeSinceTouch: Infinity };
   headBlocked = false;
   measuredVy = 0;
   intents!: MovementIntents;
   simTime = 0;
   timeInState = 0;
   airJumpsLeft = 0;
+  airRollsLeft = 0;
   attachPoint: Vector3 | null = null;
   emit: EventBus<GameEvents>['emit'];
 
@@ -117,6 +113,9 @@ export class MovementMotor implements MotorApi, MotorContext {
     this.velocity.set(0, 0, 0);
     this.facingYaw = facingYaw;
     this.airJumpsLeft = this.tuning.air.maxAirJumps;
+    this.airRollsLeft = this.tuning.roll.maxAirRolls;
+    this.wall.touching = false;
+    this.wall.timeSinceTouch = Infinity;
     this.attachPoint = null;
     this.headBlocked = false;
     this.measuredVy = 0;
@@ -194,24 +193,9 @@ export class MovementMotor implements MotorApi, MotorContext {
     this.character.move(_desired, snap, state.snapToGround);
 
     this.ground.impactSpeed = Math.max(0, -this.velocity.y);
-    if (state.collisionResponse === 'displacement') {
-      this.velocity.copy(this.character.applied).divideScalar(dt);
-      return;
-    }
-    const { normals, normalCount, applied } = this.character;
-    const climbed = applied.y > Math.max(0, _desired.y) + BLOCKED_EPSILON;
-    for (let i = 0; i < normalCount; i++) {
-      const n = normals[i]!;
-      if (n.y < -WALL_NORMAL_Y && this.velocity.y > 0) this.velocity.y = 0; // ceiling bonk
-      if (Math.abs(n.y) >= WALL_NORMAL_Y) continue;
-      // A tilted contact we rode up over is a step edge, not a wall.
-      if (climbed && n.y > EDGE_NORMAL_Y) continue;
-      // Only remove velocity the wall really stopped: a curb that was stepped over stays.
-      _horizontal.set(n.x, 0, n.z).normalize();
-      if (applied.dot(_horizontal) <= _desired.dot(_horizontal) + BLOCKED_EPSILON) continue;
-      const into = this.velocity.dot(n);
-      if (into < 0) this.velocity.addScaledVector(n, -into);
-    }
+    const project = state.collisionResponse === 'project';
+    if (!project) this.velocity.copy(this.character.applied).divideScalar(dt);
+    readContacts(this.velocity, this.character, _desired, this.wall, project, dt);
   }
 
   private probeGround(dt: number): void {
@@ -252,6 +236,10 @@ export class MovementMotor implements MotorApi, MotorContext {
     s.profile = this.character.profile;
     s.headBlocked = this.headBlocked;
     s.airJumpsLeft = this.airJumpsLeft;
+    s.airRollsLeft = this.airRollsLeft;
+    s.wallTouching = this.wall.touching;
+    s.wallNormal.copy(this.wall.normal);
+    if (this.intents) s.aimDir.copy(this.intents.cameraForward);
     s.sprintHeld = this.intents?.sprintHeld ?? false;
     s.sprintConfirmed = this.intents?.sprintConfirmed ?? false;
     s.attachPoint = this.attachPoint;

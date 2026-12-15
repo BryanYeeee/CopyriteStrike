@@ -6,7 +6,7 @@ import type { DebugDraw } from './DebugDraw';
 
 const VELOCITY_SCALE = 0.1;
 const STATE_COLORS: Record<string, number> = {
-  ground: 0xffffff, air: 0x55ccff, slide: 0xffaa33, roll: 0xff55cc,
+  ground: 0xffffff, air: 0x55ccff, slide: 0xffaa33, roll: 0xff55cc, airRoll: 0xaa55ff,
 };
 const OTHER_STATE = 0x2bf0d0;
 

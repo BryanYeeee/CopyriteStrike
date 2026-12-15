@@ -1,163 +1,176 @@
-// Placeholder figure until T14: faces the right way, leans, flips, drops low and tumbles.
+// Drives the rig from the motor's snapshot and events. Reads only; never touches the sim.
 import * as THREE from 'three';
-import { damp } from '../../core/math';
+import { angleDelta, clamp, damp } from '../../core/math';
 import type { MotorSnapshot } from '../../movement/types';
+import { ActionLayer } from '../../presentation/ActionLayer';
+import { addJoint, clearPose, createPose, setJoint } from '../../presentation/pose';
+import { POSES, type PoseInput } from '../../presentation/poses';
+import { MODEL_HEIGHT, ProceduralRig, type Socket } from '../../presentation/ProceduralRig';
+import { animationSection, type AnimationTuning } from '../../presentation/tuning';
 import { PALETTE } from '../../render/atmosphere';
 import type { CharacterPresenter, PresenterContext } from '../types';
+import { SPIDASS_ACTIONS } from './actions';
+import { spidassParts } from './look';
+import { swingAnimation } from './swingAnimation';
 
-/** Height of the flip and tumble pivot (m). */
-const PIVOT = 0.9;
-const POSE_SHARPNESS = 18;
-const SQUASH_RECOVERY = 25;
+const IDENTITY = new THREE.Quaternion();
+const Z_AXIS = new THREE.Vector3(0, 0, 1);
+const TUMBLE_AXIS = new THREE.Vector3(-1, 0, 0);
+const _spin = new THREE.Quaternion();
+const _tilt = new THREE.Quaternion();
+const _center = new THREE.Vector3();
+const _rope = new THREE.Vector3();
+
+/** The horizontal direction a yaw faces. */
+const heading = (yaw: number) => ({ x: -Math.sin(yaw), z: -Math.cos(yaw) });
 
 export class SpidassPresenter implements CharacterPresenter {
-  readonly root = new THREE.Group();
-  private readonly pivot = new THREE.Group();
-  private readonly armL = new THREE.Group();
-  private readonly armR = new THREE.Group();
-  private readonly legL = new THREE.Group();
-  private readonly legR = new THREE.Group();
-  private readonly handL = new THREE.Object3D();
-  private readonly handR = new THREE.Object3D();
-  private readonly chest = new THREE.Object3D();
-  private heightScale = 1;
-  private lean = 0;
-  private armPitch = 0;
-  private legPitch = 0;
-  private squash = 0;
-  private stride = 0;
-  private flipTime = Infinity;
-  private flipSign = -1;
+  private readonly rig = new ProceduralRig(spidassParts(), PALETTE.accent);
+  private readonly anim: AnimationTuning;
+  private readonly actions = new ActionLayer();
+  private readonly pose = createPose();
+  private readonly input: PoseInput = { phase: 0, speed: 0, time: 0 };
   private readonly unsubscribe: (() => void)[];
+  private squash = 0;
+  private lastYaw: number | null = null;
+  private bank = 0;
+  private aimWeight = 0;
+  /** A fast release waiting to see whether it left the ground. */
+  private flourish = false;
 
   constructor(private readonly ctx: PresenterContext) {
-    this.build();
+    this.anim = ctx.store.register(animationSection, { owner: ctx.def.id });
+    const { events, tuning } = ctx;
+    const { flip, somersault, corkscrew } = SPIDASS_ACTIONS;
     this.unsubscribe = [
-      ctx.events.on('movement:airJumped', ({ flip }) => {
-        this.flipTime = 0;
-        this.flipSign = flip === 'front' ? -1 : 1; // −x tips the head forward
+      events.on('movement:airJumped', ({ dir }) => {
+        this.actions.play(flip, tuning.air.flipDuration, dir);
       }),
-      ctx.events.on('movement:landed', ({ impactSpeed }) => {
-        this.squash = Math.min(0.15, impactSpeed * 0.006);
-        this.flipTime = Infinity;
+      events.on('movement:airRolled', ({ dir }) => {
+        this.actions.play(somersault, this.anim.somersaultDuration, dir);
+      }),
+      events.on('movement:jumped', ({ kind }) => {
+        if (kind !== 'slide') return;
+        const duration = tuning.air.flipDuration * this.anim.corkscrewDurationScale;
+        this.actions.play(corkscrew, duration, heading(this.lastYaw ?? 0));
+      }),
+      events.on('movement:landed', ({ impactSpeed }) => {
+        this.squash = Math.min(0.15, impactSpeed * this.anim.squashPerImpact);
+        this.actions.stop();
+      }),
+      events.on('movement:rollStarted', () => this.actions.stop()),
+      events.on('ability:attached', () => this.actions.stop()),
+      events.on('ability:released', ({ speed }) => {
+        this.flourish = speed > this.anim.flourishSpeed;
       }),
     ];
   }
 
-  update(snap: MotorSnapshot, frameDt: number): void {
-    const { air, slide } = this.ctx.tuning;
-    const speed = Math.hypot(snap.velocity.x, snap.velocity.z);
-    this.root.position.copy(snap.position);
-    this.root.rotation.y = snap.facingYaw;
-
-    let lean = 0;
-    let arms = 0;
-    let legs = 0;
-    this.stride += speed * frameDt * 2.2;
-    const swing = Math.sin(this.stride) * Math.min(1, speed / 8);
-    switch (snap.pose) {
-      case 'run': legs = swing * 0.8; arms = -swing * 0.8; lean = -0.12; break;
-      case 'sprint': legs = swing; arms = -1.2; lean = -0.6; break;
-      case 'crouch': legs = swing * 0.3; lean = -0.25; break;
-      case 'jump': legs = 0.6; arms = 2.2; break;
-      case 'fall': legs = 0.2; arms = 1.4; break;
-      case 'slide': legs = 1.2; arms = -0.6; lean = 0.6; break;
-      case 'swing': legs = -0.4; arms = 2.9; lean = 0.2; break;
-    }
-
-    const rate = POSE_SHARPNESS;
-    this.lean = damp(this.lean, lean, rate, frameDt);
-    this.armPitch = damp(this.armPitch, arms, rate, frameDt);
-    this.legPitch = damp(this.legPitch, legs, rate, frameDt);
-    const running = snap.pose === 'run' || snap.pose === 'crouch';
-    this.armL.rotation.x = running ? -this.armPitch : this.armPitch;
-    this.armR.rotation.x = this.armPitch;
-    this.legL.rotation.x = this.legPitch;
-    this.legR.rotation.x = snap.pose === 'run' || snap.pose === 'sprint' ? -this.legPitch : this.legPitch * 0.5;
-
-    let spin = 0;
-    if (snap.pose === 'roll') spin = -Math.PI * 2 * snap.stateProgress;
-    else if (this.flipTime < air.flipDuration) {
-      this.flipTime += frameDt;
-      spin = this.flipSign * Math.PI * 2 * Math.min(1, this.flipTime / air.flipDuration);
-    }
-    this.pivot.rotation.x = spin + this.lean;
-
-    const low = snap.profile === 'low';
-    const target = low ? this.ctx.def.body.lowHeight / this.ctx.def.body.standingHeight : 1;
-    const blend = slide.slideTransitionTime;
-    this.heightScale = blend > 0 ? damp(this.heightScale, target, 4 / blend, frameDt) : target;
-    this.squash = damp(this.squash, 0, SQUASH_RECOVERY, frameDt);
-    this.root.scale.y = this.heightScale * (1 - this.squash);
+  get root(): THREE.Object3D {
+    return this.rig.root;
   }
 
-  getSocket(name: 'handL' | 'handR' | 'chest', out: THREE.Vector3): THREE.Vector3 {
-    const socket = name === 'handL' ? this.handL : name === 'handR' ? this.handR : this.chest;
-    this.root.updateWorldMatrix(true, true);
-    return socket.getWorldPosition(out);
+  update(snap: MotorSnapshot, frameDt: number): void {
+    const { anim, rig, pose, input } = this;
+    const speed = Math.hypot(snap.velocity.x, snap.velocity.z);
+    const size = this.ctx.def.body.standingHeight / MODEL_HEIGHT;
+    rig.root.position.copy(snap.position);
+    rig.root.rotation.y = snap.facingYaw;
+
+    input.speed = speed;
+    input.time += frameDt;
+    input.phase += ((speed * frameDt) / anim.strideLength) * Math.PI * 2;
+    clearPose(pose);
+    POSES[snap.pose](pose, input);
+    this.landingBend(frameDt);
+
+    if (this.flourish && snap.stateId === 'air' && !snap.grounded) {
+      const duration = this.ctx.tuning.air.flipDuration;
+      this.actions.play(SPIDASS_ACTIONS.flip, duration, heading(snap.facingYaw));
+    }
+    this.flourish = false;
+
+    this.tiltBody(snap, speed, frameDt);
+    this.spinBody(snap, frameDt);
+    this.streamScarf(snap, speed);
+
+    const alpha = 1 - Math.exp(-anim.poseSharpness * frameDt);
+    const blend = this.ctx.tuning.slide.slideTransitionTime;
+    const dropAlpha = blend > 0 ? 1 - Math.exp((-4 / blend) * frameDt) : 1;
+    rig.apply(pose, alpha, dropAlpha);
+    this.reachForAnchor(snap, frameDt);
+    rig.root.scale.set(size, size * (1 - this.squash), size);
+    if (snap.pose === 'roll') rig.settle();
+  }
+
+  getSocket(name: Socket, out: THREE.Vector3): THREE.Vector3 {
+    return this.rig.socket(name, out);
   }
 
   dispose(): void {
     for (const off of this.unsubscribe) off();
-    this.root.removeFromParent();
+    this.rig.dispose();
   }
 
-  private build(): void {
-    const mat = (color: number, glow = 0) =>
-      new THREE.MeshStandardMaterial({
-        color, roughness: 0.6, emissive: color, emissiveIntensity: glow,
-      });
-    const suit = mat(PALETTE.suit);
-    const accent = mat(PALETTE.accent, 0.8);
-    const scarf = mat(PALETTE.scarf, 0.15);
-    const metal = mat(PALETTE.gunmetal);
-
-    /** Adds a box; `y` is measured from the feet. */
-    const box = (
-      parent: THREE.Object3D, material: THREE.Material,
-      w: number, h: number, d: number, x: number, y: number, z = 0,
-    ) => {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-      mesh.position.set(x, y, z);
-      mesh.castShadow = true;
-      parent.add(mesh);
-      return mesh;
-    };
-
-    // Everything hangs off the pivot, so flips and tumbles turn about the middle.
-    this.pivot.position.y = PIVOT;
-    const body = new THREE.Group();
-    body.position.y = -PIVOT;
-    this.pivot.add(body);
-    this.root.add(this.pivot);
-
-    box(body, suit, 0.44, 0.58, 0.26, 0, 1.19); // torso
-    box(body, accent, 0.05, 0.56, 0.02, 0, 1.19, 0.14); // spine line
-    box(body, suit, 0.3, 0.3, 0.32, 0, 1.65); // hooded head
-    box(body, accent, 0.28, 0.07, 0.03, 0, 1.66, -0.17); // visor, on the −z face
-    box(body, scarf, 0.34, 0.1, 0.34, 0, 1.47);
-    box(body, scarf, 0.16, 0.07, 0.6, 0.1, 1.45, 0.4).rotation.x = 0.35; // tail
-    box(body, accent, 0.16, 0.07, 0.12, 0.1, 1.33, 0.72);
-
-    const limbs = [
-      [this.armL, -0.31, this.handL], [this.armR, 0.31, this.handR],
-    ] as const;
-    for (const [arm, x, hand] of limbs) {
-      arm.position.set(x, 1.42, 0);
-      box(arm, suit, 0.11, 0.36, 0.11, 0, -0.18);
-      box(arm, metal, 0.15, 0.32, 0.15, 0, -0.5); // line launcher
-      box(arm, accent, 0.05, 0.08, 0.02, 0, -0.62, -0.085);
-      hand.position.set(0, -0.7, 0);
-      arm.add(hand);
-      body.add(arm);
+  private landingBend(frameDt: number): void {
+    this.squash = damp(this.squash, 0, this.anim.squashRecovery, frameDt);
+    const bend = this.squash * 5;
+    for (const side of ['L', 'R'] as const) {
+      addJoint(this.pose, `thigh${side}`, bend);
+      addJoint(this.pose, `shin${side}`, -bend * 2);
+      addJoint(this.pose, `foot${side}`, bend);
     }
-    for (const [leg, x] of [[this.legL, -0.13], [this.legR, 0.13]] as const) {
-      leg.position.set(x, 0.9, 0);
-      box(leg, suit, 0.17, 0.9, 0.18, 0, -0.45);
-      box(leg, accent, 0.03, 0.8, 0.02, x > 0 ? 0.08 : -0.08, -0.45, -0.09);
-      body.add(leg);
+    this.pose.drop += this.squash * 1.2;
+  }
+
+  /** Toward the rope while swinging, into the turn on the ground, upright otherwise. */
+  private tiltBody(snap: MotorSnapshot, speed: number, frameDt: number): void {
+    const { anim } = this;
+    const yawRate = this.lastYaw === null || frameDt <= 0
+      ? 0 : angleDelta(this.lastYaw, snap.facingYaw) / frameDt;
+    this.lastYaw = snap.facingYaw;
+
+    const grounded = snap.stateId === 'ground' || snap.stateId === 'slide';
+    const lean = clamp(yawRate * speed * anim.bankPerAccel, -anim.bankMax, anim.bankMax);
+    this.bank = damp(this.bank, grounded ? lean : 0, anim.poseSharpness / 2, frameDt);
+    _tilt.setFromAxisAngle(Z_AXIS, THREE.MathUtils.degToRad(this.bank)); // +z leans left
+
+    if (snap.pose === 'swing' && snap.attachPoint) {
+      _center.copy(snap.position).y += this.ctx.def.body.standingHeight / 2;
+      _rope.copy(snap.attachPoint).sub(_center);
+      swingAnimation(this.pose, _tilt, _rope, snap.facingYaw, snap.velocity.y, anim);
     }
-    this.chest.position.set(0, 1.3, 0);
-    body.add(this.chest);
+    this.rig.tilt.slerp(_tilt, 1 - Math.exp(-anim.swingTiltSharpness * frameDt));
+  }
+
+  /** Tumbles and one-shots; a turn that is cut short eases back instead of snapping upright. */
+  private spinBody(snap: MotorSnapshot, frameDt: number): void {
+    const turning = this.actions.spinning || snap.pose === 'roll';
+    _spin.identity();
+    if (snap.pose === 'roll') _spin.setFromAxisAngle(TUMBLE_AXIS, Math.PI * 2 * snap.stateProgress);
+    this.actions.apply(this.pose, _spin, snap.facingYaw, frameDt);
+    if (turning) this.rig.spin.copy(_spin);
+    else this.rig.spin.slerp(IDENTITY, 1 - Math.exp(-this.anim.poseSharpness * frameDt));
+  }
+
+  /** The tether arm points straight up the rope. */
+  private reachForAnchor(snap: MotorSnapshot, frameDt: number): void {
+    const attached = snap.pose === 'swing' ? snap.attachPoint : null;
+    this.aimWeight = damp(this.aimWeight, attached ? 1 : 0, this.anim.poseSharpness, frameDt);
+    if (!attached) return;
+    this.rig.jointPosition('upperArmR', _center);
+    _rope.copy(attached).sub(_center);
+    this.rig.aim('upperArmR', _rope, this.aimWeight);
+    this.rig.straighten('foreArmR', this.aimWeight);
+  }
+
+  private streamScarf(snap: MotorSnapshot, speed: number): void {
+    const flow = Math.min(1, Math.hypot(speed, snap.velocity.y) / this.anim.scarfFullSpeed);
+    // Against the body's lean, so a slide doesn't drive the tail into the floor.
+    const lift = -0.12 - THREE.MathUtils.degToRad(this.anim.scarfLift) * flow - this.pose.pitch;
+    const flutter = (phase: number) => Math.sin(this.input.time * 13 - phase) * 0.22 * flow;
+    setJoint(this.pose, 'scarf1', lift * 0.75 + flutter(0));
+    setJoint(this.pose, 'scarf2', lift * 0.15 + flutter(1.4));
+    setJoint(this.pose, 'scarf3', lift * 0.1 + flutter(2.8));
   }
 }

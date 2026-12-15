@@ -5,16 +5,22 @@ import { WebSwingAbility } from './webSwing/WebSwingAbility';
 export const spidass: FighterDefinition = {
   id: 'spidass',
   displayName: 'Spidass',
-  body: { radius: 0.35, standingHeight: 1.8, lowHeight: 0.9, tetherOrigin: 1.35 },
-  capabilities: { sprint: true, slide: true, roll: true },
+  body: { radius: 0.4, standingHeight: 2.05, lowHeight: 1, tetherOrigin: 1.55 },
+  capabilities: { sprint: true, slide: true, roll: true, airRoll: true },
   tuning: {
     ground: {
-      runSpeed: 9, sprintSpeed: 16, groundAccel: 70, sprintAccel: 25, groundDecel: 50,
-      groundTurnGrip: 90, rotationSpeed: 900,
+      runSpeed: 9, sprintSpeed: 28.2, groundAccel: 70, sprintAccel: 25, groundDecel: 50,
+      groundTurnGrip: 94, reverseAngle: 113, rotationSpeed: 900,
     },
-    air: { jumpVelocity: 15, airJumpVelocity: 13, airJumpBoost: 3 },
-    slide: { slideEntryBoost: 5, slideBoostMaxSpeed: 22, slideJumpVelocity: 13 },
-    roll: { rollSpeed: 14, rollDuration: 0.38 },
+    air: {
+      gravity: 18, fallGravityMultiplier: 2, jumpCutGravityMultiplier: 3, maxFallSpeed: 90,
+      airAccel: 58, jumpVelocity: 8.8, airJumpVelocity: 17.6, airJumpBoost: 3,
+    },
+    slide: {
+      slideEntryBoost: 15, slideBoostMaxSpeed: 36.5, slideFriction: 3.5, slideExitSpeed: 9.3,
+      slideJumpVelocity: 13, slideJumpBoost: 9.5,
+    },
+    roll: { rollSpeed: 35, rollDuration: 0.17, rollSteering: 87 },
   },
   abilities: { secondary: () => new WebSwingAbility() },
   createPresenter: (ctx) => new SpidassPresenter(ctx),

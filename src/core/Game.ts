@@ -56,7 +56,7 @@ export class Game {
       { store, physics, anchors, events, debug: debugDraw, input: tuning.input },
       { position: new Vector3(...level.spawn.position), yaw: spawnYaw },
     );
-    const presenter = def.createPresenter({ def, events, tuning: fighter.motor.tuning });
+    const presenter = def.createPresenter({ def, events, tuning: fighter.motor.tuning, store });
     scene.add(presenter.root, ...fighter.visuals);
 
     const follow = fighter.motor.tuning;

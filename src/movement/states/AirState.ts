@@ -8,12 +8,16 @@ import {
   facingDirection, horizontalSpeed, tryRoll, trySlide, yawFromDirection,
 } from './common';
 
-/** A backward input within this dot of the facing backflips. */
-const BACKFLIP_DOT = -0.3;
-/** How long the double-jump pose lasts before falling reads again. */
-const FLIP_POSE_TIME = 0.42;
-
 const _facing = new Vector3();
+const _flip = new Vector3();
+
+/** The flip nearest to `dir`, relative to the way the body faces. */
+function flipName(dir: Vector3, facing: Vector3): 'front' | 'back' | 'left' | 'right' {
+  const ahead = dir.x * facing.x + dir.z * facing.z;
+  const right = -dir.x * facing.z + dir.z * facing.x;
+  if (Math.abs(ahead) >= Math.abs(right)) return ahead >= 0 ? 'front' : 'back';
+  return right > 0 ? 'right' : 'left';
+}
 
 export class AirState implements MovementState {
   readonly id = 'air';
@@ -46,6 +50,7 @@ export class AirState implements MovementState {
 
   update(ctx: MotorContext, dt: number): void {
     this.tryJump(ctx);
+    if (this.tryAirRoll(ctx)) return;
     this.move(ctx, dt);
     this.halfGravity(ctx, dt / 2);
   }
@@ -61,7 +66,7 @@ export class AirState implements MovementState {
   }
 
   pose(ctx: MotorContext): PoseId {
-    if (ctx.simTime - this.airJumpedAt < FLIP_POSE_TIME) return 'doubleJump';
+    if (ctx.simTime - this.airJumpedAt < ctx.tuning.air.flipDuration) return 'doubleJump';
     return ctx.velocity.y > 0 ? 'jump' : 'fall';
   }
 
@@ -89,6 +94,14 @@ export class AirState implements MovementState {
     this.airJump(ctx);
   }
 
+  /** With no rolls left the press stays buffered, for a roll on landing. */
+  private tryAirRoll(ctx: MotorContext): boolean {
+    if (!ctx.canEnter('airRoll')) return false;
+    if (!ctx.intents.consume('dodge', ctx.tuning.input.actionBufferTime)) return false;
+    ctx.transition('airRoll');
+    return true;
+  }
+
   private jumpFromGround(ctx: MotorContext, kind: 'coyote' | 'buffered'): void {
     ctx.velocity.y = ctx.tuning.air.jumpVelocity;
     this.jumpCutEligible = true;
@@ -100,20 +113,25 @@ export class AirState implements MovementState {
     const a = ctx.tuning.air;
     const { wishDir, wishMag } = ctx.intents;
     const v = ctx.velocity;
-    const back = wishMag > 0 && wishDir.dot(facingDirection(ctx.facingYaw, _facing)) < BACKFLIP_DOT;
+    // Face where you look; flip the way you push.
+    const look = ctx.intents.cameraForward;
+    ctx.facingYaw = yawFromDirection(look.x, look.z);
+    facingDirection(ctx.facingYaw, _facing);
+    _flip.copy(wishMag > 0 ? wishDir : _facing);
 
     v.y = a.airJumpVelocity; // set, not added
     if (wishMag > 0) {
       const speed = horizontalSpeed(v);
       v.x += (wishDir.x * speed - v.x) * a.airJumpRedirect + wishDir.x * a.airJumpBoost;
       v.z += (wishDir.z * speed - v.z) * a.airJumpRedirect + wishDir.z * a.airJumpBoost;
-      if (!back) ctx.facingYaw = yawFromDirection(wishDir.x, wishDir.z); // hidden by the flip
     }
     this.jumpCutEligible = false;
     this.coyoteArmed = false;
     this.airJumpedAt = ctx.simTime;
     ctx.airJumpsLeft--;
-    ctx.emit('movement:airJumped', { flip: back ? 'back' : 'front' });
+    ctx.emit('movement:airJumped', {
+      flip: flipName(_flip, _facing), dir: { x: _flip.x, z: _flip.z },
+    });
   }
 
   private move(ctx: MotorContext, dt: number): void {
@@ -134,6 +152,7 @@ export class AirState implements MovementState {
     ctx.emit('movement:landed', { impactSpeed });
     ctx.velocity.y = 0;
     ctx.airJumpsLeft = ctx.tuning.air.maxAirJumps;
+    ctx.airRollsLeft = ctx.tuning.roll.maxAirRolls;
 
     if (ctx.intents.consume('jump', ctx.tuning.air.jumpBufferTime)) {
       this.jumpFromGround(ctx, 'buffered');

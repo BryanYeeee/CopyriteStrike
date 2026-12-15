@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { SIM_DT } from '../core/constants';
+import { spidass } from '../fighters/spidass/definition';
 import { box, createSim, testLevel } from './testHarness';
 
 beforeAll(async () => {
@@ -22,9 +23,11 @@ describe('sprinting', () => {
     const sim = createSim();
     sim.place(0, 0, 0);
     sim.hold('move.forward', 'sprintDodge');
-    expect(timeUntil(sim, () => sim.speed() >= 9 - 1e-6)).toBeCloseTo(9 / 70, 1);
-    // Then 7 m/s more at 25 m/s².
-    expect(timeUntil(sim, () => sim.speed() >= 16 - 1e-6)).toBeCloseTo(7 / 25, 1);
+    const { runSpeed, sprintSpeed, groundAccel, sprintAccel } = sim.motor.tuning.ground;
+    expect(timeUntil(sim, () => sim.speed() >= runSpeed - 1e-6)).toBeCloseTo(runSpeed / groundAccel, 1);
+    // Then the rest at the slower sprint acceleration.
+    const build = (sprintSpeed - runSpeed) / sprintAccel;
+    expect(timeUntil(sim, () => sim.speed() >= sprintSpeed - 1e-6)).toBeCloseTo(build, 1);
   });
 
   it('stops from a sprint in speed / braking seconds or less', () => {
@@ -33,18 +36,19 @@ describe('sprinting', () => {
     sim.hold('move.forward', 'sprintDodge');
     sim.run(1);
     sim.releaseAll();
-    expect(timeUntil(sim, () => sim.speed() === 0)).toBeLessThanOrEqual(16 / 50 + SIM_DT);
+    const { sprintSpeed, groundDecel } = sim.motor.tuning.ground;
+    expect(timeUntil(sim, () => sim.speed() === 0)).toBeLessThanOrEqual(sprintSpeed / groundDecel + SIM_DT);
   });
 
   it('carves through a turn without losing speed', () => {
     const sim = createSim();
     sim.place(0, 0, 0);
     sim.hold('move.forward', 'sprintDodge');
-    sim.run(1);
+    sim.run(1.2);
     sim.look.yaw = Math.PI / 2;
     let slowest = Infinity;
     sim.run(0.5, () => (slowest = Math.min(slowest, sim.speed())));
-    expect(slowest).toBeCloseTo(16, 3);
+    expect(slowest).toBeCloseTo(sim.motor.tuning.ground.sprintSpeed, 3);
     expect(sim.motor.velocity.x).toBeLessThan(-15);
   });
 });
@@ -58,7 +62,7 @@ describe('collision at speed', () => {
     sim.motor.velocity.set(20, 0, -40.3);
     let deepest = 0;
     sim.run(0.3, () => (deepest = Math.min(deepest, sim.motor.position.z)));
-    expect(deepest).toBeGreaterThan(wallFace + 0.35 - 0.02);
+    expect(deepest).toBeGreaterThan(wallFace + spidass.body.radius - 0.02);
     expect(Math.abs(sim.motor.velocity.z)).toBeLessThan(0.5);
     expect(sim.motor.velocity.x).toBeGreaterThan(16.5);
   });

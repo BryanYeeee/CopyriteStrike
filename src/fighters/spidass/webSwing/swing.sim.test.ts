@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { box, createSim, testLevel } from '../../../movement/testHarness';
+import { spidass } from '../definition';
 import { urbanSandbox } from '../../../world/levels/urbanSandbox';
 import type { LevelData } from '../../../world/levelTypes';
 import { SWING_ID, type SwingState } from './SwingState';
@@ -16,7 +17,8 @@ const open = (anchor: [number, number, number]): LevelData => ({
   ...testLevel(), anchors: [anchor],
 });
 
-const origin = (sim: Sim) => sim.motor.position.clone().add(new Vector3(0, 1.35, 0));
+const HAND = spidass.body.tetherOrigin;
+const origin = (sim: Sim) => sim.motor.position.clone().add(new Vector3(0, HAND, 0));
 
 /** Holds the button for `seconds`, checking the rope after every tick. */
 function swing(sim: Sim, seconds: number) {
@@ -141,8 +143,41 @@ describe('web swing', () => {
       }
     });
     expect(deepest).toBeLessThan(wallFace + 1); // it did reach the wall
-    expect(deepest).toBeGreaterThan(wallFace + 0.35 - 0.02);
+    expect(deepest).toBeGreaterThan(wallFace + spidass.body.radius - 0.02);
     expect(stretch).toBeLessThanOrEqual(0.02);
+  });
+
+  it('reels a long-range attach in to the maximum rope length', () => {
+    const sim = createSim({ level: open([0, 100, -40]) });
+    sim.motor.teleport(new Vector3(0, 30, 0));
+    const state = sim.motor.state<SwingState>(SWING_ID)!;
+    sim.hold('ability.secondary');
+    sim.run(0.05);
+    expect(state.length).toBeGreaterThan(70);
+    sim.run(2);
+    const section = sim.store.sections({ owner: 'spidass' }).find((s) => s.key === 'spidass.webSwing')!;
+    const tetherMaxLength = section.values.tetherMaxLength as number;
+    expect(state.length).toBeLessThanOrEqual(tetherMaxLength);
+    expect(origin(sim).distanceTo(state.anchor!.position)).toBeLessThanOrEqual(tetherMaxLength + 0.02);
+  });
+
+  it('takes about 2.6 s for a half-swing on a full-length rope', () => {
+    const sim = createSim({ level: open([0, 100, 0]) });
+    for (const key of ['attachBoost', 'swingDrag', 'releaseUpBoost']) {
+      sim.store.set('spidass.webSwing', key, 0);
+    }
+    sim.store.set('spidass.webSwing', 'tetherLengthFactor', 1);
+    // At rest, 28 m from the anchor, 30° off the vertical.
+    sim.motor.teleport(new Vector3(0, 100 - 28 * Math.cos(Math.PI / 6) - HAND, 14));
+    sim.hold('ability.secondary');
+    let ticks = 0;
+    let turned = 0;
+    sim.run(4, () => {
+      ticks++;
+      if (!turned && ticks > 30 && sim.motor.velocity.z >= 0) turned = ticks;
+    });
+    expect(turned / 60).toBeGreaterThan(2.4);
+    expect(turned / 60).toBeLessThan(2.8);
   });
 
   it('chains swings down the sandbox avenue, mostly airborne', () => {
@@ -178,7 +213,7 @@ describe('web swing', () => {
         [held, since] = [true, 0];
       }
     });
-    expect(swings).toBeGreaterThanOrEqual(4);
+    expect(swings).toBeGreaterThanOrEqual(3); // long, fast swings: few are needed
     expect(airTicks / ticks).toBeGreaterThan(0.5);
     expect(top).toBeGreaterThan(5);
     expect(sim.motor.position.x).toBeLessThan(0);

@@ -9,6 +9,7 @@ import type { DebugDraw } from '../debug/DebugDraw';
 import type { ActionId, InputFrame } from '../input/actions';
 import { IntentResolver } from '../movement/intents';
 import { MovementMotor } from '../movement/MovementMotor';
+import { AirRollState } from '../movement/states/AirRollState';
 import { AirState } from '../movement/states/AirState';
 import { GroundState } from '../movement/states/GroundState';
 import { RollState } from '../movement/states/RollState';
@@ -57,6 +58,7 @@ export function createMotor(
   motor.registerState(new AirState());
   if (def.capabilities.slide) motor.registerState(new SlideState());
   if (def.capabilities.roll) motor.registerState(new RollState());
+  if (def.capabilities.airRoll) motor.registerState(new AirRollState());
   return motor;
 }
 

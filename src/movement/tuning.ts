@@ -43,7 +43,7 @@ export const slideSection = defineSection({
   id: 'slide', label: 'Sliding', scope: 'fighter', order: 30, collapsed: false,
   params: {
     slideMinEntrySpeed: num('Min entry speed', 5, 0, 15, 0.1, 'm/s', { hint: 'Slower, Ctrl crouches' }),
-    slideEntryBoost: num('Entry boost', 4, 0, 15, 0.1, 'm/s'),
+    slideEntryBoost: num('Entry boost', 4, 0, 30, 0.1, 'm/s'),
     slideBoostMaxSpeed: num('Boost speed cap', 20, 5, 50, 0.5, 'm/s'),
     slideBoostCooldown: num('Boost cooldown', 0.8, 0, 3, 0.05, 's'),
     slideFriction: num('Slide friction', 10, 0, 40, 0.5, 'm/s²'),
@@ -69,6 +69,10 @@ export const rollSection = defineSection({
     rollSteering: num('Roll steering', 15, 0, 100, 1, 'm/s²'),
     rollRecoveryTime: num('Recovery', 0.15, 0, 1, 0.01, 's'),
     rollJumpCancel: num('Jump cancel after', 0.5, 0, 1, 0.05, undefined, { hint: '1 = never' }),
+    airRollSpeed: num('Air roll speed', 16, 3, 50, 0.5, 'm/s'),
+    airRollDownSpeed: num('Air roll dive', 7, 0, 30, 0.5, 'm/s', { hint: 'Downward push' }),
+    airRollDuration: num('Air roll duration', 0.2, 0.05, 0.6, 0.01, 's', { applies: 'next-action' }),
+    maxAirRolls: int('Air rolls', 1, 0, 3),
   },
 });
 

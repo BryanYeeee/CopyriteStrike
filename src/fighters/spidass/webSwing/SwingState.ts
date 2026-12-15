@@ -45,8 +45,9 @@ export class SwingState implements MovementState {
 
   /** The rope length the reel is working toward. */
   get targetLength(): number {
-    const { tetherMinLength, tetherLengthFactor } = this.tuning;
-    return Math.max(tetherMinLength, Math.min(this.attachLength * tetherLengthFactor, this.clearLength));
+    const { tetherMinLength, tetherMaxLength, tetherLengthFactor } = this.tuning;
+    const reeled = Math.min(this.attachLength * tetherLengthFactor, tetherMaxLength, this.clearLength);
+    return Math.max(tetherMinLength, reeled);
   }
 
   profile(): Profile {
@@ -80,7 +81,10 @@ export class SwingState implements MovementState {
     // On foot the rope is slack until well past the anchor, so hop to get the arc started.
     if (ctx.ground.grounded) v.y = Math.max(v.y, t.groundLiftVelocity);
 
-    if (t.refundAirJumps) ctx.airJumpsLeft = ctx.tuning.air.maxAirJumps;
+    if (t.refundAirJumps) {
+      ctx.airJumpsLeft = ctx.tuning.air.maxAirJumps;
+      ctx.airRollsLeft = ctx.tuning.roll.maxAirRolls;
+    }
     ctx.attachPoint = anchor.position;
     ctx.emit('ability:attached', { ability: SWING_ID, anchorId: anchor.id, speed: v.length() });
   }
@@ -89,6 +93,7 @@ export class SwingState implements MovementState {
     const t = this.tuning;
     const v = ctx.velocity;
     if (!this.held) {
+      this.turnTowardLook(ctx);
       v.multiplyScalar(t.releaseVelocityMultiplier);
       v.y += t.releaseUpBoost;
       ctx.transition('air');
@@ -96,7 +101,7 @@ export class SwingState implements MovementState {
     }
     const anchor = this.anchor!.position;
     this.length = moveToward(this.length, this.targetLength, t.reelSpeed * dt);
-    v.y -= ctx.tuning.air.gravity * t.swingGravityScale * dt;
+    v.y -= t.swingGravity * dt;
 
     this.origin(ctx, _origin);
     _rope.copy(_origin).sub(anchor).normalize();
@@ -125,6 +130,7 @@ export class SwingState implements MovementState {
     this.groundedTime = ctx.ground.grounded ? this.groundedTime + dt : 0;
     if (ctx.ground.grounded && this.groundedTime >= this.tuning.groundDetachTime - 1e-9) {
       ctx.airJumpsLeft = ctx.tuning.air.maxAirJumps;
+      ctx.airRollsLeft = ctx.tuning.roll.maxAirRolls;
       this.needsRepress = true;
       ctx.emit('movement:landed', { impactSpeed: ctx.ground.impactSpeed });
       ctx.transition('ground');
@@ -140,6 +146,17 @@ export class SwingState implements MovementState {
 
   pose(): PoseId {
     return 'swing';
+  }
+
+  /** Turns the horizontal velocity part of the way to where the player looks, keeping its speed. */
+  private turnTowardLook(ctx: MotorContext): void {
+    const v = ctx.velocity;
+    const look = ctx.intents.cameraForward;
+    const angle = Math.atan2(v.x * look.z - v.z * look.x, v.x * look.x + v.z * look.z);
+    const turn = angle * this.tuning.releaseAimBlend;
+    const cos = Math.cos(turn);
+    const sin = Math.sin(turn);
+    v.set(v.x * cos - v.z * sin, v.y, v.x * sin + v.z * cos);
   }
 
   private origin(ctx: MotorContext, out: Vector3): Vector3 {

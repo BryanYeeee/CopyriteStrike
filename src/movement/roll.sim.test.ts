@@ -26,7 +26,7 @@ function tap(sim: Sim) {
 }
 
 describe('roll', () => {
-  it('rolls on release of a tap, about 4.5 m, and flows back into running', () => {
+  it('rolls on release of a tap, about 5 m, and flows back into running', () => {
     const sim = running();
     const telemetry = new Telemetry();
     telemetry.listen(sim.events);
@@ -42,11 +42,12 @@ describe('roll', () => {
       slowest = Math.min(slowest, sim.speed());
       fastest = Math.max(fastest, sim.speed());
     });
-    expect(fastest).toBeCloseTo(14, 0);
-    expect(slowest).toBeGreaterThan(8.9);
+    const { rollSpeed } = sim.motor.tuning.roll;
+    expect(fastest).toBeCloseTo(rollSpeed, 0);
+    expect(slowest).toBeGreaterThan(sim.motor.tuning.ground.runSpeed - 0.1);
     expect(sim.motor.stateId).toBe('ground');
     expect(telemetry.roll.distance).toBeGreaterThan(4);
-    expect(telemetry.roll.distance).toBeLessThan(5);
+    expect(telemetry.roll.distance).toBeLessThan(6);
   });
 
   it('never rolls when Shift is held to sprint', () => {
@@ -76,6 +77,7 @@ describe('roll', () => {
 
   it('can be jump-cancelled only late in the roll', () => {
     const sim = running();
+    sim.store.set('spidass.roll', 'rollDuration', 0.4); // long enough for an early press to expire
     tap(sim);
     sim.hold('jump');
     sim.run(0.05);
@@ -85,18 +87,21 @@ describe('roll', () => {
     sim.hold('jump');
     sim.step();
     expect(sim.motor.stateId).toBe('air');
-    expect(sim.motor.velocity.y).toBeGreaterThan(13);
+    expect(sim.motor.velocity.y).toBeGreaterThan(sim.motor.tuning.air.jumpVelocity - 1);
   });
 
-  it('rolls on landing when tapped in the air', () => {
+  it('rolls on landing when tapped with no air roll left', () => {
     const sim = running();
+    sim.store.set('spidass.roll', 'maxAirRolls', 0);
     expect(sim.store.set('input', 'actionBufferTime', 0.3)).toBe(true);
     sim.hold('jump');
-    sim.run(0.7);
+    sim.run(0.2);
     sim.release('jump');
+    sim.motor.airRollsLeft = 0;
+    while (sim.motor.velocity.y > 0 || sim.motor.position.y > 1) sim.step();
     tap(sim);
     expect(sim.motor.stateId).toBe('air');
-    sim.run(0.25);
+    for (let i = 0; i < 30 && sim.motor.stateId === 'air'; i++) sim.step();
     expect(sim.motor.stateId).toBe('roll');
   });
 

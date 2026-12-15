@@ -8,7 +8,7 @@
 
 ---
 
-### [ ] T13 — Bake tuned values, tighten the swing (closes phase 1)
+### [x] T13 — Bake tuned values, tighten the swing (closes phase 1)
 **Read:** CLAUDE.md (baking), movement-system.md §13.
 **Scope:**
 - Bake the user's export:
@@ -30,7 +30,7 @@
 - A long-range attach reels to ≤ tetherMaxLength, and the half-swing is ≈ 2.6 s (it was ≈ 7.6 s).
 - The user has been told to press *Reset all*.
 
-### [ ] T17 — Movement additions
+### [x] T17 — Movement additions
 **Read:** movement-system.md §2–4, §8, §12; spidass-kit.md §1.
 **Scope:**
 - Motor: `ctx.wall` from the move step; snapshot `wallTouching`, `wallNormal`, `airRollsLeft`, `aimDir`.
@@ -49,7 +49,8 @@
 - W/A/S/D double jumps flip the matching way.
 - The lab tunnel still works with the bigger body.
 
-### [ ] T18 — Rig and animation pass (was phase 1's T14)
+### [x] T18 — Rig and animation pass (was phase 1's T14)
+_Deviations: the body is one rigid-skinned mesh per material, not a mesh per bone, to save draw calls. The animation knobs are a new `spidass.anim` section._
 **Read:** visual-direction.md §10, spidass-kit.md §11.
 **Scope:**
 - `presentation/ProceduralRig.ts`, `poses.ts`, and `ActionLayer.ts` (upper-body and full-body one-shots with blend in/out).

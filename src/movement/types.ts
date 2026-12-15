@@ -8,7 +8,7 @@ import type { MovementTuningSet } from './tuning';
 
 export type PoseId =
   | 'idle' | 'run' | 'sprint' | 'crouch' | 'jump' | 'doubleJump'
-  | 'fall' | 'slide' | 'roll' | 'swing';
+  | 'fall' | 'slide' | 'roll' | 'airRoll' | 'swing';
 
 export interface GroundInfo {
   grounded: boolean;
@@ -18,6 +18,13 @@ export interface GroundInfo {
   leftGround: boolean;
   impactSpeed: number;
   timeSinceGrounded: number;
+}
+
+export interface WallInfo {
+  touching: boolean;
+  /** Horizontal, unit, out of the wall. Keeps the last one touched. */
+  readonly normal: Vector3;
+  timeSinceTouch: number;
 }
 
 export interface MovementState {
@@ -54,6 +61,9 @@ export interface MotorContext {
   readonly simTime: number;
   readonly timeInState: number;
   airJumpsLeft: number;
+  airRollsLeft: number;
+  /** What the last move ran into. */
+  readonly wall: WallInfo;
   /** Set by tether-like states, read by presentation. */
   attachPoint: Vector3 | null;
   /** True if the state is registered and willing. */
@@ -78,6 +88,11 @@ export interface MotorSnapshot {
   profile: Profile;
   headBlocked: boolean;
   airJumpsLeft: number;
+  airRollsLeft: number;
+  wallTouching: boolean;
+  readonly wallNormal: Vector3;
+  /** Where the camera looks, for arm aiming. */
+  readonly aimDir: Vector3;
   sprintHeld: boolean;
   sprintConfirmed: boolean;
   attachPoint: Vector3 | null;

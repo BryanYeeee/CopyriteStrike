@@ -3,20 +3,24 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { SIM_DT } from '../core/constants';
 import { Telemetry } from '../debug/Telemetry';
 import type { GameEvents } from '../core/events';
+import { spidass } from '../fighters/spidass/definition';
 import { box, createSim, testLevel } from './testHarness';
 
 beforeAll(async () => {
   await RAPIER.init();
 });
 
-const GRAVITY = 32;
-const JUMP = 15;
 
 function settled() {
   const sim = createSim();
   sim.place(0, 0, 0);
   return sim;
 }
+
+const held = (sim: ReturnType<typeof createSim>) => {
+  const { jumpVelocity, gravity } = sim.motor.tuning.air;
+  return jumpVelocity ** 2 / (2 * gravity);
+};
 
 /** Highest point reached and when, over `seconds`. */
 function apexOf(sim: ReturnType<typeof createSim>, seconds: number) {
@@ -41,9 +45,9 @@ describe('ground jump', () => {
     const sim = settled();
     sim.hold('jump');
     const { apex, at } = apexOf(sim, 0.8);
-    const expected = JUMP ** 2 / (2 * GRAVITY);
-    expect(Math.abs(apex - expected) / expected).toBeLessThan(0.03);
-    expect(at).toBeCloseTo(JUMP / GRAVITY, 1);
+    const { jumpVelocity, gravity } = sim.motor.tuning.air;
+    expect(Math.abs(apex - held(sim)) / held(sim)).toBeLessThan(0.03);
+    expect(at).toBeCloseTo(jumpVelocity / gravity, 1);
   });
 
   it('is cut short when tapped', () => {
@@ -51,8 +55,12 @@ describe('ground jump', () => {
     sim.hold('jump');
     sim.step();
     sim.release('jump');
-    const expected = JUMP ** 2 / (2 * GRAVITY * 2.2);
-    expect(Math.abs(apexOf(sim, 0.8).apex - expected) / expected).toBeLessThan(0.12); // one tick of full-height rise is included
+    const { jumpVelocity, gravity, jumpCutGravityMultiplier } = sim.motor.tuning.air;
+    // One tick of full-height rise, then the cut.
+    const rise = jumpVelocity * SIM_DT - (gravity * SIM_DT ** 2) / 2;
+    const speed = jumpVelocity - gravity * SIM_DT;
+    const expected = rise + speed ** 2 / (2 * gravity * jumpCutGravityMultiplier);
+    expect(Math.abs(apexOf(sim, 0.8).apex - expected) / expected).toBeLessThan(0.05);
   });
 
   it('is measured by telemetry', () => {
@@ -62,8 +70,10 @@ describe('ground jump', () => {
     sim.hold('jump', 'move.forward');
     sim.run(1.5, () => telemetry.sample(sim.motor.snapshot, sim.motor.simTime));
     expect(telemetry.jump.done).toBe(true);
-    expect(telemetry.jump.apex).toBeCloseTo(JUMP ** 2 / (2 * GRAVITY), 1);
-    expect(telemetry.jump.airTime).toBeGreaterThan(0.8);
+    const { jumpVelocity, gravity, fallGravityMultiplier } = sim.motor.tuning.air;
+    expect(telemetry.jump.apex).toBeCloseTo(held(sim), 1);
+    const airTime = (jumpVelocity / gravity) * (1 + 1 / Math.sqrt(fallGravityMultiplier));
+    expect(telemetry.jump.airTime).toBeCloseTo(airTime, 1);
     expect(telemetry.jump.distance).toBeGreaterThan(5);
   });
 });
@@ -120,32 +130,46 @@ describe('air jump', () => {
     return sim;
   }
 
-  it('flips backward and carries backward, keeping the facing', () => {
+  it('faces the camera look and backflips away from a backward push', () => {
     const sim = airborne('move.back');
     expect(sim.motor.facingYaw).toBeCloseTo(Math.PI, 3); // turned around on the ground
     sim.releaseAll();
-    sim.hold('move.forward');
+    sim.hold('move.back');
     const flips = record(sim, 'movement:airJumped');
-    const before = sim.motor.velocity.z;
     sim.hold('jump');
     sim.step();
-    expect(flips).toEqual([{ flip: 'back' }]);
-    expect(sim.motor.velocity.z).toBeLessThan(0);
-    expect(before).toBeGreaterThan(0);
-    expect(sim.motor.facingYaw).toBeCloseTo(Math.PI, 3);
-    expect(sim.motor.velocity.y).toBeGreaterThan(12);
+    expect(flips).toMatchObject([{ flip: 'back', dir: { x: 0, z: 1 } }]);
+    expect(sim.motor.velocity.z).toBeGreaterThan(0);
+    expect(sim.motor.facingYaw).toBeCloseTo(0, 3); // the camera never turned
+    expect(sim.motor.velocity.y).toBeGreaterThan(sim.motor.tuning.air.airJumpVelocity - 1);
   });
 
-  it('front-flips and re-aims toward a sideways input', () => {
+  it.each([
+    ['move.forward', 'front', 0, -1], ['move.back', 'back', 0, 1],
+    ['move.right', 'right', 1, 0], ['move.left', 'left', -1, 0],
+  ] as const)('%s flips %s, facing the camera', (key, flip, x, z) => {
     const sim = airborne('move.forward');
     sim.releaseAll();
-    sim.hold('move.right', 'jump');
-    const flips = record(sim, 'movement:airJumped');
+    sim.hold(key, 'jump');
+    const flips = record(sim, 'movement:airJumped') as GameEvents['movement:airJumped'][];
     sim.step();
-    expect(flips).toEqual([{ flip: 'front' }]);
-    expect(sim.motor.facingYaw).toBeCloseTo(-Math.PI / 2, 3);
-    expect(sim.motor.velocity.x).toBeGreaterThan(8);
+    expect(flips).toHaveLength(1);
+    expect(flips[0]!.flip).toBe(flip);
+    expect(flips[0]!.dir.x).toBeCloseTo(x, 3);
+    expect(flips[0]!.dir.z).toBeCloseTo(z, 3);
+    expect(sim.motor.facingYaw).toBeCloseTo(0, 3);
     expect(sim.motor.airJumpsLeft).toBe(0);
+  });
+
+  it('flips forward along the look with no input', () => {
+    const sim = airborne();
+    sim.look.yaw = Math.PI / 2; // looking down −X
+    const flips = record(sim, 'movement:airJumped') as GameEvents['movement:airJumped'][];
+    sim.hold('jump');
+    sim.step();
+    expect(flips[0]!.flip).toBe('front');
+    expect(flips[0]!.dir.x).toBeCloseTo(-1, 3);
+    expect(sim.motor.facingYaw).toBeCloseTo(Math.PI / 2, 3);
   });
 
   it('refills on landing', () => {
@@ -167,7 +191,7 @@ describe('ceiling', () => {
       top = Math.max(top, sim.motor.position.y);
       fall = Math.min(fall, sim.motor.velocity.y);
     });
-    expect(top).toBeLessThan(2.75 - 1.8 + 0.01);
+    expect(top).toBeLessThan(2.75 - spidass.body.standingHeight + 0.01);
     expect(fall).toBeLessThan(-3);
     expect(sim.motor.stateId).toBe('ground'); // a free jump would still be airborne
   });

@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { spidass } from '../fighters/spidass/definition';
 import { box, createSim, testLevel } from './testHarness';
 
 beforeAll(async () => {
@@ -58,7 +59,7 @@ describe('motor on the ground', () => {
     sim.hold('move.forward', 'move.right');
     let deepest = 0;
     sim.run(2, () => (deepest = Math.min(deepest, sim.motor.position.z)));
-    expect(deepest).toBeGreaterThan(-9 + 0.35 - 0.02);
+    expect(deepest).toBeGreaterThan(-9 + spidass.body.radius - 0.02);
     // Only the tangential part of the 45° input is left, and it keeps moving.
     expect(sim.motor.velocity.x).toBeGreaterThan(5);
     expect(Math.abs(sim.motor.velocity.z)).toBeLessThan(0.5);
