@@ -1,14 +1,16 @@
-// Hold to swing: picks an anchor, asks the motor for the swing state, draws the line.
+// The web line. Hold to swing from an anchor; fire while swinging to zip along it.
 import { Vector3 } from 'three';
 import type { ButtonState } from '../../../input/actions';
 import { Layer } from '../../../physics/collisionGroups';
 import { createHit } from '../../../physics/PhysicsWorld';
 import type { Anchor } from '../../../world/AnchorRegistry';
 import { selectAnchor, type AnchorQuery } from '../../../world/selectAnchor';
-import type { AbilityContext, AbilityModule, PresentContext } from '../../types';
+import type { AbilityContext, AbilityModule, AbilityStatus, PresentContext } from '../../types';
+import { isBusy } from '../busy';
 import { SWING_ID, SwingState, type SwingRequest } from './SwingState';
 import { Tether } from './Tether';
-import { webSwingSection, type WebSwingTuning } from './tuning';
+import { webSwingSection, webZipSection, type WebSwingTuning } from './tuning';
+import { ZIP_ID, ZipState, type ZipRequest } from './ZipState';
 
 /** How often the candidate highlight refreshes while the button is up (ticks). */
 const HIGHLIGHT_INTERVAL = 6;
@@ -28,6 +30,9 @@ export class WebSwingAbility implements AbilityModule {
   private context!: AbilityContext;
   private tuning!: WebSwingTuning;
   private state!: SwingState;
+  private zip!: ZipState;
+  private readonly zipRequest: ZipRequest = { anchor: null };
+  private readonly shown: AbilityStatus = { label: 'Web', cooldown: 0, active: false };
   private candidate: Anchor | null = null;
   private ticks = 0;
   private speed = 0;
@@ -46,16 +51,29 @@ export class WebSwingAbility implements AbilityModule {
     this.tuning = ctx.tuning.register(webSwingSection, { owner: ctx.def.id });
     this.state = new SwingState(this.tuning, ctx.def.body.tetherOrigin);
     ctx.motor.registerState(this.state);
+    const zipTuning = ctx.tuning.register(webZipSection, { owner: ctx.def.id });
+    this.zip = new ZipState(zipTuning, ctx.def.body.tetherOrigin, () => {
+      this.state.needsRepress = true;
+    });
+    ctx.motor.registerState(this.zip);
   }
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>): void {
-    this.state.held = button.held;
+    this.state.held = this.zip.held = button.held;
     this.speed = ctx.motor.snapshot.velocity.length();
-    if (ctx.motor.snapshot.stateId === SWING_ID) {
+    const { stateId } = ctx.motor.snapshot;
+    this.shown.active = stateId === SWING_ID || stateId === ZIP_ID;
+    if (stateId === SWING_ID) {
       this.candidate = null;
+      this.tryZip(ctx, button);
       return;
     }
     if (!button.held) this.state.needsRepress = false;
+    if (isBusy(stateId)) {
+      if (button.pressed) this.state.needsRepress = true; // ignored, not queued
+      this.candidate = null;
+      return;
+    }
     if (button.held) {
       this.candidate = this.select(ctx);
       if (this.candidate && !this.state.needsRepress) {
@@ -68,6 +86,18 @@ export class WebSwingAbility implements AbilityModule {
     } else this.candidate = null;
   }
 
+  status(): Readonly<AbilityStatus> {
+    return this.shown;
+  }
+
+  /** While swinging, a primary press is ours: it zips to the anchor. */
+  private tryZip(ctx: AbilityContext, button: Readonly<ButtonState>): void {
+    if (!ctx.buttons.get('primary').pressed || !button.held) return;
+    ctx.buttons.claim('primary');
+    this.zipRequest.anchor = this.state.anchor;
+    ctx.motor.requestState(ZIP_ID, this.zipRequest);
+  }
+
   present({ snapshot, presenter }: PresentContext): void {
     const { debug } = this.context;
     if (debug.on('anchors')) this.drawAnchors(snapshot.position, snapshot.attachPoint);
@@ -78,6 +108,7 @@ export class WebSwingAbility implements AbilityModule {
 
   hudLine(): string {
     const { anchor, length, targetLength } = this.state;
+    if (this.shown.active && !anchor) return `zip · |v| ${this.speed.toFixed(1)}`;
     if (!anchor) return `swing – · candidate ${this.candidate?.id ?? '–'}`;
     return (
       `swing ${anchor.id} · rope ${length.toFixed(1)}/${targetLength.toFixed(1)} m` +

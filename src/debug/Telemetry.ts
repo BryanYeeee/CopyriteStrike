@@ -69,6 +69,7 @@ export class Telemetry {
       this.swingTicks = this.swingTop = 0;
     });
     events.on('ability:released', ({ speed }) => {
+      if (!this.swinging) return; // only a swing is measured
       this.swinging = false;
       this.swing.done = true;
       this.swing.duration = this.swingTicks * SIM_DT;

@@ -121,7 +121,8 @@ describe('slide', () => {
       let highest = 0;
       sim.run(3, () => {
         const { position, profile } = sim.motor;
-        highest = Math.max(highest, position.y);
+        // Further on there is a building, which a sprint runs up.
+        if (position.x < TUNNEL.x[1] + 1) highest = Math.max(highest, position.y);
         const inside = position.x > TUNNEL.x[0] && position.x < TUNNEL.x[1];
         if (inside && profile === 'standing') tallInside = true;
       });

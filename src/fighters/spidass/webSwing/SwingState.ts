@@ -6,6 +6,7 @@ import { rotateFacingToward } from '../../../movement/states/common';
 import type { MotorContext, MovementState, PoseId } from '../../../movement/types';
 import type { Anchor } from '../../../world/AnchorRegistry';
 import type { WebSwingTuning } from './tuning';
+import { ZIP_ID } from './ZipState';
 
 export const SWING_ID = 'spidass.webSwing';
 
@@ -137,10 +138,10 @@ export class SwingState implements MovementState {
     }
   }
 
-  exit(ctx: MotorContext): void {
+  exit(ctx: MotorContext, to: string): void {
     this.lastRelease = ctx.simTime;
     this.anchor = null;
-    ctx.attachPoint = null;
+    if (to !== ZIP_ID) ctx.attachPoint = null; // the rope stays on for the zip
     ctx.emit('ability:released', { ability: SWING_ID, speed: ctx.velocity.length() });
   }
 

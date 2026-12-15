@@ -1,5 +1,6 @@
 import type { FighterDefinition } from '../types';
 import { SpidassPresenter } from './SpidassPresenter';
+import { WallCrawlAbility } from './wallCrawl/WallCrawlAbility';
 import { WebSwingAbility } from './webSwing/WebSwingAbility';
 
 export const spidass: FighterDefinition = {
@@ -20,8 +21,9 @@ export const spidass: FighterDefinition = {
       slideEntryBoost: 15, slideBoostMaxSpeed: 36.5, slideFriction: 3.5, slideExitSpeed: 9.3,
       slideJumpVelocity: 13, slideJumpBoost: 9.5,
     },
-    roll: { rollSpeed: 35, rollDuration: 0.17, rollSteering: 87 },
+    roll: { rollSpeed: 35, rollDuration: 0.17, rollSteering: 87, airRollSpeed: 27 },
   },
   abilities: { secondary: () => new WebSwingAbility() },
+  passives: [() => new WallCrawlAbility()],
   createPresenter: (ctx) => new SpidassPresenter(ctx),
 };

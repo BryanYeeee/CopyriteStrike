@@ -135,6 +135,27 @@ const swing: PoseFn = (pose) => {
   legs(pose, 0.1, -0.5, -0.1, -0.7);
 };
 
+/** Both arms thrown at the anchor, legs trailing; the presenter points the body. */
+const zip: PoseFn = (pose) => {
+  arms(pose, 3, 3, 0.16, 0.1);
+  legs(pose, -0.1, -0.35, -0.3, -0.7);
+  setJoint(pose, 'head', 0.2);
+};
+
+/** Flat to a wall ahead, limbs splayed; the left arm moves with the right leg. */
+const wallCrawl: PoseFn = (pose, { phase, speed }) => {
+  const step = Math.sin(phase) * Math.min(1, speed / 3);
+  setJoint(pose, 'upperArmL', 2.45 + 0.4 * step, 0, -0.65);
+  setJoint(pose, 'foreArmL', 0.55 - 0.35 * step);
+  setJoint(pose, 'upperArmR', 2.45 - 0.4 * step, 0, 0.65);
+  setJoint(pose, 'foreArmR', 0.55 + 0.35 * step);
+  legs(pose, 0.75 - 0.4 * step, -1.6, 0.75 + 0.4 * step, -1.6, false, 0.75);
+  setJoint(pose, 'spine', -0.1);
+  setJoint(pose, 'neck', 0.3);
+  setJoint(pose, 'head', 0.4);
+};
+
 export const POSES: Record<PoseId, PoseFn> = {
   idle, run, sprint, crouch, jump, doubleJump: tuck, fall, slide, roll, airRoll: tuck, swing,
+  zip, wallCrawl,
 };

@@ -6,7 +6,7 @@ import { KILL_HEIGHT } from '../core/constants';
 import type { EventBus } from '../core/EventBus';
 import type { GameEvents } from '../core/events';
 import type { DebugDraw } from '../debug/DebugDraw';
-import type { ActionId, InputFrame } from '../input/actions';
+import type { InputFrame } from '../input/actions';
 import { IntentResolver } from '../movement/intents';
 import { MovementMotor } from '../movement/MovementMotor';
 import { AirRollState } from '../movement/states/AirRollState';
@@ -21,6 +21,7 @@ import {
 import { CharacterBody } from '../physics/CharacterBody';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import type { AnchorRegistry } from '../world/AnchorRegistry';
+import { ButtonClaims, IDLE_BUTTON } from './ButtonClaims';
 import type { AbilityContext, AbilityModule, AbilitySlot, FighterDefinition } from './types';
 
 export interface FighterServices {
@@ -65,7 +66,9 @@ export function createMotor(
 export class Fighter {
   readonly motor: MovementMotor;
   readonly intents = new IntentResolver();
-  private readonly abilities: { slot: ActionId; module: AbilityModule }[] = [];
+  /** Slotted modules in listed order, then passives (no slot). */
+  private readonly abilities: { slot: AbilitySlot | null; module: AbilityModule }[] = [];
+  private readonly buttons = new ButtonClaims();
   private readonly context: AbilityContext;
   private readonly spawn: Spawn;
 
@@ -86,12 +89,15 @@ export class Fighter {
       events: services.events,
       intents: this.intents,
       debug: services.debug,
+      buttons: this.buttons,
     };
-    for (const [slot, create] of Object.entries(def.abilities)) {
+    const add = (slot: AbilitySlot | null, create: () => AbilityModule) => {
       const module = create();
       module.init(this.context);
-      this.abilities.push({ slot: `ability.${slot as AbilitySlot}`, module });
-    }
+      this.abilities.push({ slot, module });
+    };
+    for (const [slot, create] of Object.entries(def.abilities)) add(slot as AbilitySlot, create);
+    for (const create of def.passives ?? []) add(null, create);
     this.respawn();
   }
 
@@ -107,8 +113,9 @@ export class Fighter {
   fixedUpdate(frame: InputFrame, dt: number): void {
     this.intents.update(frame, this.motor.simTime, this.services.input.tapThreshold);
     if (!this.def.capabilities.sprint) this.intents.sprintHeld = this.intents.sprintConfirmed = false;
+    this.buttons.begin(frame);
     for (const { slot, module } of this.abilities) {
-      module.fixedUpdate(this.context, frame.button(slot), dt);
+      module.fixedUpdate(this.context, slot ? this.buttons.get(slot) : IDLE_BUTTON, dt);
     }
     this.motor.tick(this.intents, dt);
     if (this.motor.position.y < KILL_HEIGHT) this.respawn();
@@ -116,6 +123,7 @@ export class Fighter {
 
   respawn(): void {
     this.intents.clear();
+    this.buttons.clear();
     this.motor.reset(this.spawn.position, this.spawn.yaw);
   }
 

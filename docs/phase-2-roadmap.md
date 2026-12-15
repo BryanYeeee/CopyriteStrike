@@ -70,7 +70,7 @@ _Deviations: the body is one rigid-skinned mesh per material, not a mesh per bon
 
 ⏸ **Checkpoint 1:** the user tests movement, swing and animations, and may paste a new export to bake.
 
-### [ ] T19 — Ability plumbing and web zip
+### [x] T19 — Ability plumbing and web zip
 **Read:** architecture.md §4, spidass-kit.md §1–2.
 **Scope:**
 - Plumbing:
@@ -90,7 +90,8 @@ _Deviations: the body is one rigid-skinned mesh per material, not a mesh per bon
 - Space mid-zip slingshots.
 - A zip never passes through a wall.
 
-### [ ] T20 — Wall crawl and wall jump
+### [x] T20 — Wall crawl and wall jump
+_Deviations: the zip-jump bonus also applies when the wall is touched just after a zip arrives (timed from the arrival). Sandbox anchors sit outside tower corners, so a zip pops into a wall rather than ending against it. A mantle also needs a ledge within `mantleReach`, or brushing a corner while climbing fired one in mid-air._
 **Read:** spidass-kit.md §3, §11.
 **Scope:**
 - `WallCrawlAbility` (passive), `WallCrawlState`, and the `wallCrawl` section.

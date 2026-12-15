@@ -12,8 +12,10 @@ import type { CharacterPresenter, PresenterContext } from '../types';
 import { SPIDASS_ACTIONS } from './actions';
 import { spidassParts } from './look';
 import { swingAnimation } from './swingAnimation';
+import { CrawlAnimation } from './wallCrawl/crawlAnimation';
 
 const IDENTITY = new THREE.Quaternion();
+const UP = new THREE.Vector3(0, 1, 0);
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
 const TUMBLE_AXIS = new THREE.Vector3(-1, 0, 0);
 const _spin = new THREE.Quaternion();
@@ -35,6 +37,7 @@ export class SpidassPresenter implements CharacterPresenter {
   private lastYaw: number | null = null;
   private bank = 0;
   private aimWeight = 0;
+  private readonly crawl = new CrawlAnimation();
   /** A fast release waiting to see whether it left the ground. */
   private flourish = false;
 
@@ -73,13 +76,16 @@ export class SpidassPresenter implements CharacterPresenter {
   update(snap: MotorSnapshot, frameDt: number): void {
     const { anim, rig, pose, input } = this;
     const speed = Math.hypot(snap.velocity.x, snap.velocity.z);
+    const crawling = snap.pose === 'wallCrawl';
     const size = this.ctx.def.body.standingHeight / MODEL_HEIGHT;
     rig.root.position.copy(snap.position);
     rig.root.rotation.y = snap.facingYaw;
 
-    input.speed = speed;
+    input.speed = crawling ? snap.velocity.length() : speed; // up a wall counts too
     input.time += frameDt;
-    input.phase += ((speed * frameDt) / anim.strideLength) * Math.PI * 2;
+    const stride = crawling ? anim.crawlStride : anim.strideLength;
+    input.phase += ((input.speed * frameDt) / stride) * Math.PI * 2;
+    if (crawling || snap.pose === 'zip') this.actions.stop();
     clearPose(pose);
     POSES[snap.pose](pose, input);
     this.landingBend(frameDt);
@@ -139,7 +145,12 @@ export class SpidassPresenter implements CharacterPresenter {
       _center.copy(snap.position).y += this.ctx.def.body.standingHeight / 2;
       _rope.copy(snap.attachPoint).sub(_center);
       swingAnimation(this.pose, _tilt, _rope, snap.facingYaw, snap.velocity.y, anim);
+    } else if (snap.pose === 'zip' && snap.attachPoint) {
+      _center.copy(snap.position).y += this.ctx.def.body.standingHeight / 2;
+      _rope.copy(snap.attachPoint).sub(_center).applyAxisAngle(UP, -snap.facingYaw).normalize();
+      _tilt.setFromUnitVectors(UP, _rope); // stretched out along the line
     }
+    this.crawl.update(this.pose, _tilt, this.rig.root.position, snap, anim, frameDt);
     this.rig.tilt.slerp(_tilt, 1 - Math.exp(-anim.swingTiltSharpness * frameDt));
   }
 
@@ -153,15 +164,21 @@ export class SpidassPresenter implements CharacterPresenter {
     else this.rig.spin.slerp(IDENTITY, 1 - Math.exp(-this.anim.poseSharpness * frameDt));
   }
 
-  /** The tether arm points straight up the rope. */
+  /** The tether arm points straight up the rope; both arms do in a zip. */
   private reachForAnchor(snap: MotorSnapshot, frameDt: number): void {
-    const attached = snap.pose === 'swing' ? snap.attachPoint : null;
+    const onLine = snap.pose === 'swing' || snap.pose === 'zip';
+    const attached = onLine ? snap.attachPoint : null;
     this.aimWeight = damp(this.aimWeight, attached ? 1 : 0, this.anim.poseSharpness, frameDt);
     if (!attached) return;
-    this.rig.jointPosition('upperArmR', _center);
-    _rope.copy(attached).sub(_center);
-    this.rig.aim('upperArmR', _rope, this.aimWeight);
-    this.rig.straighten('foreArmR', this.aimWeight);
+    this.reach('R', attached);
+    if (snap.pose === 'zip') this.reach('L', attached);
+  }
+
+  private reach(side: 'L' | 'R', target: THREE.Vector3): void {
+    this.rig.jointPosition(`upperArm${side}`, _center);
+    _rope.copy(target).sub(_center);
+    this.rig.aim(`upperArm${side}`, _rope, this.aimWeight);
+    this.rig.straighten(`foreArm${side}`, this.aimWeight);
   }
 
   private streamScarf(snap: MotorSnapshot, speed: number): void {

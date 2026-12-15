@@ -20,6 +20,21 @@ export type AbilitySlot =
   | 'q' | 'e'
   | 'd1' | 'd2' | 'd3' | 'd4' | 'd5' | 'd6' | 'd7' | 'd8' | 'd9' | 'd0';
 
+/** The ability buttons, after earlier modules have had their say. */
+export interface AbilityButtons {
+  get(slot: AbilitySlot): Readonly<ButtonState>;
+  /** Hides this press from later modules until it is released. */
+  claim(slot: AbilitySlot): void;
+}
+
+/** What the ability bar shows. */
+export interface AbilityStatus {
+  label: string;
+  /** Share of the cooldown still to run, 0..1. */
+  cooldown: number;
+  active: boolean;
+}
+
 export interface TuningOverrides {
   ground?: Partial<SectionValues<typeof groundSection>>;
   air?: Partial<SectionValues<typeof airSection>>;
@@ -34,7 +49,10 @@ export interface FighterDefinition {
   body: BodyDimensions & { tetherOrigin: number };
   capabilities: { sprint: boolean; slide: boolean; roll: boolean; airRoll: boolean };
   tuning?: TuningOverrides;
+  /** Run in listed order: modules that claim another slot's press go first. */
   abilities: Partial<Record<AbilitySlot, () => AbilityModule>>;
+  /** No button; run after the slotted modules. */
+  passives?: (() => AbilityModule)[];
   createPresenter(ctx: PresenterContext): CharacterPresenter;
 }
 
@@ -65,6 +83,7 @@ export interface AbilityContext {
   readonly events: EventBus<GameEvents>;
   readonly intents: Readonly<MovementIntents>;
   readonly debug: DebugDraw;
+  readonly buttons: AbilityButtons;
 }
 
 export interface PresentContext {
@@ -81,5 +100,6 @@ export interface AbilityModule {
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void;
   present?(ctx: PresentContext, frameDt: number): void;
   hudLine?(): string;
+  status?(): Readonly<AbilityStatus>;
   dispose(): void;
 }

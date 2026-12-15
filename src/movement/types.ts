@@ -8,7 +8,7 @@ import type { MovementTuningSet } from './tuning';
 
 export type PoseId =
   | 'idle' | 'run' | 'sprint' | 'crouch' | 'jump' | 'doubleJump'
-  | 'fall' | 'slide' | 'roll' | 'airRoll' | 'swing';
+  | 'fall' | 'slide' | 'roll' | 'airRoll' | 'swing' | 'zip' | 'wallCrawl';
 
 export interface GroundInfo {
   grounded: boolean;

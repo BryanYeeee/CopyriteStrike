@@ -33,3 +33,18 @@ export const webSwingSection = defineSection({
 });
 
 export type WebSwingTuning = SectionValues<typeof webSwingSection>;
+
+export const webZipSection = defineSection({
+  id: 'webZip', label: 'Web zip', scope: 'fighter', order: 51, collapsed: false,
+  params: {
+    zipSpeed: num('Zip speed', 42, 10, 80, 1, 'm/s'),
+    zipSnap: num('Zip snap', 14, 1, 60, 1, '1/s', { hint: 'How fast it reaches full speed' }),
+    zipArriveDistance: num('Arrive distance', 1.5, 0.5, 5, 0.1, 'm'),
+    zipExitCarry: num('Exit carry', 0.5, 0, 1, 0.05),
+    zipArrivePop: num('Arrive pop', 10, 0, 30, 0.5, 'm/s'),
+    zipJumpUp: num('Zip jump up', 12, 0, 40, 0.5, 'm/s', { hint: 'Space mid-zip' }),
+    zipMaxTime: num('Max zip time', 1.5, 0.3, 5, 0.1, 's'),
+  },
+});
+
+export type WebZipTuning = SectionValues<typeof webZipSection>;
