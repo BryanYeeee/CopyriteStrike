@@ -2,9 +2,9 @@
 
 Browser-based 3D third-person arena fighter. Combat lineage: Pokkén Tournament, Super Smash Bros. Movement lineage: Warframe (momentum, flow), Hollow Knight: Silksong (responsiveness). Principle: **shared foundation, unique expression**: every fighter runs on the same motor, input, camera, collision and ability systems, and adds its own mechanics through extension points.
 
-**Current phase: 4, the second fighter, J Christ.** Phase 1 built the movement foundation: one fighter (Spidass), an urban sunset sandbox and a live tuning panel. Phase 2 added Spidass's full move set, percent-and-knockback damage, projectiles and a training dummy. Phase 3 rebuilt the in-play HUD with per-fighter themes. Phase 4 adds J Christ: a floaty, ability-driven fighter with a returning book, a holy water / wine flask, Ascend, Breakdance and a cross that becomes a surfboard. He needs a few shared extensions: an action gate, temporary movement profiles and props. Progress is tracked in `docs/phase-4-roadmap.md`: the first unchecked task is the next one. Phase 1's T15–T16 (atmosphere, performance) follow phase 4.
+**Current work: 4V4T4R, the third fighter.** The local arena now registers the controlled fighter as a combatant and can load a passive ally for testing team support. Phase 1 built the movement foundation: one fighter (Spidass), an urban sunset sandbox and a live tuning panel. Phase 2 added Spidass's full move set, percent-and-knockback damage, projectiles and a training dummy. Phase 3 rebuilt the in-play HUD with per-fighter themes. Phase 4 adds J Christ: a floaty, ability-driven fighter with a returning book, a holy water / wine flask, Ascend, Breakdance and a cross that becomes a surfboard. He needs a few shared extensions: an action gate, temporary movement profiles and props. Progress is tracked in `docs/phase-4-roadmap.md`: the first unchecked task is the next one. Phase 1's T15–T16 (atmosphere, performance) follow phase 4.
 
-Out of scope until the roadmap says otherwise: fighters beyond J Christ, players taking damage, stocks/KOs/match flow, multiplayer, AI opponents (the dummy is passive), large maps, asset pipelines, animation libraries, audio, post-processing, menus and settings screens. Build the interfaces those will need, and nothing more.
+Out of scope until the roadmap says otherwise are fighters beyond 4V4T4R, stocks, KOs, match flow, multiplayer, AI-controlled opponents, large maps, asset pipelines, animation libraries, audio, and settings screens. Build the interfaces those will need, and nothing more.
 
 ## Stack and commands
 TypeScript (strict) · Vite · three.js (`WebGLRenderer`) · `@dimforge/rapier3d-compat` · Vitest. No UI framework, ECS library, GUI library or state-management library.
@@ -76,6 +76,10 @@ WASD move (camera-relative) · Space jump / double jump / wall jump · Shift: ho
 
 ## Controls (J Christ)
 Movement keys as Spidass (second jump: cloud jump) · LMB throw the book (again while it's out: recall) · RMB throw flasks (several at once, no reload) · 1 Ascend (again: end the rise) · 2 Water to Wine (swap the flask's mode) · hold 3 Breakdance · 4 Surf Mode for 20 s (again: get off) · P and F1–F4 as Spidass.
+
+## Controls (4V4T4R)
+
+WASD, Space, Shift and Ctrl use the shared movement controls. LMB or Q attacks, and RMB or E defends. Hold changes the action for LMB and for Water healing. Keys 1–4 select the current technique, activate soul vision, cast G44NG, and cycle Air → Fire → Water → Earth. The F1 Combat section can enable and injure an ally or apply a test hit to the player. See [4V4T4R controls](docs/input-and-controls.md#4v4t4r) for the elemental actions.
 
 ## Working rules for implementation sessions
 1. Read this file, then only the docs the task touches. Don't regenerate or restate the architecture.

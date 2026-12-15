@@ -24,11 +24,10 @@ export class Environment {
     scene.fog = this.fog;
   }
 
-  /** `focus` is where shadows are centred (the player). */
-  update(camera: THREE.Camera, focus: THREE.Vector3): void {
+  update(camera: THREE.Camera): void {
     const g = this.settings;
     sunDirection(g.sunAzimuth, g.sunElevation, _sunDir);
-    this.lighting.update(_sunDir, focus);
+    this.lighting.update(_sunDir);
     this.sky.update(_sunDir, camera.position);
 
     // Match the horizon in the view direction. T15 does this per fragment.

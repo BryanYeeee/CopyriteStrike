@@ -97,7 +97,7 @@ export class WebBombAbility implements AbilityModule {
     handPoint(position, shotYaw(ctx), ctx.def.body.standingHeight, 'R', _from);
     towardAim(ctx, _from, _velocity).multiplyScalar(t.throwSpeed);
     _velocity.y += t.throwUp;
-    ctx.projectiles.spawn(this.bomb, _from, _velocity, ctx.def.id);
+    ctx.projectiles.spawn(this.bomb, _from, _velocity, ctx.self.id);
     ctx.events.emit('ability:used', { ability: BOMB_ID, hand: 'R' });
   }
 
@@ -106,13 +106,13 @@ export class WebBombAbility implements AbilityModule {
     const t = this.tuning;
     _centre.copy(at);
     this.caught.clear();
-    ctx.combat.forEachInRadius(_centre, t.blastRadius, ctx.def.id, this.catch);
+    ctx.combat.forEachInRadius(_centre, t.blastRadius, ctx.self.id, this.catch);
     ctx.events.emit('combat:explosion', {
       x: _centre.x, y: _centre.y, z: _centre.z, radius: t.blastRadius,
     });
     for (let i = 0; i < t.shardCount; i++) {
       shardDirection(i, t.shardCount, _velocity).multiplyScalar(t.shardSpeed);
-      ctx.projectiles.spawn(this.shard, _centre, _velocity, ctx.def.id);
+      ctx.projectiles.spawn(this.shard, _centre, _velocity, ctx.self.id);
     }
   }
 
@@ -127,6 +127,6 @@ export class WebBombAbility implements AbilityModule {
     hit.knockbackGrowth = t.blastKnockbackGrowth;
     const overhead = _dir.y > 0 && Math.hypot(_dir.x, _dir.z) < OVERHEAD;
     hit.launchAngle = overhead ? 90 : t.blastLaunchAngle;
-    this.context.combat.dealHit(target, hit, _dir, this.context.def.id, BOMB_ID, _chest);
+    this.context.combat.dealHit(target, hit, _dir, this.context.self.id, BOMB_ID, _chest);
   };
 }

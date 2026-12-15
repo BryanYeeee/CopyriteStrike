@@ -27,7 +27,7 @@ export class GroundState implements MovementState {
     const { wishDir, wishMag, sprintHeld } = ctx.intents;
     const p = this.loco;
     p.maxSpeed =
-      ctx.profile === 'low' ? g.crouchSpeed : sprintHeld ? g.sprintSpeed : g.runSpeed;
+      (ctx.profile === 'low' ? g.crouchSpeed : sprintHeld ? g.sprintSpeed : g.runSpeed) * ctx.moveSpeedScale;
     // Snappy up to run speed, then sprint builds.
     p.accel = horizontalSpeed(ctx.velocity) < g.runSpeed ? g.groundAccel : g.sprintAccel;
     p.noInputDecel = p.reverseDecel = g.groundDecel;

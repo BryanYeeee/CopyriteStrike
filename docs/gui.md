@@ -370,3 +370,10 @@ interface AbilityStatus {
   - `KeyboardView` draws `total` small pips inside the Space cap, lit for the jumps left: the ground jump if grounded, plus `airJumpsLeft`.
   - It's polled at the HUD rate and written on change.
 - **DOM:** everything above is written only on change, like the rest of the HUD.
+
+
+## 4V4T4R HUD
+
+The fighter supplies a live theme key. The local HUD updates its accent and selects a border design when that key changes. The mouse shows wind reserve or a charging fireball. The tray shows the selected technique, remaining reveal and G44NG time, and current element. Fighter cards still get their percent from the roster.
+
+Soul vision uses an actor-only mask composited over the arena. It reads current team membership and follows the camera frustum. Ally silhouettes use white edges and opponent silhouettes use red edges.

@@ -64,6 +64,7 @@ export interface MotorContext {
   /** Rise rate of the surface last walked on, for ramp launches. */
   readonly measuredVy: number;
   readonly intents: MovementIntents;
+  readonly moveSpeedScale: number;
   readonly tuning: MovementTuningSet;
   readonly body: BodyDimensions;
   readonly simTime: number;

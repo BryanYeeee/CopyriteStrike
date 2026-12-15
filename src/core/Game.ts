@@ -1,6 +1,7 @@
 import { Scene, Vector3 } from 'three';
 import { ThirdPersonCamera } from '../camera/ThirdPersonCamera';
-import { CombatWorld } from '../combat/CombatWorld';
+import { SoulOutlinePass } from '../render/SoulOutlinePass';
+import { areAllies, CombatWorld } from '../combat/CombatWorld';
 import { testHit } from '../combat/debugHits';
 import { DUMMY_UI, DummyPresenter } from '../combat/dummy/DummyPresenter';
 import { TrainingDummy } from '../combat/dummy/TrainingDummy';
@@ -73,6 +74,7 @@ export class Game {
     const fighterChoices = fighters.map((f) => ({
       id: f.id,
       name: f.displayName,
+      tier: f.tier,
       accent: f.ui.accent,
       accent2: f.ui.accent2,
     }));
@@ -85,11 +87,14 @@ export class Game {
       store, physics, anchors, events, debug: debugDraw, input: tuning.input,
       combat, combatTuning: tuning.combat, projectiles, vfx: tuning.vfx,
     };
+    const playerIdentity = { id: 'player', teamId: 'player' };
     let fighter = new Fighter(
       def,
       fighterServices,
       spawn,
+      playerIdentity,
     );
+    combat.add(fighter);
     let presenter = def.createPresenter({ def, events, tuning: fighter.motor.baseTuning, store });
     scene.add(presenter.root, ...fighter.visuals);
 
@@ -103,16 +108,29 @@ export class Game {
 
     const dummy = new TrainingDummy(
       physics, fighter.motor.baseTuning.collision, tuning.combat, events, level.trainingDummy!,
+      { id: 'dummy', teamId: 'practice-opposition' },
     );
     combat.add(dummy);
     const dummyPresenter = new DummyPresenter(dummy, tuning.vfx, events);
+    const ally = new TrainingDummy(
+      physics, fighter.motor.baseTuning.collision, tuning.combat, events,
+      { position: [89, 0, 3], yawDeg: -90 },
+      { id: 'training-ally', teamId: playerIdentity.teamId, displayName: 'Training ally' },
+    );
+    ally.setEnabled(false);
+    const allyPresenter = new DummyPresenter(ally, tuning.vfx, events, 0x91dbff);
+    let allyEnabled = false;
+    let outline: SoulOutlinePass | null = null;
     const sparks = new HitSparks(tuning.vfx, events);
     const shots = new ProjectileView(projectiles, tuning.vfx);
     const splats = new WebSplats(tuning.vfx, events, (kind) => projectiles.splats(kind));
     const blasts = new ExplosionFlash(tuning.vfx, events);
     scene.add(dummyPresenter.root, sparks.mesh, shots.root, splats.mesh, blasts.mesh);
     events.on('combat:hit', ({ damage }) => camera.hitShake(damage));
-    events.on('training:resetDummy', () => dummy.reset());
+    events.on('training:resetDummy', () => {
+      dummy.reset();
+      if (allyEnabled) ally.reset();
+    });
 
     presenter.update(fighter.motor.interpolate(1), 1); // into its idle pose, for the portrait
     const portraitById = new Map<string, string | null>();
@@ -147,7 +165,7 @@ export class Game {
     const createRoster = (): Roster => {
       const roster = new Roster();
       roster.add({
-        id: def.id, name: def.displayName, local: true, tag: 'P1', ui: def.ui,
+        id: fighter.id, name: def.displayName, local: true, tag: 'P1', ui: def.ui,
         portrait: portraitById.get(def.id) ?? null,
         percent: () => fighter.percent,
         status: (out) => fighter.statusTags(out),
@@ -158,6 +176,12 @@ export class Game {
         percent: () => dummy.percent,
         status: (out) => dummy.statusTags(out),
       });
+      if (allyEnabled) roster.add({
+        id: ally.id, name: ally.displayName, local: false, tag: 'ALLY', ui: DUMMY_UI,
+        portrait: dummyPortrait,
+        percent: () => ally.percent,
+        status: (out) => ally.statusTags(out),
+      });
       return roster;
     };
     const createGameHud = (): GameHud => new GameHud(ui, {
@@ -165,6 +189,7 @@ export class Game {
       tuning: tuning.combat,
       ui: tuning.ui,
       roster: createRoster(),
+      theme: () => fighter.hudTheme(),
       slots: (['d1', 'd2', 'd3', 'd4'] as const).map((slot) => ({
         key: keyLabel(DEFAULT_BINDINGS[`ability.${slot}`][0]!),
         icon: fighter.abilityIcon(slot),
@@ -235,6 +260,35 @@ export class Game {
             run: () => testHit(combat, dummy, fighter.motor.position, tuning.combat),
           },
           { label: () => 'Set dummy to 100 %', run: () => (dummy.percent = 100) },
+          {
+            label: () => allyEnabled ? 'Remove training ally' : 'Enable training ally',
+            run: () => {
+              allyEnabled = !allyEnabled;
+              if (allyEnabled) {
+                ally.setEnabled(true);
+                combat.add(ally);
+                ally.reset();
+                scene.add(allyPresenter.root);
+              } else {
+                combat.remove(ally);
+                ally.setEnabled(false);
+                scene.remove(allyPresenter.root);
+                outline?.untrack(allyPresenter.root);
+              }
+              gameHud.dispose();
+              gameHud = createGameHud();
+              gameHud.setPanelOpen(panelOpen);
+              rebuildDebugHud();
+            },
+          },
+          {
+            label: () => 'Injure training ally',
+            run: () => { if (allyEnabled) ally.percent = 50; },
+          },
+          {
+            label: () => 'Hit player',
+            run: () => testHit(combat, fighter, dummy.position, tuning.combat),
+          },
           { label: () => 'Reset dummy (P)', run: () => events.emit('training:resetDummy') },
         ],
         debug: [
@@ -265,7 +319,7 @@ export class Game {
       }
 
       const switchSpawn = { position: fighter.motor.position.clone(), yaw: fighter.motor.facingYaw };
-      const nextFighter = new Fighter(nextDef, fighterServices, switchSpawn);
+      const nextFighter = new Fighter(nextDef, fighterServices, switchSpawn, playerIdentity);
       const nextPresenter = nextDef.createPresenter({
         def: nextDef, events, tuning: nextFighter.motor.baseTuning, store,
       });
@@ -279,6 +333,8 @@ export class Game {
         return false;
       }
 
+      outline?.dispose();
+      outline = null;
       const previousDef = def;
       const previousFighter = fighter;
       const previousPresenter = presenter;
@@ -290,10 +346,12 @@ export class Game {
       input.resetForFighterSwitch();
       projectiles.clear();
       dummy.reset();
+      if (allyEnabled) ally.reset();
       telemetry.reset();
 
       def = nextDef;
       fighter = nextFighter;
+      combat.add(fighter);
       presenter = nextPresenter;
       scene.add(presenter.root, ...fighter.visuals);
       presenter.update(fighter.motor.interpolate(1), 1);
@@ -324,8 +382,11 @@ export class Game {
       },
       fixedUpdate: (dt) => {
         const frame = input.sampleTick(camera.yaw, camera.pitch, renderer.camera.position);
+        physics.flushEdits();
+        combat.tickEffects(dt);
         fighter.fixedUpdate(frame, dt);
         dummy.tick(dt);
+        if (allyEnabled) ally.tick(dt);
         projectiles.tick(dt);
         telemetry.sample(fighter.motor.snapshot, fighter.motor.simTime);
       },
@@ -339,18 +400,29 @@ export class Game {
           module.present?.({ snapshot: snap, presenter, alpha }, frameDt);
         }
         dummyPresenter.update(alpha, frameDt, snap.position);
+        if (allyEnabled) allyPresenter.update(alpha, frameDt, snap.position);
         sparks.update(frameDt);
         shots.update(alpha);
         splats.update(frameDt);
         blasts.update(frameDt);
         camera.update(snap, frameDt);
-        environment.update(renderer.camera, snap.position);
+        environment.update(renderer.camera);
         drawMotorDebug(debugDraw, fighter, snap);
         debugDraw.flush();
         hud.update(frameDt, loop.stats);
         gameHud.update(frameDt);
         graph.update(frameDt);
         renderer.render(scene);
+        if (fighter.revealsCombatants) {
+          outline ??= new SoulOutlinePass();
+          outline.track(dummyPresenter.root);
+          outline.classify(dummyPresenter.root, areAllies(fighter, dummy) ? 'ally' : 'enemy');
+          if (allyEnabled) {
+            outline.track(allyPresenter.root);
+            outline.classify(allyPresenter.root, areAllies(fighter, ally) ? 'ally' : 'enemy');
+          }
+          outline.render(renderer.webgl, renderer.camera);
+        }
       },
     });
     this.loop = loop;

@@ -4,7 +4,7 @@ import type { EventBus } from '../core/EventBus';
 import type { GameEvents } from '../core/events';
 import { SOLIDS } from '../physics/collisionGroups';
 import { createHit, type PhysicsQueries } from '../physics/PhysicsWorld';
-import { createCombatHit, type CombatWorld } from './CombatWorld';
+import { areAllies, createCombatHit, type CombatWorld } from './CombatWorld';
 import type { Combatant, HitSpec } from './types';
 
 export const POOL_SIZE = 256;
@@ -27,7 +27,7 @@ export interface ProjectileKind {
    * How it is drawn: 'sheet' is a flat spinning page, 'hidden' is not drawn at all (a prop
    * flies in its place). Default: a ball, or a strand.
    */
-  readonly look?: 'sheet' | 'hidden';
+  readonly look?: 'sheet' | 'hidden' | 'burst' | 'rock' | 'bolt';
   /** Colour of its mesh (0xRRGGBB). */
   readonly tint?: number;
   /** Carries a blinking light. */
@@ -43,6 +43,7 @@ export interface Projectile {
   kind: ProjectileKind;
   ownerId: string;
   age: number;
+  power: number;
   /** Spawn order, for recycling the oldest. */
   serial: number;
   readonly position: Vector3;
@@ -59,12 +60,16 @@ const _point = new Vector3();
 
 export class Projectiles {
   readonly all: readonly Projectile[] = Array.from({ length: POOL_SIZE }, () => ({
-    alive: false, kind: NO_KIND, ownerId: '', age: 0, serial: 0,
+    alive: false, kind: NO_KIND, ownerId: '', age: 0, power: 0, serial: 0,
     position: new Vector3(), previous: new Vector3(), velocity: new Vector3(),
   }));
   private readonly kinds = new Map<string, ProjectileKind>();
   private readonly world = createHit();
   private readonly body = createCombatHit();
+  private sweepKind: ProjectileKind = NO_KIND;
+  private sweepOwner?: Combatant;
+  private readonly spares = (candidate: Combatant): boolean =>
+    (!!this.sweepOwner && areAllies(this.sweepOwner, candidate)) || (this.sweepKind.spares?.(candidate) ?? false);
   private cursor = 0;
   private serial = 0;
 
@@ -85,7 +90,7 @@ export class Projectiles {
     p.alive = true;
     p.kind = kind;
     p.ownerId = ownerId;
-    p.age = 0;
+    p.age = p.power = 0;
     p.serial = ++this.serial;
     p.position.copy(origin);
     p.previous.copy(origin);
@@ -97,6 +102,10 @@ export class Projectiles {
     for (const p of this.all) {
       if (p.alive) this.advance(p, dt);
     }
+  }
+
+  clearOwner(ownerId: string): void {
+    for (const p of this.all) if (p.ownerId === ownerId) p.alive = false;
   }
 
   clear(): void {
@@ -130,9 +139,11 @@ export class Projectiles {
     const wall = length > 0 &&
       this.physics.raycast(p.position, _dir, length + kind.radius, SOLIDS, this.world)
       ? Math.max(0, this.world.distance - kind.radius) : Infinity;
-    const struck = this.combat.sweep(p.position, _next, kind.radius, p.ownerId, this.body);
+    this.sweepKind = kind;
+    this.sweepOwner = this.combat.get(p.ownerId);
+    const struck = this.combat.sweep(p.position, _next, kind.radius, p.ownerId, this.body, this.spares);
 
-    if (struck && this.body.distance <= wall && !kind.spares?.(this.body.combatant!)) {
+    if (struck && this.body.distance <= wall) {
       const target = this.body.combatant!;
       p.position.copy(this.body.point);
       const hit = kind.hit;

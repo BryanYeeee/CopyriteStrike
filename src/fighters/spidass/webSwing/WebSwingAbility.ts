@@ -75,7 +75,7 @@ export class WebSwingAbility implements AbilityModule {
       this.state.needsRepress = true;
     });
     ctx.motor.registerState(new KickState(tetherTuning, this.enemy, ctx.combat, {
-      id: ctx.def.id, chestHeight: ctx.def.body.tetherOrigin, radius: ctx.def.body.radius,
+      id: ctx.self.id, chestHeight: ctx.def.body.tetherOrigin, radius: ctx.def.body.radius,
     }));
     this.unsubscribe = ctx.events.on('combat:reset', ({ target }) => {
       if (this.enemy.target?.id === target) this.enemy.release();

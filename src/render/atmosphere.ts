@@ -6,8 +6,6 @@ export const PALETTE = {
   zenith: 0x27325e,
   horizonWarm: 0xff9a5c,
   horizonCool: 0x8a8fb8,
-  hemiSky: 0x7a90c0,
-  hemiGround: 0x3b2f2a,
   facades: [0x8b9099, 0xa0968c, 0x6f7c88, 0x9a8f86, 0x7e8794],
   windowLit: 0xffc98a,
   asphalt: 0x2e3036,

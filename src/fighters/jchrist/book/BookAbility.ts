@@ -88,7 +88,7 @@ export class BookAbility implements AbilityModule {
     if (this.book.phase !== 'held') {
       const { position } = ctx.motor.snapshot;
       _chest.copy(position).y += ctx.def.body.tetherOrigin;
-      if (this.book.tick(dt, _chest, ctx.def.id)) {
+      if (this.book.tick(dt, _chest, ctx.self.id)) {
         ctx.gate.end(BOOK_OUT);
         ctx.events.emit('ability:used', { ability: BOOK_ID, variant: 'catch', hand: 'L' });
       }

@@ -85,3 +85,17 @@ interface MovementIntents {
 | actionBufferTime | s | 0.15 | 0–0.4 | slide / dodge buffer |
 | confirmLeave | bool | true | | beforeunload guard |
 | rawMouse | bool | true | | takes effect on the next pointer lock |
+
+
+## 4V4T4R
+
+| Element | LMB / Q tap | LMB / Q hold | RMB / E tap | RMB / E hold | Key 1 |
+| --- | --- | --- | --- | --- | --- |
+| Air | Windburst and shove | Thrust opposite the aim and push targets without damage | Backward dodge | — | Deploy or fold glider while airborne |
+| Fire | Fireball and burn | Charge, then release to launch an area fireball | Sight-blocking fire ring | — | Toggle Lightning bolts and shock ring |
+| Water | Water Ball and slow | Rapid Water Balls | Heal aimed ally or self on empty aim | Heal aimed allies in pulses | Toggle Blood root on tap and damage on hold, with healing disabled |
+| Earth | Boulder, or shove an aimed placed wall | Rapid boulders | Place solid Earth wall | — | Toggle Metal shots and walls with half lifetime |
+
+Key 2 activates through-cover soul vision for six seconds. White outlines identify allies and red outlines identify opponents. Key 3 applies the current element’s G44NG effect to self and allies. Air increases movement speed, Water restores damage percent, Fire boosts outgoing damage, and Earth adds a temporary damage buffer. Key 4 cycles Air → Fire → Water → Earth. A cycle cancels a held mouse action. A fresh press uses the newly selected element.
+
+Use **F1 → Combat → Enable training ally** and **Injure training ally** to practice healing or regen. **Hit player** exercises incoming damage and the Earth buffer. P resets enabled dummies.

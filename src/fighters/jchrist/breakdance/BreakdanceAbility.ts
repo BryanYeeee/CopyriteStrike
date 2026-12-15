@@ -7,7 +7,7 @@ import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
 import { JCHRIST_ICONS } from '../icons';
 import { handPoint } from '../aiming';
 import { BOOK_ID, type BookAbility } from '../book/BookAbility';
-import { Cooldown } from '../cooldown';
+import { Cooldown } from '../../Cooldown';
 import { BREAKDANCE_STATE, BreakdanceState } from './BreakdanceState';
 import { elevationJitter, yawJitter } from './pageJitter';
 import { breakdanceSection, type BreakdanceTuning } from './tuning';
@@ -124,7 +124,7 @@ export class BreakdanceAbility implements AbilityModule {
     else handPoint(feet, facingYaw + spin, ctx.def.body.lowHeight, 'L', _from);
     const flat = Math.cos(lift) * t.pageSpeed;
     _velocity.set(-Math.sin(yaw) * flat, Math.sin(lift) * t.pageSpeed, -Math.cos(yaw) * flat);
-    ctx.projectiles.spawn(this.page, _from, _velocity, ctx.def.id);
+    ctx.projectiles.spawn(this.page, _from, _velocity, ctx.self.id);
   }
 
   private finish(ctx: AbilityContext): void {

@@ -11,6 +11,7 @@ export interface FighterChoice {
   accent: string;
   accent2: string;
   portrait: string | null;
+  tier?: string;
 }
 
 /** Character select shown at startup and whenever the pointer is unlocked. */
@@ -129,7 +130,7 @@ export class PlayOverlay {
       name.textContent = fighter.name;
       const caption = document.createElement('span');
       caption.className = 'play-fighter-caption';
-      caption.textContent = 'READY TO FIGHT';
+      caption.textContent = fighter.tier ?? 'Ready to fight';
       info.append(name, caption);
       card.append(portrait, info);
       card.addEventListener('click', () => {

@@ -16,6 +16,7 @@ const _desired = new Vector3();
 
 export class MovementMotor implements MotorApi, MotorContext {
   readonly velocity = new Vector3();
+  moveSpeedScale = 1;
   facingYaw = 0;
   private faceRequest: number | null = null;
   readonly ground: GroundInfo = {
@@ -37,7 +38,7 @@ export class MovementMotor implements MotorApi, MotorContext {
   private readonly states = new Map<string, MovementState>();
   private current!: MovementState;
   private next: { id: string; payload?: unknown } | null = null;
-  private request: { id: string; payload?: unknown } | null = null;
+  private request: { id: string; payload?: unknown; forced?: boolean } | null = null;
   private readonly desired = new Vector3();
   private hasDesired = false;
   private readonly probeHit = createHit();
@@ -91,7 +92,11 @@ export class MovementMotor implements MotorApi, MotorContext {
   }
 
   requestState(id: string, payload?: unknown): void {
-    this.request = { id, payload };
+    if (!this.request?.forced) this.request = { id, payload };
+  }
+
+  requestForcedState(id: string): void {
+    this.request = { id, forced: true };
   }
 
   transition(id: string, payload?: unknown): void {
@@ -148,7 +153,7 @@ export class MovementMotor implements MotorApi, MotorContext {
     this.teleport(position);
   }
 
-  tick(intents: MovementIntents, dt: number): void {
+  tick(intents: MovementIntents, dt: number, constrain?: () => void): void {
     this.intents = intents;
 
     if (this.request) this.resolveRequest();
@@ -156,6 +161,7 @@ export class MovementMotor implements MotorApi, MotorContext {
     this.applyTransition();
     this.applyProfile();
     this.move(dt);
+    constrain?.();
     this.probeGround(dt);
     this.current.postMove(this, dt);
     this.applyTransition();
@@ -175,10 +181,10 @@ export class MovementMotor implements MotorApi, MotorContext {
   }
 
   private resolveRequest(): void {
-    const { id, payload } = this.request!;
+    const { id, payload, forced } = this.request!;
     this.request = null;
     const target = this.states.get(id);
-    if (!target || this.current.canBeInterrupted?.(id) === false) return;
+    if (!target || (!forced && this.current.canBeInterrupted?.(id) === false)) return;
     if (target.canEnter?.(this, payload) === false) return;
     this.next = { id, payload };
     this.applyTransition();

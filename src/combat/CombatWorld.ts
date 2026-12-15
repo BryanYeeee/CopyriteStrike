@@ -2,10 +2,11 @@
 import { Vector3 } from 'three';
 import type { EventBus } from '../core/EventBus';
 import type { GameEvents } from '../core/events';
+import { CombatEffects, type CombatEffectsView, type TimedEffect } from './CombatEffects';
 import { angleToPoint, pointCapsuleDistance, rayCapsule } from './hitTests';
 import { hitstop, hitstun, launchSpeed, launchVelocity, MAX_PERCENT } from './knockback';
 import type { CombatTuning } from './tuning';
-import type { Combatant, CombatHit, HitSpec } from './types';
+import type { Combatant, CombatHit, CombatIdentity, HitSpec } from './types';
 
 const _a = new Vector3();
 const _b = new Vector3();
@@ -23,25 +24,97 @@ export function createCombatHit(): CombatHit {
   return { combatant: null, distance: 0, point: new Vector3() };
 }
 
+export function areAllies(a: CombatIdentity, b: CombatIdentity): boolean {
+  return a.id !== b.id && a.teamId !== undefined && a.teamId === b.teamId;
+}
+
 export class CombatWorld {
   private readonly list: Combatant[] = [];
+  private readonly effects = new CombatEffects();
+  private readonly sightBlockers = new Set<(origin: Vector3, dir: Vector3, max: number) => number>();
+
+  addSightBlocker(blocker: (origin: Vector3, dir: Vector3, max: number) => number): () => void {
+    this.sightBlockers.add(blocker);
+    return () => this.sightBlockers.delete(blocker);
+  }
+
+  sightDistance(origin: Vector3, dir: Vector3, max: number): number {
+    let distance = max;
+    for (const blocker of this.sightBlockers) distance = Math.min(distance, blocker(origin, dir, distance));
+    return distance;
+  }
 
   constructor(
     private readonly tuning: CombatTuning,
     private readonly events: EventBus<GameEvents>,
-  ) {}
+  ) {
+    events.on('combat:reset', ({ target }) => this.effects.clear(target));
+  }
+
+  applyEffect(targetId: string, sourceId: string, effect: TimedEffect): void {
+    if (this.get(targetId) && this.get(sourceId)) this.effects.apply(targetId, sourceId, effect);
+  }
+
+  effectsFor(targetId: string): CombatEffectsView {
+    return this.effects.get(targetId);
+  }
+
+  tickEffects(dt: number): void {
+    this.effects.tick(dt, this.applyPeriodic);
+  }
+
+  private readonly applyPeriodic = (id: string, kind: 'burn' | 'regen', amount: number, source: string): void => {
+    const target = this.get(id);
+    if (!target) return;
+    if (kind === 'burn') this.damagePercent(target, amount, source, kind);
+    else this.heal(target, amount, source);
+  };
+
+  heal(target: Combatant, amount: number, _sourceId: string): number {
+    const healed = Math.min(target.percent, Math.max(0, amount));
+    target.percent -= healed;
+    return healed;
+  }
+
+  private effectiveDamage(target: Combatant, amount: number, source: string): number {
+    return this.effects.absorb(target.id, Math.max(0, amount) * (1 + this.effects.get(source).damageBoost));
+  }
+
+  damagePercent(target: Combatant, amount: number, source: string, ability: string): number {
+    const before = target.percent;
+    target.percent = Math.min(MAX_PERCENT, before + this.effectiveDamage(target, amount, source));
+    const damage = target.percent - before;
+    if (damage > 0) this.events.emit('combat:hit', {
+      source, target: target.id, ability, damage, percent: target.percent, launchSpeed: 0,
+      x: target.position.x, y: target.position.y + target.height / 2, z: target.position.z,
+    });
+    return damage;
+  }
+
+  push(target: Combatant, direction: Vector3, speed: number): void {
+    if (speed <= 0 || direction.lengthSq() < 1e-8) return;
+    _launch.copy(direction).normalize().multiplyScalar(speed);
+    target.launch(_launch, hitstun(speed, this.tuning.hitstunPerSpeed), 0);
+  }
 
   get all(): readonly Combatant[] {
     return this.list;
   }
 
+  get(id: string): Combatant | undefined {
+    return this.list.find((actor) => actor.id === id);
+  }
+
   add(c: Combatant): void {
+    if (this.get(c.id)) throw new Error(`Duplicate combatant "${c.id}"`);
     this.list.push(c);
   }
 
   remove(c: Combatant): void {
     const i = this.list.indexOf(c);
-    if (i >= 0) this.list.splice(i, 1);
+    if (i < 0) return;
+    this.list.splice(i, 1);
+    this.effects.clear(c.id);
   }
 
   /** The nearest combatant along the ray. The level is not considered. */
@@ -52,11 +125,14 @@ export class CombatWorld {
   }
 
   /** A sphere moving from `from` to `to`; `out.distance` is how far it got. */
-  sweep(from: Vector3, to: Vector3, radius: number, ignoreId: string, out: CombatHit): boolean {
+  sweep(
+    from: Vector3, to: Vector3, radius: number, ignoreId: string, out: CombatHit,
+    spares?: (target: Combatant) => boolean,
+  ): boolean {
     _dir.copy(to).sub(from);
     const length = _dir.length();
     if (length > 0) _dir.divideScalar(length);
-    return this.cast(from, _dir, length, radius, ignoreId, out);
+    return this.cast(from, _dir, length, radius, ignoreId, out, spares);
   }
 
   /** The visible combatant closest to the middle of the cone. */
@@ -90,13 +166,19 @@ export class CombatWorld {
     }
   }
 
+  private readonly adjustedHit: HitSpec = { damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: 0 };
+
   /** `dir` is the way the hit travels; `at` is where it landed. */
   dealHit(
     target: Combatant, spec: HitSpec, dir: Vector3, source: string, ability: string, at: Vector3,
   ): void {
     const t = this.tuning;
-    target.percent = Math.min(MAX_PERCENT, target.percent + spec.damage);
-    const speed = launchSpeed(spec, target.percent, target.weight, t.knockbackScale);
+    const damage = this.effectiveDamage(target, spec.damage, source);
+    target.percent = Math.min(MAX_PERCENT, target.percent + damage);
+    Object.assign(this.adjustedHit, spec);
+    this.adjustedHit.damage = damage;
+    this.adjustedHit.fixedLaunch = spec.fixedLaunch;
+    const speed = launchSpeed(this.adjustedHit, target.percent, target.weight, t.knockbackScale);
 
     // A straight-down or straight-up hit pushes away from where it landed, else where it faces.
     _center.set(dir.x, 0, dir.z);
@@ -109,22 +191,22 @@ export class CombatWorld {
     target.launch(
       _launch,
       hitstun(speed, t.hitstunPerSpeed, spec.stun),
-      hitstop(spec.damage, t.hitstopBase, t.hitstopPerDamage),
+      hitstop(damage, t.hitstopBase, t.hitstopPerDamage),
       spec.effect,
     );
     this.events.emit('combat:hit', {
-      source, target: target.id, ability, damage: spec.damage, percent: target.percent,
+      source, target: target.id, ability, damage, percent: target.percent,
       launchSpeed: speed, x: at.x, y: at.y, z: at.z,
     });
   }
 
   private cast(
     origin: Vector3, dir: Vector3, maxDistance: number, inflate: number, ignoreId: string,
-    out: CombatHit,
+    out: CombatHit, spares?: (target: Combatant) => boolean,
   ): boolean {
     let nearest = Infinity;
     for (const c of this.list) {
-      if (c.id === ignoreId) continue;
+      if (c.id === ignoreId || spares?.(c)) continue;
       axis(c);
       const t = rayCapsule(origin, dir, maxDistance, _a, _b, c.radius + inflate);
       if (t < 0 || t >= nearest) continue;

@@ -70,6 +70,8 @@ export class CharacterBody {
     this.snapShape = new RAPIER.Ball(radius - SNAP_INSET);
   }
 
+  get colliderHandle(): number { return this.collider.handle; }
+
   get height(): number {
     const { standingHeight, lowHeight } = this.dimensions;
     return this.profile === 'standing' ? standingHeight : lowHeight;
@@ -142,6 +144,11 @@ export class CharacterBody {
   teleport(position: Vector3): void {
     this.position.copy(position);
     this.sync();
+  }
+
+  setEnabled(enabled: boolean): void {
+    this.body.setEnabled(enabled);
+    this.world.refreshQueries();
   }
 
   dispose(): void {

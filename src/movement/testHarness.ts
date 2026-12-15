@@ -62,7 +62,9 @@ export function createSim({ level = testLevel(), def = spidass }: SimOptions = {
       debug: { on: () => false } as unknown as DebugDraw,
     },
     { position: new Vector3(...level.spawn.position), yaw: (level.spawn.yawDeg * Math.PI) / 180 },
+    { id: 'player', teamId: 'player' },
   );
+  combat.add(fighter);
 
   const input = new InputState(DEFAULT_BINDINGS);
   const keys = new Set<ActionId>();
@@ -110,6 +112,8 @@ export function createSim({ level = testLevel(), def = spidass }: SimOptions = {
     /** Runs `seconds` of simulation, calling `each` after every tick. */
     run(seconds: number, each?: () => void) {
       for (let i = 0; i < Math.round(seconds / SIM_DT); i++) {
+        physics.flushEdits();
+        combat.tickEffects(SIM_DT);
         fighter.fixedUpdate(input.sample(look.yaw, look.pitch, SIM_DT, camera()), SIM_DT);
         projectiles.tick(SIM_DT);
         each?.();

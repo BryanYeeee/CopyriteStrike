@@ -1,0 +1,24 @@
+[data-live-theme^="avatar-"] .gh-decor-edge path {
+  display: none;
+}
+[data-live-theme="avatar-air"] .gh-decor-edge .av-air,
+[data-live-theme="avatar-fire"] .gh-decor-edge .av-fire,
+[data-live-theme="avatar-water"] .gh-decor-edge .av-water,
+[data-live-theme="avatar-earth"] .gh-decor-edge .av-earth,
+[data-live-theme="avatar-metal"] .gh-decor-edge .av-metal {
+  display: inline;
+}
+[data-live-theme="avatar-fire"] .gh-decor-edge {
+  filter: drop-shadow(0 0 3px var(--accent));
+}
+[data-live-theme="avatar-air"] .gh-decor-edge .av-air,
+[data-live-theme="avatar-earth"] .gh-decor-edge .av-earth {
+  stroke-width: 2px;
+}
+.gh-mouse-progress {
+  height: 2px;
+  width: 100%;
+  margin-top: 4px;
+  border: 0;
+  accent-color: var(--tint, var(--accent));
+}

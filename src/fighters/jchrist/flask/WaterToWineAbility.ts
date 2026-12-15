@@ -2,7 +2,7 @@
 import type { ButtonState } from '../../../input/actions';
 import type { AbilityContext, AbilityModule, AbilityStatus, PresentContext } from '../../types';
 import { JCHRIST_ICONS } from '../icons';
-import { Cooldown } from '../cooldown';
+import { Cooldown } from '../../Cooldown';
 import type { PropHost } from '../propHost';
 import { waterToWineSection, type WaterToWineTuning } from './tuning';
 

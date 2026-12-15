@@ -44,6 +44,13 @@ export class ProjectileView {
   private readonly meshes = new Map<string, THREE.InstancedMesh>();
   private readonly ball = new THREE.SphereGeometry(1, 8, 6);
   private readonly strand = strandGeometry();
+  private readonly rock = new THREE.IcosahedronGeometry(1, 0);
+  private readonly burst = new THREE.TorusGeometry(0.72, 0.13, 6, 15);
+  private readonly bolt = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.04, 0.025, -0.21),
+    new THREE.Vector3(-0.05, -0.04, -0.39), new THREE.Vector3(0.055, 0.04, -0.61),
+    new THREE.Vector3(-0.04, 0, -0.8), new THREE.Vector3(0, 0, -1),
+  ]), 12, 0.018, 4);
   private readonly lights = new THREE.InstancedMesh(
     new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: PALETTE.accent }), 8,
   );
@@ -69,6 +76,8 @@ export class ProjectileView {
         // Never longer than it has flown, so it starts at the hand.
         _scale.set(width, width, Math.min(this.tuning.webStrandLength, speed * p.age));
       } else _scale.setScalar(p.kind.radius);
+      if (p.kind.look === 'burst') _scale.multiplyScalar(1.7 + p.age);
+      if (p.kind.look === 'rock') _quat.multiply(_spin.setFromAxisAngle(Y_AXIS, p.age * 7));
       if (p.kind.look === 'sheet') {
         // Spins flat, like a thrown card.
         _quat.multiply(_spin.setFromAxisAngle(Y_AXIS, p.age * SHEET_SPIN));
@@ -101,7 +110,9 @@ export class ProjectileView {
   private meshFor(kind: ProjectileKind): THREE.InstancedMesh {
     let mesh = this.meshes.get(kind.id);
     if (mesh) return mesh;
-    const geometry = kind.strand ? this.strand : kind.look === 'sheet' ? this.sheet : this.ball;
+    const geometry = kind.look === 'bolt' ? this.bolt : kind.look === 'rock' ? this.rock
+      : kind.look === 'burst' ? this.burst : kind.strand ? this.strand
+      : kind.look === 'sheet' ? this.sheet : this.ball;
     mesh = new THREE.InstancedMesh(geometry, this.materialFor(kind), POOL_SIZE);
     mesh.count = 0;
     mesh.frustumCulled = false; // instances fly far from the origin

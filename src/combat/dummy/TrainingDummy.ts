@@ -9,7 +9,7 @@ import { CharacterBody, type KccTuning } from '../../physics/CharacterBody';
 import { createHit, type PhysicsWorld } from '../../physics/PhysicsWorld';
 import { chestOf } from '../hitTests';
 import type { CombatTuning } from '../tuning';
-import type { Combatant, Reel, Tethered } from '../types';
+import type { CombatIdentity, Combatant, Reel, Tethered } from '../types';
 
 export interface DummySpawn {
   position: readonly [number, number, number];
@@ -25,8 +25,9 @@ const _move = new Vector3();
 const _offset = new Vector3();
 
 export class TrainingDummy implements Combatant {
-  readonly id = 'dummy';
-  readonly displayName = 'Training dummy';
+  readonly id: string;
+  readonly teamId?: string;
+  readonly displayName: string;
   readonly radius = RADIUS;
   readonly height = HEIGHT;
   readonly velocity = new Vector3();
@@ -51,13 +52,25 @@ export class TrainingDummy implements Combatant {
     private readonly tuning: CombatTuning,
     private readonly events: EventBus<GameEvents>,
     spawn: DummySpawn,
+    identity: CombatIdentity & { displayName?: string } = { id: 'dummy' },
   ) {
+    this.id = identity.id;
+    this.teamId = identity.teamId;
+    this.displayName = identity.displayName ?? 'Training dummy';
     const dimensions = { radius: RADIUS, standingHeight: HEIGHT, lowHeight: HEIGHT };
     this.body = new CharacterBody(physics, dimensions, collision);
     this.spawn.fromArray(spawn.position);
     this.facingYaw = MathUtils.degToRad(spawn.yawDeg);
     this.reset();
   }
+
+  setEnabled(enabled: boolean): void { this.body.setEnabled(enabled); }
+
+  dispose(): void {
+    this.body.dispose();
+  }
+
+  get colliderHandle(): number { return this.body.colliderHandle; }
 
   get position(): Vector3 {
     return this.body.position;

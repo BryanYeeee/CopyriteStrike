@@ -81,7 +81,7 @@ export class WebShooterAbility implements AbilityModule {
     this.hand = this.hand === 'R' ? 'L' : 'R';
     handPoint(position, yaw, ctx.def.body.standingHeight, this.hand, _from);
     towardAim(ctx, _from, _velocity).multiplyScalar(this.tuning.webSpeed);
-    ctx.projectiles.spawn(this.kinds.web, _from, _velocity, ctx.def.id);
+    ctx.projectiles.spawn(this.kinds.web, _from, _velocity, ctx.self.id);
     this.announce(ctx, 'shot', this.hand);
   }
 
@@ -95,7 +95,7 @@ export class WebShooterAbility implements AbilityModule {
     for (let i = 0; i < spreadCount; i++) {
       const turn = spreadCount > 1 ? arc * (i / (spreadCount - 1) - 0.5) : 0;
       _velocity.copy(_aim).applyAxisAngle(UP, turn).multiplyScalar(webSpeed);
-      ctx.projectiles.spawn(this.kinds.spread, _from, _velocity, ctx.def.id);
+      ctx.projectiles.spawn(this.kinds.spread, _from, _velocity, ctx.self.id);
     }
     this.announce(ctx, 'spread');
   }

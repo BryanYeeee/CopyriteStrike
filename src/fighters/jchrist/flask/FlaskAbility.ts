@@ -184,7 +184,7 @@ export class FlaskAbility implements AbilityModule {
       _dir.set((_dir.x / flat) * Math.cos(pitch), Math.sin(pitch), (_dir.z / flat) * Math.cos(pitch));
     }
     _velocity.copy(_dir).multiplyScalar(t.flaskSpeed);
-    slot.projectile = ctx.projectiles.spawn(this.kinds[mode], _from, _velocity, ctx.def.id);
+    slot.projectile = ctx.projectiles.spawn(this.kinds[mode], _from, _velocity, ctx.self.id);
     slot.serial = slot.projectile.serial;
     slot.mode = mode;
     slot.shown = false;
@@ -203,14 +203,14 @@ export class FlaskAbility implements AbilityModule {
     const t = this.tunings[mode];
     _centre.copy(p.position);
     const hit = this.splashHit;
-    ctx.combat.forEachInRadius(_centre, t.splashRadius, ctx.def.id, (c: Combatant, distance) => {
+    ctx.combat.forEachInRadius(_centre, t.splashRadius, ctx.self.id, (c: Combatant, distance) => {
       chestOf(c, _chest);
       _dir.copy(_chest).sub(_centre);
       hit.damage = blastDamage(distance, t.splashRadius, t.splashDamage, t.splashEdge);
       hit.baseKnockback = t.splashBaseKnockback;
       hit.knockbackGrowth = t.splashKnockbackGrowth;
       hit.launchAngle = t.splashLaunchAngle;
-      ctx.combat.dealHit(c, hit, _dir, ctx.def.id, FLASK_ID, _chest);
+      ctx.combat.dealHit(c, hit, _dir, ctx.self.id, FLASK_ID, _chest);
     });
     ctx.events.emit('ability:used', {
       ability: FLASK_ID, variant: mode === 'wine' ? 'splashWine' : 'splashHoly',

@@ -21,8 +21,7 @@ export class Renderer {
     });
     this.webgl.outputColorSpace = THREE.SRGBColorSpace;
     this.webgl.toneMapping = THREE.ACESFilmicToneMapping;
-    this.webgl.shadowMap.enabled = true;
-    this.webgl.shadowMap.type = THREE.PCFShadowMap;
+    this.webgl.shadowMap.enabled = false;
     window.addEventListener('resize', () => this.resize());
     this.resize();
   }

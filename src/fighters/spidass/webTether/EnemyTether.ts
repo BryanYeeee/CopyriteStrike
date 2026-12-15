@@ -40,7 +40,7 @@ export class EnemyTether {
     this.context = ctx;
     const t = this.tuning;
     const target = ctx.combat.findInCone(
-      ctx.aim.origin, ctx.aim.dir, t.tetherTargetAngle, t.tetherRange, ctx.def.id, this.visible,
+      ctx.aim.origin, ctx.aim.dir, t.tetherTargetAngle, t.tetherRange, ctx.self.id, this.visible,
     );
     if (!target) return false;
     this.stopPull();
@@ -79,7 +79,7 @@ export class EnemyTether {
     this.announce('yank');
     this.release();
     ctx.combat.dealHit(
-      target, this.yankHit, _dir, ctx.def.id, TETHER_ID, chestOf(target, _chest),
+      target, this.yankHit, _dir, ctx.self.id, TETHER_ID, chestOf(target, _chest),
     );
     target.reel = this.reel;
     this.reeled = target;
@@ -120,12 +120,14 @@ export class EnemyTether {
   }
 
   private readonly visible = (c: Combatant): boolean => {
-    const { motor, def, physics } = this.context;
+    const { motor, def, physics, combat } = this.context;
     _from.copy(motor.snapshot.position).y += def.body.tetherOrigin;
     chestOf(c, _dir).sub(_from);
     const distance = _dir.length();
     if (distance < 1e-6) return true;
-    return !physics.raycast(_from, _dir.divideScalar(distance), distance, SOLIDS, this.ray);
+    _dir.divideScalar(distance);
+    return combat.sightDistance(_from, _dir, distance) >= distance
+      && !physics.raycast(_from, _dir, distance, SOLIDS, this.ray);
   };
 
   private announce(variant: string): void {

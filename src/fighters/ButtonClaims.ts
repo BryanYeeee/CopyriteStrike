@@ -11,8 +11,9 @@ export class ButtonClaims implements AbilityButtons {
   private readonly claimed = new Set<AbilitySlot>();
 
   /** Call once per tick, before any module runs. */
-  begin(frame: InputFrame): void {
+  begin(frame: InputFrame | null): void {
     this.frame = frame;
+    if (!frame) return;
     for (const slot of this.claimed) {
       const b = frame.button(action(slot));
       // A claim lasts until the release has passed, or a new press begins.

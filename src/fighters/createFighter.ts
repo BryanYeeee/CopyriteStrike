@@ -1,6 +1,8 @@
 // A definition → a running fighter. Knows nothing about particular fighters.
 import { Vector3, type Object3D } from 'three';
 import { computeAim, createAim } from '../combat/aim';
+import { CombatLaunchState } from '../combat/CombatLaunchState';
+import type { CombatIdentity, Combatant, Reel, Tethered } from '../combat/types';
 import type { CombatWorld } from '../combat/CombatWorld';
 import type { Projectiles } from '../combat/Projectiles';
 import type { CombatTuning } from '../combat/tuning';
@@ -30,7 +32,7 @@ import { ActionGate } from './ActionGate';
 import { ButtonClaims, IDLE_BUTTON } from './ButtonClaims';
 import { resolveHint } from './controlHint';
 import type {
-  AbilityContext, AbilityModule, AbilitySlot, AbilityStatus, FighterDefinition, HintAction,
+  AbilityContext, AbilityModule, AbilitySlot, AbilityStatus, FighterDefinition, HintAction, LiveHudTheme,
 } from './types';
 
 export interface FighterServices {
@@ -78,9 +80,17 @@ export function createMotor(
 
 const _chest = new Vector3();
 
-export class Fighter {
+export class Fighter implements Combatant {
+  readonly id: string;
+  readonly teamId?: string;
+  readonly weight = 100;
+  tether: Tethered | null = null;
+  reel: Reel | null = null;
+  hitstun = 0;
+  private hitstop = 0;
+  private stepDt = 0;
+  private readonly locked: CombatLaunchState;
   readonly motor: MovementMotor;
-  /** Damage taken. It stays 0 until players can be hit. */
   percent = 0;
   readonly intents = new IntentResolver();
   /** Slotted modules in listed order, then passives (no slot). */
@@ -97,12 +107,18 @@ export class Fighter {
     readonly def: FighterDefinition,
     private readonly services: FighterServices,
     spawn: Spawn,
+    identity: CombatIdentity = { id: def.id },
   ) {
+    this.id = identity.id;
+    this.teamId = identity.teamId;
     this.spawn = spawn;
     this.motor = createMotor(def, services);
+    this.locked = new CombatLaunchState(this, services.combatTuning);
+    this.motor.registerState(this.locked);
     this.gate = new ActionGate(def.actions, () => this.motor.stateId);
     this.context = {
       def,
+      self: this,
       motor: this.motor,
       physics: services.physics,
       anchors: services.anchors,
@@ -127,12 +143,38 @@ export class Fighter {
     };
     for (const [slot, create] of Object.entries(def.abilities)) add(slot as AbilitySlot, create);
     for (const create of def.passives ?? []) add(null, create);
-    this.respawn();
+    this.respawn(false);
+  }
+
+  get colliderHandle(): number { return this.motor.character.colliderHandle; }
+  get position(): Vector3 { return this.motor.position; }
+  get velocity(): Vector3 { return this.motor.velocity; }
+  get displayName(): string { return this.def.displayName; }
+  get radius(): number { return this.def.body.radius; }
+  get height(): number { return this.motor.character.height; }
+  get facingYaw(): number { return this.motor.facingYaw; }
+
+  launch(velocity: Vector3, hitstun: number, hitstop: number): void {
+    this.velocity.copy(velocity);
+    this.hitstun = Math.max(hitstun, Math.abs(velocity.y) > 0 ? 1e-6 : 0);
+    this.hitstop = hitstop;
+    this.reel = null;
+    this.motor.requestForcedState(this.locked.id);
+    this.gate.cancelAll();
   }
 
   /** Scene objects the fighter's abilities draw into. */
   get visuals(): Object3D[] {
     return this.abilities.flatMap((a) => (a.module.visual ? [a.module.visual] : []));
+  }
+
+  hudTheme(): LiveHudTheme | undefined {
+    const source = this.abilities.find(({ module }) => module.hudTheme);
+    return source?.module.hudTheme?.();
+  }
+
+  get revealsCombatants(): boolean {
+    return this.abilities.some(({ module }) => module.revealsCombatants?.());
   }
 
   get abilityModules(): AbilityModule[] {
@@ -146,7 +188,7 @@ export class Fighter {
     for (const { module } of this.abilities) {
       const label = module.slotLabel?.(slot);
       if (label) {
-        this.relabelled.icon = this.relabelled.tint = this.relabelled.timer = this.relabelled.hold = undefined;
+        this.relabelled.icon = this.relabelled.tint = this.relabelled.timer = this.relabelled.hold = this.relabelled.progress = undefined;
         return Object.assign(this.relabelled, status, { label });
       }
     }
@@ -180,6 +222,10 @@ export class Fighter {
   /** Clears `out`, then adds up to 3 status chips, in module order. */
   statusTags(out: string[]): void {
     out.length = 0;
+    const effects = this.services.combat.effectsFor(this.id);
+    if (effects.root) out.push('ROOTED');
+    if (effects.burn) out.push('BURNING');
+    if (effects.slow) out.push('SLOWED');
     for (const { module } of this.abilities) {
       const tag = module.statusTag?.();
       if (tag && out.length < 3) out.push(tag);
@@ -188,31 +234,76 @@ export class Fighter {
 
   fixedUpdate(frame: InputFrame, dt: number): void {
     this.intents.update(frame, this.motor.simTime, this.services.input.tapThreshold);
+    const locked = this.hitstun > 0 || this.hitstop > 0 || this.reel !== null;
+    const effects = this.services.combat.effectsFor(this.id);
+    const rooted = effects.root > 0;
+    this.motor.moveSpeedScale = Math.max(0, (1 + effects.speed) * (1 - effects.slow));
+    if (locked || rooted) this.intents.clear();
+    if (rooted) {
+      this.intents.wishMag = 0;
+      this.intents.slideHeld = this.intents.sprintHeld = this.intents.sprintConfirmed = false;
+      if (!locked && ['ground', 'air', 'slide'].includes(this.motor.stateId)) {
+        this.velocity.x = this.velocity.z = 0;
+      }
+    }
+    if (this.hitstop > 0) {
+      this.hitstop = Math.max(0, this.hitstop - dt);
+      for (const { slot, module } of this.abilities) {
+        if (slot && module.inputWhileControlled) module.fixedUpdate(this.context, frame.button(`ability.${slot}`), dt);
+      }
+      return;
+    }
+    if (this.reel) this.motor.requestForcedState(this.locked.id);
     if (!this.def.capabilities.sprint) this.intents.sprintHeld = this.intents.sprintConfirmed = false;
     _chest.copy(this.motor.position).y += this.def.body.tetherOrigin;
     computeAim(
       frame.cameraPosition, this.intents.cameraForward, _chest,
-      this.services.combatTuning.aimRange, this.def.id,
+      this.services.combatTuning.aimRange, this.id,
       this.services.physics, this.services.combat, this.aim,
     );
-    this.buttons.begin(frame);
+    this.buttons.begin(locked || rooted ? null : frame);
     for (const { slot, module } of this.abilities) {
-      module.fixedUpdate(this.context, slot ? this.buttons.get(slot) : IDLE_BUTTON, dt);
+      const input = slot && module.inputWhileControlled ? frame.button(`ability.${slot}`)
+        : slot ? this.buttons.get(slot) : IDLE_BUTTON;
+      module.fixedUpdate(this.context, input, dt);
     }
-    this.motor.tick(this.intents, dt);
+    this.stepDt = dt;
+    this.motor.tick(this.intents, dt, this.tether ? this.constrainTether : undefined);
     if (this.motor.position.y < KILL_HEIGHT) this.respawn();
   }
 
-  respawn(): void {
+  private readonly constrainTether = (): void => {
+    const tether = this.tether;
+    if (!tether) return;
+    _chest.copy(this.position).y += this.height / 2;
+    _chest.sub(tether.point);
+    const distance = _chest.length();
+    this.velocity.multiplyScalar(Math.exp(-tether.holdDrag * this.stepDt));
+    if (distance <= tether.length) return;
+    _chest.divideScalar(distance);
+    const outward = this.velocity.dot(_chest);
+    if (outward > 0) this.velocity.addScaledVector(_chest, -outward);
+    this.motor.character.move(_chest.multiplyScalar(tether.length - distance), false, false);
+  };
+
+  respawn(emit = true): void {
+    this.tether = this.reel = null;
+    this.hitstun = this.hitstop = 0;
     this.percent = 0;
     this.intents.clear();
     this.buttons.clear();
     for (const { module } of this.abilities) module.reset?.();
     this.gate.clear();
     this.motor.reset(this.spawn.position, this.spawn.yaw);
+    if (emit) {
+      this.services.projectiles.clearOwner(this.id);
+      this.services.events.emit('combat:reset', { target: this.id });
+    }
   }
 
   dispose(): void {
+    if (this.services.combat.get(this.id) === this) this.services.projectiles.clearOwner(this.id);
+    this.services.combat.remove(this);
     for (const { module } of this.abilities) module.dispose();
     this.motor.character.dispose();
   }

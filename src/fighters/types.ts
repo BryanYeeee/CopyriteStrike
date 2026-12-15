@@ -2,7 +2,7 @@
 import type { Object3D, Quaternion, Vector3 } from 'three';
 import type { CombatWorld } from '../combat/CombatWorld';
 import type { Projectiles } from '../combat/Projectiles';
-import type { AimResult } from '../combat/types';
+import type { AimResult, Combatant } from '../combat/types';
 import type { SectionValues } from '../config/params';
 import type { VfxTuning } from '../vfx/tuning';
 import type { TuningStore } from '../config/TuningStore';
@@ -15,7 +15,7 @@ import type {
   airSection, collisionSection, groundSection, MovementTuningSet, rollSection, slideSection,
 } from '../movement/tuning';
 import type { HintAction, MotorApi, MotorSnapshot } from '../movement/types';
-import type { PhysicsQueries } from '../physics/PhysicsWorld';
+import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import type { BodyDimensions } from '../physics/CharacterBody';
 import type { AnchorRegistry } from '../world/AnchorRegistry';
 import type { ActionGate, ActionTable } from './ActionGate';
@@ -48,6 +48,8 @@ export interface AbilityStatus {
   timer?: number;
   /** The key must be held (a channel). */
   hold?: boolean;
+  /** Optional normalized charge or reserve shown beside a mouse action. */
+  progress?: number;
 }
 
 export interface TuningOverrides {
@@ -59,6 +61,11 @@ export interface TuningOverrides {
 }
 
 /** How the HUD shows a combatant: its colours, portrait framing and decor (docs/gui.md §3). */
+export interface LiveHudTheme {
+  readonly key: string;
+  readonly accent: string;
+}
+
 export interface FighterUi {
   /** Main colour, also the portrait's rim light. */
   accent: string;
@@ -93,6 +100,7 @@ export interface HudDecor {
 export interface FighterDefinition {
   id: string;
   displayName: string;
+  tier?: string;
   ui: FighterUi;
   body: BodyDimensions & { tetherOrigin: number };
   capabilities: { sprint: boolean; slide: boolean; roll: boolean; airRoll: boolean };
@@ -130,9 +138,10 @@ export interface CharacterPresenter {
 }
 
 export interface AbilityContext {
+  readonly self: Combatant;
   readonly def: FighterDefinition;
   readonly motor: MotorApi;
-  readonly physics: PhysicsQueries;
+  readonly physics: PhysicsWorld;
   readonly anchors: AnchorRegistry;
   readonly tuning: TuningStore;
   /** The fighter's own movement values, never a temporary profile. */
@@ -161,6 +170,8 @@ export interface PresentContext {
 
 export interface AbilityModule {
   readonly id: string;
+  /** This slot can see its own input during hitstop, hitstun or root. */
+  readonly inputWhileControlled?: boolean;
   /** Added to the scene, if the ability draws anything. */
   readonly visual?: Object3D;
   /** Register tuning sections and movement states. */
@@ -177,6 +188,8 @@ export interface AbilityModule {
   slotLabel?(slot: AbilitySlot): string | null;
   /** Overrides a key's caption while the module changes its job. */
   hint?(action: HintAction): string | null;
+  revealsCombatants?(): boolean;
+  hudTheme?(): LiveHudTheme;
   /** A card status chip while something lasts. */
   statusTag?(): string | null;
   dispose(): void;

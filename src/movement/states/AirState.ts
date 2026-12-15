@@ -43,7 +43,8 @@ export class AirState implements MovementState {
   enter(ctx: MotorContext, from: string, payload?: unknown): void {
     const jumped = (payload as { jumped?: boolean } | undefined)?.jumped === true;
     this.jumpCutEligible = jumped;
-    this.coyoteArmed = !jumped && (from === 'ground' || from === 'slide');
+    const powered = (payload as { powered?: boolean } | undefined)?.powered === true;
+    this.coyoteArmed = !jumped && !powered && (from === 'ground' || from === 'slide');
     this.airJumpedAt = -Infinity;
     // First half of the leapfrog for a jump that moves on this same tick.
     if (jumped) this.halfGravity(ctx, SIM_DT / 2);
@@ -79,7 +80,7 @@ export class AirState implements MovementState {
       v.y < 0 ? a.fallGravityMultiplier
       : this.jumpCutEligible && !ctx.intents.jumpHeld ? a.jumpCutGravityMultiplier
       : 1;
-    v.y = Math.max(v.y - a.gravity * multiplier * time, -a.maxFallSpeed);
+    v.y = Math.max(v.y - a.gravity * multiplier * (this.jumpCutEligible ? a.groundJumpRiseGravity : 1) * time, -a.maxFallSpeed);
   }
 
   private tryJump(ctx: MotorContext): void {
@@ -138,7 +139,7 @@ export class AirState implements MovementState {
   private move(ctx: MotorContext, dt: number): void {
     const { ground: g, air: a } = ctx.tuning;
     const p = this.loco;
-    p.maxSpeed = ctx.intents.sprintHeld ? g.sprintSpeed : g.runSpeed;
+    p.maxSpeed = (ctx.intents.sprintHeld ? g.sprintSpeed : g.runSpeed) * ctx.moveSpeedScale;
     p.accel = p.reverseDecel = a.airAccel;
     p.noInputDecel = 0;
     p.turnGrip = g.groundTurnGrip * a.airControl;
