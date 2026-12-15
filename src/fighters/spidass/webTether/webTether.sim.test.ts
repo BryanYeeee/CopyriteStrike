@@ -122,6 +122,25 @@ describe('drop kick', () => {
     expect(sim.projectiles.all.some((p) => p.alive)).toBe(false); // the press was the kick
   });
 
+  it('gives the double jump back on contact', () => {
+    const { sim, run, web } = setup();
+    web(); // from the ground, where the crosshair is on the dummy
+    sim.hold('jump');
+    run(0.15);
+    sim.release('jump');
+    run(0.05);
+    sim.hold('jump');
+    run(SIM_DT);
+    sim.release('jump');
+    expect(sim.motor.snapshot.airJumpsLeft).toBe(0);
+    sim.hold('ability.primary');
+    let refilled = false;
+    run(0.8, () => {
+      if (sim.motor.stateId === 'air' && sim.motor.snapshot.airJumpsLeft > 0) refilled = true;
+    });
+    expect(refilled).toBe(true);
+  });
+
   it('is stopped by a wall in the way', () => {
     // Webbed from the side, with clear sight; then kicked from behind a wall.
     const { sim, dummy, hits, run } = setup({ solids: [box([0, 3, -5], [6, 6, 0.5])] });

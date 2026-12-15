@@ -100,6 +100,7 @@ export class KickState implements MovementState {
     this.combat.dealHit(target, this.hit, _dirH, this.self.id, KICK_ID, chestOf(target, _target));
     ctx.velocity.copy(_dirH).multiplyScalar(-t.kickBounceBack);
     ctx.velocity.y = t.kickBounceUp;
+    ctx.airJumpsLeft = ctx.tuning.air.maxAirJumps; // landing the kick earns the jump back
     ctx.emit('ability:used', { ability: KICK_ID, variant: 'contact' });
     ctx.transition('air');
   }

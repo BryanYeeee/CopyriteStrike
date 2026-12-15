@@ -103,6 +103,7 @@ postMove:
   |targetChest − chest| ≤ kickContactRange + both radii → contact:
       clear the tether; dealHit(target, kick spec, dirH, 'spidass', 'spidass.webKick')
       v = −dirH·kickBounceBack + UP·kickBounceUp        // flip back, away from where you sent them
+      refill air jumps
       emit ability:used{ ability:'spidass.webKick', variant:'contact' }   // presenter backflips
       → air
   wall.touching with wall.normal·dir < −0.5, or t ≥ kickMaxTime → clear the tether; → air

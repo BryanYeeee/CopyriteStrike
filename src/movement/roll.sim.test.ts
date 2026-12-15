@@ -26,7 +26,7 @@ function tap(sim: Sim) {
 }
 
 describe('roll', () => {
-  it('rolls on release of a tap, about 5 m, and flows back into running', () => {
+  it('rolls on release of a tap, about 7 m, and flows back into running', () => {
     const sim = running();
     const telemetry = new Telemetry();
     telemetry.listen(sim.events);
@@ -46,8 +46,8 @@ describe('roll', () => {
     expect(fastest).toBeCloseTo(rollSpeed, 0);
     expect(slowest).toBeGreaterThan(sim.motor.tuning.ground.runSpeed - 0.1);
     expect(sim.motor.stateId).toBe('ground');
-    expect(telemetry.roll.distance).toBeGreaterThan(4);
-    expect(telemetry.roll.distance).toBeLessThan(6);
+    expect(telemetry.roll.distance).toBeGreaterThan(6.5);
+    expect(telemetry.roll.distance).toBeLessThan(8.5);
   });
 
   it('never rolls when Shift is held to sprint', () => {

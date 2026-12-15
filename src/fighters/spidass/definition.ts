@@ -22,7 +22,7 @@ export const spidass: FighterDefinition = {
       slideEntryBoost: 15, slideBoostMaxSpeed: 36.5, slideFriction: 3.5, slideExitSpeed: 9.3,
       slideJumpVelocity: 13, slideJumpBoost: 9.5,
     },
-    roll: { rollSpeed: 35, rollDuration: 0.17, rollSteering: 87, airRollSpeed: 27 },
+    roll: { rollSpeed: 48, rollDuration: 0.2, rollSteering: 87, airRollSpeed: 38 },
   },
   abilities: { // order matters: the web line claims LMB before the shooter sees it
     secondary: () => new WebSwingAbility(),
