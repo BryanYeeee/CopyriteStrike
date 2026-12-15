@@ -7,8 +7,8 @@
 | `jump` | Space | jump / double jump |
 | `sprintDodge` | ShiftLeft, ShiftRight | hold = sprint, tap = dodge roll |
 | `slide` | ControlLeft, KeyC | Ctrl per design; C is the safe alternative (§5) |
-| `ability.primary` / `ability.secondary` / `ability.tertiary` | Mouse0 / Mouse2 / Mouse1 | LMB / RMB / MMB. Spidass: `spidass-kit.md` §1 |
-| `ability.q` / `ability.e` | KeyQ / KeyE | reserved |
+| `ability.primary` / `ability.secondary` / `ability.tertiary` | Mouse0 + KeyQ / Mouse2 + KeyE / Mouse1 | LMB / RMB / MMB. Q and E are keyboard aliases for primary and secondary. Spidass: `spidass-kit.md` §1 |
+| `ability.q` / `ability.e` | — | reserved slots; use only through separate rebindable slot actions |
 | `ability.d1` … `ability.d0` | Digit1 … Digit0 | Spidass uses 1–4; 5–0 reserved |
 | `debug.panel` | F1 | handled on keydown; works while paused |
 | `debug.hud` | F2 | |
