@@ -109,6 +109,7 @@ export interface FighterDefinition {
   tuning?: TuningOverrides;             // per-section default overrides: { ground: { sprintSpeed: 16 } }
   abilities: Partial<Record<AbilitySlot, () => AbilityModule>>;   // run in listed order: modules that claim another slot's press go first
   passives?: (() => AbilityModule)[];   // no button; run after the slotted modules
+  actions?: { rules: ActionRules; busy: string[]; busyExempt?: string[] };   // the action gate's table (j-christ-kit.md §3)
   ui: FighterUi;                        // HUD colours, portrait framing and decor (gui.md §3)
   createPresenter(ctx: PresenterContext): CharacterPresenter;
 }
@@ -118,10 +119,11 @@ export interface AbilityModule {
   init(ctx: AbilityContext): void;      // register tuning section(s), movement states, visuals
   fixedUpdate(ctx: AbilityContext, button: ButtonState, dt: number): void;  // sim
   present?(ctx: PresentContext, frameDt: number): void;                     // visuals only
-  status?(): Readonly<AbilityStatus>;   // { label, cooldown 0..1 remaining, active } for the HUD
+  status?(): Readonly<AbilityStatus>;   // { label, cooldown 0..1 remaining, active, icon?, tint?, timer?, hold? } for the HUD (gui.md §18)
   icon?: string;                        // inline SVG for the HUD tile (gui.md §14)
   hint?(action: HintAction): string | null;   // what Shift or Ctrl does while this module changes it (gui.md §12)
   statusTag?(): string | null;          // a status chip on the fighter's card while something lasts (gui.md §6)
+  reset?(): void;                       // on respawn: undo transformations, props and profiles
   dispose(): void;
 }
 
@@ -138,6 +140,8 @@ export interface AbilityContext {
   readonly aim: Readonly<AimResult>;    // this tick's crosshair ray and hit (combat.md §6)
   readonly combat: CombatWorld;
   readonly projectiles: Projectiles;
+  readonly gate: ActionGate;            // allows(action), begin(action, onCancel?), end(action)
+  module<T extends AbilityModule>(id: string): T | undefined;   // a sibling module, read at use time
 }
 
 export interface MotorApi {
@@ -146,12 +150,14 @@ export interface MotorApi {
   requestState(id: string, payload?: unknown): void;   // resolved at the start of this tick's motor.tick
   addVelocity(dv: Vector3): void;
   teleport(position: Vector3, keepVelocity?: boolean): void;
+  useTuning(set: MovementTuningSet | null, opts?: { refill?: boolean }): void;   // a temporary movement profile; null = the fighter's own
 }
 
 export interface CharacterPresenter {
   readonly root: Object3D;
   update(snap: MotorSnapshot, frameDt: number): void;
-  getSocket(name: 'handL' | 'handR' | 'chest', out: Vector3): Vector3;   // world position
+  getSocket(name: 'handL' | 'handR' | 'chest' | 'back', out: Vector3): Vector3;   // world position
+  getSocketFrame?(name: 'handL' | 'handR' | 'chest' | 'back', pos: Vector3, quat: Quaternion): boolean;   // for props
   dispose(): void;
 }
 ```
@@ -193,10 +199,10 @@ export const spidass: FighterDefinition = {
 | Unusual gravity | Fighter tuning overrides the gravity values, and states may scale gravity. Gravity in a direction other than −Y would need up-vector support in the motor, which is deliberately not built |
 | Wall run / climb | As Spidass's `wallCrawl` does (`spidass-kit.md` §3): a passive ability plus a state that reads `ctx.wall` |
 
-Rule of thumb: shared code gains a feature only when a second fighter needs it. Until then it lives in the fighter's folder.
+Rule of thumb: shared code gains a feature only when a second fighter needs it. Until then it lives in the fighter's folder. J Christ is the second fighter: `j-christ-kit.md` §2 lists what he moves into shared code.
 
 ## 5. Movement extension contract (summary)
-States are the motor's only extension mechanism. Each state declares its capsule profile, whether it snaps to ground, its collision-response mode and its presentation pose, and it owns its own transitions. Abilities never mutate motor internals directly: they request a state, add velocity, or teleport. Full contract: `movement-system.md` §3.
+States are the motor's only extension mechanism. Each state declares its capsule profile, whether it snaps to ground, its collision-response mode and its presentation pose, and it owns its own transitions. Abilities never mutate motor internals directly: they request a state, add velocity, teleport, or swap in a temporary movement profile (`useTuning`, built with `overlayTuning`). Full contract: `movement-system.md` §3.
 
 ## 6. Events (`core/events.ts`)
 Synchronous, typed. Simulation emits during a tick. Presentation listeners only record what happened (for example, start a landing-squash timer) and never touch sim state.

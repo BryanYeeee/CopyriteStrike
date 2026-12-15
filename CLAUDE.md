@@ -2,9 +2,9 @@
 
 Browser-based 3D third-person arena fighter. Combat lineage: Pokkén Tournament, Super Smash Bros. Movement lineage: Warframe (momentum, flow), Hollow Knight: Silksong (responsiveness). Principle: **shared foundation, unique expression**: every fighter runs on the same motor, input, camera, collision and ability systems, and adds its own mechanics through extension points.
 
-**Current phase: 3, the game GUI.** Phase 1 built the movement foundation: one fighter (Spidass), an urban sunset sandbox and a live tuning panel. Phase 2 added Spidass's full move set, percent-and-knockback damage, projectiles and a training dummy. Phase 3 rebuilds the in-play HUD: the player's card top left and opponents' top right, a clock, a crosshair, live keyboard and mouse displays, ability tiles, a restyled debug panel, and per-fighter HUD themes (Spidass: web decor). Progress is tracked in `docs/phase-3-roadmap.md`: the first unchecked task is the next one. Phase 1's T15–T16 (atmosphere, performance) follow phase 3.
+**Current phase: 4, the second fighter, J Christ.** Phase 1 built the movement foundation: one fighter (Spidass), an urban sunset sandbox and a live tuning panel. Phase 2 added Spidass's full move set, percent-and-knockback damage, projectiles and a training dummy. Phase 3 rebuilt the in-play HUD with per-fighter themes. Phase 4 adds J Christ: a floaty, ability-driven fighter with a returning book, a holy water / wine flask, Ascend, Breakdance and a cross that becomes a surfboard. He needs a few shared extensions: an action gate, temporary movement profiles and props. Progress is tracked in `docs/phase-4-roadmap.md`: the first unchecked task is the next one. Phase 1's T15–T16 (atmosphere, performance) follow phase 4.
 
-Out of scope until the roadmap says otherwise: more fighters, players taking damage, stocks/KOs/match flow, multiplayer, AI opponents (the dummy is passive), large maps, asset pipelines, animation libraries, audio, post-processing, menus and settings screens. Build the interfaces those will need, and nothing more.
+Out of scope until the roadmap says otherwise: fighters beyond J Christ, players taking damage, stocks/KOs/match flow, multiplayer, AI opponents (the dummy is passive), large maps, asset pipelines, animation libraries, audio, post-processing, menus and settings screens. Build the interfaces those will need, and nothing more.
 
 ## Stack and commands
 TypeScript (strict) · Vite · three.js (`WebGLRenderer`) · `@dimforge/rapier3d-compat` · Vitest. No UI framework, ECS library, GUI library or state-management library.
@@ -15,7 +15,7 @@ TypeScript (strict) · Vite · three.js (`WebGLRenderer`) · `@dimforge/rapier3d
 | `npm run check` | `tsc --noEmit` + `vitest run`. Must pass before a task is done |
 | `npm run build` | Production build |
 
-URL params: `?fighter=spidass` (default) · `?debug=1` (opens the panel and HUD on load).
+URL params: `?fighter=spidass` (default) or `?fighter=jchrist` · `?debug=1` (opens the panel and HUD on load).
 
 ## Source layout
 ```
@@ -30,7 +30,7 @@ src/
   world/           level description → meshes + colliders, AnchorRegistry
   render/          renderer, lighting, sky, materials, performance governor
   camera/          third-person camera
-  presentation/    shared procedural rig, pose library, action layer
+  presentation/    shared procedural rig, pose library, action layer, props
   debug/           DebugDraw, Telemetry, HUD, speed graph, tuning panel
   combat/          hits, knockback, CombatWorld, projectiles, aim, training dummy
   vfx/             combat effects (render only)
@@ -47,8 +47,9 @@ src/
 | `docs/visual-direction.md` | rendering, lighting, sky/fog, the sandbox level, character look, performance budget |
 | `docs/combat.md` | hits, knockback, projectiles, aim, the training dummy, the game HUD, combat VFX |
 | `docs/spidass-kit.md` | any Spidass move: zip, wall crawl, enemy tether and kick, web shooter, abilities 1–4, damage values, animations |
+| `docs/j-christ-kit.md` | any J Christ move, his shared extensions (action gate, movement profiles, props), look, HUD theme |
 | `docs/gui.md` | the in-play HUD: layout, roster, fighter HUD themes, cards, meter, portraits, clock, crosshair, keyboard, mouse, ability tray, debug panel |
-| `docs/phase-3-roadmap.md` | choosing or finishing a task (`phase-1-roadmap.md` for T15–T16) |
+| `docs/phase-4-roadmap.md` | choosing or finishing a task (`phase-1-roadmap.md` for T15–T16) |
 
 ## Architecture rules
 1. **Fixed-step simulation** at `SIM_HZ` (60) with render interpolation. Sim code never reads frame delta or wall-clock time. Render code never writes sim state.
@@ -72,6 +73,9 @@ src/
 
 ## Controls (Spidass)
 WASD move (camera-relative) · Space jump / double jump / wall jump · Shift: hold to sprint, tap to dodge-roll (air roll in the air) · Ctrl slide (C is also bound) · RMB hold: web swing, or web the enemy under the crosshair (release yanks it in) · LMB: hold to shoot webs; while swinging, zip to the anchor; while webbing an enemy, drop kick; during a double-jump flip, 5-web spread · 1 electric web · 2 concussive 360 · 3 spider drone (again: recall) · 4 web bomb · while webbed to the drone, WASD/Space/Ctrl fly it and LMB zips only when you look at it · move into a wall to crawl · P reset dummy · MMB, Q, E, 5–0 reserved · F1 tuning panel · F2 HUD · F3 debug draw · F4 respawn.
+
+## Controls (J Christ)
+Movement keys as Spidass (second jump: cloud jump) · LMB throw the book (again while it's out: recall) · RMB throw the flask · 1 Ascend (again: end the rise) · 2 Water to Wine (swap the flask's mode) · hold 3 Breakdance · 4 Surf Mode for 20 s (again: get off) · P and F1–F4 as Spidass.
 
 ## Working rules for implementation sessions
 1. Read this file, then only the docs the task touches. Don't regenerate or restate the architecture.
