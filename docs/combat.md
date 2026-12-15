@@ -18,7 +18,7 @@ combat/
   tuning.ts        the `combat` common section
   dummy/           TrainingDummy.ts (sim), DummyPresenter.ts (render)
 vfx/               ProjectileView, WebSplats, HitSparks, LightningBeam, Shockwave, ExplosionFlash (render, read-only)
-ui/                GameHud.ts, Crosshair.ts, AbilityBar.ts, DamagePopups.ts, gameHud.css
+ui/                the game HUD (gui.md)
 ```
 Tick order: fighter (intents → aim → abilities → motor) → dummy → projectiles. All of it is sim: fixed step, sim time only, no `Math.random`, no allocation after init.
 

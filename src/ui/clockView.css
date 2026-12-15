@@ -1,0 +1,62 @@
+.gh-clock {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 232px;
+  height: 66px;
+}
+
+.gh-clock[hidden] {
+  display: none;
+}
+
+.gh-clock svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.gh-clock-panel {
+  fill: rgba(16, 14, 28, 0.66);
+}
+
+.gh-clock-line,
+.gh-clock-arm,
+.gh-clock-edge {
+  fill: none;
+  stroke-width: 2px;
+}
+
+.gh-clock-line {
+  stroke: rgba(255, 255, 255, 0.9);
+}
+
+.gh-clock-edge {
+  stroke: rgba(255, 255, 255, 0.35);
+  stroke-width: 1px;
+}
+
+/* The F1 panel leaves no room for them. */
+.gh-panel-open .gh-clock-arm {
+  display: none;
+}
+
+.gh-clock-time,
+.gh-clock-caption {
+  position: relative;
+  line-height: 1;
+}
+
+.gh-clock-time {
+  margin-top: 6px;
+  font-size: 40px;
+}
+
+.gh-clock-caption {
+  margin-top: 0;
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  color: #c8d0ee;
+}

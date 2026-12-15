@@ -26,7 +26,7 @@ const _offset = new Vector3();
 
 export class TrainingDummy implements Combatant {
   readonly id = 'dummy';
-  readonly displayName = 'Dummy';
+  readonly displayName = 'Training dummy';
   readonly radius = RADIUS;
   readonly height = HEIGHT;
   readonly velocity = new Vector3();

@@ -1,7 +1,8 @@
 // Horizontal speed (white) and vertical velocity (cyan) over the telemetry window, at 30 Hz.
 import { SAMPLE_COUNT, type Telemetry } from './Telemetry';
 
-const WIDTH = 240;
+/** Canvas pixels: the debug panel's inner width. */
+const WIDTH = 400;
 const HEIGHT = 70;
 const INTERVAL = 1 / 30;
 /** Vertical range (m/s): a little below zero for falling. */
@@ -42,7 +43,7 @@ export class SpeedGraph {
 
   update(frameDt: number): void {
     const show = this.settings.showHud && this.settings.showSpeedGraph;
-    this.canvas.hidden = !show;
+    if (this.canvas.hidden === show) this.canvas.hidden = !show;
     if (!show) return;
     this.elapsed += frameDt;
     if (this.elapsed < INTERVAL - 1e-6) return;

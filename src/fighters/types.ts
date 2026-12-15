@@ -47,9 +47,17 @@ export interface TuningOverrides {
   collision?: Partial<SectionValues<typeof collisionSection>>;
 }
 
+/** How the HUD shows a fighter (docs/gui.md §6). */
+export interface FighterUi {
+  /** CSS colour of the fighter's card and portrait rim light. */
+  accent: string;
+  portrait: { height: number; distance: number };
+}
+
 export interface FighterDefinition {
   id: string;
   displayName: string;
+  ui: FighterUi;
   body: BodyDimensions & { tetherOrigin: number };
   capabilities: { sprint: boolean; slide: boolean; roll: boolean; airRoll: boolean };
   tuning?: TuningOverrides;

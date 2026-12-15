@@ -1,0 +1,67 @@
+.gh-player {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 8px; /* room for the strands under the bar */
+}
+
+/* Sits over the bar's top edge. */
+.gh-player .gh-percent {
+  position: relative;
+  z-index: 1;
+  margin-bottom: -6px;
+  font-size: 72px;
+}
+
+.gh-player-row {
+  position: relative;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--accent) 55%, transparent));
+}
+
+/* A parallelogram: its tips are bottom left and top right. Accent fading to white. */
+.gh-player .gh-bar {
+  --cut: 34px;
+  width: 520px;
+  height: 32px;
+  padding: 2px;
+  background: linear-gradient(90deg, var(--accent) 40%, rgba(255, 255, 255, 0.85) 62%);
+}
+
+.gh-player .gh-bar,
+.gh-player .gh-bar > div {
+  clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%);
+}
+
+.gh-player-name {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 36px;
+  font-size: 16px;
+}
+
+/* The strands start at the two tips and take no room in the layout. */
+.gh-strands {
+  position: absolute;
+  top: -20px;
+  left: 100%;
+  width: 64px;
+  height: 40px;
+}
+
+.gh-strands-left {
+  top: calc(100% - 20px);
+  right: 100%;
+  left: auto;
+  scale: -1 1;
+}
+
+.gh-strands svg {
+  display: block;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.3px;
+}
+
+.gh-strands-left ~ .gh-strands svg {
+  stroke: color-mix(in srgb, var(--accent) 35%, #fff);
+}

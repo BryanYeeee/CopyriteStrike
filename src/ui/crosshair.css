@@ -1,0 +1,61 @@
+.gh-crosshair svg {
+  display: block;
+  overflow: visible;
+}
+
+.gh-crosshair path {
+  fill: var(--teal);
+  stroke: var(--ink);
+  stroke-width: 2px;
+  paint-order: stroke;
+  transition: fill 0.1s;
+}
+
+/* The group moves; the path inside keeps its own rotation. */
+.gh-crosshair g {
+  transition: transform 0.1s ease-out;
+}
+
+.gh-crosshair circle {
+  fill: none;
+}
+
+.gh-crosshair .gh-ring-faint {
+  stroke: rgba(11, 13, 22, 0.45);
+  stroke-width: 1.5px;
+}
+
+.gh-crosshair .gh-ring-outline {
+  stroke: var(--ink);
+  stroke-width: 3.5px;
+}
+
+.gh-crosshair .gh-ring {
+  stroke: var(--teal);
+  stroke-width: 1.5px;
+  transition: stroke 0.1s;
+}
+
+.gh-on-target path {
+  fill: var(--orange);
+}
+
+.gh-on-target .gh-ring {
+  stroke: var(--orange);
+}
+
+.gh-on-target .gh-tick-up {
+  transform: translateY(-4px);
+}
+
+.gh-on-target .gh-tick-down {
+  transform: translateY(4px);
+}
+
+.gh-on-target .gh-tick-left {
+  transform: translateX(-4px);
+}
+
+.gh-on-target .gh-tick-right {
+  transform: translateX(4px);
+}

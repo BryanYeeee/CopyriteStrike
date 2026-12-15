@@ -55,9 +55,9 @@ The reference's top-right card, moved to the top left as requested.
 ## 4. Player card (bottom centre)
 ```
                          0%                       ← 72 px numerals, percentColor
-   ⟋⟋ SPIDASS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ⟍⟍     ← slanted danger bar, 520 × 16 px
+   ⟋⟋ SPIDASS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ⟍⟍     ← slanted danger bar, 520 × 32 px
 ```
-- **Percent:** centred above the bar.
+- **Percent:** centred above the bar, overlapping its top edge.
 - **Name:** 16 px at the bar's left end.
 - **Strand flourishes:** at both ends, 3–4 thin taut accent lines (SVG) fan out from the bar tip like tether lines. They are not a spider-web grid.
 - **Source:** the card shows `Fighter.percent`, which stays 0 until players can be hit.
@@ -68,7 +68,7 @@ The reference's top-right card, moved to the top left as requested.
   - The bar grows at once. The **new segment** flashes white and fades to the bar colour over 0.5 s.
 - **`combat:reset`:** the bar sweeps back to empty over 0.3 s, and the number is set with a small flash.
 - **DOM writes:** only on these events, plus the existing 10 Hz value check when something changed.
-- **Pure helpers:** keep `percentColor` and `percentDigits`; add `dangerFill`, with tests.
+- **Pure helpers:** `percentColor`, `percentDigits` and `dangerFill`, with tests. Cards show whole percents ("0%"); popups keep one decimal.
 
 ## 6. Portraits (`ui/portrait.ts`, render side)
 Each portrait is rendered once at startup, not live:
@@ -82,13 +82,13 @@ Framing comes from `FighterDefinition.ui.portrait = { height, distance }`: the h
 
 ## 7. Clock (top centre)
 - **Frame:** the reference's chevron bracket, a thin light line that bends down into a dark slanted panel.
-- **Time:** mm:ss in 40 px numerals, with a small "TRAINING" caption under it.
+- **Time:** m:ss ("6:42") in 40 px numerals, with a small "TRAINING" caption under it.
 - **Training mode:** counts up in sim time since the dummy was last reset (P), so it stops while the sim is paused. It writes once per displayed second.
 - **Later:** a match would count down through the same `setTime(seconds)`.
 - **Toggle:** `ui.showClock`.
 
 ## 8. Crosshair (centre)
-- **Shape:** the reference's reticle, four short teal ticks (6 × 2 px) around an 8 px gap and a small centre ring, with a dark 1 px outline for contrast.
+- **Shape:** the reference's reticle: four tapered teal ticks from 10 to 26 px out, a small centre ring and a faint dark outer ring, with a dark 1 px outline for contrast.
 - **On target** (`aim.target`): the ticks spread out by 4 px and turn orange, with a short ease.
 - **DOM writes:** class toggles only.
 

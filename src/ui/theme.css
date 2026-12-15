@@ -1,0 +1,37 @@
+/* The HUD's shared look (docs/gui.md §2): dark glass, slanted numerals, one accent per card. */
+.game-hud {
+  --hud-scale: 1;
+  --hud-margin: 24px;
+  --teal: #2bf0d0;
+  --orange: #ff8c2a;
+  --ink: #0b0d16;
+  --accent: var(--teal);
+  --line: rgba(255, 255, 255, 0.18);
+  --glass: linear-gradient(rgba(18, 22, 38, 0.82), rgba(8, 10, 18, 0.72));
+  --numerals: Impact, 'Arial Black', sans-serif;
+  color: #fff;
+  font-family: var(--numerals);
+}
+
+.gh-glass {
+  background: var(--glass);
+  border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+@supports (backdrop-filter: blur(6px)) {
+  .gh-glass {
+    backdrop-filter: blur(6px);
+  }
+}
+
+/* Animate `scale` and `translate` on these, never `transform`: that would drop the slant. */
+.gh-numeral {
+  font-weight: normal;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 1px;
+  transform: skewX(-10deg);
+  text-shadow:
+    -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink), 2px 2px 0 var(--ink),
+    0 3px 0 var(--ink), 0 0 16px color-mix(in srgb, var(--accent) 40%, transparent);
+}

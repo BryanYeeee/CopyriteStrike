@@ -1,0 +1,104 @@
+.gh-card {
+  display: flex;
+  align-items: flex-start;
+}
+
+/* The outline and glow sit on the frame; the clipped picture is inside it. */
+.gh-portrait {
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent) 60%, transparent));
+}
+
+.gh-portrait > div {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  /* A slanted hexagon. */
+  clip-path: polygon(24% 0, 100% 0, 90% 56%, 76% 100%, 0 100%, 10% 44%);
+  background: var(--accent);
+}
+
+.gh-portrait > div::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  clip-path: polygon(24% 0, 100% 0, 90% 56%, 76% 100%, 0 100%, 10% 44%);
+  background:
+    radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--accent) 35%, transparent), transparent 70%),
+    linear-gradient(#222842, #0d0f19);
+}
+
+.gh-portrait img,
+.gh-portrait span {
+  position: relative;
+}
+
+.gh-portrait img {
+  width: 92px;
+  height: 92px;
+}
+
+.gh-portrait span {
+  color: var(--accent);
+  font-size: 48px;
+}
+
+/* Tucked behind the frame's slanted side. */
+.gh-card-body {
+  width: 320px;
+  margin-left: -6px;
+}
+
+.gh-name {
+  display: block;
+  margin: 8px 0 6px 12px;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.gh-card-body .gh-bar {
+  --cut: 13px;
+  width: 320px;
+  height: 22px;
+}
+
+.gh-card-foot {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.gh-underline {
+  flex: 1;
+  height: 6px;
+  margin-left: 12px;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 4px 100%);
+  background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 45%, #fff));
+}
+
+.gh-card-body .gh-percent {
+  margin-top: -2px;
+  font-size: 44px;
+}
+
+/* Every opponent after the first: name, thin bar and percent, smaller. */
+.gh-compact {
+  zoom: 0.6;
+}
+
+.gh-compact .gh-portrait,
+.gh-compact .gh-underline {
+  display: none;
+}
+
+.gh-compact .gh-card-body .gh-bar {
+  height: 12px;
+}
+
+.gh-compact .gh-card-foot {
+  justify-content: flex-end;
+}

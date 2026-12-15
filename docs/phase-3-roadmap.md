@@ -10,7 +10,7 @@
 
 ---
 
-### [ ] T29 — HUD frame, theme, crosshair, debug panel
+### [x] T29 — HUD frame, theme, crosshair, debug panel
 **Read:** gui.md §1–2, §8–9, §13–15.
 **Scope:**
 - `ui/theme.css`, the seven regions with `--hud-scale` and `hudMargin`, the shift while F1 is open, and the `ui` section.
@@ -22,7 +22,9 @@
 - The regions sit in their corners at both sizes, and the hudScale slider rescales everything live.
 - F1 and F2 behave as before, and pointer lock still works through the HUD.
 
-### [ ] T30 — Fighter cards and portraits
+_With F1 open, the top and bottom centre also shift left by half its width, and below 2300 px the ability bar sits above the player card, so nothing overlaps._
+
+### [x] T30 — Fighter cards and portraits
 **Read:** gui.md §3–6, §13.
 **Scope:**
 - `FighterDefinition.ui` (Spidass: accent teal, portrait framing) and the dummy's framing.
@@ -37,13 +39,15 @@
 - Both portraits render (a real snapshot, not the fallback).
 - No per-frame DOM writes.
 
-### [ ] T31 — Training clock
+### [x] T31 — Training clock
 **Read:** gui.md §7.
 **Scope:** `ClockView` in the chevron frame, counting up in sim time since the last dummy reset; `ui.showClock`.
 
 **Done when:**
 - It ticks once a second, freezes while paused, and restarts on P.
 - It matches the reference's bracket shape.
+
+_The time reads m:ss ("6:42"), as in the reference and §1's sketch, not a padded mm:ss._
 
 ⏸ **Checkpoint 1:** the user reviews the cards, clock, crosshair and debug panel.
 

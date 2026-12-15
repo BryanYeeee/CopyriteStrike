@@ -1,10 +1,13 @@
+/* The game HUD reads this to move out from under the panel. */
+:root { --tuning-panel-width: 360px; }
+
 .tuning-panel {
   --accent: #ffb257;
   position: fixed;
   top: 0;
   right: 0;
   bottom: 0;
-  width: 360px;
+  width: var(--tuning-panel-width);
   overflow-y: auto;
   box-sizing: border-box;
   padding: 0 10px 16px;

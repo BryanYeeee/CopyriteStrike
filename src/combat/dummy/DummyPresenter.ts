@@ -9,6 +9,9 @@ import { boltMesh, setBolt } from '../../vfx/bolt';
 import type { VfxTuning } from '../../vfx/tuning';
 import type { TrainingDummy } from './TrainingDummy';
 
+/** Its HUD card: accent colour and portrait framing (docs/gui.md §6). */
+export const DUMMY_UI = { accent: '#ff8c2a', portrait: { height: 1.52, distance: 1.7 } };
+
 /** Height the tumble turns about, and where the chest socket sits (m). */
 const PIVOT = 0.95;
 const CHEST = 1.15;

@@ -1,0 +1,51 @@
+/* A slanted bar: a light outline layer with the dark track just inside it. */
+.gh-bar {
+  padding: 1px;
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.gh-bar > div {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  background: rgba(10, 12, 22, 0.85);
+}
+
+.gh-bar,
+.gh-bar > div {
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--cut)) 100%, var(--cut) 100%);
+}
+
+.gh-bar-fill,
+.gh-bar-added {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+}
+
+.gh-bar-fill {
+  width: 0;
+}
+
+/* A light top edge and a shaded bottom. */
+.gh-bar-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgba(255, 255, 255, 0.4), transparent 50%, rgba(0, 0, 0, 0.22));
+}
+
+.gh-bar-added {
+  background: #fff;
+  opacity: 0;
+}
+
+.gh-percent {
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.gh-percent small {
+  font-size: 0.6em;
+}

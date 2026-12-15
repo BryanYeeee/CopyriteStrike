@@ -19,8 +19,12 @@ export function percentColor(percent: number): string {
   return `rgb(${channel(0)}, ${channel(1)}, ${channel(2)})`;
 }
 
-/** The big integer and the small ".x%" after it. */
-export function percentDigits(percent: number): [string, string] {
-  const tenths = Math.round(percent * 10);
-  return [String(Math.floor(tenths / 10)), `.${tenths % 10}%`];
+/** How full the danger bar is, 0..1; `full` is the percent that fills it. */
+export function dangerFill(percent: number, full: number): number {
+  return Math.min(1, Math.max(0, percent / full));
+}
+
+/** The whole number a card shows before its "%". */
+export function percentDigits(percent: number): string {
+  return String(Math.floor(Math.round(percent * 10) / 10)); // 99.96 reads 100
 }

@@ -11,6 +11,7 @@ import { WebSwingAbility } from './webSwing/WebSwingAbility';
 export const spidass: FighterDefinition = {
   id: 'spidass',
   displayName: 'Spidass',
+  ui: { accent: '#2bf0d0', portrait: { height: 1.82, distance: 1.4 } },
   body: { radius: 0.4, standingHeight: 2.05, lowHeight: 1, tetherOrigin: 1.55 },
   capabilities: { sprint: true, slide: true, roll: true, airRoll: true },
   tuning: {

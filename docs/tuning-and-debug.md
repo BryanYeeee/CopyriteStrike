@@ -93,7 +93,7 @@ A preset is a set of **multipliers on the active fighter's effective defaults**,
 The Debug section also has buttons: *Pause / Resume*, *Step 1 tick* (works while paused), *Respawn* (also F4; automatic below y = −30).
 
 ## 7. HUD (`debug/Hud.ts`, F2)
-Top-left monospace text, updated at 10 Hz from the latest snapshot and telemetry:
+Monospace text in the debug panel at the top right (gui.md §9), updated at 10 Hz from the latest snapshot and telemetry:
 ```
 FPS 60 (16.6 ms) · ticks/frame 1 · dropped 0 · scale 1.00 · draws 42 · tris 81k
 state slide 0.42 s · pose slide · profile low · headBlocked no
@@ -107,7 +107,7 @@ last slide: 19.6 m · 1.40 s · 21.0 → 7.0 m/s · last roll 4.4 m
 
 ## 8. Telemetry and speed graph
 - `Telemetry.ts` (sim side, no allocation): a ring buffer of 300 tick samples (sim time, state, speedH, vy, grounded) plus last-action metrics computed from motor events. Jump: start position/time → max height, airtime and horizontal distance at landing. Slide: distance, duration, entry/exit speed. Roll: distance. Swing: duration, max speed, release speed.
-- `SpeedGraph.ts`: a 240×70 canvas under the HUD that redraws at 30 Hz. Lines for horizontal speed (white) and vertical velocity (cyan), a background band colored by state, and guide lines at runSpeed and sprintSpeed. It shows acceleration curves, slide decay and swing arcs at a glance.
+- `SpeedGraph.ts`: a 400×70 canvas at the bottom of the debug panel that redraws at 30 Hz. Lines for horizontal speed (white) and vertical velocity (cyan), a background band colored by state, and guide lines at runSpeed and sprintSpeed. It shows acceleration curves, slide decay and swing arcs at a glance.
 
 ## 9. DebugDraw (`debug/DebugDraw.ts`)
 An immediate-mode API: `line`, `arrow`, `cross`, `circle`, `wireSphere`, `wireCapsule`. It is one `LineSegments` with a preallocated vertex buffer (8k vertices), `depthTest: false`, reset every frame through `drawRange`. Callers guard with `if (debug.on('anchors'))`, so it costs nothing when disabled.

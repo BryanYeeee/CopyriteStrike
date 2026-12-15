@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { percentColor, percentDigits } from './percent';
+import { dangerFill, percentColor, percentDigits } from './percent';
+
+describe('danger bar fill', () => {
+  it('is empty at zero and full at the danger point', () => {
+    expect(dangerFill(0, 150)).toBe(0);
+    expect(dangerFill(75, 150)).toBe(0.5);
+    expect(dangerFill(150, 150)).toBe(1);
+  });
+
+  it('clamps past the danger point and below zero', () => {
+    expect(dangerFill(400, 150)).toBe(1);
+    expect(dangerFill(-10, 150)).toBe(0);
+  });
+});
 
 describe('percent colour', () => {
   it('runs white, yellow, orange, red, dark red', () => {
@@ -17,9 +30,9 @@ describe('percent colour', () => {
 });
 
 describe('percent digits', () => {
-  it('splits the whole number from the tenth', () => {
-    expect(percentDigits(0)).toEqual(['0', '.0%']);
-    expect(percentDigits(12.34)).toEqual(['12', '.3%']);
-    expect(percentDigits(99.96)).toEqual(['100', '.0%']);
+  it('shows the whole number only', () => {
+    expect(percentDigits(0)).toBe('0');
+    expect(percentDigits(12.7)).toBe('12');
+    expect(percentDigits(99.96)).toBe('100');
   });
 });
