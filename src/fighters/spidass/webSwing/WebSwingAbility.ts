@@ -47,7 +47,9 @@ export class WebSwingAbility implements AbilityModule {
   private speed = 0;
   private readonly hit = createHit();
   private readonly query = {
-    origin: _origin, forward: new Vector3(), velocity: new Vector3(), runSpeed: 0,
+    origin: _origin, forward: new Vector3(), velocity: new Vector3(),
+ aimOrigin: new Vector3(),
+ aimDir: new Vector3(0, 0, -1), runSpeed: 0,
   } satisfies AnchorQuery;
   private readonly request: SwingRequest = { anchor: null, maxLength: Infinity };
 
@@ -185,6 +187,8 @@ export class WebSwingAbility implements AbilityModule {
     query.forward.copy(ctx.intents.cameraForward);
     query.velocity.copy(snapshot.velocity);
     query.runSpeed = ctx.movement.ground.runSpeed;
+    query.aimOrigin.copy(ctx.aim.origin);
+    query.aimDir.copy(ctx.aim.dir);
     return selectAnchor(ctx.anchors.all, query, this.tuning, this.isVisible);
   }
 

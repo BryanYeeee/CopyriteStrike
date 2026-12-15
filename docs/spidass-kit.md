@@ -148,7 +148,8 @@ postMove:
 
 **Anchor.**
 - The drone owns an `Anchor` with `priority: true`. `AnchorRegistry.addDynamic` adds it, and its position is moved each tick.
-- `selectAnchor` returns a priority anchor in reach before any static one, without angle, height, minimum distance or line-of-sight checks. An enemy under the crosshair still takes the web.
+- `selectAnchor` returns a priority anchor before any static one when it is within priorityRange along the ground (height doesn't count), within priorityAngle of the crosshair and in sight. Otherwise it ignores it. An enemy under the crosshair still takes the web.
+- `webSwing`: priorityRange 25 m · priorityAngle 25°.
 - The swing and zip mark `anchor.use`; the drone reads it.
 
 **Flying it (swinging from the drone).**

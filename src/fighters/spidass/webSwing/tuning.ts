@@ -7,6 +7,8 @@ export const webSwingSection = defineSection({
     anchorMinDistance: num('Min anchor distance', 5, 0, 20, 0.5, 'm'),
     anchorMinHeightAbove: num('Min height above', 4, 0, 30, 0.5, 'm'),
     anchorMaxAngle: num('Max anchor angle', 75, 10, 180, 1, 'deg', { hint: 'From camera forward' }),
+    priorityRange: num('Drone grab range', 25, 2, 100, 1, 'm', { hint: 'Along the ground' }),
+    priorityAngle: num('Drone grab cone', 25, 2, 60, 1, 'deg', { hint: 'From the crosshair' }),
     idealDistance: num('Ideal distance', 28, 5, 80, 1, 'm'),
     weightDistance: num('Weight: distance', 1, 0, 5, 0.1),
     weightAngle: num('Weight: angle', 1.2, 0, 5, 0.1),

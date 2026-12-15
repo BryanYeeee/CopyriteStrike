@@ -11,6 +11,10 @@ export interface AnchorRules {
   readonly anchorMinHeightAbove: number;
   /** Degrees from the camera's horizontal forward. */
   readonly anchorMaxAngle: number;
+  /** A priority anchor is only taken this close, measured along the ground (m), */
+  readonly priorityRange: number;
+  /** and this near the crosshair (degrees). */
+  readonly priorityAngle: number;
   readonly idealDistance: number;
   readonly weightDistance: number;
   readonly weightAngle: number;
@@ -24,6 +28,9 @@ export interface AnchorQuery {
   readonly forward: Vector3;
   readonly velocity: Vector3;
   readonly runSpeed: number;
+  /** The crosshair ray; `aimDir` is unit length. */
+  readonly aimOrigin: Vector3;
+  readonly aimDir: Vector3;
 }
 
 const best: (Anchor | null)[] = new Array(MAX_LOS_CHECKS).fill(null);
@@ -45,9 +52,11 @@ export function selectAnchor(
   const maxAngle = (rules.anchorMaxAngle * Math.PI) / 180;
   const momentum = speed > 0.1 ? Math.min(1, speed / query.runSpeed) / speed : 0;
 
-  // A priority anchor wins whenever it is in reach, seen or not.
+  // A priority anchor wins when you are near it and looking at it, however high it is.
+  // Otherwise it isn't a candidate at all.
   for (const anchor of anchors) {
-    if (anchor.priority && origin.distanceTo(anchor.position) <= rules.anchorMaxDistance) {
+    if (anchor.priority && isPicked(anchor, query, rules) &&
+        isVisible(anchor, origin.distanceTo(anchor.position))) {
       return anchor;
     }
   }
@@ -80,6 +89,18 @@ export function selectAnchor(
     if (anchor && isVisible(anchor, bestDistance[i]!)) return anchor;
   }
   return null;
+}
+
+function isPicked(anchor: Anchor, query: AnchorQuery, rules: AnchorRules): boolean {
+  const { origin, aimOrigin, aimDir } = query;
+  const { x, y, z } = anchor.position;
+  if (Math.hypot(x - origin.x, z - origin.z) > rules.priorityRange) return false;
+  const dx = x - aimOrigin.x;
+  const dy = y - aimOrigin.y;
+  const dz = z - aimOrigin.z;
+  const along = dx * aimDir.x + dy * aimDir.y + dz * aimDir.z;
+  const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+  return along >= distance * Math.cos((rules.priorityAngle * Math.PI) / 180);
 }
 
 /** Keeps the top candidates sorted, best first. */

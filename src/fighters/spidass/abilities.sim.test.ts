@@ -1,3 +1,4 @@
+import { Vector3 } from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { TrainingDummy } from '../../combat/dummy/TrainingDummy';
@@ -118,17 +119,40 @@ describe('spider drone', () => {
     expect(sim.anchors.all.filter((a) => a.priority)).toHaveLength(1);
   });
 
+  const lookAt = (sim: ReturnType<typeof createSim>, at: Vector3) => {
+    const to = at.clone().sub(sim.motor.position);
+    to.y -= 1.55;
+    sim.look.yaw = Math.atan2(-to.x, -to.z);
+    sim.look.pitch = Math.atan2(to.y, Math.hypot(to.x, to.z));
+  };
+
   /** Drone up and settled, Spidass hanging from it, the camera off the dummy. */
   function hanging() {
     const s = setup();
     call(s.sim);
     s.sim.run(2);
-    s.sim.look.yaw = Math.PI / 2;
+    const at = droneOf(s.sim).position;
+    lookAt(s.sim, at);
     s.sim.hold('ability.secondary');
     s.sim.run(0.5);
     expect(s.sim.motor.stateId).toBe('spidass.webSwing');
-    return { ...s, at: droneOf(s.sim).position };
+    s.sim.look.yaw = Math.PI / 2;
+    s.sim.look.pitch = 0;
+    return { ...s, at };
   }
+
+  it('is left alone when you look elsewhere', () => {
+    const { sim } = setup();
+    call(sim);
+    sim.run(2);
+    sim.look.yaw = Math.PI / 2;
+    sim.hold('ability.secondary');
+    sim.run(0.3);
+    expect(sim.motor.stateId).not.toBe('spidass.webSwing');
+    lookAt(sim, droneOf(sim).position);
+    sim.run(0.1);
+    expect(sim.motor.stateId).toBe('spidass.webSwing');
+  });
 
   it('is flown by the movement keys while webbed to it', () => {
     const { sim, at } = hanging();
@@ -168,10 +192,7 @@ describe('spider drone', () => {
     sim.release('ability.primary');
     sim.run(0.3);
 
-    const to = at.clone().sub(sim.motor.position);
-    to.y -= 1.55;
-    sim.look.yaw = Math.atan2(-to.x, -to.z);
-    sim.look.pitch = Math.atan2(to.y, Math.hypot(to.x, to.z));
+    lookAt(sim, at);
     sim.hold('ability.primary');
     sim.step();
     expect(sim.motor.stateId).toBe('spidass.webZip');
