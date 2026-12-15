@@ -2,9 +2,9 @@
 
 Browser-based 3D third-person arena fighter. Combat lineage: Pokkén Tournament, Super Smash Bros. Movement lineage: Warframe (momentum, flow), Hollow Knight: Silksong (responsiveness). Principle: **shared foundation, unique expression**: every fighter runs on the same motor, input, camera, collision and ability systems, and adds its own mechanics through extension points.
 
-**Current phase: 2, the Spidass kit and combat sandbox.** Phase 1 built the movement foundation: one fighter (Spidass), an urban sunset sandbox and a live tuning panel. Phase 2 adds Spidass's full move set, platform-fighter damage (percent and knockback), projectiles, a training dummy and the game HUD. Movement feel still comes first. Progress is tracked in `docs/phase-2-roadmap.md`: the first unchecked task is the next one. Phase 1's T15–T16 (atmosphere, performance) follow phase 2.
+**Current phase: 3, the game GUI.** Phase 1 built the movement foundation: one fighter (Spidass), an urban sunset sandbox and a live tuning panel. Phase 2 added Spidass's full move set, percent-and-knockback damage, projectiles and a training dummy. Phase 3 rebuilds the in-play HUD: fighter cards with portraits, a clock, a crosshair, keyboard and mouse keystroke displays, ability tiles and a restyled debug panel. Progress is tracked in `docs/phase-3-roadmap.md`: the first unchecked task is the next one. Phase 1's T15–T16 (atmosphere, performance) follow phase 3.
 
-Out of scope until the roadmap says otherwise: more fighters, players taking damage, stocks/KOs/match flow, multiplayer, AI opponents (the dummy is passive), large maps, asset pipelines, animation libraries, audio, post-processing. Build the interfaces those will need, and nothing more.
+Out of scope until the roadmap says otherwise: more fighters, players taking damage, stocks/KOs/match flow, multiplayer, AI opponents (the dummy is passive), large maps, asset pipelines, animation libraries, audio, post-processing, menus and settings screens. Build the interfaces those will need, and nothing more.
 
 ## Stack and commands
 TypeScript (strict) · Vite · three.js (`WebGLRenderer`) · `@dimforge/rapier3d-compat` · Vitest. No UI framework, ECS library, GUI library or state-management library.
@@ -34,7 +34,7 @@ src/
   debug/           DebugDraw, Telemetry, HUD, speed graph, tuning panel
   combat/          hits, knockback, CombatWorld, projectiles, aim, training dummy
   vfx/             combat effects (render only)
-  ui/              game HUD: fighter cards, crosshair, ability bar
+  ui/              game HUD: cards, clock, crosshair, keystroke displays, ability tiles
 ```
 
 ## Docs: read only what the task touches
@@ -47,7 +47,8 @@ src/
 | `docs/visual-direction.md` | rendering, lighting, sky/fog, the sandbox level, character look, performance budget |
 | `docs/combat.md` | hits, knockback, projectiles, aim, the training dummy, the game HUD, combat VFX |
 | `docs/spidass-kit.md` | any Spidass move: zip, wall crawl, enemy tether and kick, web shooter, abilities 1–4, damage values, animations |
-| `docs/phase-2-roadmap.md` | choosing or finishing a task (`phase-1-roadmap.md` for T15–T16) |
+| `docs/gui.md` | the in-play HUD: layout, theme, cards, portraits, clock, crosshair, keystrokes, ability tiles, debug panel |
+| `docs/phase-3-roadmap.md` | choosing or finishing a task (`phase-1-roadmap.md` for T15–T16) |
 
 ## Architecture rules
 1. **Fixed-step simulation** at `SIM_HZ` (60) with render interpolation. Sim code never reads frame delta or wall-clock time. Render code never writes sim state.

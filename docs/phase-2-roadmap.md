@@ -210,10 +210,10 @@ _Changed after playtesting: the electric web is a web then a shock; the drone is
 
 ⏸ **Checkpoint 5:** everything in.
 
-### [ ] T28 — Combat feel checkpoint (gate)
+### [x] T28 — Combat feel checkpoint (gate)
 User-driven, like T13.
 - The user plays, tunes damage and knockback in the panel, and pastes exports to bake.
 - Fix the reported bugs; add no new features.
 - Draw calls and frame time stay in budget with every ability firing.
 
-**Done when:** the user signs off. Next: phase 1's T15 and T16.
+**Done when:** the user signs off. Next: phase 3 (`phase-3-roadmap.md`), then phase 1's T15 and T16.
