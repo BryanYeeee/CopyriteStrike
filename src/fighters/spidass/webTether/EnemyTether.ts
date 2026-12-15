@@ -1,8 +1,8 @@
-// A web stuck to an enemy: it drags them while held and yanks them in on release
+// A web stuck to an enemy: it drags them while held and reels them to Spidass on release
 // (docs/spidass-kit.md §4). Not a movement state, so Spidass keeps moving normally.
 import { Vector3 } from 'three';
 import { chestOf } from '../../../combat/hitTests';
-import type { Combatant, HitSpec, Tethered } from '../../../combat/types';
+import type { Combatant, HitSpec, Reel, Tethered } from '../../../combat/types';
 import { SOLIDS } from '../../../physics/collisionGroups';
 import { createHit } from '../../../physics/PhysicsWorld';
 import type { AbilityContext } from '../../types';
@@ -17,6 +17,11 @@ const _dir = new Vector3();
 
 export class EnemyTether {
   target: Combatant | null = null;
+  /** Who is flying in after a release. */
+  reeled: Combatant | null = null;
+  private readonly reel: Reel = {
+    point: new Vector3(), speed: 0, popUp: 0, stun: 0, timeLeft: 0,
+  };
   private readonly line: Tethered = { point: new Vector3(), length: 0, holdDrag: 0 };
   private readonly ray = createHit();
   private readonly yankHit: HitSpec = {
@@ -38,6 +43,7 @@ export class EnemyTether {
       ctx.aim.origin, ctx.aim.dir, t.tetherTargetAngle, t.tetherRange, ctx.def.id, this.visible,
     );
     if (!target) return false;
+    this.stopPull();
     this.target = target;
     this.line.length = this.hand(ctx).distanceTo(chestOf(target, _chest));
     this.hold(ctx);
@@ -58,20 +64,41 @@ export class EnemyTether {
     target.tether = this.line;
   }
 
-  /** Let go: the target flies back toward Spidass. */
+  /** Let go: the target is hauled all the way to Spidass, faster from further off. */
   yank(ctx: AbilityContext): void {
     const target = this.target;
     if (!target) return;
     const t = this.tuning;
     this.yankHit.damage = t.yankDamage;
-    this.yankHit.fixedLaunch = t.yankSpeed;
-    this.yankHit.launchAngle = t.yankAngle;
     _dir.copy(ctx.motor.snapshot.position).sub(target.position);
+    this.reel.speed = t.yankSpeed + t.yankSpeedPerMetre * _dir.length();
+    this.reel.popUp = t.yankPopUp;
+    this.reel.stun = t.yankStun;
+    this.reel.timeLeft = t.yankMaxTime;
+    this.yankHit.fixedLaunch = this.reel.speed;
     this.announce('yank');
     this.release();
     ctx.combat.dealHit(
       target, this.yankHit, _dir, ctx.def.id, TETHER_ID, chestOf(target, _chest),
     );
+    target.reel = this.reel;
+    this.reeled = target;
+    this.pull(ctx);
+  }
+
+  /** Call every tick: the reel chases Spidass until it ends or something else hits them. */
+  pull(ctx: AbilityContext): void {
+    const target = this.reeled;
+    if (!target) return;
+    if (target.reel !== this.reel) {
+      this.reeled = null;
+      return;
+    }
+    const { position, facingYaw } = ctx.motor.snapshot;
+    _dir.copy(target.position).sub(position).setY(0);
+    if (_dir.lengthSq() < 1e-6) _dir.set(-Math.sin(facingYaw), 0, -Math.cos(facingYaw));
+    this.reel.point.copy(position)
+      .addScaledVector(_dir.normalize(), this.tuning.yankStopDistance);
   }
 
   release(): void {
@@ -79,6 +106,11 @@ export class EnemyTether {
     this.target.tether = null;
     this.target = null;
     this.onEnd();
+  }
+
+  private stopPull(): void {
+    if (this.reeled?.reel === this.reel) this.reeled.reel = null;
+    this.reeled = null;
   }
 
   /** Puts the line's end in the right hand. */

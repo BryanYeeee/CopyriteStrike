@@ -24,6 +24,7 @@ import {
 } from '../movement/tuning';
 import { CharacterBody } from '../physics/CharacterBody';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
+import type { VfxTuning } from '../vfx/tuning';
 import type { AnchorRegistry } from '../world/AnchorRegistry';
 import { ButtonClaims, IDLE_BUTTON } from './ButtonClaims';
 import type { AbilityContext, AbilityModule, AbilitySlot, FighterDefinition } from './types';
@@ -38,6 +39,7 @@ export interface FighterServices {
   combat: CombatWorld;
   combatTuning: CombatTuning;
   projectiles: Projectiles;
+  vfx: VfxTuning;
 }
 
 export interface Spawn {
@@ -106,6 +108,7 @@ export class Fighter {
       aim: this.aim,
       combat: services.combat,
       projectiles: services.projectiles,
+      vfx: services.vfx,
     };
     const add = (slot: AbilitySlot | null, create: () => AbilityModule) => {
       const module = create();

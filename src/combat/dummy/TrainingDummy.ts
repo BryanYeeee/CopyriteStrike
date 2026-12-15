@@ -9,7 +9,7 @@ import { CharacterBody, type KccTuning } from '../../physics/CharacterBody';
 import { createHit, type PhysicsWorld } from '../../physics/PhysicsWorld';
 import { chestOf } from '../hitTests';
 import type { CombatTuning } from '../tuning';
-import type { Combatant, Tethered } from '../types';
+import type { Combatant, Reel, Tethered } from '../types';
 
 export interface DummySpawn {
   position: readonly [number, number, number];
@@ -34,6 +34,7 @@ export class TrainingDummy implements Combatant {
   readonly facingYaw: number;
   percent = 0;
   tether: Tethered | null = null;
+  reel: Reel | null = null;
   grounded = true;
   hitstun = 0;
   hitstop = 0;
@@ -72,12 +73,14 @@ export class TrainingDummy implements Combatant {
     this.hitstop = hitstop;
     this.effect = effect;
     this.grounded = false;
+    this.reel = null;
   }
 
   reset(): void {
     this.percent = 0;
     this.hitstun = this.hitstop = this.landedSpeed = 0;
     this.tether = null;
+    this.reel = null;
     this.effect = undefined;
     this.grounded = true;
     this.velocity.set(0, 0, 0);
@@ -92,6 +95,10 @@ export class TrainingDummy implements Combatant {
       this.hitstop -= dt; // frozen in place: the weight of the hit
       return;
     }
+    if (this.reel) {
+      this.reelIn(this.reel, dt);
+      return;
+    }
     this.hitstun = Math.max(0, this.hitstun - dt);
     this.accelerate(dt);
 
@@ -101,6 +108,24 @@ export class TrainingDummy implements Combatant {
     this.collide();
     this.probe(dt);
     if (this.position.y < KILL_HEIGHT) this.reset();
+  }
+
+  /** Straight to the point, then a small hop so it hangs there for a follow-up. */
+  private reelIn(reel: Reel, dt: number): void {
+    reel.timeLeft -= dt;
+    this.grounded = false;
+    _offset.copy(reel.point).sub(this.position);
+    const distance = _offset.length();
+    const arrives = distance <= reel.speed * dt;
+    if (arrives || reel.timeLeft <= 0) {
+      if (arrives) this.body.move(_offset, false, false);
+      this.velocity.set(0, reel.popUp, 0);
+      this.hitstun = reel.stun;
+      this.reel = null;
+      return;
+    }
+    this.velocity.copy(_offset).multiplyScalar(reel.speed / distance);
+    this.body.move(_move.copy(this.velocity).multiplyScalar(dt), false, false);
   }
 
   private accelerate(dt: number): void {

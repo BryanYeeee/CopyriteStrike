@@ -1,6 +1,7 @@
-// Draws the pool: one instanced mesh per kind, interpolated and stretched along its flight.
+// Draws the pool: one instanced mesh per kind, interpolated and turned along its flight.
 import * as THREE from 'three';
-import { POOL_SIZE, type Projectiles } from '../combat/Projectiles';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { POOL_SIZE, type ProjectileKind, type Projectiles } from '../combat/Projectiles';
 import { PALETTE } from '../render/atmosphere';
 import type { VfxTuning } from './tuning';
 
@@ -11,39 +12,78 @@ const _dir = new THREE.Vector3();
 const _quat = new THREE.Quaternion();
 const _matrix = new THREE.Matrix4();
 
+/**
+ * A length of web one metre long, head at the origin and trailing toward −Z: a tapered core
+ * with two threads wound round it. Across, it is already in metres.
+ */
+function strandGeometry(): THREE.BufferGeometry {
+  const core = new THREE.CylinderGeometry(0.028, 0.008, 1, 5, 1, true)
+    .rotateX(Math.PI / 2)
+    .translate(0, 0, -0.5);
+  const thread = (phase: number) => {
+    const points = Array.from({ length: 17 }, (_, i) => {
+      const t = i / 16;
+      const turn = phase + t * Math.PI * 3;
+      const reach = 0.075 * Math.sin(Math.PI * Math.min(1, 0.1 + t * 0.9));
+      return new THREE.Vector3(Math.cos(turn) * reach, Math.sin(turn) * reach, -t);
+    });
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 24, 0.009, 3);
+  };
+  return mergeGeometries([core, thread(0), thread(Math.PI)]);
+}
+
+/** Blinks per second. */
+const BLINK_RATE = 8;
+
 export class ProjectileView {
   readonly root = new THREE.Group();
   private readonly meshes = new Map<string, THREE.InstancedMesh>();
-  private readonly geometry = new THREE.SphereGeometry(1, 8, 6);
+  private readonly ball = new THREE.SphereGeometry(1, 8, 6);
+  private readonly strand = strandGeometry();
+  private readonly lights = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: PALETTE.accent }), 8,
+  );
   private readonly material = new THREE.MeshBasicMaterial({ color: PALETTE.web });
 
   constructor(private readonly projectiles: Projectiles, private readonly tuning: VfxTuning) {}
 
   update(alpha: number): void {
+    if (this.lights.parent !== this.root) this.root.add(this.lights);
+    this.lights.frustumCulled = false;
+    this.lights.count = 0;
     for (const mesh of this.meshes.values()) mesh.count = 0;
     for (const p of this.projectiles.all) {
       if (!p.alive) continue;
-      const mesh = this.meshFor(p.kind.id);
+      const mesh = this.meshFor(p.kind);
       _position.lerpVectors(p.previous, p.position, alpha);
       const speed = p.velocity.length();
       if (speed > 0) _quat.setFromUnitVectors(Z_AXIS, _dir.copy(p.velocity).divideScalar(speed));
-      const width = p.kind.radius * 0.7;
-      _scale.set(width, width, Math.max(width, (speed * this.tuning.webStretch) / 2));
+      if (p.kind.strand) {
+        const width = this.tuning.webStrandWidth;
+        // Never longer than it has flown, so it starts at the hand.
+        _scale.set(width, width, Math.min(this.tuning.webStrandLength, speed * p.age));
+      } else _scale.setScalar(p.kind.radius);
       mesh.setMatrixAt(mesh.count++, _matrix.compose(_position, _quat, _scale));
+      if (p.kind.blink && this.lights.count < 8 && Math.floor(p.age * BLINK_RATE) % 2 === 0) {
+        _position.y += p.kind.radius;
+        this.lights.setMatrixAt(this.lights.count++, _matrix.makeTranslation(_position));
+      }
     }
+    this.lights.instanceMatrix.needsUpdate = true;
     for (const mesh of this.meshes.values()) {
       mesh.visible = mesh.count > 0;
       mesh.instanceMatrix.needsUpdate = true;
     }
   }
 
-  private meshFor(kind: string): THREE.InstancedMesh {
-    let mesh = this.meshes.get(kind);
+  private meshFor(kind: ProjectileKind): THREE.InstancedMesh {
+    let mesh = this.meshes.get(kind.id);
     if (mesh) return mesh;
-    mesh = new THREE.InstancedMesh(this.geometry, this.material, POOL_SIZE);
+    const geometry = kind.strand ? this.strand : this.ball;
+    mesh = new THREE.InstancedMesh(geometry, this.material, POOL_SIZE);
     mesh.count = 0;
     mesh.frustumCulled = false; // instances fly far from the origin
-    this.meshes.set(kind, mesh);
+    this.meshes.set(kind.id, mesh);
     this.root.add(mesh);
     return mesh;
   }

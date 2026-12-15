@@ -13,7 +13,11 @@ import { SPIDASS_ACTIONS } from './actions';
 import { spidassParts } from './look';
 import { ShotArms } from './ShotArms';
 import { swingAnimation } from './swingAnimation';
+import { CONCUSSIVE_ID } from './concussive/ConcussiveBlastAbility';
+import { DRONE_ID } from './drone/SpiderDroneAbility';
+import { ELECTRIC_ID } from './electricWeb/ElectricWebAbility';
 import { CrawlAnimation } from './wallCrawl/crawlAnimation';
+import { BOMB_ID } from './webBomb/WebBombAbility';
 import { TETHER_ID } from './webTether/EnemyTether';
 import { KICK_ID } from './webTether/KickState';
 import { SHOOTER_ID } from './webShooter/WebShooterAbility';
@@ -52,7 +56,7 @@ export class SpidassPresenter implements CharacterPresenter {
   constructor(private readonly ctx: PresenterContext) {
     this.anim = ctx.store.register(animationSection, { owner: ctx.def.id });
     const { events, tuning } = ctx;
-    const { flip, somersault, corkscrew, yank } = SPIDASS_ACTIONS;
+    const { flip, somersault, corkscrew, yank, spin, signal, throwBomb } = SPIDASS_ACTIONS;
     this.unsubscribe = [
       events.on('movement:airJumped', ({ dir }) => {
         this.actions.play(flip, tuning.air.flipDuration, dir);
@@ -71,14 +75,17 @@ export class SpidassPresenter implements CharacterPresenter {
       }),
       events.on('movement:rollStarted', () => this.actions.stop()),
       events.on('ability:attached', () => this.actions.stop()),
-      events.on('ability:used', ({ ability, variant, hand, x, y, z }) => {
+      events.on('ability:used', ({ ability, variant, hand, x, y, z, duration }) => {
+        if (ability === CONCUSSIVE_ID) this.actions.play(spin, duration!);
+        if (ability === DRONE_ID) this.actions.play(signal, this.anim.signalArmTime);
+        if (ability === BOMB_ID) this.actions.play(throwBomb, this.anim.throwTime);
         if (ability === TETHER_ID && variant === 'yank') {
           this.actions.play(yank, this.anim.yankArmTime);
         } else if (ability === KICK_ID && variant === 'contact') {
           const ahead = heading(this.lastYaw ?? 0); // flip back off them
           this.actions.play(flip, tuning.air.flipDuration, { x: -ahead.x, z: -ahead.z });
         }
-        if (ability !== SHOOTER_ID) return;
+        if (ability !== SHOOTER_ID && ability !== ELECTRIC_ID) return;
         const hold = this.anim.shotHoldTime;
         if (hand) this.shots.fire(hand, x!, y!, z!, hold);
         else for (const side of ['L', 'R'] as const) this.shots.fire(side, x!, y!, z!, hold);
@@ -109,7 +116,9 @@ export class SpidassPresenter implements CharacterPresenter {
     input.speed = crawling ? snap.velocity.length() : speed; // up a wall counts too
     input.time += frameDt;
     const stride = crawling ? anim.crawlStride : anim.strideLength;
-    input.phase += ((input.speed * frameDt) / stride) * Math.PI * 2;
+    const ahead = heading(snap.facingYaw);
+    const backing = !crawling && snap.velocity.x * ahead.x + snap.velocity.z * ahead.z < -1;
+    input.phase += ((input.speed * frameDt) / stride) * Math.PI * (backing ? -2 : 2);
     if (crawling || snap.pose === 'zip' || snap.pose === 'dropKick') this.actions.stop();
     clearPose(pose);
     POSES[snap.pose](pose, input);

@@ -58,7 +58,7 @@ export function createSim({ level = testLevel(), def = spidass }: SimOptions = {
     def,
     {
       store, physics, anchors, events, input: common.input,
-      combat, combatTuning: common.combat, projectiles,
+      combat, combatTuning: common.combat, projectiles, vfx: common.vfx,
       debug: { on: () => false } as unknown as DebugDraw,
     },
     { position: new Vector3(...level.spawn.position), yaw: (level.spawn.yawDeg * Math.PI) / 180 },

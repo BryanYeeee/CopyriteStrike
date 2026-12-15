@@ -12,6 +12,7 @@ export function webKinds(t: WebShooterTuning): { web: ProjectileKind; spread: Pr
     get gravity() { return t.webDropGravity; },
     get lifetime() { return t.webLifetime; },
     splat: true,
+    strand: true,
   };
   // Property descriptors, so the getters above stay live in both kinds.
   const kind = (id: string, hit: () => HitSpec): ProjectileKind =>

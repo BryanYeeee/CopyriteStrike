@@ -5,6 +5,7 @@ import { MAX_LOS_CHECKS, selectAnchor, type AnchorRules } from './selectAnchor';
 
 const rules: AnchorRules = {
   anchorMaxDistance: 55, anchorMinDistance: 5, anchorMinHeightAbove: 4, anchorMaxAngle: 75,
+  priorityRange: 25, priorityAngle: 20,
   idealDistance: 28, weightDistance: 1, weightAngle: 1.2, weightVelocity: 0.6,
 };
 
@@ -12,7 +13,7 @@ const query = {
   origin: new Vector3(0, 1, 0),
   forward: new Vector3(0, 0, -1),
   velocity: new Vector3(),
-  runSpeed: 9,
+  aimOrigin: new Vector3(), aimDir: new Vector3(0, 0, -1), runSpeed: 9,
 };
 
 function pick(

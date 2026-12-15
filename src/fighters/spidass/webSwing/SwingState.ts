@@ -65,6 +65,7 @@ export class SwingState implements MovementState {
     const anchor = request.anchor!;
     this.clearLength = request.maxLength;
     this.anchor = anchor;
+    anchor.use = 'swing';
     this.groundedTime = 0;
     this.origin(ctx, _origin);
     _rope.copy(_origin).sub(anchor.position);
@@ -106,9 +107,17 @@ export class SwingState implements MovementState {
 
     this.origin(ctx, _origin);
     _rope.copy(_origin).sub(anchor).normalize();
-    const { wishDir, wishMag } = ctx.intents;
-    _dir.copy(wishDir).addScaledVector(_rope, -wishDir.dot(_rope));
-    v.addScaledVector(_dir, t.swingSteerAccel * wishMag * dt);
+    if (this.anchor!.priority) {
+      // The keys fly the drone, not the swing: swallow their presses and just hang.
+      const window = ctx.tuning.air.jumpBufferTime;
+      ctx.intents.consume('jump', window);
+      ctx.intents.consume('slide', window);
+      v.multiplyScalar(Math.exp(-t.droneSwingDrag * dt));
+    } else {
+      const { wishDir, wishMag } = ctx.intents;
+      _dir.copy(wishDir).addScaledVector(_rope, -wishDir.dot(_rope));
+      v.addScaledVector(_dir, t.swingSteerAccel * wishMag * dt);
+    }
     v.multiplyScalar(Math.exp(-t.swingDrag * dt)).clampLength(0, t.maxSwingSpeed);
 
     // Position projection: a taut rope pulls the next position back onto its sphere.
@@ -129,7 +138,9 @@ export class SwingState implements MovementState {
     }
 
     this.groundedTime = ctx.ground.grounded ? this.groundedTime + dt : 0;
-    if (ctx.ground.grounded && this.groundedTime >= this.tuning.groundDetachTime - 1e-9) {
+    // Flying the drone keeps the line: only letting go ends it.
+    if (!this.anchor!.priority && ctx.ground.grounded &&
+        this.groundedTime >= this.tuning.groundDetachTime - 1e-9) {
       ctx.airJumpsLeft = ctx.tuning.air.maxAirJumps;
       ctx.airRollsLeft = ctx.tuning.roll.maxAirRolls;
       this.needsRepress = true;
@@ -140,6 +151,7 @@ export class SwingState implements MovementState {
 
   exit(ctx: MotorContext, to: string): void {
     this.lastRelease = ctx.simTime;
+    if (this.anchor) this.anchor.use = null;
     this.anchor = null;
     if (to !== ZIP_ID) ctx.attachPoint = null; // the rope stays on for the zip
     ctx.emit('ability:released', { ability: SWING_ID, speed: ctx.velocity.length() });

@@ -47,6 +47,7 @@ export class ZipState implements MovementState {
 
   enter(ctx: MotorContext, _from: string, payload?: unknown): void {
     this.anchor = (payload as ZipRequest).anchor!;
+    this.anchor.use = 'zip';
     this.aim(ctx);
     ctx.attachPoint = this.anchor.position;
     const { x, y, z } = this.anchor.position;
@@ -93,6 +94,7 @@ export class ZipState implements MovementState {
   }
 
   exit(ctx: MotorContext): void {
+    if (this.anchor) this.anchor.use = null;
     this.anchor = null;
     ctx.attachPoint = null;
     this.onExit();

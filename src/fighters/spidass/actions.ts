@@ -39,6 +39,36 @@ export const SPIDASS_ACTIONS = {
       setJoint(pose, 'spine', 0.15, -0.5);
     },
   },
+  /** A flat sidearm fling: the right arm whips across from out wide. */
+  throwBomb: {
+    mask: 'upper', blendIn: 0.04, blendOut: 0.15,
+    pose: (pose, t) => {
+      const swing = smooth(Math.min(1, t * 2));
+      setJoint(pose, 'upperArmR', 0.2 + 1.3 * swing, 0, 1.5 - 1.7 * swing);
+      setJoint(pose, 'foreArmR', 0.9 * (1 - swing));
+      setJoint(pose, 'upperArmL', 0.7 - 0.9 * swing, 0, -0.5);
+      setJoint(pose, 'spine', -0.15 * swing, -0.75 + 1.4 * swing);
+    },
+  },
+  /** Sending the drone off, or calling it. */
+  signal: {
+    mask: 'upper', blendIn: 0.08, blendOut: 0.2,
+    pose: (pose) => {
+      arms(pose, 2.7, 0.1, 0.25, 0.3);
+      setJoint(pose, 'head', 0.3);
+    },
+  },
+  /** Concussive 360: one whole turn, both arms straight out. */
+  spin: {
+    mask: 'full', blendIn: 0.05, blendOut: 0.08,
+    pose: (pose) => {
+      arms(pose, 0, 0, 1.55, 0.05);
+      legs(pose, 0.25, -0.5, -0.15, -0.35, false, 0.2);
+    },
+    spin: (out, t) => {
+      out.setFromAxisAngle(UP, Math.PI * 2 * t);
+    },
+  },
   /** Slide jump: a twist about the way of travel, stretched out. */
   corkscrew: {
     mask: 'full', blendIn: 0.08, blendOut: 0.12,

@@ -1,7 +1,7 @@
 // The web line. Hold to swing from an anchor, or to web the enemy under the crosshair.
 // Fire while swinging to zip along it; fire while holding an enemy to drop kick them.
 import { Vector3 } from 'three';
-import { chestOf } from '../../../combat/hitTests';
+import { angleToPoint, chestOf } from '../../../combat/hitTests';
 import type { ButtonState } from '../../../input/actions';
 import { Layer } from '../../../physics/collisionGroups';
 import { createHit } from '../../../physics/PhysicsWorld';
@@ -14,7 +14,7 @@ import { KICK_ID, KickState } from '../webTether/KickState';
 import { webTetherSection } from '../webTether/tuning';
 import { SWING_ID, SwingState, type SwingRequest } from './SwingState';
 import { Tether } from './Tether';
-import { webSwingSection, webZipSection, type WebSwingTuning } from './tuning';
+import { webSwingSection, webZipSection, type WebSwingTuning, type WebZipTuning } from './tuning';
 import { ZIP_ID, ZipState, type ZipRequest } from './ZipState';
 
 /** How often the candidate highlight refreshes while the button is up (ticks). */
@@ -37,6 +37,7 @@ export class WebSwingAbility implements AbilityModule {
   private tuning!: WebSwingTuning;
   private state!: SwingState;
   private zip!: ZipState;
+  private zipTuning!: WebZipTuning;
   private enemy!: EnemyTether;
   private unsubscribe: (() => void) | null = null;
   private readonly zipRequest: ZipRequest = { anchor: null };
@@ -46,7 +47,9 @@ export class WebSwingAbility implements AbilityModule {
   private speed = 0;
   private readonly hit = createHit();
   private readonly query = {
-    origin: _origin, forward: new Vector3(), velocity: new Vector3(), runSpeed: 0,
+    origin: _origin, forward: new Vector3(), velocity: new Vector3(),
+ aimOrigin: new Vector3(),
+ aimDir: new Vector3(0, 0, -1), runSpeed: 0,
   } satisfies AnchorQuery;
   private readonly request: SwingRequest = { anchor: null, maxLength: Infinity };
 
@@ -60,6 +63,7 @@ export class WebSwingAbility implements AbilityModule {
     this.state = new SwingState(this.tuning, ctx.def.body.tetherOrigin);
     ctx.motor.registerState(this.state);
     const zipTuning = ctx.tuning.register(webZipSection, { owner: ctx.def.id });
+    this.zipTuning = zipTuning;
     this.zip = new ZipState(zipTuning, ctx.def.body.tetherOrigin, () => {
       this.state.needsRepress = true;
     });
@@ -80,6 +84,7 @@ export class WebSwingAbility implements AbilityModule {
     this.state.held = this.zip.held = button.held;
     this.speed = ctx.motor.snapshot.velocity.length();
     const { stateId } = ctx.motor.snapshot;
+    this.enemy.pull(ctx);
     this.shown.active =
       stateId === SWING_ID || stateId === ZIP_ID || stateId === KICK_ID || !!this.enemy.target;
     if (this.enemy.target) {
@@ -137,8 +142,12 @@ export class WebSwingAbility implements AbilityModule {
   /** While swinging, a primary press is ours: it zips to the anchor. */
   private tryZip(ctx: AbilityContext, button: Readonly<ButtonState>): void {
     if (!ctx.buttons.get('primary').pressed || !button.held) return;
+    // Hanging from the drone, the press is a shot unless you are looking at it.
+    const anchor = this.state.anchor!;
+    const cone = (this.zipTuning.zipDroneAngle * Math.PI) / 180;
+    if (anchor.priority && angleToPoint(ctx.aim.origin, ctx.aim.dir, anchor.position) > cone) return;
     ctx.buttons.claim('primary');
-    this.zipRequest.anchor = this.state.anchor;
+    this.zipRequest.anchor = anchor;
     ctx.motor.requestState(ZIP_ID, this.zipRequest);
   }
 
@@ -148,7 +157,8 @@ export class WebSwingAbility implements AbilityModule {
     const enemy = this.enemy.target;
     const end = enemy ? chestOf(enemy, _chest) : null;
     presenter.reachFor?.(end);
-    const lineEnd = end ?? snapshot.attachPoint;
+    const { reeled } = this.enemy;
+    const lineEnd = end ?? snapshot.attachPoint ?? (reeled ? chestOf(reeled, _chest) : null);
     if (lineEnd && debug.showTether) {
       this.tether.show(presenter.getSocket('handR', _hand), lineEnd);
     } else this.tether.hide();
@@ -177,6 +187,8 @@ export class WebSwingAbility implements AbilityModule {
     query.forward.copy(ctx.intents.cameraForward);
     query.velocity.copy(snapshot.velocity);
     query.runSpeed = ctx.movement.ground.runSpeed;
+    query.aimOrigin.copy(ctx.aim.origin);
+    query.aimDir.copy(ctx.aim.dir);
     return selectAnchor(ctx.anchors.all, query, this.tuning, this.isVisible);
   }
 

@@ -176,7 +176,7 @@ _Deviations: the cards are also re-checked at 10 Hz (written only on change), so
 
 ⏸ **Checkpoint 4:** web combat test.
 
-### [ ] T25 — Electric web (1) and concussive 360 (2)
+### [x] T25 — Electric web (1) and concussive 360 (2)
 **Read:** spidass-kit.md §6–7, §11; combat.md §10.
 **Scope:** both abilities and their sections; `LightningBeam` and `Shockwave`; the dummy's electric overlay; the spin animation.
 
@@ -185,7 +185,7 @@ _Deviations: the cards are also re-checked at 10 Hz (written only on change), so
 - 2 spins and blasts everything around Spidass outward.
 - Both show cooldowns in the ability bar.
 
-### [ ] T26 — Spider drone (3)
+### [x] T26 — Spider drone (3)
 **Read:** spidass-kit.md §8; movement-system.md §13.
 **Scope:** dynamic priority anchors in `AnchorRegistry` and `selectAnchor`; the drone entity, ability and view; the recall.
 
@@ -196,13 +196,17 @@ _Deviations: the cards are also re-checked at 10 Hz (written only on change), so
 - Swinging from it is stable.
 - Pressing 3 again calls it above you.
 
-### [ ] T27 — Web bomb (4)
+### [x] T27 — Web bomb (4)
 **Read:** spidass-kit.md §9; combat.md §7, §10.
 **Scope:** the bomb kind, the radial blast, the shard pattern, `ExplosionFlash`, the throw animation.
 
 **Tests:** blast damage falls off with distance; shards are deterministic; the fuse explodes it in mid-air.
 
 **Done when:** 4 lobs a bomb at the crosshair that bursts into webs and launches the dummy away from the centre.
+
+_Deviations: shards pass through anyone the blast caught (a shard hit would replace the blast's launch); added shardLifetime and bombRadius._
+
+_Changed after playtesting: the electric web is a web then a shock; the drone is flown while webbed to it and is taken only when nearby along the ground and under the crosshair; the bomb flies flat._
 
 ⏸ **Checkpoint 5:** everything in.
 

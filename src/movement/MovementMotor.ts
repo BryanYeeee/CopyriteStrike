@@ -17,6 +17,7 @@ const _desired = new Vector3();
 export class MovementMotor implements MotorApi, MotorContext {
   readonly velocity = new Vector3();
   facingYaw = 0;
+  private faceRequest: number | null = null;
   readonly ground: GroundInfo = {
     grounded: false, normal: new Vector3(0, 1, 0), slopeDeg: 0,
     justLanded: false, leftGround: false, impactSpeed: 0, timeSinceGrounded: 0,
@@ -98,6 +99,10 @@ export class MovementMotor implements MotorApi, MotorContext {
     this.velocity.add(dv);
   }
 
+  face(yaw: number): void {
+    this.faceRequest = yaw;
+  }
+
   teleport(position: Vector3, keepVelocity = false): void {
     this.character.teleport(position);
     if (!keepVelocity) this.velocity.set(0, 0, 0);
@@ -109,6 +114,7 @@ export class MovementMotor implements MotorApi, MotorContext {
   reset(position: Vector3, facingYaw: number): void {
     this.current?.exit(this, 'air');
     this.next = this.request = null;
+    this.faceRequest = null;
     this.current = this.states.get('air')!;
     this.velocity.set(0, 0, 0);
     this.facingYaw = facingYaw;
@@ -137,6 +143,10 @@ export class MovementMotor implements MotorApi, MotorContext {
     this.probeGround(dt);
     this.current.postMove(this, dt);
     this.applyTransition();
+    if (this.faceRequest !== null) {
+      this.facingYaw = this.faceRequest;
+      this.faceRequest = null;
+    }
 
     this.simTime += dt;
     this.timeInState += dt;

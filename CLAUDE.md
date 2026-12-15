@@ -70,7 +70,7 @@ src/
 - One responsibility per file, about 300 lines at most. Pure math lives in its own file with Vitest tests.
 
 ## Controls (Spidass)
-WASD move (camera-relative) · Space jump / double jump / wall jump · Shift: hold to sprint, tap to dodge-roll (air roll in the air) · Ctrl slide (C is also bound) · RMB hold: web swing, or web the enemy under the crosshair (release yanks it in) · LMB: hold to shoot webs; while swinging, zip to the anchor; while webbing an enemy, drop kick; during a double-jump flip, 5-web spread · 1 electric web · 2 concussive 360 · 3 spider drone (again: recall) · 4 web bomb · move into a wall to crawl · P reset dummy · MMB, Q, E, 5–0 reserved · F1 tuning panel · F2 HUD · F3 debug draw · F4 respawn.
+WASD move (camera-relative) · Space jump / double jump / wall jump · Shift: hold to sprint, tap to dodge-roll (air roll in the air) · Ctrl slide (C is also bound) · RMB hold: web swing, or web the enemy under the crosshair (release yanks it in) · LMB: hold to shoot webs; while swinging, zip to the anchor; while webbing an enemy, drop kick; during a double-jump flip, 5-web spread · 1 electric web · 2 concussive 360 · 3 spider drone (again: recall) · 4 web bomb · while webbed to the drone, WASD/Space/Ctrl fly it and LMB zips only when you look at it · move into a wall to crawl · P reset dummy · MMB, Q, E, 5–0 reserved · F1 tuning panel · F2 HUD · F3 debug draw · F4 respawn.
 
 ## Working rules for implementation sessions
 1. Read this file, then only the docs the task touches. Don't regenerate or restate the architecture.
