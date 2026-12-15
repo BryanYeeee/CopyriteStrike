@@ -1,22 +1,20 @@
-import { CylinderGeometry, DoubleSide, Mesh, MeshBasicMaterial, Vector3 } from 'three';
+import { Vector3 } from 'three';
 import { areAllies } from '../../combat/CombatWorld';
 import type { AbilityContext } from '../types';
 import { applyBurn } from './elementProjectiles';
 import type { AttackTuning, DefenseTuning } from './tuning';
-
-const geometry = () => new CylinderGeometry(1, 1, 1, 48, 1, true);
+import { ElementCurtain } from './vfx/elementCurtain';
 
 export class ElementRing {
-  readonly view = new Mesh(geometry(), new MeshBasicMaterial({
-    color: 0xfa4426, side: DoubleSide, transparent: true, opacity: 0.88, depthWrite: false,
-  }));
+  private readonly curtain = new ElementCurtain();
+  readonly view = this.curtain.mesh;
   readonly origin = new Vector3();
   remaining = 0;
   electric = false;
   private pulse = 0;
   private unlink?: () => void;
 
-  constructor(private readonly tuning: DefenseTuning) { this.view.visible = false; }
+  constructor(private readonly tuning: DefenseTuning) {}
 
   cast(ctx: AbilityContext, electric: boolean): void {
     this.reset();
@@ -45,26 +43,23 @@ export class ElementRing {
     }
   }
 
-  present(): void {
-    this.view.visible = this.remaining > 0;
-    if (!this.view.visible) return;
-    const { ringRadius, ringHeight } = this.tuning;
-    this.view.position.copy(this.origin).y += ringHeight / 2;
-    this.view.scale.set(ringRadius, ringHeight, ringRadius);
-    this.view.material.color.setHex(this.electric ? 0x99c9ff : 0xff462d);
+  present(dt: number): void {
+    if (this.remaining <= 0) return;
+    const { ringRadius, ringHeight, ringWidth } = this.tuning;
+    this.view.position.copy(this.origin);
+    this.curtain.update(dt, this.remaining, ringRadius, ringWidth, ringHeight, this.electric);
   }
 
   reset(): void {
     this.remaining = this.pulse = 0;
     this.unlink?.();
     this.unlink = undefined;
-    this.view.visible = false;
+    this.curtain.reset();
   }
 
   dispose(): void {
     this.reset();
-    this.view.geometry.dispose();
-    this.view.material.dispose();
+    this.curtain.dispose();
   }
 
   private readonly sightDistance = (origin: Vector3, dir: Vector3, max: number): number => {

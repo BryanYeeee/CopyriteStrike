@@ -3,7 +3,7 @@ import { Group, Mesh, MeshBasicMaterial, TorusGeometry, Vector3 } from 'three';
 import { areAllies } from '../../combat/CombatWorld';
 import type { Combatant } from '../../combat/types';
 import type { ButtonState } from '../../input/actions';
-import type { AbilityContext, AbilityModule, AbilityStatus } from '../types';
+import type { AbilityContext, AbilityModule, AbilityStatus, PresentContext } from '../types';
 import { WallAbility } from './WallAbility';
 import { ElementRing } from './ElementRing';
 import { ELEMENT_TINT, selection } from './ElementSelection';
@@ -76,6 +76,7 @@ export class SecondaryAbility implements AbilityModule {
         this.shown.label = selected.variant === 'lightning' ? 'Shock Ring' : 'Fire Ring';
         if (phase === 'tap' && this.ringCooldown === 0) {
           this.ring.cast(ctx, selected.variant === 'lightning');
+          ctx.events.emit('ability:used', { ability: this.id, variant: this.ring.electric ? 'shockRing' : 'fireRing' });
           this.ringCooldown = t.ringCooldown;
         }
         this.shown.active = this.ring.remaining > 0;
@@ -119,8 +120,8 @@ export class SecondaryAbility implements AbilityModule {
 
   status(): Readonly<AbilityStatus> { return this.shown; }
 
-  present(): void {
-    this.ring.present();
+  present(_ctx: PresentContext, dt: number): void {
+    this.ring.present(dt);
     this.wall.present();
     const target = this.healTarget;
     this.healCue.visible = this.healTime > 0 && !!target;

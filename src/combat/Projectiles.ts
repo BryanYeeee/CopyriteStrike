@@ -27,7 +27,7 @@ export interface ProjectileKind {
    * How it is drawn: 'sheet' is a flat spinning page, 'hidden' is not drawn at all (a prop
    * flies in its place). Default: a ball, or a strand.
    */
-  readonly look?: 'sheet' | 'hidden' | 'burst' | 'rock' | 'bolt';
+  readonly look?: 'sheet' | 'hidden' | 'burst' | 'rock' | 'flame' | 'bolt';
   /** Colour of its mesh (0xRRGGBB). */
   readonly tint?: number;
   /** Carries a blinking light. */

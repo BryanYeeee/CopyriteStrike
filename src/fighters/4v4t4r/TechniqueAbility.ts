@@ -29,7 +29,12 @@ export class TechniqueAbility implements AbilityModule {
     if (button.pressed && selected.element === 'air' && !gliding && !ctx.motor.snapshot.grounded) {
       ctx.motor.requestState(GLIDE_ID);
     }
-    if (button.pressed && selected.element !== 'air') selected.toggle(variant[selected.element]);
+    if (button.pressed && selected.element !== 'air') {
+      selected.toggle(variant[selected.element]);
+      if (selected.element === 'fire') {
+        ctx.events.emit('ability:used', { ability: this.id, variant: selected.variant });
+      }
+    }
     this.shown.active = selected.element === 'air' ? gliding : selected.variant !== 'base';
   }
 

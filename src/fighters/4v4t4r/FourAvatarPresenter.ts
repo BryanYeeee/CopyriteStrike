@@ -1,12 +1,14 @@
 import { Vector3, type Quaternion } from 'three';
 import type { CorePoseId, MotorSnapshot } from '../../movement/types';
 import { ProceduralRig, MODEL_HEIGHT, type Socket } from '../../presentation/ProceduralRig';
+import { ActionLayer } from '../../presentation/ActionLayer';
 import { clearPose, createPose } from '../../presentation/pose';
 import { arms, legs, POSES, streamMantle } from '../../presentation/poses';
 import { animationSection } from '../../presentation/tuning';
 import type { CharacterPresenter, PresenterContext } from '../types';
 import type { Element } from './movementProfiles';
 import { ElementMovementView } from './vfx/ElementMovementView';
+import { fireActions, gather } from './fireActions';
 import { avatarParts, GOLD } from './look';
 
 const axis = new Vector3(1, 0, 0);
@@ -16,6 +18,8 @@ export class FourAvatarPresenter implements CharacterPresenter {
   readonly root = this.rig.root;
   private readonly anim;
   private readonly pose = createPose();
+  private readonly actions = new ActionLayer();
+  private charging = false;
   private readonly effects = new ElementMovementView();
   private readonly off: (() => void)[];
   element: Element = 'air';
@@ -30,7 +34,25 @@ export class FourAvatarPresenter implements CharacterPresenter {
     this.root.add(this.effects.root);
     this.off = [
       ctx.events.on('ability:used', ({ ability, variant }) => {
-        if (ability === '4v4t4r.element' && variant) this.element = variant as Element;
+        if (ability === '4v4t4r.element' && variant) {
+          this.element = variant as Element;
+          this.effects.electric = false;
+          this.charging = false;
+          this.actions.stop();
+        } else if (ability === '4v4t4r.technique') {
+          this.effects.electric = variant === 'lightning';
+        } else if (ability === '4v4t4r.primary') {
+          if (variant === 'fire' || variant === 'chargedFire') {
+            this.actions.play(fireActions.strike, variant === 'fire' ? 0.29 : 0.42);
+          } else if (variant === 'lightning' || variant === 'chargedLightning') {
+            this.actions.play(fireActions.discharge, variant === 'lightning' ? 0.32 : 0.46);
+          }
+        } else if (ability === '4v4t4r.secondary' && (variant === 'fireRing' || variant === 'shockRing')) {
+          this.actions.play(fireActions.sweep, 0.55);
+        }
+      }),
+      ctx.events.on('ability:charging', ({ ability, active }) => {
+        if (ability === '4v4t4r.primary') this.charging = active;
       }),
       ctx.events.on('movement:jumped', () => this.effects.jump(this.element)),
       ctx.events.on('movement:airJumped', () => this.effects.jump(this.element)),
@@ -62,9 +84,14 @@ export class FourAvatarPresenter implements CharacterPresenter {
       arms(this.pose, 2.1, 2.1, 0.35, 0.6);
       legs(this.pose, 0.48, -0.86, 0.4, -0.72, false, 0.12);
     }
-    streamMantle(this.pose, motion, snap.velocity.y, this.anim);
     const rolling = snap.pose === 'roll' || snap.pose === 'airRoll' || snap.pose === 'doubleJump';
     this.rig.spin.setFromAxisAngle(axis, rolling ? -Math.PI * 2 * snap.stateProgress : 0);
+    if (rolling || snap.pose === '4v4t4r.glide') this.actions.stop();
+    else {
+      if (this.charging) gather(this.pose, motion.time);
+      this.actions.apply(this.pose, this.rig.spin, snap.facingYaw, dt);
+    }
+    streamMantle(this.pose, motion, snap.velocity.y, this.anim);
     this.rig.apply(this.pose, 1 - Math.exp(-this.anim.poseSharpness * dt), 1 - Math.exp(-22 * dt));
     if (snap.pose === 'roll') this.rig.settle();
     this.effects.update(snap, this.element, dt, this.rig);

@@ -23,23 +23,27 @@ export function applyBurn(ctx: AbilityContext, t: AttackTuning, target: Combatan
   });
 }
 
-export function elementProjectiles(ctx: AbilityContext, t: AttackTuning): Record<ElementShot, ProjectileKind> {
+export function elementProjectiles(
+  ctx: AbilityContext, t: AttackTuning,
+  impact: (point: Vector3, electric: boolean, radius: number) => void,
+): Record<ElementShot, ProjectileKind> {
   const spec: HitSpec = { damage: 0, baseKnockback: 7, knockbackGrowth: 9, launchAngle: 20 };
   const center = new Vector3();
   const direction = new Vector3();
   const spares = (target: Combatant) => areAllies(ctx.self, target);
   const build = (name: ElementShot): ProjectileKind => {
-    const weather = name === 'lightning' || name === 'chargedLightning';
+    const electric = name === 'lightning' || name === 'chargedLightning';
     const charged = name === 'chargedFire' || name === 'chargedLightning';
     return {
       id: `4v4t4r.${name}`, radius: charged ? 0.48 : name === 'earth' || name === 'metal' ? 0.33 : 0.16,
       straightTime: 0.5, gravity: name === 'earth' || name === 'metal' ? 14 : 0,
-      look: name === 'air' ? 'burst' : name === 'earth' || name === 'metal' ? 'rock' : weather ? 'bolt' : undefined,
+      look: name === 'air' ? 'burst' : name === 'earth' || name === 'metal' ? 'rock'
+        : electric ? 'bolt' : name === 'fire' || name === 'chargedFire' ? 'flame' : undefined,
       lifetime: name === 'metal' ? 1 : 2,
-      hit: null, splat: false, tint: tint[name], strand: weather, spares,
+      hit: null, splat: false, tint: tint[name], spares,
       onImpact(p, point, normal, target) {
         spec.baseKnockback = 7;
-        spec.effect = weather ? 'electric' : undefined;
+        spec.effect = electric ? 'electric' : undefined;
         if (charged) {
           const radius = t.chargeRadiusMin + (t.chargeRadiusMax - t.chargeRadiusMin) * p.power;
           const intensity = t.chargeDamageMin + (t.chargeDamageMax - t.chargeDamageMin) * p.power;
@@ -50,11 +54,15 @@ export function elementProjectiles(ctx: AbilityContext, t: AttackTuning): Record
             spec.damage = blastDamage(distance, radius, intensity, 0.35);
             direction.copy(victim.position).sub(center);
             ctx.combat.dealHit(victim, spec, direction, ctx.self.id, this.id, center);
-            if (!weather) applyBurn(ctx, t, victim);
+            if (!electric) applyBurn(ctx, t, victim);
           });
-          ctx.events.emit('combat:explosion', { x: point.x, y: point.y, z: point.z, radius });
+          impact(point, electric, radius);
+          ctx.events.emit('combat:explosion', {
+            x: point.x, y: point.y, z: point.z, radius, particlesOnly: true,
+          });
           return;
         }
+        if (electric || name === 'fire') impact(point, electric, 0.94);
         if (!target) return;
         const burning = ctx.combat.effectsFor(target.id).burn > 0;
         if (name === 'water') {

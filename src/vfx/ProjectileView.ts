@@ -2,6 +2,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { POOL_SIZE, type ProjectileKind, type Projectiles } from '../combat/Projectiles';
+import { SIM_DT } from '../core/constants';
+import { EnergyParticles } from './EnergyParticles';
+import { energyJet, JET_CAPACITY } from './energyJet';
 import { PALETTE } from '../render/atmosphere';
 import type { VfxTuning } from './tuning';
 
@@ -46,11 +49,7 @@ export class ProjectileView {
   private readonly strand = strandGeometry();
   private readonly rock = new THREE.IcosahedronGeometry(1, 0);
   private readonly burst = new THREE.TorusGeometry(0.72, 0.13, 6, 15);
-  private readonly bolt = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.04, 0.025, -0.21),
-    new THREE.Vector3(-0.05, -0.04, -0.39), new THREE.Vector3(0.055, 0.04, -0.61),
-    new THREE.Vector3(-0.04, 0, -0.8), new THREE.Vector3(0, 0, -1),
-  ]), 12, 0.018, 4);
+  private energy?: EnergyParticles;
   private readonly lights = new THREE.InstancedMesh(
     new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: PALETTE.accent }), 8,
   );
@@ -64,12 +63,26 @@ export class ProjectileView {
     if (this.lights.parent !== this.root) this.root.add(this.lights);
     this.lights.frustumCulled = false;
     this.lights.count = 0;
+    this.energy?.clear();
     for (const mesh of this.meshes.values()) mesh.count = 0;
     for (const p of this.projectiles.all) {
       if (!p.alive || p.kind.look === 'hidden') continue;
-      const mesh = this.meshFor(p.kind);
       _position.lerpVectors(p.previous, p.position, alpha);
       const speed = p.velocity.length();
+      if (p.kind.look === 'bolt' || p.kind.look === 'flame') {
+        if (!this.energy) {
+          this.energy = new EnergyParticles(POOL_SIZE * JET_CAPACITY);
+          this.root.add(this.energy.mesh);
+        }
+        const electric = p.kind.look === 'bolt';
+        const age = Math.max(0, p.age - (1 - alpha) * SIM_DT);
+        const length = Math.min(speed * age, (electric ? 8 : 3.4) * (1 + p.power * 0.6));
+        const radius = p.kind.radius * 1.8 * (1 + 0.35 * p.power);
+        energyJet(this.energy, _position, _dir.copy(p.velocity).normalize().negate(),
+          length, radius, age + p.serial, electric);
+        continue;
+      }
+      const mesh = this.meshFor(p.kind);
       if (speed > 0) _quat.setFromUnitVectors(Z_AXIS, _dir.copy(p.velocity).divideScalar(speed));
       if (p.kind.strand) {
         const width = this.tuning.webStrandWidth;
@@ -88,6 +101,7 @@ export class ProjectileView {
         this.lights.setMatrixAt(this.lights.count++, _matrix.makeTranslation(_position));
       }
     }
+    this.energy?.flush();
     this.lights.instanceMatrix.needsUpdate = true;
     for (const mesh of this.meshes.values()) {
       mesh.visible = mesh.count > 0;
@@ -110,7 +124,7 @@ export class ProjectileView {
   private meshFor(kind: ProjectileKind): THREE.InstancedMesh {
     let mesh = this.meshes.get(kind.id);
     if (mesh) return mesh;
-    const geometry = kind.look === 'bolt' ? this.bolt : kind.look === 'rock' ? this.rock
+    const geometry = kind.look === 'rock' ? this.rock
       : kind.look === 'burst' ? this.burst : kind.strand ? this.strand
       : kind.look === 'sheet' ? this.sheet : this.ball;
     mesh = new THREE.InstancedMesh(geometry, this.materialFor(kind), POOL_SIZE);

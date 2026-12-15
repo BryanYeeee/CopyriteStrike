@@ -1,12 +1,20 @@
 import {
-  BufferGeometry, ConeGeometry, DoubleSide, Float32BufferAttribute, Group, IcosahedronGeometry,
+  BufferGeometry, Vector3, DoubleSide, Float32BufferAttribute, Group, IcosahedronGeometry,
   Mesh, MeshBasicMaterial, MeshStandardMaterial, RingGeometry, TorusGeometry,
 } from 'three';
 import type { MotorSnapshot } from '../../../movement/types';
 import type { ProceduralRig } from '../../../presentation/ProceduralRig';
+import { EnergyParticles } from '../../../vfx/EnergyParticles';
+import { energyJet, JET_CAPACITY } from '../../../vfx/energyJet';
 import type { Element } from '../movementProfiles';
 
+const socket = new Vector3();
+const back = new Vector3();
+const Y = new Vector3(0, 1, 0);
+
 export class ElementMovementView {
+  electric = false;
+  private jumpElectric = false;
   readonly root = new Group();
   private readonly board = new Mesh(new IcosahedronGeometry(0.65, 0), new MeshStandardMaterial({
     color: 0x73624b, roughness: 0.95,
@@ -17,9 +25,7 @@ export class ElementMovementView {
   private readonly wind = new Mesh(new TorusGeometry(0.55, 0.045, 5, 32), new MeshBasicMaterial({
     color: 0xffdc94, transparent: true, opacity: 0.62, depthWrite: false,
   }));
-  private readonly sparkMaterial = new MeshBasicMaterial({ color: 0xff6035, transparent: true, opacity: 0.77 });
-  private readonly sparkGeometry = new ConeGeometry(0.12, 0.52, 6);
-  private readonly sparks = Array.from({ length: 4 }, () => new Mesh(this.sparkGeometry, this.sparkMaterial));
+  private readonly jets = new EnergyParticles(4 * JET_CAPACITY);
   private readonly wing = new Mesh(createWing(), new MeshStandardMaterial({
     color: 0xdd9f45, side: DoubleSide, metalness: 0.15, roughness: 0.75,
   }));
@@ -32,12 +38,13 @@ export class ElementMovementView {
     this.water.rotation.x = -Math.PI / 2;
     this.wind.rotation.x = -Math.PI / 2;
     this.wing.position.y = 1.95;
-    this.root.add(this.board, this.water, this.wind, this.wing, ...this.sparks);
-    for (const mesh of [this.board, this.water, this.wind, ...this.sparks]) mesh.userData.skipSoulMask = true;
+    this.root.add(this.board, this.water, this.wind, this.wing, this.jets.mesh);
+    for (const mesh of [this.board, this.water, this.wind]) mesh.userData.skipSoulMask = true;
   }
 
   jump(element: Element): void {
     this.jumpElement = element;
+    this.jumpElectric = this.electric;
     this.jumpTime = 0.45;
   }
 
@@ -63,17 +70,23 @@ export class ElementMovementView {
     this.wind.scale.setScalar(1.7 - this.jumpTime * 1.5);
     this.wind.position.y = 0.38 * Math.sin(this.time * 21) + 0.43;
     this.wind.rotation.z = this.time * 6;
-    for (let i = 0; i < this.sparks.length; i++) {
-      const spark = this.sparks[i]!;
-      spark.visible = (element === 'fire' && moving) || (jump && this.jumpElement === 'fire');
-      if (!spark.visible) continue;
-      if (i < 2) {
-        rig.socket(i === 0 ? 'handL' : 'handR', spark.position);
-        rig.root.worldToLocal(spark.position);
-      } else spark.position.set(i === 2 ? -0.15 : 0.15, 0.19, (i === 2 ? 1 : -1) * Math.sin(this.time * 18) * 0.24);
-      spark.scale.setScalar(0.72 + 0.23 * Math.sin(this.time * 31 + i));
-      spark.rotation.z = Math.sin(this.time * 27 + i) * 0.25;
+    this.jets.clear(this.time);
+    const lifting = jump && this.jumpElement === 'fire';
+    if ((element === 'fire' && moving) || lifting) {
+      const strength = lifting ? this.jumpTime / 0.45 : 1;
+      const electric = lifting ? this.jumpElectric : this.electric;
+      back.copy(snap.velocity).applyAxisAngle(Y, -rig.root.rotation.y).negate();
+      back.y = lifting ? -18 : 2;
+      back.normalize();
+      for (let i = 0; i < 4; i++) {
+        if (i < 2) rig.socket(i === 0 ? 'handL' : 'handR', socket);
+        else rig.jointPosition(i === 2 ? 'footL' : 'footR', socket);
+        rig.root.worldToLocal(socket);
+        const reach = (lifting ? 1.65 : 0.76) * strength * (i < 2 ? 0.7 : 1);
+        energyJet(this.jets, socket, back, reach, 0.18 * strength, this.time + i * 0.37, electric);
+      }
     }
+    this.jets.flush();
   }
 
   dispose(): void {
@@ -85,8 +98,7 @@ export class ElementMovementView {
     this.wind.material.dispose();
     this.wing.geometry.dispose();
     this.wing.material.dispose();
-    this.sparkGeometry.dispose();
-    this.sparkMaterial.dispose();
+    this.jets.dispose();
   }
 }
 

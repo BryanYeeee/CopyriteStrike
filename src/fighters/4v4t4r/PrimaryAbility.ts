@@ -1,5 +1,5 @@
 import { AVATAR_ICONS } from './icons';
-import { IcosahedronGeometry, Mesh, MeshBasicMaterial, Vector3 } from 'three';
+import { Vector3 } from 'three';
 import { areAllies } from '../../combat/CombatWorld';
 import type { ButtonState } from '../../input/actions';
 import type { AbilityContext, AbilityModule, AbilityStatus, PresentContext } from '../types';
@@ -8,6 +8,7 @@ import { elementProjectiles, SHOT_SPEED, type ElementShot } from './elementProje
 import { ELEMENT_TINT, selection } from './ElementSelection';
 import type { SecondaryAbility } from './SecondaryAbility';
 import { TECHNIQUE_ID, type TechniqueAbility } from './TechniqueAbility';
+import { FireCast } from './vfx/FireCast';
 import { PressGesture } from './PressGesture';
 import { attackSection, type AttackTuning } from './tuning';
 
@@ -17,10 +18,9 @@ const direction = new Vector3();
 
 export class PrimaryAbility implements AbilityModule {
   readonly id = '4v4t4r.primary';
-  readonly visual = new Mesh(new IcosahedronGeometry(1, 1), new MeshBasicMaterial({
-    color: 0xff592b, transparent: true, opacity: 0.82, depthWrite: false,
-  }));
-  private chargeTint = 0xff592b;
+  private readonly cast = new FireCast();
+  readonly visual = this.cast.mesh;
+  private lightning = false;
   private charge = 0;
   private readonly gesture = new PressGesture();
   private readonly shown: AbilityStatus = { label: 'Windburst', active: false, cooldown: 0 };
@@ -33,9 +33,8 @@ export class PrimaryAbility implements AbilityModule {
   private exhausted = false;
 
   init(ctx: AbilityContext): void {
-    this.visual.visible = false;
     this.tuning = ctx.tuning.register(attackSection, { owner: ctx.def.id });
-    this.kinds = elementProjectiles(ctx, this.tuning);
+    this.kinds = elementProjectiles(ctx, this.tuning, this.cast.impact);
   }
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
@@ -57,8 +56,12 @@ export class PrimaryAbility implements AbilityModule {
     this.shown.progress = element === 'air' ? this.wind
       : element === 'fire' && holding ? Math.min(1, Math.max(0, (button.heldTime - t.hold) / t.fullCharge)) : undefined;
     this.shown.active = holding;
-    this.charge = element === 'fire' && holding ? 0.09 + 0.32 * (this.shown.progress ?? 0) : 0;
-    this.chargeTint = name === 'lightning' ? 0xbfdaff : 0xff592b;
+    const charging = element === 'fire' && holding;
+    if (charging !== (this.charge > 0)) {
+      ctx.events.emit('ability:charging', { ability: this.id, active: charging });
+    }
+    this.charge = charging ? 0.09 + 0.32 * (this.shown.progress ?? 0) : 0;
+    this.lightning = name === 'lightning';
     this.shown.cooldown = element === 'air' && this.rest > 0 ? 1 - this.wind : 0;
 
     if (selected.variant === 'blood') {
@@ -103,6 +106,7 @@ export class PrimaryAbility implements AbilityModule {
     shotDirection(ctx, from, velocity).multiplyScalar(SHOT_SPEED[name]);
     const p = ctx.projectiles.spawn(this.kinds[name], from, velocity, ctx.self.id);
     p.power = power;
+    if (p.kind.look === 'bolt' || p.kind.look === 'flame') this.cast.launch(p.kind.look === 'bolt', power);
     ctx.events.emit('ability:used', { ability: this.id, variant: name, hand: 'R' });
   }
 
@@ -131,16 +135,13 @@ export class PrimaryAbility implements AbilityModule {
 
   status(): Readonly<AbilityStatus> { return this.shown; }
 
-  present({ presenter }: PresentContext): void {
-    this.visual.visible = this.charge > 0;
-    if (!this.visual.visible) return;
-    presenter.getSocket('handR', this.visual.position);
-    this.visual.scale.setScalar(this.charge);
-    this.visual.material.color.setHex(this.chargeTint);
+  present(ctx: PresentContext, dt: number): void {
+    this.cast.update(ctx, dt, this.charge, this.lightning);
   }
 
   reset(): void {
     this.charge = 0;
+    this.cast.reset();
     this.gesture.reset();
     this.wind = 1;
     this.rest = this.pulse = this.repeat = 0;
@@ -148,7 +149,6 @@ export class PrimaryAbility implements AbilityModule {
   }
 
   dispose(): void {
-    this.visual.geometry.dispose();
-    this.visual.material.dispose();
+    this.cast.dispose();
   }
 }
