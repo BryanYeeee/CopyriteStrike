@@ -1,0 +1,93 @@
+// The motor's contracts (docs/movement-system.md §3).
+import type { Vector3 } from 'three';
+import type { EventBus } from '../core/EventBus';
+import type { GameEvents } from '../core/events';
+import type { BodyDimensions, Profile } from '../physics/CharacterBody';
+import type { MovementIntents } from './intents';
+import type { MovementTuningSet } from './tuning';
+
+export type PoseId =
+  | 'idle' | 'run' | 'sprint' | 'crouch' | 'jump' | 'doubleJump'
+  | 'fall' | 'slide' | 'roll' | 'swing';
+
+export interface GroundInfo {
+  grounded: boolean;
+  readonly normal: Vector3;
+  slopeDeg: number;
+  justLanded: boolean;
+  leftGround: boolean;
+  impactSpeed: number;
+  timeSinceGrounded: number;
+}
+
+export interface MovementState {
+  readonly id: string;
+  /** Allows snap-to-ground and autostep. */
+  readonly snapToGround: boolean;
+  readonly collisionResponse: 'project' | 'displacement';
+  profile(ctx: MotorContext): Profile;
+  canEnter?(ctx: MotorContext, payload?: unknown): boolean;
+  canBeInterrupted?(byId: string): boolean;
+  enter(ctx: MotorContext, from: string, payload?: unknown): void;
+  update(ctx: MotorContext, dt: number): void;
+  postMove(ctx: MotorContext, dt: number): void;
+  exit(ctx: MotorContext, to: string): void;
+  pose(ctx: MotorContext): PoseId;
+  /** 0..1 for timed states, for presentation. */
+  progress?(ctx: MotorContext): number;
+}
+
+export interface MotorContext {
+  /** Mutable, world space. */
+  readonly velocity: Vector3;
+  facingYaw: number;
+  /** Feet. */
+  readonly position: Vector3;
+  readonly ground: GroundInfo;
+  readonly profile: Profile;
+  readonly headBlocked: boolean;
+  /** Rise rate of the surface last walked on, for ramp launches. */
+  readonly measuredVy: number;
+  readonly intents: MovementIntents;
+  readonly tuning: MovementTuningSet;
+  readonly body: BodyDimensions;
+  readonly simTime: number;
+  readonly timeInState: number;
+  airJumpsLeft: number;
+  /** Set by tether-like states, read by presentation. */
+  attachPoint: Vector3 | null;
+  /** True if the state is registered and willing. */
+  canEnter(id: string): boolean;
+  transition(id: string, payload?: unknown): void;
+  /** Displacement-mode states move by this instead of velocity·dt. */
+  setDesiredMove(move: Vector3): void;
+  emit: EventBus<GameEvents>['emit'];
+}
+
+export interface MotorSnapshot {
+  readonly position: Vector3;
+  readonly velocity: Vector3;
+  readonly groundNormal: Vector3;
+  facingYaw: number;
+  stateId: string;
+  pose: PoseId;
+  stateProgress: number;
+  timeInState: number;
+  grounded: boolean;
+  slopeDeg: number;
+  profile: Profile;
+  headBlocked: boolean;
+  airJumpsLeft: number;
+  sprintHeld: boolean;
+  sprintConfirmed: boolean;
+  attachPoint: Vector3 | null;
+}
+
+export interface MotorApi {
+  readonly snapshot: Readonly<MotorSnapshot>;
+  registerState(state: MovementState): void;
+  /** Resolved at the start of this tick's motor.tick. */
+  requestState(id: string, payload?: unknown): void;
+  addVelocity(dv: Vector3): void;
+  teleport(position: Vector3, keepVelocity?: boolean): void;
+}

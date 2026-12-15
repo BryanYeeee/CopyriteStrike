@@ -1,16 +1,28 @@
+import { Scene, Vector3 } from 'three';
+import { ThirdPersonCamera } from '../camera/ThirdPersonCamera';
 import { registerCommonSections } from '../config/sections';
 import { browserStorage } from '../config/storage';
 import { TuningStore } from '../config/TuningStore';
+import { DebugDraw } from '../debug/DebugDraw';
 import { Hud } from '../debug/Hud';
-import { InputReadout } from '../debug/InputReadout';
+import { drawMotorDebug } from '../debug/motorDebug';
+import { movementReadout } from '../debug/movementReadout';
+import { SpeedGraph } from '../debug/SpeedGraph';
+import { Telemetry } from '../debug/Telemetry';
 import { TuningPanel } from '../debug/panel/TuningPanel';
+import { Fighter } from '../fighters/createFighter';
+import { findFighter } from '../fighters/registry';
 import { InputManager } from '../input/InputManager';
 import { PlayOverlay } from '../input/PlayOverlay';
-import { createTestScene } from '../render/testScene';
+import { PhysicsWorld } from '../physics/PhysicsWorld';
+import { Environment } from '../render/Environment';
+import { Renderer } from '../render/Renderer';
+import { AnchorRegistry } from '../world/AnchorRegistry';
+import { buildLevel } from '../world/buildLevel';
+import { urbanSandbox } from '../world/levels/urbanSandbox';
 import { EventBus } from './EventBus';
 import type { GameEvents } from './events';
 import { GameLoop } from './GameLoop';
-import { lerp } from './math';
 
 /** Composition root: the only module that knows about everything. */
 export class Game {
@@ -19,7 +31,7 @@ export class Game {
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
     const url = new URLSearchParams(window.location.search);
     const debugUrl = url.get('debug') === '1';
-    const fighter = url.get('fighter') ?? 'spidass'; // validated by the registry from T7
+    const def = findFighter(url.get('fighter'));
 
     const events = new EventBus<GameEvents>();
     const storage = browserStorage();
@@ -28,33 +40,81 @@ export class Game {
     if (debugUrl) store.reset('debug', 'showHud'); // ?debug=1 wins over a stored "hidden"
     window.addEventListener('pagehide', () => store.flush());
 
-    const scene = createTestScene(canvas);
+    const renderer = new Renderer(canvas, tuning.graphics);
+    const scene = new Scene();
+    const environment = new Environment(scene, tuning.graphics);
+    const physics = new PhysicsWorld();
+    const anchors = new AnchorRegistry();
+    const level = urbanSandbox();
+    buildLevel(level, scene, physics, anchors);
+    const debugDraw = new DebugDraw(scene, tuning.debug);
     const input = new InputManager(canvas, tuning.input, events);
-    const overlay = new PlayOverlay(ui, input, storage);
-    const readout = new InputReadout();
-    const hud = new Hud(ui, tuning.debug, () => readout.text());
 
-    // Temporary test sim: a spinning cube, to prove the fixed step and interpolation.
-    let yaw = 0;
-    let previousYaw = 0;
+    const spawnYaw = (level.spawn.yawDeg * Math.PI) / 180;
+    const fighter = new Fighter(
+      def,
+      { store, physics, anchors, events, debug: debugDraw, input: tuning.input },
+      { position: new Vector3(...level.spawn.position), yaw: spawnYaw },
+    );
+    const presenter = def.createPresenter({ def, events, tuning: fighter.motor.tuning });
+    scene.add(presenter.root, ...fighter.visuals);
+
+    const follow = fighter.motor.tuning;
+    const camera = new ThirdPersonCamera(renderer.camera, tuning.camera, physics, {
+      runSpeed: () => follow.ground.runSpeed,
+      transitionTime: () => follow.slide.slideTransitionTime,
+      height: (profile) => (profile === 'low' ? def.body.lowHeight : def.body.standingHeight),
+    });
+    camera.reset(spawnYaw);
+    events.on('movement:landed', ({ impactSpeed }) => camera.land(impactSpeed));
+
+    const overlay = new PlayOverlay(ui, input, storage);
+    const hudColumn = document.createElement('div');
+    hudColumn.className = 'hud-column';
+    ui.append(hudColumn);
+    const telemetry = new Telemetry();
+    telemetry.listen(events);
+    const hud = new Hud(hudColumn, tuning.debug, () => {
+      const { calls, triangles } = renderer.webgl.info.render;
+      return (
+        `scale ${tuning.debug.timeScale.toFixed(2)} · draws ${calls}` +
+        ` · tris ${(triangles / 1000).toFixed(1)}k\n${movementReadout(fighter, telemetry)}`
+      );
+    });
+
+    const graph = new SpeedGraph(hudColumn, tuning.debug, telemetry, fighter.motor.tuning.ground);
 
     const loop = new GameLoop(tuning.debug, {
-      beginFrame: () => input.beginFrame(),
+      beginFrame: (frameDt) => {
+        input.beginFrame();
+        camera.applyLook(input.mouseDelta.x, input.mouseDelta.y, frameDt);
+      },
       fixedUpdate: (dt) => {
-        const frame = input.sampleTick(0, 0); // camera angles arrive with T7
-        readout.sample(frame, tuning.input.tapThreshold);
-        previousYaw = yaw;
-        yaw += ((tuning.debug.testSpin * Math.PI) / 180) * dt;
+        fighter.fixedUpdate(input.sampleTick(camera.yaw, camera.pitch), dt);
+        telemetry.sample(fighter.motor.snapshot, fighter.motor.simTime);
       },
       render: (alpha, frameDt) => {
+        const snap = fighter.motor.interpolate(alpha);
+        presenter.update(snap, frameDt);
+        if (debugDraw.on('anchors')) {
+          for (const anchor of anchors.all) debugDraw.cross(anchor.position, 0.6, 0x555566);
+        }
+        for (const module of fighter.abilityModules) {
+          module.present?.({ snapshot: snap, presenter }, frameDt);
+        }
+        camera.update(snap, frameDt);
+        environment.update(renderer.camera, snap.position);
+        drawMotorDebug(debugDraw, fighter, snap);
+        debugDraw.flush();
         hud.update(frameDt, loop.stats);
-        scene.render(lerp(previousYaw, yaw, alpha));
+        graph.update(frameDt);
+        renderer.render(scene);
       },
     });
     this.loop = loop;
 
     const panel = new TuningPanel(ui, store, {
-      fighter,
+      fighter: def.id,
       storage,
       forceOpen: debugUrl,
       actions: {
@@ -70,6 +130,10 @@ export class Game {
       },
     });
 
+    events.on('debug:respawn', () => {
+      fighter.respawn();
+      camera.reset(spawnYaw);
+    });
     events.on('debug:togglePanel', () => panel.toggle());
     events.on('debug:toggleHud', () => store.set('debug', 'showHud', !tuning.debug.showHud));
     events.on('debug:toggleDraw', () => store.set('debug', 'drawEnabled', !tuning.debug.drawEnabled));

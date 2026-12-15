@@ -1,0 +1,155 @@
+// Airborne: gravity, coyote, air jumps, air control and landing (docs/movement-system.md §8).
+import { Vector3 } from 'three';
+import { SIM_DT } from '../../core/constants';
+import type { Profile } from '../../physics/CharacterBody';
+import { createLocoParams, locomote } from '../locomotion';
+import type { MotorContext, MovementState, PoseId } from '../types';
+import {
+  facingDirection, horizontalSpeed, tryRoll, trySlide, yawFromDirection,
+} from './common';
+
+/** A backward input within this dot of the facing backflips. */
+const BACKFLIP_DOT = -0.3;
+/** How long the double-jump pose lasts before falling reads again. */
+const FLIP_POSE_TIME = 0.42;
+
+const _facing = new Vector3();
+
+export class AirState implements MovementState {
+  readonly id = 'air';
+  readonly snapToGround = false;
+  readonly collisionResponse = 'project';
+  /** Releasing jump only cuts ground, slide, coyote and buffered jumps. */
+  private jumpCutEligible = false;
+  private coyoteArmed = false;
+  private airJumpedAt = -Infinity;
+  private readonly loco = createLocoParams();
+
+  profile(): Profile {
+    return 'standing';
+  }
+
+  /** Seconds of coyote time left, or 0. */
+  coyoteLeft(ctx: MotorContext): number {
+    if (!this.coyoteArmed) return 0;
+    return Math.max(0, ctx.tuning.air.coyoteTime - ctx.ground.timeSinceGrounded);
+  }
+
+  enter(ctx: MotorContext, from: string, payload?: unknown): void {
+    const jumped = (payload as { jumped?: boolean } | undefined)?.jumped === true;
+    this.jumpCutEligible = jumped;
+    this.coyoteArmed = !jumped && (from === 'ground' || from === 'slide');
+    this.airJumpedAt = -Infinity;
+    // First half of the leapfrog for a jump that moves on this same tick.
+    if (jumped) this.halfGravity(ctx, SIM_DT / 2);
+  }
+
+  update(ctx: MotorContext, dt: number): void {
+    this.tryJump(ctx);
+    this.move(ctx, dt);
+    this.halfGravity(ctx, dt / 2);
+  }
+
+  postMove(ctx: MotorContext, dt: number): void {
+    // Gravity is split around the move, so apex heights match v²/2g exactly.
+    this.halfGravity(ctx, dt / 2);
+    if (ctx.ground.grounded && ctx.velocity.y <= 0) this.land(ctx);
+  }
+
+  exit(): void {
+    this.coyoteArmed = false;
+  }
+
+  pose(ctx: MotorContext): PoseId {
+    if (ctx.simTime - this.airJumpedAt < FLIP_POSE_TIME) return 'doubleJump';
+    return ctx.velocity.y > 0 ? 'jump' : 'fall';
+  }
+
+  private halfGravity(ctx: MotorContext, time: number): void {
+    const a = ctx.tuning.air;
+    const v = ctx.velocity;
+    if (v.y <= 0) this.jumpCutEligible = false;
+    const multiplier =
+      v.y < 0 ? a.fallGravityMultiplier
+      : this.jumpCutEligible && !ctx.intents.jumpHeld ? a.jumpCutGravityMultiplier
+      : 1;
+    v.y = Math.max(v.y - a.gravity * multiplier * time, -a.maxFallSpeed);
+  }
+
+  private tryJump(ctx: MotorContext): void {
+    const a = ctx.tuning.air;
+    const coyote = this.coyoteLeft(ctx) > 0;
+    if (!coyote && ctx.airJumpsLeft <= 0) return; // stays buffered for the landing
+    if (!ctx.intents.consume('jump', a.jumpBufferTime)) return;
+
+    if (coyote) {
+      this.jumpFromGround(ctx, 'coyote');
+      return;
+    }
+    this.airJump(ctx);
+  }
+
+  private jumpFromGround(ctx: MotorContext, kind: 'coyote' | 'buffered'): void {
+    ctx.velocity.y = ctx.tuning.air.jumpVelocity;
+    this.jumpCutEligible = true;
+    this.coyoteArmed = false;
+    ctx.emit('movement:jumped', { kind });
+  }
+
+  private airJump(ctx: MotorContext): void {
+    const a = ctx.tuning.air;
+    const { wishDir, wishMag } = ctx.intents;
+    const v = ctx.velocity;
+    const back = wishMag > 0 && wishDir.dot(facingDirection(ctx.facingYaw, _facing)) < BACKFLIP_DOT;
+
+    v.y = a.airJumpVelocity; // set, not added
+    if (wishMag > 0) {
+      const speed = horizontalSpeed(v);
+      v.x += (wishDir.x * speed - v.x) * a.airJumpRedirect + wishDir.x * a.airJumpBoost;
+      v.z += (wishDir.z * speed - v.z) * a.airJumpRedirect + wishDir.z * a.airJumpBoost;
+      if (!back) ctx.facingYaw = yawFromDirection(wishDir.x, wishDir.z); // hidden by the flip
+    }
+    this.jumpCutEligible = false;
+    this.coyoteArmed = false;
+    this.airJumpedAt = ctx.simTime;
+    ctx.airJumpsLeft--;
+    ctx.emit('movement:airJumped', { flip: back ? 'back' : 'front' });
+  }
+
+  private move(ctx: MotorContext, dt: number): void {
+    const { ground: g, air: a } = ctx.tuning;
+    const p = this.loco;
+    p.maxSpeed = ctx.intents.sprintHeld ? g.sprintSpeed : g.runSpeed;
+    p.accel = p.reverseDecel = a.airAccel;
+    p.noInputDecel = 0;
+    p.turnGrip = g.groundTurnGrip * a.airControl;
+    p.overspeedFriction = a.airFriction;
+    p.reverseAngleDeg = g.reverseAngle;
+    locomote(ctx.velocity, ctx.intents.wishDir, ctx.intents.wishMag, p, dt);
+    // Facing stays locked in the air.
+  }
+
+  private land(ctx: MotorContext): void {
+    const impactSpeed = Math.max(0, -ctx.velocity.y, ctx.ground.impactSpeed);
+    ctx.emit('movement:landed', { impactSpeed });
+    ctx.velocity.y = 0;
+    ctx.airJumpsLeft = ctx.tuning.air.maxAirJumps;
+
+    if (ctx.intents.consume('jump', ctx.tuning.air.jumpBufferTime)) {
+      this.jumpFromGround(ctx, 'buffered');
+      return;
+    }
+    const { slideHeld } = ctx.intents;
+    if (slideHeld && ctx.tuning.slide.slideOnLand && this.landingSlide(ctx)) return;
+    if (trySlide(ctx) || tryRoll(ctx)) return;
+    ctx.transition('ground');
+  }
+
+  private landingSlide(ctx: MotorContext): boolean {
+    if (horizontalSpeed(ctx.velocity) < ctx.tuning.slide.slideMinEntrySpeed) return false;
+    if (!ctx.canEnter('slide')) return false;
+    ctx.intents.consume('slide', ctx.tuning.input.actionBufferTime); // used up by this slide
+    ctx.transition('slide');
+    return true;
+  }
+}

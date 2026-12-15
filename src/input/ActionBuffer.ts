@@ -12,9 +12,13 @@ export class ActionBuffer {
     this.pressedAt[action] = time;
   }
 
+  peek(action: BufferedAction, now: number, window: number): boolean {
+    return now - this.pressedAt[action] <= window + 1e-9;
+  }
+
   /** True once if the action was pressed within the last `window` seconds. */
   consume(action: BufferedAction, now: number, window: number): boolean {
-    if (now - this.pressedAt[action] > window + 1e-9) return false;
+    if (!this.peek(action, now, window)) return false;
     this.pressedAt[action] = -Infinity;
     return true;
   }

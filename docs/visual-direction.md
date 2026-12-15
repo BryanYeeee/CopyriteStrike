@@ -75,7 +75,7 @@ Data only. `buildLevel.ts` turns each solid into a mesh and a collider (cuboids;
 - **Vignette:** a CSS radial-gradient overlay (`pointer-events: none`). Free.
 
 ## 10. Spidass and presentation
-**Identity (original):** a lean urban acrobat, 1.8 m tall with long limbs. Charcoal bodysuit with electric-teal accent lines along the limbs and spine (slightly emissive). A fitted hood with one wide teal visor band (a single slit, no eye lenses). A long off-white scarf with teal tips. Chunky gunmetal forearm line-launchers with teal emitters, where the tether comes from. Silhouette keys: hood, scarf, forearm launchers.
+**Identity (original):** a lean urban acrobat, 2.05 m tall with long limbs (built at 1.8 m, scaled by standingHeight / 1.8). Charcoal bodysuit with electric-teal accent lines along the limbs and spine (slightly emissive). A fitted hood with one wide teal visor band (a single slit, no eye lenses). A long off-white scarf with teal tips. Chunky gunmetal forearm line-launchers with teal emitters, where the tether comes from. Silhouette keys: hood, scarf, forearm launchers.
 **Never:** spider emblems, web-line patterns, a red/blue scheme, large white eye lenses, or any existing hero's mask shape or logo.
 
 **Rig (`presentation/ProceduralRig.ts`):** a primitive mesh per bone on joints root (feet) → hips → spine → chest → neck → head; shoulder → upperArm → foreArm → hand (L/R); hip → thigh → shin → foot (L/R). Sockets `handL`, `handR`, `chest`. Each joint blends toward the target pose by quaternion slerp (sharpness ≈ 18/s). Flip and roll rotations go on the root, on top of the pose. Banking: roll the body into turns from lateral acceleration (≤ 20°). Model height smoothly follows the capsule profile over `slideTransitionTime`.
@@ -87,14 +87,14 @@ Data only. `buildLevel.ts` turns each solid into a mesh and a collider (cuboids;
 | sprint | ninja run: torso pitched ~35° forward, arms swept back ~70° and held, fast legs |
 | crouch | low, knees bent, small shuffle cycle |
 | jump | knees tucked, arms rising |
-| doubleJump | a full 360° root flip over `flipDuration`, forward or backward per the `airJumped` event, tucked mid-flip |
+| doubleJump | a 360° flip about `up × airJumped.dir` over `flipDuration` (front, back, side or diagonal), tucked mid-flip |
 | fall | limbs spread, slight flail |
 | land (overlay) | squash (root scale y → 0.85, knees bend), recovering in ~0.12 s, scaled by impact speed |
 | slide | leaning back, lead leg extended, rear leg tucked, one hand trailing near the ground |
 | roll | tuck + 360° forward tumble driven by `stateProgress` |
-| swing | tether arm aimed at `attachPoint`, body aligned with the rope, legs trailing |
+| swing | procedural; see `spidass-kit.md` §11 |
 
-Until T14, the presenter stays minimal: a simple primitive figure that faces the right way, leans when sprinting, flips, drops low, and tumbles.
+New moves and ability animations: `spidass-kit.md` §11. One-shots (shots, throws, spins) play on `presentation/ActionLayer.ts` over the locomotion pose. The rig and look are built in phase 2's T18.
 
 ## 11. Performance budget and quality
 **Target:** 60 FPS at 1080p on *medium* with an integrated GPU (Iris Xe / Radeon 680M class), and *high* on discrete GPUs.

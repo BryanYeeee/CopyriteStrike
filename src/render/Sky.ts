@@ -1,0 +1,73 @@
+import * as THREE from 'three';
+import { PALETTE } from './atmosphere';
+
+const VERTEX = /* glsl */ `
+  varying vec3 vDir;
+  void main() {
+    vDir = position;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const FRAGMENT = /* glsl */ `
+  uniform vec3 uSunDir;
+  uniform vec3 uZenith;
+  uniform vec3 uWarm;
+  uniform vec3 uCool;
+  uniform vec3 uSun;
+  varying vec3 vDir;
+
+  void main() {
+    vec3 dir = normalize(vDir);
+    vec2 dirH = normalize(dir.xz + vec2(1e-5));
+    vec2 sunH = normalize(uSunDir.xz + vec2(1e-5));
+    float toSun = pow(dot(dirH, sunH) * 0.5 + 0.5, 3.0);
+    vec3 horizon = mix(uCool, uWarm, toSun);
+    vec3 color = mix(horizon, uZenith, pow(max(dir.y, 0.0), 0.45));
+
+    float facing = max(dot(dir, uSunDir), 0.0);
+    color += uSun * (pow(facing, 12.0) * 0.6);
+    color += uSun * smoothstep(0.9993, 0.9996, facing) * 3.0;
+    // Below the horizon, fade into the haze.
+    color = mix(color, horizon, smoothstep(0.0, -0.08, dir.y));
+
+    gl_FragColor = vec4(color, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    // Dither to stop the gradient banding.
+    float noise = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+    gl_FragColor.rgb += (noise - 0.5) / 255.0;
+  }
+`;
+
+/** Gradient dome with a sun disc. Follows the camera. */
+export class Sky {
+  private readonly mesh: THREE.Mesh;
+  private readonly uniforms = {
+    uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+    uZenith: { value: new THREE.Color(PALETTE.zenith) },
+    uWarm: { value: new THREE.Color(PALETTE.horizonWarm) },
+    uCool: { value: new THREE.Color(PALETTE.horizonCool) },
+    uSun: { value: new THREE.Color(PALETTE.sun) },
+  };
+
+  constructor(scene: THREE.Scene) {
+    const material = new THREE.ShaderMaterial({
+      uniforms: this.uniforms,
+      vertexShader: VERTEX,
+      fragmentShader: FRAGMENT,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+    });
+    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(1200, 32, 16), material);
+    this.mesh.renderOrder = -1;
+    this.mesh.frustumCulled = false;
+    scene.add(this.mesh);
+  }
+
+  update(sunDir: THREE.Vector3, cameraPosition: THREE.Vector3): void {
+    this.uniforms.uSunDir.value.copy(sunDir);
+    this.mesh.position.copy(cameraPosition);
+  }
+}

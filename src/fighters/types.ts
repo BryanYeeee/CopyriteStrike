@@ -1,0 +1,83 @@
+// Fighters are composition (docs/architecture.md §4).
+import type { Object3D, Vector3 } from 'three';
+import type { SectionValues } from '../config/params';
+import type { TuningStore } from '../config/TuningStore';
+import type { EventBus } from '../core/EventBus';
+import type { GameEvents } from '../core/events';
+import type { DebugDraw } from '../debug/DebugDraw';
+import type { ButtonState } from '../input/actions';
+import type { MovementIntents } from '../movement/intents';
+import type {
+  airSection, collisionSection, groundSection, MovementTuningSet, rollSection, slideSection,
+} from '../movement/tuning';
+import type { MotorApi, MotorSnapshot } from '../movement/types';
+import type { PhysicsQueries } from '../physics/PhysicsWorld';
+import type { BodyDimensions } from '../physics/CharacterBody';
+import type { AnchorRegistry } from '../world/AnchorRegistry';
+
+export type AbilitySlot =
+  | 'primary' | 'secondary' | 'tertiary' // LMB, RMB, MMB
+  | 'q' | 'e'
+  | 'd1' | 'd2' | 'd3' | 'd4' | 'd5' | 'd6' | 'd7' | 'd8' | 'd9' | 'd0';
+
+export interface TuningOverrides {
+  ground?: Partial<SectionValues<typeof groundSection>>;
+  air?: Partial<SectionValues<typeof airSection>>;
+  slide?: Partial<SectionValues<typeof slideSection>>;
+  roll?: Partial<SectionValues<typeof rollSection>>;
+  collision?: Partial<SectionValues<typeof collisionSection>>;
+}
+
+export interface FighterDefinition {
+  id: string;
+  displayName: string;
+  body: BodyDimensions & { tetherOrigin: number };
+  capabilities: { sprint: boolean; slide: boolean; roll: boolean };
+  tuning?: TuningOverrides;
+  abilities: Partial<Record<AbilitySlot, () => AbilityModule>>;
+  createPresenter(ctx: PresenterContext): CharacterPresenter;
+}
+
+export interface PresenterContext {
+  readonly def: FighterDefinition;
+  readonly events: EventBus<GameEvents>;
+  readonly tuning: MovementTuningSet;
+}
+
+export interface CharacterPresenter {
+  readonly root: Object3D;
+  update(snap: MotorSnapshot, frameDt: number): void;
+  /** World position of an attachment point. */
+  getSocket(name: 'handL' | 'handR' | 'chest', out: Vector3): Vector3;
+  dispose(): void;
+}
+
+export interface AbilityContext {
+  readonly def: FighterDefinition;
+  readonly motor: MotorApi;
+  readonly physics: PhysicsQueries;
+  readonly anchors: AnchorRegistry;
+  readonly tuning: TuningStore;
+  /** The motor's live movement values. */
+  readonly movement: MovementTuningSet;
+  readonly events: EventBus<GameEvents>;
+  readonly intents: Readonly<MovementIntents>;
+  readonly debug: DebugDraw;
+}
+
+export interface PresentContext {
+  readonly snapshot: MotorSnapshot;
+  readonly presenter: CharacterPresenter;
+}
+
+export interface AbilityModule {
+  readonly id: string;
+  /** Added to the scene, if the ability draws anything. */
+  readonly visual?: Object3D;
+  /** Register tuning sections and movement states. */
+  init(ctx: AbilityContext): void;
+  fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void;
+  present?(ctx: PresentContext, frameDt: number): void;
+  hudLine?(): string;
+  dispose(): void;
+}
