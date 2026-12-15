@@ -55,6 +55,8 @@ export class GameHud {
   private readonly keyboard: KeyboardView;
   private elapsed = 0;
   private clockStart = 0;
+  private readonly unsubscribe: (() => void)[] = [];
+  private readonly onResize = (): void => this.layout();
 
   constructor(parent: HTMLElement, private readonly options: GameHudOptions) {
     const { events, tuning } = options;
@@ -95,19 +97,29 @@ export class GameHud {
     parent.append(this.root);
 
     this.layout();
-    window.addEventListener('resize', () => this.layout());
-    events.on('tuning:changed', ({ section }) => section === 'ui' && this.layout());
+    window.addEventListener('resize', this.onResize);
+    this.unsubscribe.push(
+      events.on('tuning:changed', ({ section }) => section === 'ui' && this.layout()),
+    );
 
-    events.on('combat:hit', ({ target, percent, damage, x, y, z }) => {
-      for (const card of this.cardsFor(target)) card.meter.hit(percent);
-      if (tuning.showDamagePopups) popups.show(damage, x, y, z);
-    });
-    events.on('combat:reset', ({ target }) => {
-      for (const card of this.cardsFor(target)) card.meter.reset(card.source.percent());
-      if (!others.some((entry) => entry.id === target)) return;
-      this.clockStart = options.simTime();
-      this.clock.setTime(0);
-    });
+    this.unsubscribe.push(
+      events.on('combat:hit', ({ target, percent, damage, x, y, z }) => {
+        for (const card of this.cardsFor(target)) card.meter.hit(percent);
+        if (tuning.showDamagePopups) popups.show(damage, x, y, z);
+      }),
+      events.on('combat:reset', ({ target }) => {
+        for (const card of this.cardsFor(target)) card.meter.reset(card.source.percent());
+        if (!others.some((entry) => entry.id === target)) return;
+        this.clockStart = options.simTime();
+        this.clock.setTime(0);
+      }),
+    );
+  }
+
+  dispose(): void {
+    window.removeEventListener('resize', this.onResize);
+    for (const unsubscribe of this.unsubscribe) unsubscribe();
+    this.root.remove();
   }
 
   /** Where another module puts its own panel (the F2 debug readout). */

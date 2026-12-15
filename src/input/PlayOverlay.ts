@@ -22,13 +22,14 @@ export class PlayOverlay {
   private readonly playButton: HTMLButtonElement;
   private selectedId: string;
   private panelOpen = false;
+  private wheelOpen = false;
 
   constructor(
     parent: HTMLElement,
     private readonly input: InputManager,
     private readonly storage: StorageLike | null,
     private readonly fighters: readonly FighterChoice[],
-    private readonly currentFighterId: string,
+    private currentFighterId: string,
     private readonly onPickFighter: (id: string) => boolean,
   ) {
     this.selectedId = currentFighterId;
@@ -47,7 +48,7 @@ export class PlayOverlay {
           <button type="button" class="play-start"></button>
           <button type="button" class="play-fullscreen">Fullscreen + keyboard lock</button>
         </div>
-        <p class="play-hint">Press Esc during a match to return here. Switching fighters restarts the arena.</p>
+        <p class="play-hint">Press Esc during a match to return here. Switching fighters resets the round in place.</p>
         <p class="play-note">Windows Sticky Keys opens after five Shift taps. Turn its shortcut off in
           Settings → Accessibility → Keyboard → Sticky keys.</p>
       </section>`;
@@ -85,8 +86,20 @@ export class PlayOverlay {
     this.refresh();
   }
 
+  setWheelOpen(open: boolean): void {
+    this.wheelOpen = open;
+    this.refresh();
+  }
+
+  setCurrentFighter(id: string): void {
+    this.currentFighterId = id;
+    this.selectedId = id;
+    this.status.textContent = '';
+    this.refreshChoices();
+  }
+
   private renderChoices(): void {
-    for (const [index, fighter] of this.fighters.entries()) {
+    for (const fighter of this.fighters) {
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'play-fighter';
@@ -111,16 +124,13 @@ export class PlayOverlay {
 
       const info = document.createElement('span');
       info.className = 'play-fighter-info';
-      const number = document.createElement('span');
-      number.className = 'play-fighter-number';
-      number.textContent = `FIGHTER ${String(index + 1).padStart(2, '0')}`;
       const name = document.createElement('span');
       name.className = 'play-fighter-name';
       name.textContent = fighter.name;
       const caption = document.createElement('span');
       caption.className = 'play-fighter-caption';
       caption.textContent = 'READY TO FIGHT';
-      info.append(number, name, caption);
+      info.append(name, caption);
       card.append(portrait, info);
       card.addEventListener('click', () => {
         this.selectedId = fighter.id;
@@ -157,6 +167,6 @@ export class PlayOverlay {
   }
 
   private refresh(): void {
-    this.root.hidden = this.input.locked || this.panelOpen;
+    this.root.hidden = this.input.locked || this.panelOpen || this.wheelOpen;
   }
 }

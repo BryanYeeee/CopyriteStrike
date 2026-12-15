@@ -108,13 +108,11 @@
   align-items: flex-start;
   gap: 4px;
 }
-.play-fighter-number,
 .play-fighter-caption {
   font-size: 9px;
   font-weight: 900;
   letter-spacing: 0.12em;
 }
-.play-fighter-number { color: var(--fighter-accent2); }
 .play-fighter-name {
   font-family: Impact, 'Arial Narrow', 'Arial Black', sans-serif;
   font-size: clamp(18px, 3vw, 27px);
@@ -171,7 +169,6 @@
   .play-fighters { gap: 8px; }
   .play-fighter { min-height: 100px; gap: 7px; padding: 6px; }
   .play-fighter-portrait { width: 62px; height: 82px; flex-basis: 62px; }
-  .play-fighter-number,
   .play-fighter-caption { font-size: 8px; }
   .play-fighter-name { font-size: 17px; }
 }

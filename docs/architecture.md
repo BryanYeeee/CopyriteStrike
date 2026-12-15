@@ -225,6 +225,7 @@ Synchronous, typed. Simulation emits during a tick. Presentation listeners only 
 | `combat:reset` | `{ target }` |
 | `tuning:changed` | `{ section, key, value }` |
 | `debug:respawn`, `debug:togglePanel`, `debug:toggleHud`, `debug:toggleDraw` | none |
+| `ui:characterWheelToggle`, `ui:characterWheelPrevious`, `ui:characterWheelNext`, `ui:characterWheelConfirm` | none |
 | `training:resetDummy` | none (P key) |
 
 ## 7. Future-proofing (interfaces exist; features don't)

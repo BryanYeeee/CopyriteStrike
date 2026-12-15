@@ -31,7 +31,10 @@ export const DEFAULT_BINDINGS: Bindings = {
   'debug.hud': ['F2'],
   'debug.draw': ['F3'],
   'debug.respawn': ['F4'],
-  'debug.nextFighter': ['Tab'],
+  'ui.characterWheel.toggle': ['Tab'],
+  'ui.characterWheel.previous': ['ArrowLeft', 'ArrowUp'],
+  'ui.characterWheel.next': ['ArrowRight', 'ArrowDown'],
+  'ui.characterWheel.confirm': ['Enter'],
 };
 
 /** A short name for a bound code, as shown on screen. */

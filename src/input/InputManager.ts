@@ -13,18 +13,29 @@ import { InputState } from './InputState';
 const MAX_MOUSE_DELTA = 400;
 const MOUSE_CODES = ['Mouse0', 'Mouse1', 'Mouse2'];
 
-/** Actions that fire straight from keydown, so they work while the sim is paused. */
-type DebugEvent =
-  | 'debug:togglePanel' | 'debug:toggleHud' | 'debug:toggleDraw' | 'debug:respawn' | 'debug:nextFighter'
-  | 'training:resetDummy';
-const DEBUG_EVENTS: Partial<Record<ActionId, DebugEvent>> = {
+/** Immediate UI/debug actions work even while the simulation is paused. */
+type ImmediateEvent =
+  | 'debug:togglePanel' | 'debug:toggleHud' | 'debug:toggleDraw' | 'debug:respawn'
+  | 'training:resetDummy'
+  | 'ui:characterWheelToggle' | 'ui:characterWheelPrevious' | 'ui:characterWheelNext'
+  | 'ui:characterWheelConfirm';
+const IMMEDIATE_EVENTS: Partial<Record<ActionId, ImmediateEvent>> = {
   'training.resetDummy': 'training:resetDummy',
   'debug.panel': 'debug:togglePanel',
   'debug.hud': 'debug:toggleHud',
   'debug.draw': 'debug:toggleDraw',
   'debug.respawn': 'debug:respawn',
-  'debug.nextFighter': 'debug:nextFighter',
+  'ui.characterWheel.toggle': 'ui:characterWheelToggle',
+  'ui.characterWheel.previous': 'ui:characterWheelPrevious',
+  'ui.characterWheel.next': 'ui:characterWheelNext',
+  'ui.characterWheel.confirm': 'ui:characterWheelConfirm',
 };
+const WHEEL_EVENTS = new Set<ImmediateEvent>([
+  'ui:characterWheelToggle',
+  'ui:characterWheelPrevious',
+  'ui:characterWheelNext',
+  'ui:characterWheelConfirm',
+]);
 
 export class InputManager {
   /** Mouse movement for the current render frame (px). */
@@ -33,7 +44,11 @@ export class InputManager {
   private readonly state: InputState;
   private readonly pending = { x: 0, y: 0 };
   private readonly lockListeners = new Set<(locked: boolean) => void>();
+  private readonly wheelMouseListeners = new Set<
+    (x: number, y: number, relative: boolean) => void
+  >();
   private hasPlayed = false;
+  private characterWheelOpen = false;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -61,11 +76,34 @@ export class InputManager {
     this.hasPlayed = false;
   }
 
-  onLockChange(listener: (locked: boolean) => void): void {
+  resetForFighterSwitch(): void {
+    this.reset();
+  }
+
+  setCharacterWheelOpen(open: boolean): void {
+    if (this.characterWheelOpen === open) return;
+    this.characterWheelOpen = open;
+    this.reset();
+  }
+
+  onCharacterWheelMouseMove(
+    listener: (x: number, y: number, relative: boolean) => void,
+  ): () => void {
+    this.wheelMouseListeners.add(listener);
+    return () => this.wheelMouseListeners.delete(listener);
+  }
+
+  onLockChange(listener: (locked: boolean) => void): () => void {
     this.lockListeners.add(listener);
+    return () => this.lockListeners.delete(listener);
   }
 
   beginFrame(): void {
+    if (this.characterWheelOpen) {
+      this.mouseDelta.x = this.mouseDelta.y = 0;
+      this.pending.x = this.pending.y = 0;
+      return;
+    }
     this.mouseDelta.x = this.pending.x;
     this.mouseDelta.y = this.pending.y;
     this.pending.x = this.pending.y = 0;
@@ -73,7 +111,7 @@ export class InputManager {
 
   /** Render-side read of the held state, for the HUD's keys. */
   isHeld(action: ActionId): boolean {
-    return this.state.isHeld(action);
+    return !this.characterWheelOpen && this.state.isHeld(action);
   }
 
   sampleTick(cameraYaw: number, cameraPitch: number, cameraPosition: Vector3): InputFrame {
@@ -88,18 +126,21 @@ export class InputManager {
   private onKeyDown(event: KeyboardEvent): void {
     const actions = this.state.actionsFor(event.code);
     if (!actions) return;
-    const debugEvent = actions.map((a) => DEBUG_EVENTS[a]).find((e) => e !== undefined);
+    const immediateEvent = actions.map((a) => IMMEDIATE_EVENTS[a]).find((e) => e !== undefined);
     if (isTextEntry(event.target)) {
       // Swallow browser help and find, but never a letter being typed.
-      if (debugEvent && event.code.startsWith('F')) event.preventDefault();
+      if (immediateEvent && event.code.startsWith('F')) event.preventDefault();
       return;
     }
     event.preventDefault();
     if (event.repeat) return;
-    if (debugEvent) {
-      this.events.emit(debugEvent);
+    if (immediateEvent) {
+      if (!this.characterWheelOpen || WHEEL_EVENTS.has(immediateEvent)) {
+        this.events.emit(immediateEvent);
+      }
       return;
     }
+    if (this.characterWheelOpen) return;
     this.hasPlayed = true;
     this.state.press(event.code);
   }
@@ -114,15 +155,36 @@ export class InputManager {
 
     window.addEventListener('mousedown', (e) => {
       if (e.button === 1 || e.button > 2) e.preventDefault(); // autoscroll, back/forward
+      if (this.characterWheelOpen) {
+        if (this.locked && e.button === 0) {
+          e.preventDefault();
+          this.events.emit('ui:characterWheelConfirm');
+        }
+        return;
+      }
       if (this.locked) this.state.press(`Mouse${e.button}`);
       // The click that takes the lock never becomes an ability press.
       else if (e.target === this.canvas) this.requestLock();
     });
     window.addEventListener('mouseup', (e) => {
       if (e.button > 2) e.preventDefault();
+      if (this.characterWheelOpen) return;
       this.state.release(`Mouse${e.button}`);
     });
     window.addEventListener('mousemove', (e) => {
+      if (this.characterWheelOpen) {
+        if (this.locked) {
+          if (Math.abs(e.movementX) > MAX_MOUSE_DELTA || Math.abs(e.movementY) > MAX_MOUSE_DELTA) return;
+          for (const listener of this.wheelMouseListeners) {
+            listener(e.movementX, e.movementY, true);
+          }
+        } else {
+          for (const listener of this.wheelMouseListeners) {
+            listener(e.clientX, e.clientY, false);
+          }
+        }
+        return;
+      }
       if (!this.locked) return;
       if (Math.abs(e.movementX) > MAX_MOUSE_DELTA || Math.abs(e.movementY) > MAX_MOUSE_DELTA) return;
       this.pending.x += e.movementX;

@@ -14,4 +14,21 @@ describe('Telemetry', () => {
     expect(telemetry.speedH[telemetry.indexOf(0)]).toBe(10);
     expect(telemetry.speedH[telemetry.indexOf(SAMPLE_COUNT - 1)]).toBe(SAMPLE_COUNT + 9);
   });
+
+  it('clears samples and movement measurements for a fighter switch', () => {
+    const telemetry = new Telemetry();
+    const snap = createSnapshot();
+    snap.position.set(12, 3, 0);
+    snap.velocity.set(4, 0, 0);
+    telemetry.sample(snap, 2);
+    telemetry.jump.done = true;
+
+    telemetry.reset();
+
+    expect(telemetry.count).toBe(0);
+    expect(telemetry.stateIds).toEqual([]);
+    expect(telemetry.jump).toEqual({ done: false, apex: 0, airTime: 0, distance: 0 });
+    telemetry.sample(snap, 0);
+    expect(telemetry.time[telemetry.indexOf(0)]).toBe(0);
+  });
 });

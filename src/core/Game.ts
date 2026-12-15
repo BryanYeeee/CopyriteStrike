@@ -19,6 +19,7 @@ import { Fighter } from '../fighters/createFighter';
 import { findFighter, listFighters } from '../fighters/registry';
 import { STORAGE_KEYS } from './constants';
 import { DEFAULT_BINDINGS, keyLabel } from '../input/bindings';
+import { CharacterWheel } from '../input/CharacterWheel';
 import { InputManager } from '../input/InputManager';
 import { PlayOverlay } from '../input/PlayOverlay';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
@@ -53,7 +54,7 @@ export class Game {
     } catch (error) {
       console.warn('Could not read the selected fighter from browser storage', error);
     }
-    const def = findFighter(selectedFighter);
+    let def = findFighter(selectedFighter);
     const store = new TuningStore({ storage, events });
     const tuning = registerCommonSections(store, { debugUrl });
     if (debugUrl) store.reset('debug', 'showHud'); // ?debug=1 wins over a stored "hidden"
@@ -68,21 +69,6 @@ export class Game {
     buildLevel(level, scene, physics, anchors);
     const debugDraw = new DebugDraw(scene, tuning.debug);
     const input = new InputManager(canvas, tuning.input, events);
-    const pickFighter = (id: string): boolean => {
-      if (!storage) {
-        console.error('Could not switch fighters: browser storage is unavailable');
-        return false;
-      }
-      try {
-        storage.setItem(STORAGE_KEYS.selectedFighter, id);
-      } catch (error) {
-        console.error('Could not save the selected fighter', error);
-        return false;
-      }
-      input.prepareForNavigation();
-      window.location.reload();
-      return true;
-    };
     const fighters = listFighters();
     const fighterChoices = fighters.map((f) => ({
       id: f.id,
@@ -94,15 +80,17 @@ export class Game {
     const combat = new CombatWorld(tuning.combat, events);
     const projectiles = new Projectiles(physics, combat, events);
     const spawnYaw = (level.spawn.yawDeg * Math.PI) / 180;
-    const fighter = new Fighter(
+    const spawn = { position: new Vector3(...level.spawn.position), yaw: spawnYaw };
+    const fighterServices = {
+      store, physics, anchors, events, debug: debugDraw, input: tuning.input,
+      combat, combatTuning: tuning.combat, projectiles, vfx: tuning.vfx,
+    };
+    let fighter = new Fighter(
       def,
-      {
-        store, physics, anchors, events, debug: debugDraw, input: tuning.input,
-        combat, combatTuning: tuning.combat, projectiles, vfx: tuning.vfx,
-      },
-      { position: new Vector3(...level.spawn.position), yaw: spawnYaw },
+      fighterServices,
+      spawn,
     );
-    const presenter = def.createPresenter({ def, events, tuning: fighter.motor.baseTuning, store });
+    let presenter = def.createPresenter({ def, events, tuning: fighter.motor.baseTuning, store });
     scene.add(presenter.root, ...fighter.visuals);
 
     const camera = new ThirdPersonCamera(renderer.camera, tuning.camera, physics, {
@@ -148,35 +136,35 @@ export class Game {
         subject.dispose();
       }
     }
-    const portraits = {
-      player: portraitById.get(def.id) ?? null,
-      dummy: renderPortrait(
-        renderer.webgl, dummyPresenter.root, DUMMY_UI.portrait, DUMMY_UI.accent,
-      ),
-    };
+    const dummyPortrait = renderPortrait(
+      renderer.webgl, dummyPresenter.root, DUMMY_UI.portrait, DUMMY_UI.accent,
+    );
     const characterChoices = fighterChoices.map((choice) => ({
       ...choice,
       portrait: portraitById.get(choice.id) ?? null,
     }));
-    const roster = new Roster();
-    roster.add({
-      id: def.id, name: def.displayName, local: true, tag: 'P1', ui: def.ui,
-      portrait: portraits.player,
-      percent: () => fighter.percent,
-      status: (out) => fighter.statusTags(out),
-    });
-    roster.add({
-      id: dummy.id, name: dummy.displayName, local: false, tag: 'TRAINING', ui: DUMMY_UI,
-      portrait: portraits.dummy,
-      percent: () => dummy.percent,
-      status: (out) => dummy.statusTags(out),
-    });
     const projected = new Vector3();
-    const gameHud = new GameHud(ui, {
+    const createRoster = (): Roster => {
+      const roster = new Roster();
+      roster.add({
+        id: def.id, name: def.displayName, local: true, tag: 'P1', ui: def.ui,
+        portrait: portraitById.get(def.id) ?? null,
+        percent: () => fighter.percent,
+        status: (out) => fighter.statusTags(out),
+      });
+      roster.add({
+        id: dummy.id, name: dummy.displayName, local: false, tag: 'TRAINING', ui: DUMMY_UI,
+        portrait: dummyPortrait,
+        percent: () => dummy.percent,
+        status: (out) => dummy.statusTags(out),
+      });
+      return roster;
+    };
+    const createGameHud = (): GameHud => new GameHud(ui, {
       events,
       tuning: tuning.combat,
       ui: tuning.ui,
-      roster,
+      roster: createRoster(),
       slots: (['d1', 'd2', 'd3', 'd4'] as const).map((slot) => ({
         key: keyLabel(DEFAULT_BINDINGS[`ability.${slot}`][0]!),
         icon: fighter.abilityIcon(slot),
@@ -202,28 +190,134 @@ export class Game {
         return { x: projected.x * 0.5 + 0.5, y: 0.5 - projected.y * 0.5 };
       },
     });
-
-    const overlay = new PlayOverlay(ui, input, storage, characterChoices, def.id, pickFighter);
+    let gameHud = createGameHud();
     const telemetry = new Telemetry();
     telemetry.listen(events);
-    const hud = new Hud(gameHud.region('top-right'), tuning.debug, () => {
-      const { calls, triangles } = renderer.webgl.info.render;
-      return (
-        `scale ${tuning.debug.timeScale.toFixed(2)} · draws ${calls}` +
-        ` · tris ${(triangles / 1000).toFixed(1)}k\n${movementReadout(fighter, telemetry)}`
-      );
+    let overlay!: PlayOverlay;
+    let characterWheel!: CharacterWheel;
+    let panel: TuningPanel | null = null;
+    let panelOpen = false;
+    let hud: Hud;
+    let graph: SpeedGraph;
+    let loop!: GameLoop;
+
+    const rebuildDebugHud = (): void => {
+      hud = new Hud(gameHud.region('top-right'), tuning.debug, () => {
+        const { calls, triangles } = renderer.webgl.info.render;
+        return (
+          `scale ${tuning.debug.timeScale.toFixed(2)} · draws ${calls}` +
+          ` · tris ${(triangles / 1000).toFixed(1)}k\n${movementReadout(fighter, telemetry)}`
+        );
+      });
+      graph = new SpeedGraph(hud.panel, tuning.debug, telemetry, {
+        get runSpeed() {
+          return fighter.motor.tuning.ground.runSpeed;
+        },
+        get sprintSpeed() {
+          return fighter.motor.tuning.ground.sprintSpeed;
+        },
+      });
+    };
+
+    const createTuningPanel = (
+      onPickFighter: (id: string) => boolean,
+      forceOpen: boolean,
+    ): TuningPanel => new TuningPanel(ui, store, {
+      fighter: def.id,
+      fighters: fighterChoices,
+      onPickFighter,
+      storage,
+      forceOpen,
+      actions: {
+        combat: [
+          {
+            label: () => 'Hit dummy',
+            run: () => testHit(combat, dummy, fighter.motor.position, tuning.combat),
+          },
+          { label: () => 'Set dummy to 100 %', run: () => (dummy.percent = 100) },
+          { label: () => 'Reset dummy (P)', run: () => events.emit('training:resetDummy') },
+        ],
+        debug: [
+          { label: () => (loop.paused ? 'Resume' : 'Pause'), run: () => loop.togglePause() },
+          { label: () => 'Step 1 tick', run: () => loop.stepOnce() },
+          { label: () => 'Respawn (F4)', run: () => events.emit('debug:respawn') },
+        ],
+      },
+      onVisibilityChange: (visible) => {
+        panelOpen = visible;
+        if (visible) input.releaseLock();
+        overlay.setPanelOpen(visible);
+        gameHud.setPanelOpen(visible);
+      },
     });
 
-    const graph = new SpeedGraph(hud.panel, tuning.debug, telemetry, {
-      get runSpeed() {
-        return fighter.motor.tuning.ground.runSpeed;
-      },
-      get sprintSpeed() {
-        return fighter.motor.tuning.ground.sprintSpeed;
-      },
-    });
+    let pickFighter: (id: string) => boolean;
+    pickFighter = (id: string): boolean => {
+      const nextDef = fighters.find((candidate) => candidate.id === id);
+      if (!nextDef) {
+        console.error(`Could not switch fighters: unknown fighter "${id}"`);
+        return false;
+      }
+      if (nextDef.id === def.id) return true;
+      if (!storage) {
+        console.error('Could not switch fighters: browser storage is unavailable');
+        return false;
+      }
 
-    const loop = new GameLoop(tuning.debug, {
+      const switchSpawn = { position: fighter.motor.position.clone(), yaw: fighter.motor.facingYaw };
+      const nextFighter = new Fighter(nextDef, fighterServices, switchSpawn);
+      const nextPresenter = nextDef.createPresenter({
+        def: nextDef, events, tuning: nextFighter.motor.baseTuning, store,
+      });
+      try {
+        storage.setItem(STORAGE_KEYS.selectedFighter, nextDef.id);
+      } catch (error) {
+        nextPresenter.dispose();
+        nextFighter.dispose();
+        store.unregisterOwner(nextDef.id);
+        console.error('Could not save the selected fighter', error);
+        return false;
+      }
+
+      const previousDef = def;
+      const previousFighter = fighter;
+      const previousPresenter = presenter;
+      scene.remove(previousPresenter.root, ...previousFighter.visuals);
+      previousPresenter.dispose();
+      previousFighter.dispose();
+      store.unregisterOwner(previousDef.id);
+
+      input.resetForFighterSwitch();
+      projectiles.clear();
+      dummy.reset();
+      telemetry.reset();
+
+      def = nextDef;
+      fighter = nextFighter;
+      presenter = nextPresenter;
+      scene.add(presenter.root, ...fighter.visuals);
+      presenter.update(fighter.motor.interpolate(1), 1);
+      camera.reset(switchSpawn.yaw);
+      overlay.setCurrentFighter(def.id);
+      characterWheel.setCurrentFighter(def.id);
+
+      gameHud.dispose();
+      gameHud = createGameHud();
+      gameHud.setPanelOpen(panelOpen);
+      rebuildDebugHud();
+      panel?.dispose();
+      panel = createTuningPanel(pickFighter, false);
+      return true;
+    };
+
+    overlay = new PlayOverlay(ui, input, storage, characterChoices, def.id, pickFighter);
+    characterWheel = new CharacterWheel(
+      ui, input, events, characterChoices, def.id, pickFighter,
+      (open) => overlay.setWheelOpen(open),
+    );
+    rebuildDebugHud();
+
+    loop = new GameLoop(tuning.debug, {
       beginFrame: (frameDt) => {
         input.beginFrame();
         camera.applyLook(input.mouseDelta.x, input.mouseDelta.y, frameDt);
@@ -260,45 +354,13 @@ export class Game {
       },
     });
     this.loop = loop;
+    panel = createTuningPanel(pickFighter, debugUrl);
 
-    const panel = new TuningPanel(ui, store, {
-      fighter: def.id,
-      fighters: fighterChoices,
-      onPickFighter: pickFighter,
-      storage,
-      forceOpen: debugUrl,
-      actions: {
-        combat: [
-          {
-            label: () => 'Hit dummy',
-            run: () => testHit(combat, dummy, fighter.motor.position, tuning.combat),
-          },
-          { label: () => 'Set dummy to 100 %', run: () => (dummy.percent = 100) },
-          { label: () => 'Reset dummy (P)', run: () => events.emit('training:resetDummy') },
-        ],
-        debug: [
-          { label: () => (loop.paused ? 'Resume' : 'Pause'), run: () => loop.togglePause() },
-          { label: () => 'Step 1 tick', run: () => loop.stepOnce() },
-          { label: () => 'Respawn (F4)', run: () => events.emit('debug:respawn') },
-        ],
-      },
-      onVisibilityChange: (visible) => {
-        if (visible) input.releaseLock();
-        overlay.setPanelOpen(visible);
-        gameHud.setPanelOpen(visible);
-      },
-    });
-
-    events.on('debug:nextFighter', () => {
-      const all = listFighters();
-      const i = all.findIndex((f) => f.id === def.id);
-      pickFighter(all[(i + 1) % all.length]!.id);
-    });
     events.on('debug:respawn', () => {
       fighter.respawn();
       camera.reset(spawnYaw);
     });
-    events.on('debug:togglePanel', () => panel.toggle());
+    events.on('debug:togglePanel', () => panel?.toggle());
     events.on('debug:toggleHud', () => store.set('debug', 'showHud', !tuning.debug.showHud));
     events.on('debug:toggleDraw', () => store.set('debug', 'drawEnabled', !tuning.debug.drawEnabled));
   }
