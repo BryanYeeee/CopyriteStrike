@@ -1,0 +1,159 @@
+/* Where each decor slot sits (docs/gui.md §3). `a` is the white web, `b` and `c` the colours. */
+.gh-decor {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+}
+
+.gh-no-decor .gh-decor {
+  display: none;
+}
+
+.gh-decor svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+}
+
+/* vector-effect keeps lines the same weight when a slot is stretched or scaled. */
+.gh-decor path {
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.gh-decor path.a {
+  stroke: var(--web);
+}
+
+.gh-decor path.b {
+  stroke: var(--accent);
+}
+
+.gh-decor path.c {
+  stroke: color-mix(in srgb, var(--accent2) 70%, #6fa0ff);
+}
+
+/* Screen corners: top left and bottom right are the big pair. */
+.gh-decor-corner {
+  --size: 264px;
+  width: calc(var(--size) * var(--hud-scale));
+  height: calc(var(--size) * var(--hud-scale));
+  opacity: 0.85;
+  filter: drop-shadow(1px 2px 0 var(--ink));
+  mask-image: radial-gradient(circle farthest-side at 0 0, #000 60%, transparent);
+}
+
+.gh-decor-corner path {
+  stroke-width: 1.5px;
+}
+
+.gh-decor-corner.gh-tl {
+  top: 0;
+  left: 0;
+}
+
+.gh-decor-corner.gh-br {
+  right: 0;
+  bottom: 0;
+  scale: -1 -1;
+}
+
+.gh-decor-corner.gh-tr {
+  --size: 187px;
+  top: 0;
+  right: 0;
+  scale: -1 1;
+}
+
+.gh-decor-corner.gh-bl {
+  --size: 187px;
+  bottom: 0;
+  left: 0;
+  scale: 1 -1;
+}
+
+.gh-decor-portraitFrame {
+  inset: 0;
+}
+
+.gh-right .gh-decor-portraitFrame {
+  scale: -1 1;
+}
+
+/* Webbing along a panel's top, overhanging its far end. */
+.gh-decor-edge {
+  top: -4px;
+  right: -12px;
+  left: 0;
+  height: 6px;
+}
+
+.gh-edge-node {
+  top: -8px;
+  right: -19px;
+  width: 14px;
+  height: 14px;
+}
+
+.gh-right > .gh-decor-edge {
+  right: 0;
+  left: -12px;
+  scale: -1 1;
+}
+
+.gh-right > .gh-edge-node {
+  right: auto;
+  left: -19px;
+}
+
+/* The meter's tips are bottom left and top right. */
+.gh-decor-meterCap {
+  width: 70px;
+  height: 44px;
+}
+
+.gh-decor-meterCap.gh-tip-right {
+  top: -22px;
+  left: 100%;
+}
+
+.gh-decor-meterCap.gh-tip-left {
+  top: calc(100% - 22px);
+  right: 100%;
+  scale: -1 1;
+}
+
+/* Past each end of the meter, along its bottom; the right one starts at the corner. */
+.gh-hairline {
+  bottom: 0;
+  height: 2px;
+  background: var(--web);
+  box-shadow: 0 2px 0 var(--ink);
+}
+
+.gh-hairline.gh-tip-left {
+  right: 100%;
+  width: 96px;
+}
+
+.gh-hairline.gh-tip-right {
+  left: calc(100% - 34px);
+  width: 130px;
+}
+
+.gh-tip-node {
+  bottom: -6px;
+  width: 14px;
+  height: 14px;
+}
+
+.gh-tip-node.gh-tip-left {
+  right: calc(100% + 89px);
+}
+
+.gh-tip-node.gh-tip-right {
+  left: calc(100% + 89px);
+}
+

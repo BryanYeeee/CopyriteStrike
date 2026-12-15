@@ -142,13 +142,13 @@ _Folded into phase 2's T18._
 **Done when:** every state reads at a glance, poses don't pop, and a review confirms the presentation code writes no sim state.
 
 ### [ ] T15 — Atmosphere pass
-_Deferred until after phase 2's T28; budget the combat VFX._
+_Deferred until after phase 3 (GUI); budget the combat VFX and the HUD._
 **Read:** visual-direction.md §4–9.
 **Scope:** shadow follow + texel snapping, the window texture with emissive, building AO + footprint decals, directional fog, the PMREM environment, the character rim light, the blob shadow, the vignette, emissive lamp bulbs.
 **Done when:** the scene matches the direction (warm avenue light, cool shade, hazy depth, a readable player), and it stays within budget at medium.
 
 ### [ ] T16 — Performance and quality tiers
-_Deferred until after phase 2's T28; include the combat VFX and the dummy._
+_Deferred until after phase 3 (GUI); include the combat VFX, the dummy and the HUD._
 **Read:** visual-direction.md §11–12.
 **Scope:** quality tier bundles + `auto`, `PerformanceGovernor`, render scale / draw calls / triangles in the HUD, an allocation audit (a 60 s performance recording shows no GC sawtooth during play), a static-mesh and merge audit.
 **Done when:** the budgets are met, tiers switch live (antialias shows the reload badge), and the governor recovers from an artificial load.

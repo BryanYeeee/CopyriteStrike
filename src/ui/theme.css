@@ -1,0 +1,60 @@
+/* The HUD's shared look (docs/gui.md §2): flat comic panels, heavy ink outlines, hard shadows,
+   halftone and white web lines. Each combatant brings two colours. */
+.game-hud {
+  --hud-scale: 1;
+  --hud-margin: 24px;
+  --ink: #0a0a16;
+  --web: #f6f8ff;
+  --accent: #e11d2a;
+  --accent2: #1746c9;
+  --halftone: radial-gradient(rgba(10, 10, 22, 0.3) 1.3px, transparent 1.5px) 0 0 / 6px 6px;
+  --numerals: Impact, 'Arial Narrow', 'Arial Black', sans-serif;
+  --keyfont: var(--numerals);
+  color: #fff;
+  font-family: var(--numerals);
+}
+
+/* Panels: the second colour sunk into ink, so the bright blue is never a large flat area.
+   Declared again where a card sets its own colours. */
+.game-hud,
+.game-hud .gh-card,
+.game-hud .gh-player {
+  --surface-flat: color-mix(in srgb, var(--accent2) 36%, var(--ink));
+  --surface: linear-gradient(
+    165deg,
+    color-mix(in srgb, var(--accent2) 52%, var(--ink)),
+    color-mix(in srgb, var(--accent2) 20%, var(--ink))
+  );
+}
+
+/* The debug panel. */
+.gh-glass {
+  border: 3px solid var(--ink);
+  background: rgba(10, 14, 38, 0.93);
+  box-shadow: 6px 6px 0 rgba(10, 10, 22, 0.6);
+}
+
+/* A small white tab naming the key for a slot or button. */
+.gh-minikey {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 22px;
+  height: 22px;
+  border: 2.5px solid var(--ink);
+  background: #fff;
+  box-shadow: 2px 2px 0 var(--ink);
+  color: var(--ink);
+  font: italic 14px/1 var(--keyfont);
+}
+
+/* Animate `scale` and `translate` on these, never `transform`: that would drop the slant. */
+.gh-numeral {
+  font-weight: normal;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 1px;
+  transform: skewX(-10deg);
+  text-shadow:
+    -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink), 2px 2px 0 var(--ink),
+    0 3px 0 var(--ink), 3px 5px 0 var(--ink);
+}

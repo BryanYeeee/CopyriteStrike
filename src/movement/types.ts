@@ -27,8 +27,13 @@ export interface WallInfo {
   timeSinceTouch: number;
 }
 
+/** Keys whose caption on the HUD follows context. */
+export type HintAction = 'sprintDodge' | 'slide';
+
 export interface MovementState {
   readonly id: string;
+  /** What those keys do while this state runs, if not the usual. */
+  readonly hints?: Partial<Record<HintAction, string>>;
   /** Allows snap-to-ground and autostep. */
   readonly snapToGround: boolean;
   readonly collisionResponse: 'project' | 'displacement';

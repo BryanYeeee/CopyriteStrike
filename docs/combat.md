@@ -18,7 +18,7 @@ combat/
   tuning.ts        the `combat` common section
   dummy/           TrainingDummy.ts (sim), DummyPresenter.ts (render)
 vfx/               ProjectileView, WebSplats, HitSparks, LightningBeam, Shockwave, ExplosionFlash (render, read-only)
-ui/                GameHud.ts, Crosshair.ts, AbilityBar.ts, DamagePopups.ts, gameHud.css
+ui/                the game HUD (gui.md)
 ```
 Tick order: fighter (intents → aim → abilities → motor) → dummy → projectiles. All of it is sim: fixed step, sim time only, no `Math.random`, no allocation after init.
 
@@ -138,21 +138,8 @@ reset(): percent 0, spawn position and yaw, v = 0, timers 0, tether null; emit c
 - `effect: 'electric'`: cyan emissive flicker, jitter, and two small arcs crawling over the body for the stun time.
 - Socket `chest`.
 
-## 9. Game HUD (`ui/`, shown during play)
-An original comic look for Copyrite Strike, not any existing hero's UI.
-- **Fighter cards** (bottom centre, one per combatant: Spidass and the dummy):
-  - A skewed panel (−8°) with a halftone-dot background (CSS radial-gradient) and a thick dark outline.
-  - An emblem chip: a teal visor band for Spidass, an orange target ring for the dummy.
-  - The name in heavy condensed capitals with a dark outline (`Impact, "Arial Black", sans-serif`, no web fonts).
-  - A big percent: the integer at about 64 px, then a small ".x%".
-- **Percent colour:** `percentColor(p)` (pure, tested) runs white at 0 %, yellow at 50 %, orange at 100 %, red at 150 % and dark red from 200 %.
-- **On a hit:**
-  - The number pops (scale 1.35 → 1 over 0.15 s) and shakes, and the card flashes.
-  - A damage popup ("12%") rises and fades at the hit point. It is projected to the screen once at spawn and animated by CSS. There is a pool of 8, toggled by `showDamagePopups`.
-- **Crosshair:** a small teal ring and dot at the screen centre. It widens and turns orange while `aim.target` is set.
-- **Ability bar** (bottom right): LMB, RMB and 1–4, each with its key label, name and a conic-gradient cooldown sweep from `module.status()`.
-- The DOM is written only on `combat:hit` / `combat:reset`, and at 10 Hz for cooldowns and the crosshair. Never per frame.
-- The player card shows `Fighter.percent`. It stays 0 until players can be hit.
+## 9. Game HUD
+The in-play HUD is specified in `gui.md`. Combat feeds it through `combat:hit` / `combat:reset`, `Fighter.percent`, the dummy's percent and `aim.target`. `percentColor` (pure, tested) runs white at 0 %, yellow at 50 %, orange at 100 %, red at 150 % and dark red from 200 %.
 
 ## 10. VFX (`vfx/`, render only)
 - `ProjectileView`: one `InstancedMesh` per kind, interpolated and stretched along velocity.

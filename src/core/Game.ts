@@ -2,7 +2,7 @@ import { Scene, Vector3 } from 'three';
 import { ThirdPersonCamera } from '../camera/ThirdPersonCamera';
 import { CombatWorld } from '../combat/CombatWorld';
 import { testHit } from '../combat/debugHits';
-import { DummyPresenter } from '../combat/dummy/DummyPresenter';
+import { DUMMY_UI, DummyPresenter } from '../combat/dummy/DummyPresenter';
 import { TrainingDummy } from '../combat/dummy/TrainingDummy';
 import { Projectiles } from '../combat/Projectiles';
 import { registerCommonSections } from '../config/sections';
@@ -23,8 +23,8 @@ import { PlayOverlay } from '../input/PlayOverlay';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
 import { Environment } from '../render/Environment';
 import { Renderer } from '../render/Renderer';
-import { BAR_SLOTS } from '../ui/AbilityBar';
 import { GameHud } from '../ui/GameHud';
+import { renderPortrait } from '../ui/portrait';
 import { ExplosionFlash } from '../vfx/ExplosionFlash';
 import { HitSparks } from '../vfx/HitSparks';
 import { ProjectileView } from '../vfx/ProjectileView';
@@ -35,6 +35,7 @@ import { urbanSandbox } from '../world/levels/urbanSandbox';
 import { EventBus } from './EventBus';
 import type { GameEvents } from './events';
 import { GameLoop } from './GameLoop';
+import { Roster } from './roster';
 
 /** Composition root: the only module that knows about everything. */
 export class Game {
@@ -98,18 +99,48 @@ export class Game {
     events.on('combat:hit', ({ damage }) => camera.hitShake(damage));
     events.on('training:resetDummy', () => dummy.reset());
 
+    presenter.update(fighter.motor.interpolate(1), 1); // into its idle pose, for the portrait
+    const portraits = {
+      player: renderPortrait(renderer.webgl, presenter.root, def.ui.portrait, def.ui.accent),
+      dummy: renderPortrait(
+        renderer.webgl, dummyPresenter.root, DUMMY_UI.portrait, DUMMY_UI.accent,
+      ),
+    };
+    const roster = new Roster();
+    roster.add({
+      id: def.id, name: def.displayName, local: true, tag: 'P1', ui: def.ui,
+      portrait: portraits.player,
+      percent: () => fighter.percent,
+      status: (out) => fighter.statusTags(out),
+    });
+    roster.add({
+      id: dummy.id, name: dummy.displayName, local: false, tag: 'TRAINING', ui: DUMMY_UI,
+      portrait: portraits.dummy,
+      percent: () => dummy.percent,
+      status: (out) => dummy.statusTags(out),
+    });
     const projected = new Vector3();
     const gameHud = new GameHud(ui, {
       events,
       tuning: tuning.combat,
-      cards: [
-        { id: def.id, name: def.displayName, emblem: 'player', percent: () => fighter.percent },
-        { id: dummy.id, name: dummy.displayName, emblem: 'dummy', percent: () => dummy.percent },
-      ],
-      slots: BAR_SLOTS.map((slot) => ({
+      ui: tuning.ui,
+      roster,
+      slots: (['d1', 'd2', 'd3', 'd4'] as const).map((slot) => ({
         key: keyLabel(DEFAULT_BINDINGS[`ability.${slot}`][0]!),
+        icon: fighter.abilityIcon(slot),
         status: () => fighter.abilityStatus(slot),
       })),
+      mouse: {
+        held: (action) => input.isHeld(action),
+        alternate: (action) => keyLabel(DEFAULT_BINDINGS[action][1] ?? ''),
+        status: (slot) => fighter.abilityStatus(slot),
+      },
+      keys: {
+        label: (action) => keyLabel(DEFAULT_BINDINGS[action][0]!),
+        held: (action) => input.isHeld(action),
+        hint: (action) => fighter.controlHint(action),
+      },
+      simTime: () => fighter.motor.simTime,
       onTarget: () => fighter.aim.target !== null,
       project: (x, y, z) => {
         projected.set(x, y, z).project(renderer.camera);
@@ -119,12 +150,9 @@ export class Game {
     });
 
     const overlay = new PlayOverlay(ui, input, storage);
-    const hudColumn = document.createElement('div');
-    hudColumn.className = 'hud-column';
-    ui.append(hudColumn);
     const telemetry = new Telemetry();
     telemetry.listen(events);
-    const hud = new Hud(hudColumn, tuning.debug, () => {
+    const hud = new Hud(gameHud.region('top-right'), tuning.debug, () => {
       const { calls, triangles } = renderer.webgl.info.render;
       return (
         `scale ${tuning.debug.timeScale.toFixed(2)} · draws ${calls}` +
@@ -132,7 +160,7 @@ export class Game {
       );
     });
 
-    const graph = new SpeedGraph(hudColumn, tuning.debug, telemetry, fighter.motor.tuning.ground);
+    const graph = new SpeedGraph(hud.panel, tuning.debug, telemetry, fighter.motor.tuning.ground);
 
     const loop = new GameLoop(tuning.debug, {
       beginFrame: (frameDt) => {
@@ -194,6 +222,7 @@ export class Game {
       onVisibilityChange: (visible) => {
         if (visible) input.releaseLock();
         overlay.setPanelOpen(visible);
+        gameHud.setPanelOpen(visible);
       },
     });
 

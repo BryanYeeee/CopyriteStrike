@@ -66,6 +66,11 @@ export class InputManager {
     this.pending.x = this.pending.y = 0;
   }
 
+  /** Render-side read of the held state, for the HUD's keys. */
+  isHeld(action: ActionId): boolean {
+    return this.state.isHeld(action);
+  }
+
   sampleTick(cameraYaw: number, cameraPitch: number, cameraPosition: Vector3): InputFrame {
     return this.state.sample(cameraYaw, cameraPitch, SIM_DT, cameraPosition);
   }

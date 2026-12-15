@@ -1,5 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { percentColor, percentDigits } from './percent';
+import { meterLaps, percentColor, percentDigits } from './percent';
+
+describe('meter laps', () => {
+  it('fills once per lap', () => {
+    expect(meterLaps(0, 100)).toEqual({ laps: 0, fill: 0 });
+    expect(meterLaps(99, 100)).toEqual({ laps: 0, fill: 0.99 });
+    expect(meterLaps(250, 100)).toEqual({ laps: 2, fill: 0.5 });
+  });
+
+  it('starts the next lap exactly on the edge', () => {
+    expect(meterLaps(100, 100)).toEqual({ laps: 1, fill: 0 });
+    expect(meterLaps(99.96, 100)).toEqual({ laps: 1, fill: 0 });
+    expect(meterLaps(300, 150)).toEqual({ laps: 2, fill: 0 });
+  });
+
+  it('is empty below zero', () => {
+    expect(meterLaps(-10, 100)).toEqual({ laps: 0, fill: 0 });
+  });
+});
 
 describe('percent colour', () => {
   it('runs white, yellow, orange, red, dark red', () => {
@@ -17,9 +35,9 @@ describe('percent colour', () => {
 });
 
 describe('percent digits', () => {
-  it('splits the whole number from the tenth', () => {
-    expect(percentDigits(0)).toEqual(['0', '.0%']);
-    expect(percentDigits(12.34)).toEqual(['12', '.3%']);
-    expect(percentDigits(99.96)).toEqual(['100', '.0%']);
+  it('shows the whole number only', () => {
+    expect(percentDigits(0)).toBe('0');
+    expect(percentDigits(12.7)).toBe('12');
+    expect(percentDigits(99.96)).toBe('100');
   });
 });

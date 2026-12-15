@@ -23,6 +23,7 @@ export class AirState implements MovementState {
   readonly id = 'air';
   readonly snapToGround = false;
   readonly collisionResponse = 'project';
+  readonly hints = { sprintDodge: 'Air roll' };
   /** Releasing jump only cuts ground, slide, coyote and buffered jumps. */
   private jumpCutEligible = false;
   private coyoteArmed = false;

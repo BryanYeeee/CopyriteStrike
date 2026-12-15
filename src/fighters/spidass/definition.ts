@@ -2,6 +2,7 @@ import type { FighterDefinition } from '../types';
 import { ConcussiveBlastAbility } from './concussive/ConcussiveBlastAbility';
 import { SpiderDroneAbility } from './drone/SpiderDroneAbility';
 import { ElectricWebAbility } from './electricWeb/ElectricWebAbility';
+import { SPIDASS_DECOR } from './hud';
 import { SpidassPresenter } from './SpidassPresenter';
 import { WallCrawlAbility } from './wallCrawl/WallCrawlAbility';
 import { WebBombAbility } from './webBomb/WebBombAbility';
@@ -11,6 +12,10 @@ import { WebSwingAbility } from './webSwing/WebSwingAbility';
 export const spidass: FighterDefinition = {
   id: 'spidass',
   displayName: 'Spidass',
+  ui: {
+    accent: '#e11d2a', accent2: '#1746c9', decor: SPIDASS_DECOR,
+    portrait: { height: 1.82, distance: 1.4 },
+  },
   body: { radius: 0.4, standingHeight: 2.05, lowHeight: 1, tetherOrigin: 1.55 },
   capabilities: { sprint: true, slide: true, roll: true, airRoll: true },
   tuning: {

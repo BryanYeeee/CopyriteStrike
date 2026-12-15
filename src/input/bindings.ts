@@ -36,7 +36,10 @@ export const DEFAULT_BINDINGS: Bindings = {
 /** A short name for a bound code, as shown on screen. */
 export function keyLabel(code: string): string {
   const mouse: Record<string, string> = { Mouse0: 'LMB', Mouse1: 'MMB', Mouse2: 'RMB' };
-  return mouse[code] ?? code.replace(/^(Digit|Key)/, '');
+  return mouse[code] ?? code
+    .replace(/^(Digit|Key)/, '')
+    .replace(/^(Shift|Control|Alt)(Left|Right)$/, '$1')
+    .replace('Control', 'Ctrl');
 }
 
 /** Every bound keyboard code (not mouse buttons), for the Keyboard Lock API. */

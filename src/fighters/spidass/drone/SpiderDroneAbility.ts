@@ -4,7 +4,10 @@ import type { ButtonState } from '../../../input/actions';
 import { Layer } from '../../../physics/collisionGroups';
 import { createHit } from '../../../physics/PhysicsWorld';
 import type { Anchor } from '../../../world/AnchorRegistry';
-import type { AbilityContext, AbilityModule, AbilityStatus, PresentContext } from '../../types';
+import type {
+  AbilityContext, AbilityModule, AbilityStatus, HintAction, PresentContext,
+} from '../../types';
+import { SPIDASS_ICONS } from '../icons';
 import { isBusy } from '../busy';
 import { Cooldown } from '../cooldown';
 import { handPoint } from '../hands';
@@ -25,6 +28,7 @@ export class SpiderDroneAbility implements AbilityModule {
   private drone: Drone | null = null;
   private anchor: Anchor | null = null;
   private readonly cooldown = new Cooldown();
+  readonly icon = SPIDASS_ICONS.spiderDrone;
   private readonly shown: AbilityStatus = { label: 'Drone', cooldown: 0, active: false };
 
   get visual() {
@@ -51,6 +55,14 @@ export class SpiderDroneAbility implements AbilityModule {
 
   status(): Readonly<AbilityStatus> {
     return this.shown;
+  }
+
+  hint(action: HintAction): string | null {
+    return action === 'slide' && this.anchor?.use === 'swing' ? 'Sink' : null;
+  }
+
+  statusTag(): string | null {
+    return this.drone ? 'DRONE' : null;
   }
 
   present(_: PresentContext, frameDt: number): void {

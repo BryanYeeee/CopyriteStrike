@@ -36,6 +36,7 @@ export class WallCrawlState implements MovementState {
   readonly id = WALL_ID;
   readonly snapToGround = false;
   readonly collisionResponse = 'project';
+  readonly hints = { slide: 'Drop' };
   /** Out of the wall, horizontal, eased around bends. */
   readonly normal = new Vector3(0, 0, 1);
   private lastExit = -Infinity;

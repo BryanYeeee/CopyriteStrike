@@ -3,11 +3,18 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { EventBus } from '../../core/EventBus';
 import type { GameEvents } from '../../core/events';
+import type { FighterUi } from '../../fighters/types';
 import { angleDelta } from '../../core/math';
 import { PALETTE } from '../../render/atmosphere';
 import { boltMesh, setBolt } from '../../vfx/bolt';
 import type { VfxTuning } from '../../vfx/tuning';
 import type { TrainingDummy } from './TrainingDummy';
+
+/** Its HUD card: colours and portrait framing, no decor (docs/gui.md §3). */
+export const DUMMY_UI: FighterUi = {
+  accent: '#ff8c2a', accent2: '#5a2a12', decor: null,
+  portrait: { height: 1.52, distance: 1.7 },
+};
 
 /** Height the tumble turns about, and where the chest socket sits (m). */
 const PIVOT = 0.95;

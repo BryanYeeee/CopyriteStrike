@@ -6,6 +6,7 @@ import type { Combatant, HitSpec } from '../../../combat/types';
 import type { ButtonState } from '../../../input/actions';
 import { Shockwave } from '../../../vfx/Shockwave';
 import type { AbilityContext, AbilityModule, AbilityStatus, PresentContext } from '../../types';
+import { SPIDASS_ICONS } from '../icons';
 import { aimYaw } from '../aiming';
 import { isBusy } from '../busy';
 import { Cooldown } from '../cooldown';
@@ -26,6 +27,7 @@ export class ConcussiveBlastAbility implements AbilityModule {
   private wave!: Shockwave;
   private web!: ProjectileKind;
   private readonly cooldown = new Cooldown();
+  readonly icon = SPIDASS_ICONS.concussive;
   private readonly shown: AbilityStatus = { label: 'Blast', cooldown: 0, active: false };
   /** The spin in progress: time into it, webs out so far, and where it began. */
   private time = 0;

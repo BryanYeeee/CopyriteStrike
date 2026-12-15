@@ -1,0 +1,71 @@
+/* The mouse (docs/gui.md §13), in the keys' style. */
+.gh-mouse {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-family: var(--keyfont);
+}
+
+/* `display` above would otherwise beat the attribute. */
+.gh-mouse[hidden] {
+  display: none;
+}
+
+.gh-mouse svg {
+  overflow: visible;
+  fill: var(--surface-flat);
+  stroke: var(--ink);
+  stroke-width: 3.5px;
+  filter: drop-shadow(0 5px 0 var(--ink));
+}
+
+.gh-mouse [data-button] {
+  transition: translate 140ms, fill 140ms;
+}
+
+/* The wheel has no ability: white, not coloured. */
+.gh-mouse rect {
+  fill: #fff;
+}
+
+.gh-mouse [data-button].gh-held {
+  translate: 0 2px;
+  fill: var(--accent);
+  transition-duration: 50ms;
+}
+
+/* Webbing over the body of the mouse, under the buttons. */
+.gh-mouse > .gh-decor-panel {
+  top: 60px;
+  left: 76px;
+  width: 40px;
+  height: 32px;
+  overflow: hidden;
+}
+
+/* A fixed width, so a longer word doesn't shift the mouse. */
+.gh-mouse-caption {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  width: 62px;
+  margin-top: 16px;
+}
+
+.gh-mouse-caption:nth-of-type(2) {
+  align-items: flex-start;
+}
+
+.gh-mouse-caption b {
+  font: italic 18px/1.2 var(--keyfont);
+  letter-spacing: 1px;
+  text-shadow:
+    -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink), 3px 3px 0 var(--ink);
+}
+
+.gh-mouse-caption.gh-cooling {
+  opacity: 0.4;
+}

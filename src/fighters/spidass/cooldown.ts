@@ -7,7 +7,7 @@ export class Cooldown {
     return this.left <= 1e-9;
   }
 
-  /** Share still to run, 0..1, for the ability bar. */
+  /** Share still to run, 0..1, for the ability tray. */
   get share(): number {
     return this.ready || this.length <= 0 ? 0 : this.left / this.length;
   }

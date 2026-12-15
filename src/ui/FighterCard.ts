@@ -1,57 +1,82 @@
-// One combatant's card: emblem, name and a big percent that reacts to hits.
-import { percentColor, percentDigits } from './percent';
-
-export interface CardSource {
-  /** The combatant id that hits name. */
-  readonly id: string;
-  readonly name: string;
-  readonly emblem: 'player' | 'dummy';
-  percent(): number;
-}
+// A combatant's card: portrait, tag, name, lap meter and status chips (docs/gui.md §6).
+import type { RosterEntry } from '../core/roster';
+import { DangerMeter } from './DangerMeter';
+import { edgeDecor, panelDecor, portraitDecor } from './decor';
+import './fighterCard.css';
 
 export class FighterCard {
   readonly element = document.createElement('div');
-  private readonly number = document.createElement('div');
-  private readonly whole = document.createElement('span');
-  private readonly rest = document.createElement('small');
-  private shown = NaN;
+  readonly meter: DangerMeter;
+  private readonly chips = document.createElement('div');
+  private readonly tags: string[] = [];
+  private listed = '';
 
-  constructor(readonly source: CardSource) {
-    this.element.className = 'gh-card';
-    const emblem = document.createElement('i');
-    emblem.className = `gh-emblem gh-emblem-${source.emblem}`;
+  /** The `right` side is the same card mirrored. */
+  constructor(readonly source: RosterEntry, side: 'left' | 'right', lap: () => number) {
+    this.element.className = `gh-card gh-${side}${source.local ? ' gh-local' : ''}`;
+    this.element.style.setProperty('--accent', source.ui.accent);
+    this.element.style.setProperty('--accent2', source.ui.accent2);
+    this.meter = new DangerMeter(this.element, lap);
+
+    const body = document.createElement('div');
+    body.className = 'gh-card-body';
+    const title = document.createElement('div');
+    title.className = 'gh-card-title';
+    const tag = document.createElement('span');
+    tag.className = 'gh-chip gh-tag';
+    tag.textContent = source.tag;
     const name = document.createElement('b');
-    name.className = 'gh-name';
+    name.className = 'gh-name gh-numeral';
     name.textContent = source.name;
-    this.number.className = 'gh-percent';
-    this.number.append(this.whole, this.rest);
-    this.element.append(emblem, name, this.number);
-    this.set(source.percent());
+    title.append(tag, name);
+    const foot = document.createElement('div');
+    foot.className = 'gh-card-foot';
+    const underline = document.createElement('i');
+    underline.className = 'gh-underline';
+    foot.append(underline, this.meter.number);
+    this.chips.className = 'gh-status';
+    body.append(title, this.meter.bar, foot, this.chips);
+    const plate = document.createElement('i');
+    plate.className = 'gh-plate';
+    const face = document.createElement('i');
+    face.append(...panelDecor(source.ui.decor, 'gh-on-plate'));
+    plate.append(face);
+    this.element.append(plate, portraitFrame(source), body, ...edgeDecor(source.ui.decor));
+    this.update();
   }
 
-  /** Writes only when the value changed. */
-  set(percent: number): void {
-    if (percent === this.shown) return;
-    this.shown = percent;
-    const [whole, rest] = percentDigits(percent);
-    this.whole.textContent = whole;
-    this.rest.textContent = rest;
-    this.number.style.color = percentColor(percent);
+  /** Call at the HUD rate; writes only what changed. */
+  update(): void {
+    this.meter.set(this.source.percent());
+    this.source.status(this.tags);
+    const listed = this.tags.join('|');
+    if (listed === this.listed) return;
+    this.listed = listed;
+    this.chips.replaceChildren(...this.tags.map((text) => {
+      const chip = document.createElement('span');
+      chip.className = 'gh-chip';
+      chip.textContent = text;
+      return chip;
+    }));
   }
+}
 
-  hit(percent: number): void {
-    this.set(percent);
-    this.number.animate(
-      [
-        { transform: 'translate(0, 0) scale(1.35)' },
-        { transform: 'translate(-4px, 2px) scale(1.2)' },
-        { transform: 'translate(3px, -2px) scale(1.08)' },
-        { transform: 'translate(0, 0) scale(1)' },
-      ],
-      { duration: 150, easing: 'ease-out' },
-    );
-    this.element.animate(
-      [{ filter: 'brightness(2.4)' }, { filter: 'brightness(1)' }], { duration: 180 },
-    );
+/** The snapshot in a slanted frame; the name's first letter if there is none. */
+function portraitFrame({ name, portrait, ui }: RosterEntry): HTMLElement {
+  const frame = document.createElement('div');
+  frame.className = 'gh-portrait';
+  const inside = document.createElement('div');
+  if (portrait) {
+    const image = document.createElement('img');
+    image.src = portrait;
+    image.alt = '';
+    inside.append(image);
+  } else {
+    const letter = document.createElement('span');
+    letter.className = 'gh-numeral';
+    letter.textContent = name.charAt(0);
+    inside.append(letter);
   }
+  frame.append(inside, ...portraitDecor(ui.decor));
+  return frame;
 }

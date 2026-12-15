@@ -9,7 +9,8 @@ function setup() {
   const parent = new FakeElement('div');
   const settings = { showHud: true };
   const hud = new Hud(parent as unknown as HTMLElement, settings, () => 'extra');
-  const element = parent.children[0]!;
+  const panel = parent.children[0]!;
+  const element = panel.children[1]!;
   let writes = 0;
   let text = '';
   Object.defineProperty(element, 'textContent', {
@@ -22,7 +23,7 @@ function setup() {
   const run = (frames: number) => {
     for (let i = 0; i < frames; i++) hud.update(1 / 60, { frameDt: 1 / 60, ticks: 1, dropped: 3 });
   };
-  return { settings, element, run, writes: () => writes };
+  return { settings, panel, element, run, writes: () => writes };
 }
 
 describe('Hud', () => {
@@ -34,11 +35,11 @@ describe('Hud', () => {
   });
 
   it('hides and stops writing when switched off', () => {
-    const { settings, element, run, writes } = setup();
+    const { settings, panel, run, writes } = setup();
     run(6);
     settings.showHud = false;
     run(60);
-    expect(element.hidden).toBe(true);
+    expect(panel.hidden).toBe(true);
     expect(writes()).toBe(1);
   });
 });

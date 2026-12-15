@@ -1,0 +1,79 @@
+/* A slanted bar: a heavy ink rim with the track just inside it. */
+.gh-bar {
+  box-sizing: border-box;
+  padding: 3px;
+  background: var(--ink);
+}
+
+.gh-bar > div {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  background: #0e1128;
+}
+
+.gh-bar,
+.gh-bar > div {
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--cut)) 100%, var(--cut) 100%);
+}
+
+.gh-bar-under,
+.gh-bar-fill,
+.gh-bar-added {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+}
+
+/* Laps already done, dimmed behind the one filling. */
+.gh-bar-under {
+  right: 0;
+  filter: brightness(0.6);
+}
+
+.gh-bar-fill {
+  width: 0;
+}
+
+.gh-meter {
+  position: relative;
+}
+
+/* "×2" at the tip the bar fills from. */
+.gh-lap {
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  translate: 0 -50%;
+  padding: 0 6px;
+  border: 2.5px solid var(--ink);
+  background: #fff;
+  box-shadow: 2px 2px 0 var(--ink);
+  color: var(--ink);
+  font: italic 14px/1.25 var(--keyfont);
+}
+
+/* A flat highlight stripe and a flat shade, cel style. */
+.gh-bar-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    rgba(255, 255, 255, 0.35) 28%, transparent 28% 70%, rgba(10, 10, 22, 0.28) 70%
+  );
+}
+
+.gh-bar-added {
+  background: #fff;
+  opacity: 0;
+}
+
+.gh-percent {
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.gh-percent small {
+  font-size: 0.6em;
+}

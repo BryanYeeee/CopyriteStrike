@@ -1,0 +1,76 @@
+/* Keycaps (docs/gui.md §12). Every row is centred on S's column; no panel behind. */
+.gh-keyboard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--keyfont);
+}
+
+.gh-keyboard[hidden] {
+  display: none;
+}
+
+.gh-keyboard > div {
+  display: flex;
+  gap: 6px;
+}
+
+/* Solid blocks that stand on a slab of ink, and drop into it when pressed. */
+.gh-key {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  background: var(--halftone), var(--surface);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.3), 0 5px 0 var(--ink);
+  font: italic 21px/1.15 var(--keyfont);
+  letter-spacing: 1px;
+  text-shadow: 2px 2px 0 var(--ink);
+  transition: translate 140ms, box-shadow 140ms, background-color 140ms;
+}
+
+.gh-key-space {
+  width: 184px;
+  height: 34px;
+  font-size: 17px;
+}
+
+.gh-key-wide {
+  width: 96px;
+  height: 58px;
+  font-size: 19px;
+}
+
+.gh-key span,
+.gh-key small {
+  position: relative;
+}
+
+.gh-key small {
+  font-size: 13px;
+  letter-spacing: 0.5px;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.gh-key .gh-decor-panel {
+  top: 0;
+  right: 0;
+  width: 36px;
+  height: 36px;
+  scale: -1 1;
+}
+
+.gh-key.gh-held {
+  translate: 0 4px;
+  background: var(--halftone), var(--accent);
+  box-shadow: inset 0 0 0 2px #fff, 0 1px 0 var(--ink);
+  transition-duration: 50ms;
+}

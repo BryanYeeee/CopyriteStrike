@@ -26,7 +26,7 @@ const _offset = new Vector3();
 
 export class TrainingDummy implements Combatant {
   readonly id = 'dummy';
-  readonly displayName = 'Dummy';
+  readonly displayName = 'Training dummy';
   readonly radius = RADIUS;
   readonly height = HEIGHT;
   readonly velocity = new Vector3();
@@ -87,6 +87,14 @@ export class TrainingDummy implements Combatant {
     this.body.teleport(this.spawn);
     this.previous.copy(this.spawn);
     this.events.emit('combat:reset', { target: this.id });
+  }
+
+  /** Clears `out`, then adds what is happening to it, for its HUD card. */
+  statusTags(out: string[]): void {
+    out.length = 0;
+    if (this.hitstun > 0) out.push('STUNNED');
+    if (this.tether) out.push('WEBBED');
+    if (this.reel) out.push('REELED');
   }
 
   tick(dt: number): void {
