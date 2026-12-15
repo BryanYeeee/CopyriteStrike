@@ -72,6 +72,8 @@ export interface CharacterPresenter {
   update(snap: MotorSnapshot, frameDt: number): void;
   /** World position of an attachment point. */
   getSocket(name: 'handL' | 'handR' | 'chest', out: Vector3): Vector3;
+  /** Holds the line arm toward a point an ability is tied to; null lets go. */
+  reachFor?(point: Vector3 | null): void;
   dispose(): void;
 }
 

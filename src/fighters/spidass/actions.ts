@@ -30,6 +30,15 @@ export const SPIDASS_ACTIONS = {
   flip: { mask: 'full', blendIn: 0.06, blendOut: 0.12, pose: tucked, spin: flipSpin },
   /** Air roll. */
   somersault: { mask: 'full', blendIn: 0.04, blendOut: 0.08, pose: tucked, spin: flipSpin },
+  /** Letting a webbed enemy go: the line arm hauls back hard. */
+  yank: {
+    mask: 'upper', blendIn: 0.03, blendOut: 0.2,
+    pose: (pose) => {
+      arms(pose, 0.9, -1.1, 0.3, 0.4);
+      setJoint(pose, 'foreArmR', 2);
+      setJoint(pose, 'spine', 0.15, -0.5);
+    },
+  },
   /** Slide jump: a twist about the way of travel, stretched out. */
   corkscrew: {
     mask: 'full', blendIn: 0.08, blendOut: 0.12,

@@ -1,5 +1,7 @@
-// The web line. Hold to swing from an anchor; fire while swinging to zip along it.
+// The web line. Hold to swing from an anchor, or to web the enemy under the crosshair.
+// Fire while swinging to zip along it; fire while holding an enemy to drop kick them.
 import { Vector3 } from 'three';
+import { chestOf } from '../../../combat/hitTests';
 import type { ButtonState } from '../../../input/actions';
 import { Layer } from '../../../physics/collisionGroups';
 import { createHit } from '../../../physics/PhysicsWorld';
@@ -7,6 +9,9 @@ import type { Anchor } from '../../../world/AnchorRegistry';
 import { selectAnchor, type AnchorQuery } from '../../../world/selectAnchor';
 import type { AbilityContext, AbilityModule, AbilityStatus, PresentContext } from '../../types';
 import { isBusy } from '../busy';
+import { EnemyTether } from '../webTether/EnemyTether';
+import { KICK_ID, KickState } from '../webTether/KickState';
+import { webTetherSection } from '../webTether/tuning';
 import { SWING_ID, SwingState, type SwingRequest } from './SwingState';
 import { Tether } from './Tether';
 import { webSwingSection, webZipSection, type WebSwingTuning } from './tuning';
@@ -23,6 +28,7 @@ const DOWN = new Vector3(0, -1, 0);
 const _origin = new Vector3();
 const _direction = new Vector3();
 const _hand = new Vector3();
+const _chest = new Vector3();
 
 export class WebSwingAbility implements AbilityModule {
   readonly id = SWING_ID;
@@ -31,6 +37,8 @@ export class WebSwingAbility implements AbilityModule {
   private tuning!: WebSwingTuning;
   private state!: SwingState;
   private zip!: ZipState;
+  private enemy!: EnemyTether;
+  private unsubscribe: (() => void) | null = null;
   private readonly zipRequest: ZipRequest = { anchor: null };
   private readonly shown: AbilityStatus = { label: 'Web', cooldown: 0, active: false };
   private candidate: Anchor | null = null;
@@ -56,13 +64,29 @@ export class WebSwingAbility implements AbilityModule {
       this.state.needsRepress = true;
     });
     ctx.motor.registerState(this.zip);
+    const tetherTuning = ctx.tuning.register(webTetherSection, { owner: ctx.def.id });
+    this.enemy = new EnemyTether(tetherTuning, () => {
+      this.state.needsRepress = true;
+    });
+    ctx.motor.registerState(new KickState(tetherTuning, this.enemy, ctx.combat, {
+      id: ctx.def.id, chestHeight: ctx.def.body.tetherOrigin, radius: ctx.def.body.radius,
+    }));
+    this.unsubscribe = ctx.events.on('combat:reset', ({ target }) => {
+      if (this.enemy.target?.id === target) this.enemy.release();
+    });
   }
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>): void {
     this.state.held = this.zip.held = button.held;
     this.speed = ctx.motor.snapshot.velocity.length();
     const { stateId } = ctx.motor.snapshot;
-    this.shown.active = stateId === SWING_ID || stateId === ZIP_ID;
+    this.shown.active =
+      stateId === SWING_ID || stateId === ZIP_ID || stateId === KICK_ID || !!this.enemy.target;
+    if (this.enemy.target) {
+      this.candidate = null;
+      this.holdEnemy(ctx, button, stateId);
+      return;
+    }
     if (stateId === SWING_ID) {
       this.candidate = null;
       this.tryZip(ctx, button);
@@ -72,6 +96,12 @@ export class WebSwingAbility implements AbilityModule {
     if (isBusy(stateId)) {
       if (button.pressed) this.state.needsRepress = true; // ignored, not queued
       this.candidate = null;
+      return;
+    }
+    // Enemies win over anchors, but only on the tick of the press.
+    if (button.pressed && this.enemy.tryAttach(ctx)) {
+      this.candidate = null;
+      this.shown.active = true;
       return;
     }
     if (button.held) {
@@ -90,6 +120,20 @@ export class WebSwingAbility implements AbilityModule {
     return this.shown;
   }
 
+  /** Release yanks them in; a primary press is ours, and drop kicks them. */
+  private holdEnemy(ctx: AbilityContext, button: Readonly<ButtonState>, stateId: string): void {
+    if (stateId === KICK_ID) {
+      this.enemy.hold(ctx);
+    } else if (!button.held) {
+      this.enemy.yank(ctx);
+    } else {
+      this.enemy.hold(ctx);
+      if (!ctx.buttons.get('primary').pressed) return;
+      ctx.buttons.claim('primary');
+      if (!isBusy(stateId)) ctx.motor.requestState(KICK_ID);
+    }
+  }
+
   /** While swinging, a primary press is ours: it zips to the anchor. */
   private tryZip(ctx: AbilityContext, button: Readonly<ButtonState>): void {
     if (!ctx.buttons.get('primary').pressed || !button.held) return;
@@ -101,13 +145,18 @@ export class WebSwingAbility implements AbilityModule {
   present({ snapshot, presenter }: PresentContext): void {
     const { debug } = this.context;
     if (debug.on('anchors')) this.drawAnchors(snapshot.position, snapshot.attachPoint);
-    if (snapshot.attachPoint && debug.showTether) {
-      this.tether.show(presenter.getSocket('handR', _hand), snapshot.attachPoint);
+    const enemy = this.enemy.target;
+    const end = enemy ? chestOf(enemy, _chest) : null;
+    presenter.reachFor?.(end);
+    const lineEnd = end ?? snapshot.attachPoint;
+    if (lineEnd && debug.showTether) {
+      this.tether.show(presenter.getSocket('handR', _hand), lineEnd);
     } else this.tether.hide();
   }
 
   hudLine(): string {
     const { anchor, length, targetLength } = this.state;
+    if (this.enemy.target) return `tether ${this.enemy.target.id}`;
     if (this.shown.active && !anchor) return `zip · |v| ${this.speed.toFixed(1)}`;
     if (!anchor) return `swing – · candidate ${this.candidate?.id ?? '–'}`;
     return (
@@ -117,6 +166,7 @@ export class WebSwingAbility implements AbilityModule {
   }
 
   dispose(): void {
+    this.unsubscribe?.();
     this.tether.dispose();
   }
 

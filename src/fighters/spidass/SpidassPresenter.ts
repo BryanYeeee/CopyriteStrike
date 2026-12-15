@@ -14,6 +14,8 @@ import { spidassParts } from './look';
 import { ShotArms } from './ShotArms';
 import { swingAnimation } from './swingAnimation';
 import { CrawlAnimation } from './wallCrawl/crawlAnimation';
+import { TETHER_ID } from './webTether/EnemyTether';
+import { KICK_ID } from './webTether/KickState';
 import { SHOOTER_ID } from './webShooter/WebShooterAbility';
 
 const IDENTITY = new THREE.Quaternion();
@@ -41,13 +43,16 @@ export class SpidassPresenter implements CharacterPresenter {
   private aimWeight = 0;
   private readonly crawl = new CrawlAnimation();
   private readonly shots = new ShotArms();
+  /** Where an ability's line goes, while it has one. */
+  private readonly line = new THREE.Vector3();
+  private lined = false;
   /** A fast release waiting to see whether it left the ground. */
   private flourish = false;
 
   constructor(private readonly ctx: PresenterContext) {
     this.anim = ctx.store.register(animationSection, { owner: ctx.def.id });
     const { events, tuning } = ctx;
-    const { flip, somersault, corkscrew } = SPIDASS_ACTIONS;
+    const { flip, somersault, corkscrew, yank } = SPIDASS_ACTIONS;
     this.unsubscribe = [
       events.on('movement:airJumped', ({ dir }) => {
         this.actions.play(flip, tuning.air.flipDuration, dir);
@@ -66,7 +71,13 @@ export class SpidassPresenter implements CharacterPresenter {
       }),
       events.on('movement:rollStarted', () => this.actions.stop()),
       events.on('ability:attached', () => this.actions.stop()),
-      events.on('ability:used', ({ ability, hand, x, y, z }) => {
+      events.on('ability:used', ({ ability, variant, hand, x, y, z }) => {
+        if (ability === TETHER_ID && variant === 'yank') {
+          this.actions.play(yank, this.anim.yankArmTime);
+        } else if (ability === KICK_ID && variant === 'contact') {
+          const ahead = heading(this.lastYaw ?? 0); // flip back off them
+          this.actions.play(flip, tuning.air.flipDuration, { x: -ahead.x, z: -ahead.z });
+        }
         if (ability !== SHOOTER_ID) return;
         const hold = this.anim.shotHoldTime;
         if (hand) this.shots.fire(hand, x!, y!, z!, hold);
@@ -82,6 +93,11 @@ export class SpidassPresenter implements CharacterPresenter {
     return this.rig.root;
   }
 
+  reachFor(point: THREE.Vector3 | null): void {
+    this.lined = point !== null;
+    if (point) this.line.copy(point);
+  }
+
   update(snap: MotorSnapshot, frameDt: number): void {
     const { anim, rig, pose, input } = this;
     const speed = Math.hypot(snap.velocity.x, snap.velocity.z);
@@ -94,7 +110,7 @@ export class SpidassPresenter implements CharacterPresenter {
     input.time += frameDt;
     const stride = crawling ? anim.crawlStride : anim.strideLength;
     input.phase += ((input.speed * frameDt) / stride) * Math.PI * 2;
-    if (crawling || snap.pose === 'zip') this.actions.stop();
+    if (crawling || snap.pose === 'zip' || snap.pose === 'dropKick') this.actions.stop();
     clearPose(pose);
     POSES[snap.pose](pose, input);
     this.landingBend(frameDt);
@@ -159,6 +175,10 @@ export class SpidassPresenter implements CharacterPresenter {
       _center.copy(snap.position).y += this.ctx.def.body.standingHeight / 2;
       _rope.copy(snap.attachPoint).sub(_center).applyAxisAngle(UP, -snap.facingYaw).normalize();
       _tilt.setFromUnitVectors(UP, _rope); // stretched out along the line
+    } else if (snap.pose === 'dropKick') {
+      // Feet first: the head trails opposite the flight.
+      _rope.copy(snap.velocity).applyAxisAngle(UP, -snap.facingYaw).normalize().negate();
+      _tilt.setFromUnitVectors(UP, _rope);
     }
     this.crawl.update(this.pose, _tilt, this.rig.root.position, snap, anim, frameDt);
     this.rig.tilt.slerp(_tilt, 1 - Math.exp(-anim.swingTiltSharpness * frameDt));
@@ -174,10 +194,11 @@ export class SpidassPresenter implements CharacterPresenter {
     else this.rig.spin.slerp(IDENTITY, 1 - Math.exp(-this.anim.poseSharpness * frameDt));
   }
 
-  /** The tether arm points straight up the rope; both arms do in a zip. */
+  /** The tether arm points straight up the line; both arms do in a zip. */
   private reachForAnchor(snap: MotorSnapshot, frameDt: number): void {
     const onLine = snap.pose === 'swing' || snap.pose === 'zip';
-    const attached = onLine ? snap.attachPoint : null;
+    const held = this.lined && snap.pose !== 'dropKick' ? this.line : null;
+    const attached = onLine ? snap.attachPoint : held;
     this.aimWeight = damp(this.aimWeight, attached ? 1 : 0, this.anim.poseSharpness, frameDt);
     if (!attached) return;
     this.reach('R', attached);

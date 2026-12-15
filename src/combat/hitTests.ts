@@ -66,3 +66,13 @@ export function angleToPoint(origin: Vector3, dir: Vector3, point: Vector3): num
   if (length < EPSILON) return 0;
   return Math.acos(Math.min(1, Math.max(-1, _ap.dot(dir) / length)));
 }
+
+/** How far up a body its chest is: where lines attach and homing moves aim. */
+const CHEST_SHARE = 0.6;
+
+export function chestOf(
+  body: { readonly position: Vector3; readonly height: number }, out: Vector3,
+): Vector3 {
+  out.copy(body.position).y += body.height * CHEST_SHARE;
+  return out;
+}

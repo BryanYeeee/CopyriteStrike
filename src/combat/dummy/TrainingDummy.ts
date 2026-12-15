@@ -7,6 +7,7 @@ import type { GameEvents } from '../../core/events';
 import { moveToward } from '../../core/math';
 import { CharacterBody, type KccTuning } from '../../physics/CharacterBody';
 import { createHit, type PhysicsWorld } from '../../physics/PhysicsWorld';
+import { chestOf } from '../hitTests';
 import type { CombatTuning } from '../tuning';
 import type { Combatant, Tethered } from '../types';
 
@@ -124,8 +125,7 @@ export class TrainingDummy implements Combatant {
 
   /** A held web line is one-sided: it only stops the dummy getting further away. */
   private holdOnLine({ point, length }: Tethered): void {
-    _offset.copy(this.position).sub(point);
-    _offset.y += HEIGHT * 0.6;
+    chestOf(this, _offset).sub(point);
     const distance = _offset.length();
     if (distance <= length) return;
     _offset.divideScalar(distance);

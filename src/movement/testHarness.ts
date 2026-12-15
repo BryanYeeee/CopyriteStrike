@@ -82,6 +82,7 @@ export function createSim({ level = testLevel(), def = spidass }: SimOptions = {
 
   const sim = {
     combat,
+    combatTuning: common.combat,
     projectiles,
     fighter,
     motor: fighter.motor,

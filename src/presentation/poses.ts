@@ -155,7 +155,15 @@ const wallCrawl: PoseFn = (pose, { phase, speed }) => {
   setJoint(pose, 'head', 0.4);
 };
 
+/** Legs straight out, arms swept back; the presenter lays the body along the flight. */
+const dropKick: PoseFn = (pose) => {
+  legs(pose, 0.05, -0.05, 0.12, -0.08);
+  arms(pose, -0.9, -0.9, 0.4, 0.2);
+  setJoint(pose, 'neck', -0.45);
+  setJoint(pose, 'head', -0.35);
+};
+
 export const POSES: Record<PoseId, PoseFn> = {
   idle, run, sprint, crouch, jump, doubleJump: tuck, fall, slide, roll, airRoll: tuck, swing,
-  zip, wallCrawl,
+  zip, wallCrawl, dropKick,
 };

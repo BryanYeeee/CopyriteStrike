@@ -163,7 +163,7 @@ _Deviations: the cards are also re-checked at 10 Hz (written only on change), so
 - Splats stick to walls.
 - The spread fires as the flip ends.
 
-### [ ] T24 — Enemy tether, yank, drop kick
+### [x] T24 — Enemy tether, yank, drop kick
 **Read:** spidass-kit.md §4, §11.
 **Scope:**
 - Enemy targeting on the RMB press; hold and constraint; yank.
