@@ -130,6 +130,11 @@ export class Game {
         key: keyLabel(DEFAULT_BINDINGS[`ability.${slot}`][0]!),
         status: () => fighter.abilityStatus(slot),
       })),
+      keys: {
+        label: (action) => keyLabel(DEFAULT_BINDINGS[action][0]!),
+        held: (action) => input.isHeld(action),
+        hint: (action) => fighter.controlHint(action),
+      },
       simTime: () => fighter.motor.simTime,
       onTarget: () => fighter.aim.target !== null,
       project: (x, y, z) => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SIM_DT } from '../core/constants';
 import { ActionBuffer } from './ActionBuffer';
-import { DEFAULT_BINDINGS } from './bindings';
+import { DEFAULT_BINDINGS, keyLabel } from './bindings';
 import { InputState } from './InputState';
 import { resolveTapHold } from './TapHoldResolver';
 
@@ -180,5 +180,21 @@ describe('ActionBuffer', () => {
     buffer.press('slide', 2);
     expect(buffer.consume('jump', 2, 1)).toBe(false);
     expect(buffer.consume('slide', 2, 0)).toBe(true);
+  });
+});
+
+describe('key labels and held keys', () => {
+  it('names modifiers without their side', () => {
+    expect(['ShiftLeft', 'ControlRight', 'AltLeft', 'Space'].map(keyLabel))
+      .toEqual(['Shift', 'Ctrl', 'Alt', 'Space']);
+    expect(['KeyW', 'Digit1', 'Mouse2', 'F1'].map(keyLabel)).toEqual(['W', '1', 'RMB', 'F1']);
+  });
+
+  it('reads an action as held for any of its codes, before a tick samples it', () => {
+    const { input } = setup();
+    input.press('KeyC');
+    expect(input.isHeld('slide')).toBe(true);
+    input.release('KeyC');
+    expect(input.isHeld('slide')).toBe(false);
   });
 });

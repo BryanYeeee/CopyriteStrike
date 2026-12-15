@@ -15,6 +15,7 @@ export class SlideState implements MovementState {
   readonly id = 'slide';
   readonly snapToGround = true;
   readonly collisionResponse = 'project';
+  readonly hints = { sprintDodge: 'Roll' };
   private lastEnd = -Infinity;
 
   profile(): Profile {

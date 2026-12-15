@@ -11,6 +11,7 @@
   --glass: linear-gradient(rgba(18, 22, 38, 0.82), rgba(8, 10, 18, 0.72));
   --numerals: Impact, 'Arial Black', sans-serif;
   --keyfont: 'Segoe UI', system-ui, sans-serif;
+  --caption: #a8b3cf;
   color: #fff;
   font-family: var(--numerals);
 }

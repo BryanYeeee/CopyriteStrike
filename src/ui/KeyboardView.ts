@@ -1,0 +1,84 @@
+// The keys as a physical cluster, lit while held (docs/gui.md §12).
+import type { ActionId } from '../input/actions';
+import type { HintAction } from '../movement/types';
+import './keyboard.css';
+
+export interface KeyboardSource {
+  /** The name of the key bound to an action. */
+  label(action: ActionId): string;
+  held(action: ActionId): boolean;
+  /** What Shift or Ctrl does right now. */
+  hint(action: HintAction): string;
+}
+
+/** W above S, then Space, then Shift beside Ctrl. */
+const ROWS: ActionId[][] = [
+  ['move.forward'],
+  ['move.left', 'move.back', 'move.right'],
+  ['jump'],
+  ['sprintDodge', 'slide'],
+];
+
+interface Cap {
+  action: ActionId;
+  element: HTMLElement;
+  lit: boolean;
+}
+
+interface Caption {
+  action: HintAction;
+  element: HTMLElement;
+  text: string;
+}
+
+export class KeyboardView {
+  readonly element = document.createElement('div');
+  private readonly caps: Cap[] = [];
+  private readonly captions: Caption[] = [];
+
+  constructor(private readonly source: KeyboardSource) {
+    this.element.className = 'gh-keyboard';
+    for (const actions of ROWS) {
+      const row = document.createElement('div');
+      for (const action of actions) row.append(this.cap(action));
+      this.element.append(row);
+    }
+    this.update();
+  }
+
+  /** Every render frame; writes only when a key goes down or up. */
+  frame(): void {
+    for (const cap of this.caps) {
+      const lit = this.source.held(cap.action);
+      if (lit === cap.lit) continue;
+      cap.lit = lit;
+      cap.element.classList.toggle('gh-held', lit);
+    }
+  }
+
+  /** At the HUD rate: the captions that follow context. */
+  update(): void {
+    for (const caption of this.captions) {
+      const text = this.source.hint(caption.action);
+      if (text !== caption.text) caption.text = caption.element.textContent = text;
+    }
+  }
+
+  private cap(action: ActionId): HTMLElement {
+    const element = document.createElement('kbd');
+    element.className = 'gh-key';
+    element.dataset.action = action;
+    const label = document.createElement('span');
+    label.textContent = this.source.label(action);
+    element.append(label);
+    if (action === 'jump') element.classList.add('gh-key-space');
+    if (action === 'sprintDodge' || action === 'slide') {
+      element.classList.add('gh-key-wide');
+      const small = document.createElement('small');
+      element.append(small);
+      this.captions.push({ action, element: small, text: '' });
+    }
+    this.caps.push({ action, element, lit: false });
+    return element;
+  }
+}

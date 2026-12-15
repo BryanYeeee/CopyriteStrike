@@ -8,6 +8,7 @@ export class AirRollState implements MovementState {
   readonly id = 'airRoll';
   readonly snapToGround = false;
   readonly collisionResponse = 'project';
+  readonly hints = { sprintDodge: 'Air roll' };
   private readonly dir = new Vector3(0, 0, -1);
   private duration = 0;
 

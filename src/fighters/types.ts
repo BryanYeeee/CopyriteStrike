@@ -14,10 +14,12 @@ import type { MovementIntents } from '../movement/intents';
 import type {
   airSection, collisionSection, groundSection, MovementTuningSet, rollSection, slideSection,
 } from '../movement/tuning';
-import type { MotorApi, MotorSnapshot } from '../movement/types';
+import type { HintAction, MotorApi, MotorSnapshot } from '../movement/types';
 import type { PhysicsQueries } from '../physics/PhysicsWorld';
 import type { BodyDimensions } from '../physics/CharacterBody';
 import type { AnchorRegistry } from '../world/AnchorRegistry';
+
+export type { HintAction };
 
 export type AbilitySlot =
   | 'primary' | 'secondary' | 'tertiary' // LMB, RMB, MMB
@@ -139,6 +141,8 @@ export interface AbilityModule {
   present?(ctx: PresentContext, frameDt: number): void;
   hudLine?(): string;
   status?(): Readonly<AbilityStatus>;
+  /** Overrides a key's caption while the module changes its job. */
+  hint?(action: HintAction): string | null;
   /** A card status chip while something lasts. */
   statusTag?(): string | null;
   dispose(): void;

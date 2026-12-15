@@ -98,7 +98,7 @@ _Below 850 px of window height with F1 open, the speed graph is squashed to 30 p
 
 ⏸ **Checkpoint 2:** the user reviews the card placement and the decor.
 
-### [ ] T34 — Keyboard
+### [x] T34 — Keyboard
 **Read:** gui.md §12, §15; input-and-controls.md §1–2.
 **Scope:**
 - `InputManager.isHeld`, plus readable `keyLabel` names.
@@ -129,6 +129,8 @@ _Below 850 px of window height with F1 open, the speed graph is squashed to 30 p
 ⏸ **Checkpoint 3:** the user reviews the full HUD.
 
 ### [ ] T36 — GUI review (gate)
+_From the T34 review: the keyboard layout is right but its graphics are not; revamp them later._
+
 User-driven. The user plays and asks for layout or style fixes. Apply them with no new features. Recheck 1280×720 through 2560×1440, and confirm there are no per-frame DOM writes and no layout reads in the frame loop.
 
 **Done when:** the user signs off. Next: phase 1's T15 and T16.

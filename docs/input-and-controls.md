@@ -37,7 +37,7 @@ interface InputFrame {
 - `heldTime` accumulates in sim time.
 - Mouse delta is consumed per *render frame* by the camera, not per tick.
 - Debug actions are dispatched straight from keydown as events (`debug:*`), so they work while the sim is paused.
-- The GUI reads `InputManager.isHeld(action)` at render time for the keystroke displays (`gui.md` §10–11). The sim only ever sees `InputFrame`.
+- The GUI reads `InputManager.isHeld(action)` at render time for the keystroke displays (`gui.md` §12–13). The sim only ever sees `InputFrame`.
 
 ## 3. Movement intents (`movement/intents.ts`)
 ```ts

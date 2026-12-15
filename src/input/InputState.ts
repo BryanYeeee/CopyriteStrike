@@ -29,6 +29,11 @@ class ButtonLatch {
     this.pressLatch = this.releaseLatch = false;
   }
 
+  /** Down right now, whether or not a tick has sampled it. */
+  get isDown(): boolean {
+    return this.down.size > 0;
+  }
+
   /** Forgets everything without producing edges: consumers must treat !held as let go. */
   clear(): void {
     this.down.clear();
@@ -70,6 +75,11 @@ export class InputState implements InputFrame {
 
   clear(): void {
     for (const latch of this.latches.values()) latch.clear();
+  }
+
+  /** For the key displays, between ticks; the sim reads `button` instead. */
+  isHeld(action: ActionId): boolean {
+    return this.latch(action).isDown;
   }
 
   /** Consumes latched edges. Call exactly once per tick. */

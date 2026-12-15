@@ -85,6 +85,12 @@
   }
 }
 
+/* Like the clock's arms, the meter's long hairlines give way to the tuning panel. */
+.gh-panel-open .gh-hairline,
+.gh-panel-open .gh-tip-node {
+  display: none;
+}
+
 /* Short screens: a squat speed graph keeps the debug panel off the crosshair. */
 @media (max-height: 850px) {
   .gh-panel-open .debug-panel .speed-graph {

@@ -27,7 +27,10 @@ import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import type { VfxTuning } from '../vfx/tuning';
 import type { AnchorRegistry } from '../world/AnchorRegistry';
 import { ButtonClaims, IDLE_BUTTON } from './ButtonClaims';
-import type { AbilityContext, AbilityModule, AbilitySlot, FighterDefinition } from './types';
+import { resolveHint } from './controlHint';
+import type {
+  AbilityContext, AbilityModule, AbilitySlot, FighterDefinition, HintAction,
+} from './types';
 
 export interface FighterServices {
   store: TuningStore;
@@ -132,6 +135,12 @@ export class Fighter {
   /** What the ability bar shows for a slot; null while nothing fills it. */
   abilityStatus(slot: AbilitySlot) {
     return this.abilities.find((a) => a.slot === slot)?.module.status?.() ?? null;
+  }
+
+  /** What Shift or Ctrl does right now. */
+  controlHint(action: HintAction): string {
+    const state = this.motor.state(this.motor.snapshot.stateId);
+    return resolveHint(action, this.abilities.map((a) => a.module), state?.hints);
   }
 
   /** Clears `out`, then adds up to 3 status chips, in module order. */
