@@ -17,6 +17,8 @@ export const animationSection = defineSection({
     crawlStride: num('Crawl stride', 1.7, 0.5, 5, 0.1, 'm', { hint: 'Distance per crawl cycle' }),
     crawlTurnSharpness: num('Crawl heading blend', 10, 1, 40, 1, '1/s'),
     crawlInset: num('Crawl wall inset', 0.2, 0, 0.4, 0.01, 'm', { hint: 'Model toward the wall' }),
+    shotHoldTime: num('Shot arm time', 0.18, 0.05, 0.6, 0.01, 's'),
+    shotRecoil: num('Shot recoil', 0.3, 0, 1, 0.05),
     somersaultDuration: num('Air roll somersault', 0.35, 0.1, 1, 0.01, 's'),
     corkscrewDurationScale: num('Slide jump corkscrew', 1.2, 0.5, 3, 0.05, '× flip'),
     flourishSpeed: num('Release flourish speed', 20, 0, 60, 1, 'm/s'),

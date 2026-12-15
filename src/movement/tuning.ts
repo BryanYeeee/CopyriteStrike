@@ -35,7 +35,7 @@ export const airSection = defineSection({
     airFriction: num('Air friction', 0.25, 0, 5, 0.05, '1/s'),
     coyoteTime: num('Coyote time', 0.1, 0, 0.3, 0.01, 's'),
     jumpBufferTime: num('Jump buffer', 0.12, 0, 0.4, 0.01, 's'),
-    flipDuration: num('Flip duration', 0.42, 0.15, 1, 0.01, 's', { hint: 'Visual only' }),
+    flipDuration: num('Flip duration', 0.42, 0.15, 1, 0.01, 's'),
   },
 });
 

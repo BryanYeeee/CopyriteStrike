@@ -145,7 +145,7 @@ _Deviations: the cards are also re-checked at 10 Hz (written only on change), so
 
 ⏸ **Checkpoint 3:** combat core test.
 
-### [ ] T23 — Projectiles and web shooter
+### [x] T23 — Projectiles and web shooter
 **Read:** combat.md §7, §10; spidass-kit.md §1, §5, §11.
 **Scope:**
 - `Projectiles.ts`, `vfx/ProjectileView`, `vfx/WebSplats`, `spidass/hands.ts`.

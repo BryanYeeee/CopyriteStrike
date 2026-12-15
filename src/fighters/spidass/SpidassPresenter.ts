@@ -11,8 +11,10 @@ import { PALETTE } from '../../render/atmosphere';
 import type { CharacterPresenter, PresenterContext } from '../types';
 import { SPIDASS_ACTIONS } from './actions';
 import { spidassParts } from './look';
+import { ShotArms } from './ShotArms';
 import { swingAnimation } from './swingAnimation';
 import { CrawlAnimation } from './wallCrawl/crawlAnimation';
+import { SHOOTER_ID } from './webShooter/WebShooterAbility';
 
 const IDENTITY = new THREE.Quaternion();
 const UP = new THREE.Vector3(0, 1, 0);
@@ -38,6 +40,7 @@ export class SpidassPresenter implements CharacterPresenter {
   private bank = 0;
   private aimWeight = 0;
   private readonly crawl = new CrawlAnimation();
+  private readonly shots = new ShotArms();
   /** A fast release waiting to see whether it left the ground. */
   private flourish = false;
 
@@ -63,6 +66,12 @@ export class SpidassPresenter implements CharacterPresenter {
       }),
       events.on('movement:rollStarted', () => this.actions.stop()),
       events.on('ability:attached', () => this.actions.stop()),
+      events.on('ability:used', ({ ability, hand, x, y, z }) => {
+        if (ability !== SHOOTER_ID) return;
+        const hold = this.anim.shotHoldTime;
+        if (hand) this.shots.fire(hand, x!, y!, z!, hold);
+        else for (const side of ['L', 'R'] as const) this.shots.fire(side, x!, y!, z!, hold);
+      }),
       events.on('ability:released', ({ speed }) => {
         this.flourish = speed > this.anim.flourishSpeed;
       }),
@@ -105,6 +114,7 @@ export class SpidassPresenter implements CharacterPresenter {
     const dropAlpha = blend > 0 ? 1 - Math.exp((-4 / blend) * frameDt) : 1;
     rig.apply(pose, alpha, dropAlpha);
     this.reachForAnchor(snap, frameDt);
+    this.shots.update(rig, anim, frameDt);
     rig.root.scale.set(size, size * (1 - this.squash), size);
     if (snap.pose === 'roll') rig.settle();
   }

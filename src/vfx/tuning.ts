@@ -12,6 +12,9 @@ export const vfxSection = defineSection({
     sparkSpeed: num('Spark speed', 10, 1, 30, 0.5, 'm/s'),
     sparkLife: num('Spark life', 0.25, 0.05, 1, 0.01, 's'),
     sparkSize: num('Spark length', 0.3, 0.05, 1, 0.01, 'm'),
+    webStretch: num('Web streak', 0.012, 0, 0.05, 0.001, 's', { hint: 'Flight drawn behind a web' }),
+    splatSize: num('Splat size', 0.45, 0.1, 2, 0.05, 'm'),
+    splatLife: num('Splat life', 4, 0.5, 20, 0.5, 's'),
   },
 });
 

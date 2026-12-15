@@ -1,6 +1,7 @@
 import type { FighterDefinition } from '../types';
 import { SpidassPresenter } from './SpidassPresenter';
 import { WallCrawlAbility } from './wallCrawl/WallCrawlAbility';
+import { WebShooterAbility } from './webShooter/WebShooterAbility';
 import { WebSwingAbility } from './webSwing/WebSwingAbility';
 
 export const spidass: FighterDefinition = {
@@ -23,7 +24,10 @@ export const spidass: FighterDefinition = {
     },
     roll: { rollSpeed: 35, rollDuration: 0.17, rollSteering: 87, airRollSpeed: 27 },
   },
-  abilities: { secondary: () => new WebSwingAbility() },
+  abilities: { // order matters: the web line claims LMB before the shooter sees it
+    secondary: () => new WebSwingAbility(),
+    primary: () => new WebShooterAbility(),
+  },
   passives: [() => new WallCrawlAbility()],
   createPresenter: (ctx) => new SpidassPresenter(ctx),
 };

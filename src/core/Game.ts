@@ -4,6 +4,7 @@ import { CombatWorld } from '../combat/CombatWorld';
 import { testHit } from '../combat/debugHits';
 import { DummyPresenter } from '../combat/dummy/DummyPresenter';
 import { TrainingDummy } from '../combat/dummy/TrainingDummy';
+import { Projectiles } from '../combat/Projectiles';
 import { registerCommonSections } from '../config/sections';
 import { browserStorage } from '../config/storage';
 import { TuningStore } from '../config/TuningStore';
@@ -25,6 +26,8 @@ import { Renderer } from '../render/Renderer';
 import { BAR_SLOTS } from '../ui/AbilityBar';
 import { GameHud } from '../ui/GameHud';
 import { HitSparks } from '../vfx/HitSparks';
+import { ProjectileView } from '../vfx/ProjectileView';
+import { WebSplats } from '../vfx/WebSplats';
 import { AnchorRegistry } from '../world/AnchorRegistry';
 import { buildLevel } from '../world/buildLevel';
 import { urbanSandbox } from '../world/levels/urbanSandbox';
@@ -59,12 +62,13 @@ export class Game {
     const input = new InputManager(canvas, tuning.input, events);
 
     const combat = new CombatWorld(tuning.combat, events);
+    const projectiles = new Projectiles(physics, combat, events);
     const spawnYaw = (level.spawn.yawDeg * Math.PI) / 180;
     const fighter = new Fighter(
       def,
       {
         store, physics, anchors, events, debug: debugDraw, input: tuning.input,
-        combat, combatTuning: tuning.combat,
+        combat, combatTuning: tuning.combat, projectiles,
       },
       { position: new Vector3(...level.spawn.position), yaw: spawnYaw },
     );
@@ -86,7 +90,9 @@ export class Game {
     combat.add(dummy);
     const dummyPresenter = new DummyPresenter(dummy, tuning.vfx, events);
     const sparks = new HitSparks(tuning.vfx, events);
-    scene.add(dummyPresenter.root, sparks.mesh);
+    const shots = new ProjectileView(projectiles, tuning.vfx);
+    const splats = new WebSplats(tuning.vfx, events, (kind) => projectiles.splats(kind));
+    scene.add(dummyPresenter.root, sparks.mesh, shots.root, splats.mesh);
     events.on('combat:hit', ({ damage }) => camera.hitShake(damage));
     events.on('training:resetDummy', () => dummy.reset());
 
@@ -135,6 +141,7 @@ export class Game {
         const frame = input.sampleTick(camera.yaw, camera.pitch, renderer.camera.position);
         fighter.fixedUpdate(frame, dt);
         dummy.tick(dt);
+        projectiles.tick(dt);
         telemetry.sample(fighter.motor.snapshot, fighter.motor.simTime);
       },
       render: (alpha, frameDt) => {
@@ -148,6 +155,8 @@ export class Game {
         }
         dummyPresenter.update(alpha, frameDt, snap.position);
         sparks.update(frameDt);
+        shots.update(alpha);
+        splats.update(frameDt);
         camera.update(snap, frameDt);
         environment.update(renderer.camera, snap.position);
         drawMotorDebug(debugDraw, fighter, snap);

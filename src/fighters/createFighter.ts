@@ -2,6 +2,7 @@
 import { Vector3, type Object3D } from 'three';
 import { computeAim, createAim } from '../combat/aim';
 import type { CombatWorld } from '../combat/CombatWorld';
+import type { Projectiles } from '../combat/Projectiles';
 import type { CombatTuning } from '../combat/tuning';
 import type { TuningStore } from '../config/TuningStore';
 import type { InputTuning } from '../config/sections/input';
@@ -36,6 +37,7 @@ export interface FighterServices {
   input: InputTuning;
   combat: CombatWorld;
   combatTuning: CombatTuning;
+  projectiles: Projectiles;
 }
 
 export interface Spawn {
@@ -103,6 +105,7 @@ export class Fighter {
       buttons: this.buttons,
       aim: this.aim,
       combat: services.combat,
+      projectiles: services.projectiles,
     };
     const add = (slot: AbilitySlot | null, create: () => AbilityModule) => {
       const module = create();

@@ -2,6 +2,7 @@
 // Test-only. Call `await RAPIER.init()` before creating one.
 import { Vector3 } from 'three';
 import { CombatWorld } from '../combat/CombatWorld';
+import { Projectiles } from '../combat/Projectiles';
 import { registerCommonSections } from '../config/sections';
 import { TuningStore } from '../config/TuningStore';
 import { SIM_DT } from '../core/constants';
@@ -51,12 +52,13 @@ export function createSim({ level = testLevel(), def = spidass }: SimOptions = {
   addLevelColliders(level, physics);
   for (const [x, y, z] of level.anchors) anchors.add(x, y, z);
   const combat = new CombatWorld(common.combat, events);
+  const projectiles = new Projectiles(physics, combat, events);
 
   const fighter = new Fighter(
     def,
     {
       store, physics, anchors, events, input: common.input,
-      combat, combatTuning: common.combat,
+      combat, combatTuning: common.combat, projectiles,
       debug: { on: () => false } as unknown as DebugDraw,
     },
     { position: new Vector3(...level.spawn.position), yaw: (level.spawn.yawDeg * Math.PI) / 180 },
@@ -80,6 +82,7 @@ export function createSim({ level = testLevel(), def = spidass }: SimOptions = {
 
   const sim = {
     combat,
+    projectiles,
     fighter,
     motor: fighter.motor,
     events,
@@ -107,6 +110,7 @@ export function createSim({ level = testLevel(), def = spidass }: SimOptions = {
     run(seconds: number, each?: () => void) {
       for (let i = 0; i < Math.round(seconds / SIM_DT); i++) {
         fighter.fixedUpdate(input.sample(look.yaw, look.pitch, SIM_DT, camera()), SIM_DT);
+        projectiles.tick(SIM_DT);
         each?.();
       }
     },
