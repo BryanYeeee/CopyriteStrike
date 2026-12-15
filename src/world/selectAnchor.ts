@@ -45,7 +45,16 @@ export function selectAnchor(
   const maxAngle = (rules.anchorMaxAngle * Math.PI) / 180;
   const momentum = speed > 0.1 ? Math.min(1, speed / query.runSpeed) / speed : 0;
 
+  // Priority anchors need only be in reach and in sight.
   for (const anchor of anchors) {
+    if (!anchor.priority) continue;
+    const distance = origin.distanceTo(anchor.position);
+    if (distance < rules.anchorMinDistance || distance > rules.anchorMaxDistance) continue;
+    if (isVisible(anchor, distance)) return anchor;
+  }
+
+  for (const anchor of anchors) {
+    if (anchor.priority) continue;
     const dx = anchor.position.x - origin.x;
     const dy = anchor.position.y - origin.y;
     const dz = anchor.position.z - origin.z;

@@ -1,5 +1,6 @@
 import type { FighterDefinition } from '../types';
 import { ConcussiveBlastAbility } from './concussive/ConcussiveBlastAbility';
+import { SpiderDroneAbility } from './drone/SpiderDroneAbility';
 import { ElectricWebAbility } from './electricWeb/ElectricWebAbility';
 import { SpidassPresenter } from './SpidassPresenter';
 import { WallCrawlAbility } from './wallCrawl/WallCrawlAbility';
@@ -31,6 +32,7 @@ export const spidass: FighterDefinition = {
     primary: () => new WebShooterAbility(),
     d1: () => new ElectricWebAbility(),
     d2: () => new ConcussiveBlastAbility(),
+    d3: () => new SpiderDroneAbility(),
   },
   passives: [() => new WallCrawlAbility()],
   createPresenter: (ctx) => new SpidassPresenter(ctx),

@@ -185,7 +185,7 @@ _Deviations: the cards are also re-checked at 10 Hz (written only on change), so
 - 2 spins and blasts everything around Spidass outward.
 - Both show cooldowns in the ability bar.
 
-### [ ] T26 — Spider drone (3)
+### [x] T26 — Spider drone (3)
 **Read:** spidass-kit.md §8; movement-system.md §13.
 **Scope:** dynamic priority anchors in `AnchorRegistry` and `selectAnchor`; the drone entity, ability and view; the recall.
 

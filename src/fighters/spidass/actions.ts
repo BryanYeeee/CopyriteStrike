@@ -39,6 +39,14 @@ export const SPIDASS_ACTIONS = {
       setJoint(pose, 'spine', 0.15, -0.5);
     },
   },
+  /** Sending the drone off, or calling it. */
+  signal: {
+    mask: 'upper', blendIn: 0.08, blendOut: 0.2,
+    pose: (pose) => {
+      arms(pose, 2.7, 0.1, 0.25, 0.3);
+      setJoint(pose, 'head', 0.3);
+    },
+  },
   /** Concussive 360: one whole turn, both arms straight out. */
   spin: {
     mask: 'full', blendIn: 0.05, blendOut: 0.08,

@@ -14,6 +14,7 @@ import { spidassParts } from './look';
 import { ShotArms } from './ShotArms';
 import { swingAnimation } from './swingAnimation';
 import { CONCUSSIVE_ID } from './concussive/ConcussiveBlastAbility';
+import { DRONE_ID } from './drone/SpiderDroneAbility';
 import { ELECTRIC_ID } from './electricWeb/ElectricWebAbility';
 import { CrawlAnimation } from './wallCrawl/crawlAnimation';
 import { TETHER_ID } from './webTether/EnemyTether';
@@ -54,7 +55,7 @@ export class SpidassPresenter implements CharacterPresenter {
   constructor(private readonly ctx: PresenterContext) {
     this.anim = ctx.store.register(animationSection, { owner: ctx.def.id });
     const { events, tuning } = ctx;
-    const { flip, somersault, corkscrew, yank, spin } = SPIDASS_ACTIONS;
+    const { flip, somersault, corkscrew, yank, spin, signal } = SPIDASS_ACTIONS;
     this.unsubscribe = [
       events.on('movement:airJumped', ({ dir }) => {
         this.actions.play(flip, tuning.air.flipDuration, dir);
@@ -75,6 +76,7 @@ export class SpidassPresenter implements CharacterPresenter {
       events.on('ability:attached', () => this.actions.stop()),
       events.on('ability:used', ({ ability, variant, hand, x, y, z, duration }) => {
         if (ability === CONCUSSIVE_ID) this.actions.play(spin, duration!);
+        if (ability === DRONE_ID) this.actions.play(signal, this.anim.signalArmTime);
         if (ability === TETHER_ID && variant === 'yank') {
           this.actions.play(yank, this.anim.yankArmTime);
         } else if (ability === KICK_ID && variant === 'contact') {
