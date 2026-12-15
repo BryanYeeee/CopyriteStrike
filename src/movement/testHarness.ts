@@ -1,6 +1,7 @@
 // Headless sim: the real motor, level colliders and Spidass tuning, driven by scripted input.
 // Test-only. Call `await RAPIER.init()` before creating one.
 import { Vector3 } from 'three';
+import { CombatWorld } from '../combat/CombatWorld';
 import { registerCommonSections } from '../config/sections';
 import { TuningStore } from '../config/TuningStore';
 import { SIM_DT } from '../core/constants';
@@ -39,6 +40,8 @@ export interface SimOptions {
   def?: FighterDefinition;
 }
 
+const CAMERA_DISTANCE = 5.5;
+
 export function createSim({ level = testLevel(), def = spidass }: SimOptions = {}) {
   const events = new EventBus<GameEvents>();
   const store = new TuningStore({ events });
@@ -47,11 +50,13 @@ export function createSim({ level = testLevel(), def = spidass }: SimOptions = {
   const anchors = new AnchorRegistry();
   addLevelColliders(level, physics);
   for (const [x, y, z] of level.anchors) anchors.add(x, y, z);
+  const combat = new CombatWorld(common.combat, events);
 
   const fighter = new Fighter(
     def,
     {
       store, physics, anchors, events, input: common.input,
+      combat, combatTuning: common.combat,
       debug: { on: () => false } as unknown as DebugDraw,
     },
     { position: new Vector3(...level.spawn.position), yaw: (level.spawn.yawDeg * Math.PI) / 180 },
@@ -62,7 +67,19 @@ export function createSim({ level = testLevel(), def = spidass }: SimOptions = {
   const look = { yaw: (level.spawn.yawDeg * Math.PI) / 180, pitch: 0 };
   const code = (action: ActionId) => DEFAULT_BINDINGS[action][0]!;
 
+  // Where the follow camera would sit: behind the chest, along the look direction.
+  const eye = new Vector3();
+  const camera = () => {
+    const flat = Math.cos(look.pitch) * CAMERA_DISTANCE;
+    return eye.copy(fighter.motor.position).add(new Vector3(
+      Math.sin(look.yaw) * flat,
+      def.body.tetherOrigin - Math.sin(look.pitch) * CAMERA_DISTANCE,
+      Math.cos(look.yaw) * flat,
+    ));
+  };
+
   const sim = {
+    combat,
     fighter,
     motor: fighter.motor,
     events,
@@ -89,7 +106,7 @@ export function createSim({ level = testLevel(), def = spidass }: SimOptions = {
     /** Runs `seconds` of simulation, calling `each` after every tick. */
     run(seconds: number, each?: () => void) {
       for (let i = 0; i < Math.round(seconds / SIM_DT); i++) {
-        fighter.fixedUpdate(input.sample(look.yaw, look.pitch, SIM_DT), SIM_DT);
+        fighter.fixedUpdate(input.sample(look.yaw, look.pitch, SIM_DT, camera()), SIM_DT);
         each?.();
       }
     },

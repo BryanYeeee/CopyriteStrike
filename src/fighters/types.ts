@@ -1,5 +1,7 @@
 // Fighters are composition (docs/architecture.md §4).
 import type { Object3D, Vector3 } from 'three';
+import type { CombatWorld } from '../combat/CombatWorld';
+import type { AimResult } from '../combat/types';
 import type { SectionValues } from '../config/params';
 import type { TuningStore } from '../config/TuningStore';
 import type { EventBus } from '../core/EventBus';
@@ -84,6 +86,9 @@ export interface AbilityContext {
   readonly intents: Readonly<MovementIntents>;
   readonly debug: DebugDraw;
   readonly buttons: AbilityButtons;
+  /** This tick's crosshair ray and what it rests on. */
+  readonly aim: Readonly<AimResult>;
+  readonly combat: CombatWorld;
 }
 
 export interface PresentContext {

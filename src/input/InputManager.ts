@@ -1,4 +1,5 @@
 // DOM events → InputState → one InputFrame per tick.
+import type { Vector3 } from 'three';
 import type { InputTuning } from '../config/sections/input';
 import { SIM_DT } from '../core/constants';
 import type { EventBus } from '../core/EventBus';
@@ -65,8 +66,8 @@ export class InputManager {
     this.pending.x = this.pending.y = 0;
   }
 
-  sampleTick(cameraYaw: number, cameraPitch: number): InputFrame {
-    return this.state.sample(cameraYaw, cameraPitch, SIM_DT);
+  sampleTick(cameraYaw: number, cameraPitch: number, cameraPosition: Vector3): InputFrame {
+    return this.state.sample(cameraYaw, cameraPitch, SIM_DT, cameraPosition);
   }
 
   private reset(): void {

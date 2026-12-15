@@ -128,7 +128,8 @@ _Deviations: extra tunables for numbers the doc fixes or omits (test-hit values,
 
 **Done when:** the debug button launches the dummy further as its percent climbs; it tumbles, bounces off buildings and settles; P resets it.
 
-### [ ] T22 — Aim and game HUD
+### [x] T22 — Aim and game HUD
+_Deviations: the cards are also re-checked at 10 Hz (written only on change), so a percent set without a hit shows up. On windows under 1220 px the ability bar sits above the cards._
 **Read:** combat.md §6, §9; input-and-controls.md §2.
 **Scope:**
 - `InputFrame.cameraPosition`, and `combat/aim.ts` → `ctx.aim`.

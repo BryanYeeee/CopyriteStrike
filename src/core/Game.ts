@@ -16,11 +16,14 @@ import { Telemetry } from '../debug/Telemetry';
 import { TuningPanel } from '../debug/panel/TuningPanel';
 import { Fighter } from '../fighters/createFighter';
 import { findFighter } from '../fighters/registry';
+import { DEFAULT_BINDINGS, keyLabel } from '../input/bindings';
 import { InputManager } from '../input/InputManager';
 import { PlayOverlay } from '../input/PlayOverlay';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
 import { Environment } from '../render/Environment';
 import { Renderer } from '../render/Renderer';
+import { BAR_SLOTS } from '../ui/AbilityBar';
+import { GameHud } from '../ui/GameHud';
 import { HitSparks } from '../vfx/HitSparks';
 import { AnchorRegistry } from '../world/AnchorRegistry';
 import { buildLevel } from '../world/buildLevel';
@@ -55,10 +58,14 @@ export class Game {
     const debugDraw = new DebugDraw(scene, tuning.debug);
     const input = new InputManager(canvas, tuning.input, events);
 
+    const combat = new CombatWorld(tuning.combat, events);
     const spawnYaw = (level.spawn.yawDeg * Math.PI) / 180;
     const fighter = new Fighter(
       def,
-      { store, physics, anchors, events, debug: debugDraw, input: tuning.input },
+      {
+        store, physics, anchors, events, debug: debugDraw, input: tuning.input,
+        combat, combatTuning: tuning.combat,
+      },
       { position: new Vector3(...level.spawn.position), yaw: spawnYaw },
     );
     const presenter = def.createPresenter({ def, events, tuning: fighter.motor.tuning, store });
@@ -73,7 +80,6 @@ export class Game {
     camera.reset(spawnYaw);
     events.on('movement:landed', ({ impactSpeed }) => camera.land(impactSpeed));
 
-    const combat = new CombatWorld(tuning.combat, events);
     const dummy = new TrainingDummy(
       physics, fighter.motor.tuning.collision, tuning.combat, events, level.trainingDummy!,
     );
@@ -83,6 +89,26 @@ export class Game {
     scene.add(dummyPresenter.root, sparks.mesh);
     events.on('combat:hit', ({ damage }) => camera.hitShake(damage));
     events.on('training:resetDummy', () => dummy.reset());
+
+    const projected = new Vector3();
+    const gameHud = new GameHud(ui, {
+      events,
+      tuning: tuning.combat,
+      cards: [
+        { id: def.id, name: def.displayName, emblem: 'player', percent: () => fighter.percent },
+        { id: dummy.id, name: dummy.displayName, emblem: 'dummy', percent: () => dummy.percent },
+      ],
+      slots: BAR_SLOTS.map((slot) => ({
+        key: keyLabel(DEFAULT_BINDINGS[`ability.${slot}`][0]!),
+        status: () => fighter.abilityStatus(slot),
+      })),
+      onTarget: () => fighter.aim.target !== null,
+      project: (x, y, z) => {
+        projected.set(x, y, z).project(renderer.camera);
+        if (projected.z > 1) return null;
+        return { x: projected.x * 0.5 + 0.5, y: 0.5 - projected.y * 0.5 };
+      },
+    });
 
     const overlay = new PlayOverlay(ui, input, storage);
     const hudColumn = document.createElement('div');
@@ -106,7 +132,8 @@ export class Game {
         camera.applyLook(input.mouseDelta.x, input.mouseDelta.y, frameDt);
       },
       fixedUpdate: (dt) => {
-        fighter.fixedUpdate(input.sampleTick(camera.yaw, camera.pitch), dt);
+        const frame = input.sampleTick(camera.yaw, camera.pitch, renderer.camera.position);
+        fighter.fixedUpdate(frame, dt);
         dummy.tick(dt);
         telemetry.sample(fighter.motor.snapshot, fighter.motor.simTime);
       },
@@ -126,6 +153,7 @@ export class Game {
         drawMotorDebug(debugDraw, fighter, snap);
         debugDraw.flush();
         hud.update(frameDt, loop.stats);
+        gameHud.update(frameDt);
         graph.update(frameDt);
         renderer.render(scene);
       },

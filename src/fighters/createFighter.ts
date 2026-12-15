@@ -1,5 +1,8 @@
 // A definition → a running fighter. Knows nothing about particular fighters.
-import type { Object3D, Vector3 } from 'three';
+import { Vector3, type Object3D } from 'three';
+import { computeAim, createAim } from '../combat/aim';
+import type { CombatWorld } from '../combat/CombatWorld';
+import type { CombatTuning } from '../combat/tuning';
 import type { TuningStore } from '../config/TuningStore';
 import type { InputTuning } from '../config/sections/input';
 import { KILL_HEIGHT } from '../core/constants';
@@ -31,6 +34,8 @@ export interface FighterServices {
   events: EventBus<GameEvents>;
   debug: DebugDraw;
   input: InputTuning;
+  combat: CombatWorld;
+  combatTuning: CombatTuning;
 }
 
 export interface Spawn {
@@ -41,7 +46,7 @@ export interface Spawn {
 /** Registers the movement sections and builds the body and motor. */
 export function createMotor(
   def: FighterDefinition,
-  { store, physics, events, input }: Omit<FighterServices, 'anchors' | 'debug'>,
+  { store, physics, events, input }: Pick<FighterServices, 'store' | 'physics' | 'events' | 'input'>,
 ): MovementMotor {
   const owner = def.id;
   const t = def.tuning ?? {};
@@ -63,6 +68,8 @@ export function createMotor(
   return motor;
 }
 
+const _chest = new Vector3();
+
 export class Fighter {
   readonly motor: MovementMotor;
   /** Damage taken. It stays 0 until players can be hit. */
@@ -71,6 +78,8 @@ export class Fighter {
   /** Slotted modules in listed order, then passives (no slot). */
   private readonly abilities: { slot: AbilitySlot | null; module: AbilityModule }[] = [];
   private readonly buttons = new ButtonClaims();
+  /** Updated once per tick, before the abilities run. */
+  readonly aim = createAim();
   private readonly context: AbilityContext;
   private readonly spawn: Spawn;
 
@@ -92,6 +101,8 @@ export class Fighter {
       intents: this.intents,
       debug: services.debug,
       buttons: this.buttons,
+      aim: this.aim,
+      combat: services.combat,
     };
     const add = (slot: AbilitySlot | null, create: () => AbilityModule) => {
       const module = create();
@@ -112,9 +123,20 @@ export class Fighter {
     return this.abilities.map((a) => a.module);
   }
 
+  /** What the ability bar shows for a slot; null while nothing fills it. */
+  abilityStatus(slot: AbilitySlot) {
+    return this.abilities.find((a) => a.slot === slot)?.module.status?.() ?? null;
+  }
+
   fixedUpdate(frame: InputFrame, dt: number): void {
     this.intents.update(frame, this.motor.simTime, this.services.input.tapThreshold);
     if (!this.def.capabilities.sprint) this.intents.sprintHeld = this.intents.sprintConfirmed = false;
+    _chest.copy(this.motor.position).y += this.def.body.tetherOrigin;
+    computeAim(
+      frame.cameraPosition, this.intents.cameraForward, _chest,
+      this.services.combatTuning.aimRange, this.def.id,
+      this.services.physics, this.services.combat, this.aim,
+    );
     this.buttons.begin(frame);
     for (const { slot, module } of this.abilities) {
       module.fixedUpdate(this.context, slot ? this.buttons.get(slot) : IDLE_BUTTON, dt);

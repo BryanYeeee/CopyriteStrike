@@ -33,6 +33,12 @@ export const DEFAULT_BINDINGS: Bindings = {
   'debug.respawn': ['F4'],
 };
 
+/** A short name for a bound code, as shown on screen. */
+export function keyLabel(code: string): string {
+  const mouse: Record<string, string> = { Mouse0: 'LMB', Mouse1: 'MMB', Mouse2: 'RMB' };
+  return mouse[code] ?? code.replace(/^(Digit|Key)/, '');
+}
+
 /** Every bound keyboard code (not mouse buttons), for the Keyboard Lock API. */
 export function keyboardCodes(bindings: Bindings): string[] {
   return Object.values(bindings).flat().filter((code) => !code.startsWith('Mouse'));

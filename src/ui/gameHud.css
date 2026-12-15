@@ -1,0 +1,175 @@
+/* The in-play HUD: an original comic look (docs/combat.md §9). */
+/* Beats the page's "#ui > *" rule: the HUD must never take the click that locks the pointer. */
+#ui > .game-hud {
+  pointer-events: none;
+}
+
+.game-hud {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  user-select: none;
+  color: #fff;
+  font-family: Impact, 'Arial Black', sans-serif;
+  text-transform: uppercase;
+}
+
+.gh-cards {
+  position: absolute;
+  bottom: 22px;
+  left: 50%;
+  display: flex;
+  gap: 22px;
+  transform: translateX(-50%);
+}
+
+.gh-card {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  align-items: center;
+  column-gap: 10px;
+  min-width: 180px;
+  padding: 8px 18px 4px 14px;
+  border: 4px solid #0b0d16;
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, 0.13) 1.6px, transparent 2px) 0 0 / 9px 9px,
+    linear-gradient(160deg, #39426a, #1b2038);
+  box-shadow: 5px 5px 0 rgba(8, 10, 18, 0.55);
+  transform: skewX(-8deg);
+}
+
+.gh-emblem {
+  width: 30px;
+  height: 30px;
+  border: 3px solid #0b0d16;
+  border-radius: 50%;
+}
+
+.gh-emblem-player {
+  background: linear-gradient(#1b1e24 34%, #2bf0d0 34% 62%, #1b1e24 62%);
+}
+
+.gh-emblem-dummy {
+  background: radial-gradient(circle, #e0702c 3px, #2a2420 4px 7px, #e0702c 8px 10px, #c9ae7f 11px);
+}
+
+.gh-name,
+.gh-percent,
+.gh-popups span {
+  font-weight: normal;
+  letter-spacing: 1px;
+  text-shadow:
+    -2px -2px 0 #0b0d16, 2px -2px 0 #0b0d16, -2px 2px 0 #0b0d16, 2px 2px 0 #0b0d16,
+    0 4px 0 #0b0d16;
+}
+
+.gh-name {
+  font-size: 17px;
+}
+
+.gh-percent {
+  grid-column: 1 / -1;
+  justify-self: end;
+  font-size: 64px;
+  line-height: 1;
+}
+
+.gh-percent small {
+  font-size: 24px;
+}
+
+.gh-popups span {
+  position: absolute;
+  font-size: 28px;
+  color: #ffd27a;
+  opacity: 0;
+}
+
+.gh-crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #2bf0d0;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  transition: width 0.1s, height 0.1s, border-color 0.1s;
+}
+
+.gh-crosshair::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentcolor;
+  color: #2bf0d0;
+  transform: translate(-50%, -50%);
+}
+
+.gh-crosshair.gh-on-target {
+  width: 24px;
+  height: 24px;
+  border-color: #ff8c2a;
+}
+
+.gh-crosshair.gh-on-target::after {
+  background: #ff8c2a;
+}
+
+.gh-abilities {
+  position: absolute;
+  right: 20px;
+  bottom: 22px;
+  display: flex;
+  gap: 8px;
+}
+
+/* Too narrow for the cards and the bar side by side: the bar moves above them. */
+@media (max-width: 1220px) {
+  .gh-abilities {
+    bottom: 156px;
+  }
+}
+
+.gh-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border: 3px solid #0b0d16;
+  background: linear-gradient(160deg, #39426a, #1b2038);
+  box-shadow: 3px 3px 0 rgba(8, 10, 18, 0.55);
+}
+
+.gh-slot i {
+  position: absolute;
+  inset: 0;
+}
+
+.gh-slot kbd {
+  position: relative;
+  font: inherit;
+  font-size: 18px;
+}
+
+.gh-slot span {
+  position: relative;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  color: #c8d0ee;
+}
+
+.gh-slot.gh-empty {
+  opacity: 0.45;
+}
+
+.gh-slot.gh-active {
+  border-color: #2bf0d0;
+}

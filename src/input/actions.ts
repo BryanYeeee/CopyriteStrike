@@ -1,3 +1,5 @@
+import type { Vector3 } from 'three';
+
 export const ACTION_IDS = [
   'move.forward', 'move.back', 'move.left', 'move.right',
   'jump', 'sprintDodge', 'slide',
@@ -26,5 +28,7 @@ export interface InputFrame {
   readonly move: Readonly<{ x: number; y: number }>;
   readonly cameraYaw: number;
   readonly cameraPitch: number;
+  /** World; the aim ray starts here. */
+  readonly cameraPosition: Vector3;
   button(action: ActionId): Readonly<ButtonState>;
 }
