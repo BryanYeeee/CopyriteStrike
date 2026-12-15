@@ -7,7 +7,9 @@ export const ACTION_IDS = [
   'ability.d1', 'ability.d2', 'ability.d3', 'ability.d4', 'ability.d5',
   'ability.d6', 'ability.d7', 'ability.d8', 'ability.d9', 'ability.d0',
   'training.resetDummy',
-  'debug.panel', 'debug.hud', 'debug.draw', 'debug.respawn', 'debug.nextFighter',
+  'debug.panel', 'debug.hud', 'debug.draw', 'debug.respawn',
+  'ui.characterWheel.toggle', 'ui.characterWheel.previous', 'ui.characterWheel.next',
+  'ui.characterWheel.confirm',
 ] as const;
 
 export type ActionId = (typeof ACTION_IDS)[number];

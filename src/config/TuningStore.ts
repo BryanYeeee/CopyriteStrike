@@ -74,6 +74,13 @@ export class TuningStore {
     return values as SectionValues<S>;
   }
 
+  /** Removes one fighter's live sections while retaining its persisted overrides. */
+  unregisterOwner(owner: string): void {
+    for (const [key, section] of this.registry) {
+      if (section.owner === owner) this.registry.delete(key);
+    }
+  }
+
   /** Returns false when the key or value is rejected. */
   set(key: string, param: string, raw: unknown): boolean {
     const section = this.registry.get(key);

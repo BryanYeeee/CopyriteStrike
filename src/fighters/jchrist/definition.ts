@@ -1,6 +1,7 @@
 // J Christ: a floaty, ability-driven fighter (docs/j-christ-kit.md). His abilities arrive
 // task by task; for now he is the movement profile and his look.
 import type { FighterDefinition } from '../types';
+import { createPortraitSubject } from '../../presentation/portraitSubject';
 import { JCHRIST_DECOR } from './hud';
 import { AscendAbility } from './ascend/AscendAbility';
 import { BreakdanceAbility } from './breakdance/BreakdanceAbility';
@@ -10,6 +11,7 @@ import { FlaskAbility } from './flask/FlaskAbility';
 import { WaterToWineAbility } from './flask/WaterToWineAbility';
 import { JCHRIST_RULES } from './actionRules';
 import { JChristPresenter } from './JChristPresenter';
+import { JCHRIST_COLORS, jchristParts } from './look';
 
 export const jchrist: FighterDefinition = {
   id: 'jchrist',
@@ -47,5 +49,8 @@ export const jchrist: FighterDefinition = {
     primary: () => new BookAbility(),
     secondary: () => new FlaskAbility(),
   },
+  createPortraitSubject: (height) => createPortraitSubject(
+    jchristParts(), JCHRIST_COLORS.gold, height,
+  ),
   createPresenter: (ctx) => new JChristPresenter(ctx),
 };

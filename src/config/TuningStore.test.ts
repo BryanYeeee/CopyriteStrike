@@ -119,6 +119,19 @@ describe('TuningStore defaults and reset', () => {
 });
 
 describe('TuningStore persistence', () => {
+  it('unregisters fighter sections and restores their overrides when registered again', () => {
+    const { store } = setup();
+    store.register(air, { owner: 'spidass' });
+    store.register(ground, { owner: 'jchrist' });
+    store.set(KEY, 'runSpeed', 12);
+
+    store.unregisterOwner('spidass');
+
+    expect(store.sections({ owner: 'spidass' })).toEqual([]);
+    expect(store.sections({ owner: 'jchrist' })).toHaveLength(1);
+    expect(store.register(ground, { owner: 'spidass' }).runSpeed).toBe(12);
+  });
+
   it('stores only overrides, debounced', () => {
     const { store, saved } = setup();
     store.set(KEY, 'runSpeed', 12);

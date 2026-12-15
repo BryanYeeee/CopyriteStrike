@@ -1,26 +1,174 @@
 .play-overlay {
   position: fixed;
+  z-index: 20;
   inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 24px;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 20px;
+  color: #f3ead8;
+  background: rgba(8, 10, 18, 0.78);
   text-align: center;
-  background: rgba(8, 10, 18, 0.45);
-  cursor: pointer;
 }
 .play-overlay[hidden] { display: none; }
-.play-title { font-size: 34px; font-weight: 600; letter-spacing: 0.04em; }
-.play-overlay button {
-  padding: 8px 16px;
-  font: inherit;
-  color: inherit;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 6px;
-  cursor: pointer;
+
+.play-menu {
+  width: min(650px, 100%);
+  box-sizing: border-box;
+  padding: clamp(18px, 3vw, 30px);
+  border: 3px solid #08090d;
+  background: #11141e;
+  box-shadow: 8px 8px 0 #07080b;
 }
-.play-overlay p { margin: 0; max-width: 46ch; font-size: 13px; opacity: 0.75; }
-.play-note { color: #ffd59a; }
+.play-kicker {
+  margin: 0 0 5px;
+  color: #f2c14e;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.play-title {
+  margin: 0;
+  color: #f7f0e2;
+  font-family: Impact, 'Arial Narrow', 'Arial Black', sans-serif;
+  font-size: clamp(30px, 5vw, 44px);
+  font-weight: 900;
+  letter-spacing: 0.015em;
+  line-height: 0.98;
+  text-transform: uppercase;
+}
+.play-subtitle {
+  margin: 7px 0 17px;
+  color: #b7b6bd;
+  font-size: 13px;
+}
+.play-fighters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.play-fighter {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 126px;
+  align-items: center;
+  gap: 12px;
+  overflow: hidden;
+  padding: 8px;
+  border: 3px solid #07080c;
+  border-radius: 0;
+  color: #f7f0e2;
+  background: #1b1e29;
+  box-shadow: 3px 3px 0 #07080c;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease;
+}
+.play-fighter::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 5px;
+  background: var(--fighter-accent);
+  content: '';
+}
+.play-fighter:hover,
+.play-fighter.is-selected {
+  transform: translate(-1px, -2px);
+  box-shadow: 5px 5px 0 #07080c;
+}
+.play-fighter.is-selected { border-color: #f2c14e; }
+.play-fighter:focus-visible,
+.play-actions button:focus-visible {
+  outline: 3px solid #f2c14e;
+  outline-offset: 3px;
+}
+.play-fighter-portrait {
+  display: grid;
+  width: 82px;
+  height: 106px;
+  flex: 0 0 82px;
+  place-items: center;
+  overflow: hidden;
+  border: 2px solid #08090d;
+  color: #fff;
+  background: var(--fighter-accent);
+  font-family: Impact, 'Arial Narrow', 'Arial Black', sans-serif;
+  font-size: 56px;
+  line-height: 1;
+  object-fit: cover;
+  object-position: center 35%;
+}
+.play-fighter-info {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.play-fighter-caption {
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+.play-fighter-name {
+  font-family: Impact, 'Arial Narrow', 'Arial Black', sans-serif;
+  font-size: clamp(18px, 3vw, 27px);
+  line-height: 0.98;
+  text-shadow: 2px 2px 0 #07080c;
+  text-transform: uppercase;
+}
+.play-fighter-caption { color: #b7b6bd; }
+.play-status {
+  min-height: 1.2em;
+  margin: 12px 0 0;
+  color: #ff9a8f;
+  font-size: 12px;
+  font-weight: 700;
+}
+.play-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 2px;
+}
+.play-actions button {
+  min-height: 40px;
+  padding: 8px 15px;
+  border: 2px solid #08090d;
+  border-radius: 0;
+  color: #171412;
+  background: #f2c14e;
+  box-shadow: 3px 3px 0 #07080c;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 900;
+}
+.play-actions button:hover { transform: translateY(-2px); }
+.play-actions .play-fullscreen {
+  color: #f3ead8;
+  background: #282b35;
+}
+.play-hint,
+.play-note {
+  margin: 12px auto 0;
+  max-width: 62ch;
+  color: #b7b6bd;
+  font-size: 11px;
+  line-height: 1.45;
+}
+.play-note { color: #e7b66c; }
+
+@media (max-width: 480px) {
+  .play-overlay { padding: 14px; }
+  .play-menu { padding: 17px 13px; }
+  .play-fighters { gap: 8px; }
+  .play-fighter { min-height: 100px; gap: 7px; padding: 6px; }
+  .play-fighter-portrait { width: 62px; height: 82px; flex-basis: 62px; }
+  .play-fighter-caption { font-size: 8px; }
+  .play-fighter-name { font-size: 17px; }
+}

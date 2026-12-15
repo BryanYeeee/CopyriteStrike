@@ -14,7 +14,7 @@ export interface SectionAction {
 
 export interface TuningPanelOptions {
   fighter: string;
-  /** The registry, for the Fighter picker. Choosing one reloads with it. */
+  /** The registry, for the Fighter picker. Choosing one saves and switches to it. */
   fighters?: { id: string; name: string }[];
   onPickFighter?(id: string): void;
   storage: StorageLike | null;
@@ -35,6 +35,7 @@ export class TuningPanel {
   private readonly counters = new Map<string, () => void>();
   private readonly dialog: JsonDialog;
   private readonly state: PanelState;
+  private readonly unsubscribe: () => void;
 
   constructor(
     parent: HTMLElement,
@@ -55,11 +56,16 @@ export class TuningPanel {
       const target = event.target as HTMLElement;
       if (event.detail > 0 && target.matches('button, input[type=checkbox]')) target.blur();
     });
-    store.onChange((key, param) => {
+    this.unsubscribe = store.onChange((key, param) => {
       this.rows.get(`${key}.${param}`)?.refresh();
       this.counters.get(key)?.();
     });
     this.setVisible(this.state.visible);
+  }
+
+  dispose(): void {
+    this.unsubscribe();
+    this.root.remove();
   }
 
   toggle(): void {

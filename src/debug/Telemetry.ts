@@ -78,6 +78,26 @@ export class Telemetry {
     });
   }
 
+  reset(): void {
+    this.time.fill(0);
+    this.speedH.fill(0);
+    this.vy.fill(0);
+    this.grounded.fill(0);
+    this.state.fill(0);
+    this.stateIds.length = 0;
+    this.count = this.next = 0;
+    Object.assign(this.jump, { done: false, apex: 0, airTime: 0, distance: 0 });
+    Object.assign(this.slide, { done: false, distance: 0, duration: 0, entrySpeed: 0, exitSpeed: 0 });
+    Object.assign(this.roll, { done: false, distance: 0 });
+    Object.assign(this.swing, { done: false, duration: 0, maxSpeed: 0, releaseSpeed: 0 });
+    this.last.set(0, 0, 0);
+    this.jumpStart.set(0, 0, 0);
+    this.jumping = this.sliding = this.rolling = this.swinging = false;
+    this.jumpTop = this.jumpTicks = this.slideDistance = this.slideTicks = 0;
+    this.rollDistance = this.swingTicks = this.swingTop = 0;
+    this.jumped = this.landed = false;
+  }
+
   sample(snap: Readonly<MotorSnapshot>, simTime: number): void {
     this.record(snap, simTime);
     this.measure(snap);
