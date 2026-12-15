@@ -33,7 +33,7 @@ export interface AbilityButtons {
   claim(slot: AbilitySlot): void;
 }
 
-/** What the ability bar shows. */
+/** What the ability tray and mouse show. */
 export interface AbilityStatus {
   label: string;
   /** Share of the cooldown still to run, 0..1. */
@@ -64,10 +64,12 @@ export interface FighterUi {
 export interface HudDecor {
   /** A screen-corner web, drawn for the top-left corner. */
   corner: string;
-  /** A hairline along a panel's top edge, stretched to its width. */
+  /** A strip along a panel's top edge, stretched to its width. */
   edge: string;
   /** A small decal where lines meet. */
   node: string;
+  /** A web for the top-left corner of a panel or key. */
+  panel: string;
   /** Laid over a card's portrait frame. */
   portraitFrame: string;
   /** The damage meter's right tip; mirrored for the left. */
@@ -141,6 +143,10 @@ export interface AbilityModule {
   present?(ctx: PresentContext, frameDt: number): void;
   hudLine?(): string;
   status?(): Readonly<AbilityStatus>;
+  /** Inline SVG shapes in a 24×24 box, for the ability tray. */
+  readonly icon?: string;
+  /** Renames another slot while this module takes its button. */
+  slotLabel?(slot: AbilitySlot): string | null;
   /** Overrides a key's caption while the module changes its job. */
   hint?(action: HintAction): string | null;
   /** A card status chip while something lasts. */

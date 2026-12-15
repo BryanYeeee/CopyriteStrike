@@ -4,7 +4,7 @@
 }
 
 .gh-crosshair path {
-  fill: var(--teal);
+  fill: #fff;
   stroke: var(--ink);
   stroke-width: 2px;
   paint-order: stroke;
@@ -31,17 +31,17 @@
 }
 
 .gh-crosshair .gh-ring {
-  stroke: var(--teal);
+  stroke: var(--accent);
   stroke-width: 1.5px;
   transition: stroke 0.1s;
 }
 
 .gh-on-target path {
-  fill: var(--orange);
+  fill: var(--accent);
 }
 
 .gh-on-target .gh-ring {
-  stroke: var(--orange);
+  stroke: var(--accent);
 }
 
 .gh-on-target .gh-tick-up {

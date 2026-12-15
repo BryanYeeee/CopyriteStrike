@@ -13,7 +13,7 @@ export const spidass: FighterDefinition = {
   id: 'spidass',
   displayName: 'Spidass',
   ui: {
-    accent: '#2bf0d0', accent2: '#ff3b5c', decor: SPIDASS_DECOR,
+    accent: '#e11d2a', accent2: '#1746c9', decor: SPIDASS_DECOR,
     portrait: { height: 1.82, distance: 1.4 },
   },
   body: { radius: 0.4, standingHeight: 2.05, lowHeight: 1, tetherOrigin: 1.55 },

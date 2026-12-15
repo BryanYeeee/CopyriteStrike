@@ -5,6 +5,7 @@ import type { Projectile, ProjectileKind } from '../../../combat/Projectiles';
 import type { Combatant, HitSpec } from '../../../combat/types';
 import type { ButtonState } from '../../../input/actions';
 import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
+import { SPIDASS_ICONS } from '../icons';
 import { faceAim, shotYaw, towardAim } from '../aiming';
 import { isBusy } from '../busy';
 import { Cooldown } from '../cooldown';
@@ -31,6 +32,7 @@ export class WebBombAbility implements AbilityModule {
   private bomb!: ProjectileKind;
   private shard!: ProjectileKind;
   private readonly cooldown = new Cooldown();
+  readonly icon = SPIDASS_ICONS.webBomb;
   private readonly shown: AbilityStatus = { label: 'Bomb', cooldown: 0, active: false };
   private facing = 0;
   /** Who the latest blast caught: its shards pass them by, or they would cancel the launch. */

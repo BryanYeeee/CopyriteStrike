@@ -5,14 +5,15 @@ import { HUD_INTERVAL } from '../core/constants';
 import type { EventBus } from '../core/EventBus';
 import type { GameEvents } from '../core/events';
 import type { Roster } from '../core/roster';
-import { AbilityBar, type SlotSource } from './AbilityBar';
+import { AbilityTray, type TraySlot } from './AbilityTray';
 import { ClockView } from './ClockView';
 import { Crosshair } from './Crosshair';
 import { DamagePopups, type Project } from './DamagePopups';
-import { cornerDecor } from './decor';
+import { cornerDecor, panelDecor } from './decor';
 import { FighterCard } from './FighterCard';
 import { hudScale } from './layout';
 import { KeyboardView, type KeyboardSource } from './KeyboardView';
+import { MouseView, type MouseSource } from './MouseView';
 import { OpponentStack } from './OpponentStack';
 import { PlayerMeter } from './PlayerMeter';
 import type { UiTuning } from './tuning';
@@ -31,8 +32,10 @@ export interface GameHudOptions {
   ui: UiTuning;
   /** Who is in the match; the local entry's colours theme the HUD. */
   roster: Roster;
-  slots: SlotSource[];
+  /** The ability tray, in order. */
+  slots: TraySlot[];
   keys: KeyboardSource;
+  mouse: MouseSource;
   /** Seconds of simulation so far; the clock counts from the last opponent reset. */
   simTime(): number;
   /** Whether the crosshair rests on someone. */
@@ -47,7 +50,8 @@ export class GameHud {
   private readonly clock = new ClockView();
   /** Every card and the meter; the local player has two entries. */
   private readonly cards: (FighterCard | PlayerMeter)[];
-  private readonly abilities: AbilityBar;
+  private readonly abilities: AbilityTray;
+  private readonly mouse: MouseView;
   private readonly keyboard: KeyboardView;
   private elapsed = 0;
   private clockStart = 0;
@@ -72,11 +76,15 @@ export class GameHud {
     this.regions['top-left'].append(mine.element);
     this.regions['top-right'].append(...opponents.elements);
     this.regions['bottom-centre'].append(meter.element);
-    this.abilities = new AbilityBar(options.slots);
-    this.regions['bottom-right'].append(this.abilities.element);
-    this.keyboard = new KeyboardView(options.keys);
+    this.mouse = new MouseView(options.mouse, local.ui.decor);
+    this.abilities = new AbilityTray(options.slots, local.ui.decor);
+    this.regions['bottom-right'].append(this.mouse.element, this.abilities.element);
+    this.keyboard = new KeyboardView(options.keys, local.ui.decor);
     this.regions['bottom-left'].append(this.keyboard.element);
     this.regions.centre.append(this.crosshair.element);
+    this.clock.element.append(
+      ...panelDecor(local.ui.decor, 'gh-clock-left'), ...panelDecor(local.ui.decor, 'gh-clock-right'),
+    );
     this.regions['top-centre'].append(this.clock.element);
 
     const popups = new DamagePopups(options.project);
@@ -113,7 +121,8 @@ export class GameHud {
   }
 
   update(frameDt: number): void {
-    this.keyboard.frame(); // keys light the frame they go down
+    this.keyboard.frame(); // keys and buttons light the frame they go down
+    this.mouse.frame();
     this.elapsed += frameDt;
     if (this.elapsed < HUD_INTERVAL) return;
     this.elapsed = 0;
@@ -122,6 +131,7 @@ export class GameHud {
     for (const card of this.cards) card.update();
     this.abilities.update();
     this.keyboard.update();
+    this.mouse.update();
   }
 
   private layout(): void {
@@ -130,7 +140,7 @@ export class GameHud {
     this.root.style.setProperty('--hud-scale', scale.toFixed(3));
     this.root.style.setProperty('--hud-margin', `${ui.hudMargin}px`);
     this.clock.element.hidden = !ui.showClock;
-    this.keyboard.element.hidden = !ui.showControls;
+    this.keyboard.element.hidden = this.mouse.element.hidden = !ui.showControls;
     this.root.classList.toggle('gh-no-decor', !ui.showDecor);
   }
 

@@ -1,14 +1,15 @@
-/* A slanted bar: a light outline layer with the dark track just inside it. */
+/* A slanted bar: a heavy ink rim with the track just inside it. */
 .gh-bar {
-  padding: 1px;
-  background: rgba(255, 255, 255, 0.45);
+  box-sizing: border-box;
+  padding: 3px;
+  background: var(--ink);
 }
 
 .gh-bar > div {
   position: relative;
   height: 100%;
   overflow: hidden;
-  background: rgba(10, 12, 22, 0.85);
+  background: #0e1128;
 }
 
 .gh-bar,
@@ -45,19 +46,22 @@
   top: 50%;
   left: 2px;
   translate: 0 -50%;
-  padding: 1px 5px;
-  border: 1px solid var(--accent);
-  border-radius: 3px;
-  background: var(--ink);
-  font: 700 11px/1.2 var(--keyfont);
+  padding: 0 6px;
+  border: 2.5px solid var(--ink);
+  background: #fff;
+  box-shadow: 2px 2px 0 var(--ink);
+  color: var(--ink);
+  font: italic 14px/1.25 var(--keyfont);
 }
 
-/* A light top edge and a shaded bottom. */
+/* A flat highlight stripe and a flat shade, cel style. */
 .gh-bar-fill::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(rgba(255, 255, 255, 0.4), transparent 50%, rgba(0, 0, 0, 0.22));
+  background: linear-gradient(
+    rgba(255, 255, 255, 0.35) 28%, transparent 28% 70%, rgba(10, 10, 22, 0.28) 70%
+  );
 }
 
 .gh-bar-added {

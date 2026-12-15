@@ -1,7 +1,7 @@
 // The local player's meter: a big percent over a wide bar, with the theme's caps (docs/gui.md §7).
 import type { RosterEntry } from '../core/roster';
 import { DangerMeter } from './DangerMeter';
-import { meterDecor } from './decor';
+import { meterDecor, panelDecor } from './decor';
 import './playerMeter.css';
 
 export class PlayerMeter {
@@ -13,6 +13,8 @@ export class PlayerMeter {
     this.element.style.setProperty('--accent', source.ui.accent);
     this.element.style.setProperty('--accent2', source.ui.accent2);
     this.meter = new DangerMeter(this.element, lap);
+
+    this.meter.track.append(...panelDecor(source.ui.decor, 'gh-on-meter'));
 
     const row = document.createElement('div');
     row.className = 'gh-player-row';

@@ -18,27 +18,53 @@
 }
 
 .gh-clock-panel {
-  fill: rgba(16, 14, 28, 0.66);
+  fill: var(--surface-flat);
+  stroke: var(--ink);
+  stroke-width: 5px;
 }
 
 .gh-clock-line,
 .gh-clock-arm,
-.gh-clock-edge {
+.gh-clock-edge,
+.gh-clock-stripe {
   fill: none;
-  stroke-width: 2px;
+  stroke-width: 2.5px;
 }
 
 .gh-clock-line {
-  stroke: rgba(255, 255, 255, 0.9);
+  stroke: var(--web);
+}
+
+.gh-clock-stripe {
+  stroke: var(--accent);
+  stroke-width: 5px;
 }
 
 .gh-clock-edge {
-  stroke: rgba(255, 255, 255, 0.35);
-  stroke-width: 1px;
+  stroke: var(--web);
+  stroke-width: 1.5px;
+}
+
+/* Webs hanging off both shoulders. */
+.gh-clock > .gh-decor-panel {
+  top: 0;
+  width: 50px;
+  height: 50px;
+  filter: drop-shadow(1px 2px 0 var(--ink));
+}
+
+.gh-clock > .gh-clock-left {
+  right: 100%;
+  scale: -1 1;
+}
+
+.gh-clock > .gh-clock-right {
+  left: 100%;
 }
 
 /* The F1 panel leaves no room for them. */
-.gh-panel-open .gh-clock-arm {
+.gh-panel-open .gh-clock-arm,
+.gh-panel-open .gh-clock > .gh-decor-panel {
   display: none;
 }
 
@@ -49,14 +75,13 @@
 }
 
 .gh-clock-time {
-  margin-top: 6px;
+  margin-top: 2px;
   font-size: 40px;
 }
 
 .gh-clock-caption {
   margin-top: 0;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.3em;
   text-indent: 0.3em;
-  color: #c8d0ee;
 }

@@ -6,10 +6,11 @@
 
 .debug-panel header {
   padding: 4px 12px 3px;
-  font-size: 14px;
+  background: var(--surface);
+  border-bottom: 3px solid var(--ink);
+  font-size: 15px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  border-bottom: 1px solid var(--line);
 }
 
 .hud {

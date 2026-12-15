@@ -14,7 +14,7 @@ const BANDS: Record<string, string> = {
   slide: 'rgba(255,170,51,0.22)',
   roll: 'rgba(255,85,204,0.22)',
 };
-const OTHER_BAND = 'rgba(43,240,208,0.22)';
+const OTHER_BAND = 'rgba(225,29,42,0.28)';
 
 export interface GraphSettings {
   readonly showHud: boolean;
@@ -65,7 +65,7 @@ export class SpeedGraph {
     for (const value of [0, this.speeds.runSpeed, this.speeds.sprintSpeed]) {
       c.fillRect(0, y(value), WIDTH, 1);
     }
-    this.plot(t.vy, '#2bf0d0', start, step);
+    this.plot(t.vy, '#ff5560', start, step);
     this.plot(t.speedH, '#ffffff', start, step);
   }
 

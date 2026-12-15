@@ -19,6 +19,7 @@ const FRAME = `<svg viewBox="0 0 232 66" width="232" height="66">
   </defs>
   <path class="gh-clock-panel" d="M16 4 H216 L232 28 L189 62 H43 L0 28 Z"/>
   <path class="gh-clock-edge" d="M26 4 H109 L116 1 L123 4 H206 M109 62 L116 66 L123 62"/>
+  <path class="gh-clock-stripe" d="M35 49 L46 58 H186 L197 49"/>
   <path class="gh-clock-line" d="M0 28 L43 62 H189 L232 28"/>
   <path class="gh-clock-arm" stroke="url(#gh-arm-left)" d="M-125 28 H0"/>
   <path class="gh-clock-arm" stroke="url(#gh-arm-right)" d="M232 28 H357"/>

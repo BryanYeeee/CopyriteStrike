@@ -7,6 +7,7 @@ const VIEW_BOXES: Record<keyof HudDecor, string> = {
   corner: '0 0 220 220',
   edge: '0 0 100 8',
   node: '0 0 14 14',
+  panel: '0 0 100 100',
   portraitFrame: '0 0 100 100',
   meterCap: '0 0 64 40',
 };
@@ -19,16 +20,22 @@ function piece(decor: HudDecor, slot: keyof HudDecor, extra = ''): HTMLElement {
   return element;
 }
 
-/** Webs in the top-left and bottom-right screen corners. */
+/** A web in each screen corner: top left, bottom right, then the two smaller ones. */
 export function cornerDecor(decor: HudDecor | null): HTMLElement[] {
-  return decor ? [piece(decor, 'corner', 'gh-near'), piece(decor, 'corner', 'gh-far')] : [];
+  if (!decor) return [];
+  return ['gh-tl', 'gh-br', 'gh-tr', 'gh-bl'].map((at) => piece(decor, 'corner', at));
+}
+
+/** A web in the corner of a panel or a key; `at` says which. */
+export function panelDecor(decor: HudDecor | null, at: string): HTMLElement[] {
+  return decor ? [piece(decor, 'panel', at)] : [];
 }
 
 export function portraitDecor(decor: HudDecor | null): HTMLElement[] {
   return decor ? [piece(decor, 'portraitFrame')] : [];
 }
 
-/** A hairline along a panel's top, with a node at its far end. */
+/** A strip along a panel's top, with a node at its far end. */
 export function edgeDecor(decor: HudDecor | null): HTMLElement[] {
   return decor ? [piece(decor, 'edge'), piece(decor, 'node', 'gh-edge-node')] : [];
 }

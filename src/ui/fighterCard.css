@@ -2,13 +2,49 @@
   position: relative;
   display: flex;
   align-items: flex-start;
+  isolation: isolate;
 }
 
-/* The outline and glow sit on the frame; the clipped picture is inside it. */
+/* The coloured slab behind the name and bar: an ink rim with the colour inside it. */
+.gh-plate {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  right: -16px;
+  left: 56px;
+  height: 74px;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%);
+  background: var(--ink);
+  filter: drop-shadow(6px 6px 0 rgba(10, 10, 22, 0.6));
+}
+
+.gh-plate > i {
+  position: absolute;
+  inset: 4px;
+  overflow: hidden;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 21px) 100%, 0 100%);
+  background: var(--halftone), var(--surface);
+}
+
+.gh-plate .gh-decor-panel {
+  top: 0;
+  right: 0;
+  width: 82px;
+  height: 82px;
+  scale: -1 1;
+}
+
+/* The frame: ink, then white, then the colour, cut to a slanted hexagon. */
 .gh-portrait {
   position: relative;
   z-index: 1;
-  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent) 60%, transparent));
+  filter: drop-shadow(5px 6px 0 rgba(10, 10, 22, 0.65));
+}
+
+.gh-portrait > div,
+.gh-portrait > div::before,
+.gh-portrait > div::after {
+  clip-path: polygon(24% 0, 100% 0, 90% 56%, 76% 100%, 0 100%, 10% 44%);
 }
 
 .gh-portrait > div {
@@ -17,24 +53,26 @@
   place-items: center;
   width: 96px;
   height: 96px;
-  /* A slanted hexagon. */
-  clip-path: polygon(24% 0, 100% 0, 90% 56%, 76% 100%, 0 100%, 10% 44%);
-  background: var(--accent);
+  background: var(--ink);
 }
 
-.gh-portrait > div::before {
+.gh-portrait > div::before,
+.gh-portrait > div::after {
   content: '';
   position: absolute;
-  inset: 2px;
-  clip-path: polygon(24% 0, 100% 0, 90% 56%, 76% 100%, 0 100%, 10% 44%);
-  background:
-    radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--accent) 35%, transparent), transparent 70%),
-    linear-gradient(#222842, #0d0f19);
+  inset: 3px;
+  background: #fff;
+}
+
+.gh-portrait > div::after {
+  inset: 6px;
+  background: var(--halftone), var(--accent);
 }
 
 .gh-portrait img,
 .gh-portrait span {
   position: relative;
+  z-index: 1;
 }
 
 .gh-portrait img {
@@ -43,7 +81,6 @@
 }
 
 .gh-portrait span {
-  color: var(--accent);
   font-size: 48px;
 }
 
@@ -56,64 +93,65 @@
 .gh-card-title {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 8px 0 6px 12px;
+  gap: 10px;
+  margin: 10px 0 7px 14px;
 }
 
 .gh-name {
-  font-size: 22px;
+  font-size: 25px;
   line-height: 1;
 }
 
-/* Tags and status chips: the key font on glass, outlined in the accent. */
+/* Tags and status chips: solid blocks. */
 .gh-chip {
-  padding: 2px 6px;
-  border: 1px solid var(--accent);
-  border-radius: 3px;
-  background: var(--glass);
-  font: 700 11px/1.2 var(--keyfont);
-  letter-spacing: 0.5px;
+  padding: 2px 7px 1px;
+  border: 2.5px solid var(--ink);
+  background: var(--accent);
+  box-shadow: 2px 2px 0 var(--ink);
+  font: italic 13px/1.2 var(--keyfont);
+  letter-spacing: 1px;
   white-space: nowrap;
 }
 
 .gh-local .gh-tag {
-  background: var(--accent);
+  background: #fff;
   color: var(--ink);
 }
 
 /* Keeps its height when empty, so nothing below jumps. */
 .gh-status {
   display: flex;
-  gap: 4px;
-  min-height: 19px;
-  margin-top: 2px;
+  gap: 6px;
+  min-height: 24px;
+  margin-top: 0;
   padding-left: 4px;
 }
 
 .gh-card-body .gh-bar {
-  --cut: 13px;
+  --cut: 14px;
   width: 320px;
-  height: 22px;
+  height: 26px;
 }
 
 .gh-card-foot {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  margin-top: 4px;
+  margin-top: 7px;
 }
 
 .gh-underline {
   flex: 1;
-  height: 6px;
-  margin-left: 12px;
-  clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 4px 100%);
-  background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 45%, #fff));
+  height: 10px;
+  margin-left: 10px;
+  border: 3px solid var(--ink);
+  background: var(--accent);
+  transform: skewX(-30deg);
 }
 
 .gh-card-body .gh-percent {
-  margin-top: -2px;
-  font-size: 44px;
+  margin-top: -4px;
+  font-size: 48px;
 }
 
 /* Every opponent after the first: name, thin bar and percent, smaller. */
@@ -127,7 +165,7 @@
 }
 
 .gh-compact .gh-card-body .gh-bar {
-  height: 12px;
+  height: 14px;
 }
 
 .gh-compact .gh-card-foot {
@@ -142,10 +180,25 @@
   flex-direction: row-reverse;
 }
 
+.gh-right .gh-plate {
+  right: 56px;
+  left: -16px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 22px 100%);
+}
+
+.gh-right .gh-plate > i {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 21px 100%);
+}
+
+.gh-right .gh-plate .gh-decor-panel {
+  right: auto;
+  left: 0;
+  scale: none;
+}
+
 .gh-right .gh-portrait > div,
 .gh-right .gh-portrait img,
 .gh-right .gh-portrait span,
-.gh-right .gh-underline,
 .gh-right .gh-bar {
   scale: -1 1;
 }
@@ -156,11 +209,12 @@
 }
 
 .gh-right .gh-card-title {
-  margin: 8px 12px 6px 0;
+  margin: 10px 14px 7px 0;
 }
 
 .gh-right .gh-underline {
-  margin: 0 12px 0 0;
+  margin: 0 10px 0 0;
+  transform: skewX(30deg);
 }
 
 .gh-right .gh-status {

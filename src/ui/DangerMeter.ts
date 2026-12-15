@@ -6,6 +6,8 @@ export class DangerMeter {
   /** The slanted bar and its lap chip. */
   readonly bar = document.createElement('div');
   readonly number = document.createElement('div');
+  /** The inside of the bar, for decor. */
+  readonly track = document.createElement('div');
   private readonly under = document.createElement('i');
   private readonly fill = document.createElement('i');
   private readonly added = document.createElement('i');
@@ -25,12 +27,11 @@ export class DangerMeter {
     this.bar.className = 'gh-meter';
     const shape = document.createElement('div');
     shape.className = 'gh-bar';
-    const track = document.createElement('div');
     this.under.className = 'gh-bar-under';
     this.fill.className = 'gh-bar-fill';
     this.added.className = 'gh-bar-added';
-    track.append(this.under, this.fill, this.added);
-    shape.append(track);
+    this.track.append(this.under, this.fill, this.added);
+    shape.append(this.track);
     this.chip.className = 'gh-lap';
     this.chip.hidden = true;
     this.bar.append(shape, this.chip);

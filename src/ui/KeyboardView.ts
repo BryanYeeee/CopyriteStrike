@@ -1,6 +1,8 @@
 // The keys as a physical cluster, lit while held (docs/gui.md §12).
+import type { HudDecor } from '../fighters/types';
 import type { ActionId } from '../input/actions';
 import type { HintAction } from '../movement/types';
+import { panelDecor } from './decor';
 import './keyboard.css';
 
 export interface KeyboardSource {
@@ -36,7 +38,7 @@ export class KeyboardView {
   private readonly caps: Cap[] = [];
   private readonly captions: Caption[] = [];
 
-  constructor(private readonly source: KeyboardSource) {
+  constructor(private readonly source: KeyboardSource, private readonly decor: HudDecor | null) {
     this.element.className = 'gh-keyboard';
     for (const actions of ROWS) {
       const row = document.createElement('div');
@@ -71,6 +73,10 @@ export class KeyboardView {
     const label = document.createElement('span');
     label.textContent = this.source.label(action);
     element.append(label);
+    // The long keys carry a web.
+    if (ROWS.findIndex((row) => row.includes(action)) > 1) {
+      element.prepend(...panelDecor(this.decor, 'gh-on-key'));
+    }
     if (action === 'jump') element.classList.add('gh-key-space');
     if (action === 'sprintDodge' || action === 'slide') {
       element.classList.add('gh-key-wide');

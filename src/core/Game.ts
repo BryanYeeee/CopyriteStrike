@@ -23,7 +23,6 @@ import { PlayOverlay } from '../input/PlayOverlay';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
 import { Environment } from '../render/Environment';
 import { Renderer } from '../render/Renderer';
-import { BAR_SLOTS } from '../ui/AbilityBar';
 import { GameHud } from '../ui/GameHud';
 import { renderPortrait } from '../ui/portrait';
 import { ExplosionFlash } from '../vfx/ExplosionFlash';
@@ -126,10 +125,16 @@ export class Game {
       tuning: tuning.combat,
       ui: tuning.ui,
       roster,
-      slots: BAR_SLOTS.map((slot) => ({
+      slots: (['d1', 'd2', 'd3', 'd4'] as const).map((slot) => ({
         key: keyLabel(DEFAULT_BINDINGS[`ability.${slot}`][0]!),
+        icon: fighter.abilityIcon(slot),
         status: () => fighter.abilityStatus(slot),
       })),
+      mouse: {
+        held: (action) => input.isHeld(action),
+        alternate: (action) => keyLabel(DEFAULT_BINDINGS[action][1] ?? ''),
+        status: (slot) => fighter.abilityStatus(slot),
+      },
       keys: {
         label: (action) => keyLabel(DEFAULT_BINDINGS[action][0]!),
         held: (action) => input.isHeld(action),

@@ -7,6 +7,7 @@ import type { Anchor } from '../../../world/AnchorRegistry';
 import type {
   AbilityContext, AbilityModule, AbilityStatus, HintAction, PresentContext,
 } from '../../types';
+import { SPIDASS_ICONS } from '../icons';
 import { isBusy } from '../busy';
 import { Cooldown } from '../cooldown';
 import { handPoint } from '../hands';
@@ -27,6 +28,7 @@ export class SpiderDroneAbility implements AbilityModule {
   private drone: Drone | null = null;
   private anchor: Anchor | null = null;
   private readonly cooldown = new Cooldown();
+  readonly icon = SPIDASS_ICONS.spiderDrone;
   private readonly shown: AbilityStatus = { label: 'Drone', cooldown: 0, active: false };
 
   get visual() {

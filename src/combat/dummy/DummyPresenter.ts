@@ -12,7 +12,7 @@ import type { TrainingDummy } from './TrainingDummy';
 
 /** Its HUD card: colours and portrait framing, no decor (docs/gui.md §3). */
 export const DUMMY_UI: FighterUi = {
-  accent: '#ff8c2a', accent2: '#ffd27a', decor: null,
+  accent: '#ff8c2a', accent2: '#5a2a12', decor: null,
   portrait: { height: 1.52, distance: 1.7 },
 };
 

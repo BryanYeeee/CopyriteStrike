@@ -6,6 +6,7 @@ import type { Combatant, HitSpec } from '../../../combat/types';
 import type { ButtonState } from '../../../input/actions';
 import { ShockWeb } from '../../../vfx/ShockWeb';
 import type { AbilityContext, AbilityModule, AbilityStatus, PresentContext } from '../../types';
+import { SPIDASS_ICONS } from '../icons';
 import { faceAim, shotYaw, towardAim } from '../aiming';
 import { isBusy } from '../busy';
 import { Cooldown } from '../cooldown';
@@ -25,6 +26,7 @@ export class ElectricWebAbility implements AbilityModule {
   private tuning!: ElectricWebTuning;
   private web!: ShockWeb;
   private readonly cooldown = new Cooldown();
+  readonly icon = SPIDASS_ICONS.electricWeb;
   private readonly shown: AbilityStatus = { label: 'Zap', cooldown: 0, active: false };
   private facing = 0;
   /** The web in flight: seconds until the current arrives, where it runs, and who it stuck to. */

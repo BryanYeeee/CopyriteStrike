@@ -3,9 +3,12 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-family: var(--keyfont);
-  font-weight: 700;
+}
+
+.gh-keyboard[hidden] {
+  display: none;
 }
 
 .gh-keyboard > div {
@@ -13,7 +16,9 @@
   gap: 6px;
 }
 
+/* Solid blocks that stand on a slab of ink, and drop into it when pressed. */
 .gh-key {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -21,46 +26,51 @@
   box-sizing: border-box;
   width: 44px;
   height: 44px;
-  border: 1.5px solid rgba(150, 170, 210, 0.35);
-  border-radius: 7px;
-  background: rgba(20, 28, 48, 0.78);
-  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--accent) 35%, transparent);
-  font: inherit;
-  font-size: 17px;
-  line-height: 1.2;
-  transition: all 140ms;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  background: var(--halftone), var(--surface);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.3), 0 5px 0 var(--ink);
+  font: italic 21px/1.15 var(--keyfont);
+  letter-spacing: 1px;
+  text-shadow: 2px 2px 0 var(--ink);
+  transition: translate 140ms, box-shadow 140ms, background-color 140ms;
 }
 
 .gh-key-space {
   width: 184px;
   height: 34px;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .gh-key-wide {
   width: 96px;
   height: 58px;
-  font-size: 14px;
+  font-size: 19px;
+}
+
+.gh-key span,
+.gh-key small {
+  position: relative;
 }
 
 .gh-key small {
-  color: var(--caption);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 13px;
+  letter-spacing: 0.5px;
   text-transform: none;
   white-space: nowrap;
 }
 
-.gh-key.gh-held {
-  translate: 0 1px;
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 22%, rgba(20, 28, 48, 0.78));
-  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 55%, transparent);
-  color: var(--accent);
-  transition-duration: 50ms;
+.gh-key .gh-decor-panel {
+  top: 0;
+  right: 0;
+  width: 36px;
+  height: 36px;
+  scale: -1 1;
 }
 
-/* `display` above would otherwise beat the attribute. */
-.gh-keyboard[hidden] {
-  display: none;
+.gh-key.gh-held {
+  translate: 0 4px;
+  background: var(--halftone), var(--accent);
+  box-shadow: inset 0 0 0 2px #fff, 0 1px 0 var(--ink);
+  transition-duration: 50ms;
 }

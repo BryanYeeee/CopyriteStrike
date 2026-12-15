@@ -7,7 +7,9 @@ import { Layer } from '../../../physics/collisionGroups';
 import { createHit } from '../../../physics/PhysicsWorld';
 import type { Anchor } from '../../../world/AnchorRegistry';
 import { selectAnchor, type AnchorQuery } from '../../../world/selectAnchor';
-import type { AbilityContext, AbilityModule, AbilityStatus, PresentContext } from '../../types';
+import type {
+  AbilityContext, AbilityModule, AbilitySlot, AbilityStatus, PresentContext,
+} from '../../types';
 import { isBusy } from '../busy';
 import { EnemyTether } from '../webTether/EnemyTether';
 import { KICK_ID, KickState } from '../webTether/KickState';
@@ -125,6 +127,14 @@ export class WebSwingAbility implements AbilityModule {
     return this.shown;
   }
 
+  /** What the fire button does while the line is out, instead of shooting. */
+  slotLabel(slot: AbilitySlot): string | null {
+    if (slot !== 'primary') return null;
+    if (this.enemy.target) return 'Kick';
+    if (this.context.motor.snapshot.stateId !== SWING_ID) return null;
+    return this.zips(this.context) ? 'Zip' : null;
+  }
+
   statusTag(): string | null {
     return this.enemy.target ? 'TETHERED' : null;
   }
@@ -146,13 +156,18 @@ export class WebSwingAbility implements AbilityModule {
   /** While swinging, a primary press is ours: it zips to the anchor. */
   private tryZip(ctx: AbilityContext, button: Readonly<ButtonState>): void {
     if (!ctx.buttons.get('primary').pressed || !button.held) return;
-    // Hanging from the drone, the press is a shot unless you are looking at it.
-    const anchor = this.state.anchor!;
-    const cone = (this.zipTuning.zipDroneAngle * Math.PI) / 180;
-    if (anchor.priority && angleToPoint(ctx.aim.origin, ctx.aim.dir, anchor.position) > cone) return;
+    if (!this.zips(ctx)) return;
     ctx.buttons.claim('primary');
-    this.zipRequest.anchor = anchor;
+    this.zipRequest.anchor = this.state.anchor;
     ctx.motor.requestState(ZIP_ID, this.zipRequest);
+  }
+
+  /** Hanging from the drone, the press is a shot unless you are looking at it. */
+  private zips(ctx: AbilityContext): boolean {
+    const anchor = this.state.anchor;
+    if (!anchor) return false;
+    const cone = (this.zipTuning.zipDroneAngle * Math.PI) / 180;
+    return !anchor.priority || angleToPoint(ctx.aim.origin, ctx.aim.dir, anchor.position) <= cone;
   }
 
   present({ snapshot, presenter }: PresentContext): void {

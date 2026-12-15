@@ -29,7 +29,7 @@ import type { AnchorRegistry } from '../world/AnchorRegistry';
 import { ButtonClaims, IDLE_BUTTON } from './ButtonClaims';
 import { resolveHint } from './controlHint';
 import type {
-  AbilityContext, AbilityModule, AbilitySlot, FighterDefinition, HintAction,
+  AbilityContext, AbilityModule, AbilitySlot, AbilityStatus, FighterDefinition, HintAction,
 } from './types';
 
 export interface FighterServices {
@@ -85,6 +85,7 @@ export class Fighter {
   /** Slotted modules in listed order, then passives (no slot). */
   private readonly abilities: { slot: AbilitySlot | null; module: AbilityModule }[] = [];
   private readonly buttons = new ButtonClaims();
+  private readonly relabelled: AbilityStatus = { label: '', cooldown: 0, active: false };
   /** Updated once per tick, before the abilities run. */
   readonly aim = createAim();
   private readonly context: AbilityContext;
@@ -132,9 +133,19 @@ export class Fighter {
     return this.abilities.map((a) => a.module);
   }
 
-  /** What the ability bar shows for a slot; null while nothing fills it. */
-  abilityStatus(slot: AbilitySlot) {
-    return this.abilities.find((a) => a.slot === slot)?.module.status?.() ?? null;
+  /** What the HUD shows for a slot; null while nothing fills it. Read it at once. */
+  abilityStatus(slot: AbilitySlot): Readonly<AbilityStatus> | null {
+    const status = this.abilities.find((a) => a.slot === slot)?.module.status?.() ?? null;
+    if (!status) return null;
+    for (const { module } of this.abilities) {
+      const label = module.slotLabel?.(slot);
+      if (label) return Object.assign(this.relabelled, status, { label });
+    }
+    return status;
+  }
+
+  abilityIcon(slot: AbilitySlot): string | null {
+    return this.abilities.find((a) => a.slot === slot)?.module.icon ?? null;
   }
 
   /** What Shift or Ctrl does right now. */

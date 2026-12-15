@@ -112,7 +112,7 @@ _Below 850 px of window height with F1 open, the speed graph is squashed to 30 p
 - Holding W and A lights both at once. Space, Shift and Ctrl light while held, and each fades back on release.
 - Shift reads "Air roll" in the air, and Ctrl reads "Drop" on a wall.
 
-### [ ] T35 — Mouse and ability tray
+### [x] T35 — Mouse and ability tray
 **Read:** gui.md §13–15.
 **Scope:**
 - `fighters/spidass/icons.ts`, `AbilityModule.icon` and `Fighter.abilityIcon`.
@@ -126,10 +126,12 @@ _Below 850 px of window height with F1 open, the speed graph is squashed to 30 p
 - The captions follow context: Shoot becomes Zip while swinging.
 - Nothing overlaps at 1280×720, with F1 open or closed.
 
+_The fire button's caption changes through `AbilityModule.slotLabel` (gui.md §15): the web line renames LMB to Zip or Kick while it takes that button._
+
 ⏸ **Checkpoint 3:** the user reviews the full HUD.
 
 ### [ ] T36 — GUI review (gate)
-_From the T34 review: the keyboard layout is right but its graphics are not; revamp them later._
+_From the checkpoint 3 review: the whole HUD was restyled as red and blue comic panels with larger webs (gui.md §2–4)._
 
 User-driven. The user plays and asks for layout or style fixes. Apply them with no new features. Recheck 1280×720 through 2560×1440, and confirm there are no per-frame DOM writes and no layout reads in the frame loop.
 

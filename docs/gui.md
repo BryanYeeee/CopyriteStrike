@@ -1,15 +1,16 @@
 # Game GUI
 
 The in-play HUD. It has two kinds of reference:
-- **The original mock-up:** dark glass panels, slanted bars, heavy italic numerals, the chevron clock.
+- **The original mock-up:** slanted bars, heavy italic numerals, the chevron clock. Its layout still holds; its dark glass look does not.
 - **The user's keyboard images:** they set the keycap arrangement only. No CPS counter, no pixel font, no Minecraft look.
 
 Where this doc and an image differ, this doc wins.
 
-**Identity.**
-- The layout and components are shared by every fighter. Each fighter brings its own colours and decorations through a HUD theme (§3).
-- Spidass's theme is web-inspired: thin angular lines, cyan with fine red accents, kept to the corners and edges (§4). It should feel sleek and athletic.
-- Never use a spider figure or emblem, droopy "Halloween" webs, webs filling a panel, or anything traced from an existing hero's UI.
+**Identity** (the user's restyle after checkpoint 3).
+- A comic book page: flat blocks of colour, heavy ink outlines, hard offset shadows, halftone dots. No glass, blur, glow or soft gradients.
+- The layout and components are shared by every fighter. Each fighter brings two colours and its decorations through a HUD theme (§3).
+- Spidass is red and blue with white webs, big and plentiful: screen corners, panels, keys, the meter's ends (§4).
+- Never use a spider figure or emblem, droopy "Halloween" webs, or anything traced from an existing hero's logo or UI.
 
 ## 1. Layout
 ```
@@ -51,16 +52,14 @@ Who goes where comes from the roster (§5), never from an id. A training dummy i
 
 ## 2. Theme (`ui/theme.css`)
 CSS variables, used by every component:
-- **Panels:** a dark glass gradient (`rgba(18,22,38,.82)` → `rgba(8,10,18,.72)`), a 1 px `rgba(255,255,255,.18)` outline, an inner top highlight and a soft drop shadow. Add `backdrop-filter: blur(6px)` where supported.
-- **Colours:** `--accent` and `--accent2` come from a combatant's `ui` (§3).
+- **Colours:** `--accent` and `--accent2` come from a combatant's `ui` (§3). `--ink` is the near-black outline, `--web` the white of web lines.
   - The HUD root takes the local player's colours, so the keyboard, mouse, tray, meter and corners use them.
   - Each card sets its own combatant's colours.
-  - Glows use `--accent` at 40 %.
-- **Numerals:** `Impact, 'Arial Black', sans-serif`, slanted with `skewX(-10deg)`, white, with a 2 px dark outline (text-shadow ring) and a soft accent glow.
-- **Key font:** keycaps, captions, tags and status chips use `'Segoe UI', system-ui, sans-serif`, weight 700, upright (not Impact).
+- **Panels:** `--surface`, a muted gradient of `--accent2` sunk into ink (never bright blue over a large area), with `--halftone` dots, a 3–4 px ink rim and a hard offset ink shadow.
+- **Type:** `Impact, 'Arial Narrow', 'Arial Black', sans-serif` everywhere, slanted, white, with a 2 px ink outline. Numerals use `skewX(-10deg)`.
 - **Shapes:** slanted ends with `clip-path: polygon(…)`. Outlines are a slightly larger clip-path layer behind.
 - **Motion:** hit reactions and key presses only. Idle UI is still.
-- **Assets:** no web fonts, images or icon fonts. Icons and decor are inline SVG from code.
+- **Assets:** no web fonts, images or icon fonts. Icons, halftone and decor are CSS and inline SVG from code.
 
 ## 3. Fighter HUD themes
 The framework: components have fixed decor slots, and a theme fills them. `ui/` draws the slots without knowing which fighter it is drawing for.
@@ -68,14 +67,15 @@ The framework: components have fixed decor slots, and a theme fills them. `ui/` 
 // fighters/types.ts
 interface FighterUi {
   accent: string;           // main colour
-  accent2: string;          // fine secondary lines
+  accent2: string;          // second colour
   portrait: { height: number; distance: number };   // §8
   decor: HudDecor | null;   // null: plain panels
 }
 interface HudDecor {        // inline SVG markup, strokes only
   corner: string;           // a screen-corner web, drawn for the top-left corner
-  edge: string;             // a hairline along a panel's top edge, stretched to its width
+  edge: string;             // a strip along a panel's top edge, stretched to its width
   node: string;             // a small decal where lines meet
+  panel: string;            // a web for the corner of a panel or key
   portraitFrame: string;    // laid over a card's portrait frame
   meterCap: string;         // the damage meter's right tip; mirrored for the left
 }
@@ -86,43 +86,36 @@ interface HudDecor {        // inline SVG markup, strokes only
 
 | Slot | Drawn | Whose theme |
 |---|---|---|
-| `corner` | top-left and bottom-right screen corners, 220 px, behind every panel. The bottom-right one is mirrored both ways. | local player |
+| `corner` | all four screen corners, behind every panel, mirrored to fit: 264 px at the top left and bottom right, 187 px at the other two. | local player |
+| `panel` | in the card plate, the meter bar, the tray, the mouse body, Space, Shift and Ctrl, and hung off both sides of the clock (not with F1 open). | the card's / the local player's |
 | `portraitFrame` | over each card's portrait frame | that card's combatant |
-| `edge` + `node` | along the top of each card, overhanging its far end by 12 px, with a node at the end. Also along the ability tray's top. | the card's / the local player's |
-| `meterCap` + `node` | at both tips of the damage meter. From each cap a 1 px `--accent2` hairline runs 96 px outward along the bottom, ending in a node. This links the meter to the keyboard and tray. | local player |
+| `edge` + `node` | along the top of each card and of the ability tray, overhanging the far end, with a node at the end. | the card's / the local player's |
+| `meterCap` + `node` | at both tips of the damage meter, 70×44. From each a white line runs outward along the bottom, ending in a node. With F1 open the lines hide. | local player |
 
 **SVG rules.**
 - Each slot has a fixed viewBox:
   - `corner` 220×220;
   - `edge` 100×8, with `preserveAspectRatio="none"`;
   - `node` 14×14;
-  - `portraitFrame` 100×100, matching the frame, and may overhang it by 8 px;
+  - `panel` 100×100;
+  - `portraitFrame` 100×100, matching the frame, and may overhang it;
   - `meterCap` 64×40, with the bar tip at (0, 20).
-- `fill="none"`, and `vector-effect="non-scaling-stroke"` so 1 px lines stay 1 px when stretched or scaled.
-- Every path has class `a` (stroked `--accent`) or `b` (stroked `--accent2`), coloured by `ui/decor.css`. Fades use `stroke-opacity`.
+- `fill="none"`, and `vector-effect="non-scaling-stroke"` so lines keep their weight when stretched or scaled.
+- Every path has class `a` (white web), `b` (stroked `--accent`) or `c` (stroked `--accent2`, lightened), coloured by `ui/decor.css`. Fades use `stroke-opacity`.
 - No scripts, images or text.
-- With `decor: null`, or `ui.showDecor` off, nothing is drawn and the panels look as they do now.
+- With `decor: null`, or `ui.showDecor` off, nothing is drawn and the panels are plain.
 
 ## 4. Spidass's theme (`fighters/spidass/hud.ts`)
-- **Colours:** accent `#2bf0d0`, accent2 `#ff3b5c`.
-- **Lines:** all 1 px and sparse. Webs are angular: straight segments between strands, never curves.
+- **Colours:** accent red `#e11d2a`, accent2 blue `#1746c9`.
+- **Webs:** angular, straight segments between strands, never curves. Each ring segment sags toward its corner.
 
-The drawings, in each slot's viewBox:
-- **`corner`:**
-  - Five strands from (0, 0), at 0°, 20°, 45°, 70° and 90°, each 220 px long, at stroke-opacity 0.5.
-  - Three rings join neighbouring strands with straight segments, at 48, 104 and 168 px from the corner. Each segment's midpoint is pulled 6 % toward the corner.
-  - The rings' opacity is 0.7, 0.45 and 0.22, from the inside out.
-  - The 45° strand and the middle ring are red (`b`).
-  - A CSS radial mask fades the whole piece out by its far edge.
-- **`node`:** an X of two 14 px strands, with a 4 px diamond ring at the centre. One diagonal is red.
-- **`edge`:**
-  - One hairline at opacity 0.6.
-  - At each end, a 6 px strand angles down and outward, like an anchor.
-  - A red 18 px line runs 2 px under the right third.
-- **`portraitFrame`:** small corner webs at the frame's top-left and bottom-right. Each has 3 strands (0°, 45°, 90°, 26 px) and 2 rings (10 and 20 px). The 45° strand is red.
-- **`meterCap`:**
-  - From the tip (0, 20), four strands go to (64, 2), (60, 13), (56, 28) and (40, 37). These are today's strand flourish.
-  - Two angular rings cross the strands at 35 % and 70 % of their length. The outer ring is red.
+The drawings:
+- **`corner`:** seven strands and six rings, the third ring red and the fifth blue.
+- **`panel`:** five strands and four rings, fading outward.
+- **`portraitFrame`:** a five-strand web at the frame's top left and bottom right.
+- **`edge`:** two strands, one white and one red, tied by a zigzag.
+- **`node`:** an eight-point star with a red diamond.
+- **`meterCap`:** six strands fanning from the tip, crossed by three rings, the middle one red.
 
 ## 5. Roster (`core/roster.ts`)
 Who is in the match, and which one this browser controls. The HUD reads only this.
@@ -157,9 +150,10 @@ top left: the local player                         top right: opponents, mirrore
 ```
 - **Left side:** today's card: a 96 px portrait, the name, a 320×22 bar, the underline and a 44 px percent.
 - **Right side:** the same card mirrored. The portrait goes on the right, the text is right-aligned, the bar fills right to left and its slants flip.
-- **Tag chip:** the roster `tag`, in a small chip before the name. The local card's chip is filled with its accent; opponents' chips are outlined. The chip, the local theme's portrait frame and the top edge are what mark the player.
+- **Plate:** a slanted `--surface` slab behind the name and bar; the portrait and the underline are `--accent`.
+- **Tag chip:** the roster `tag`, in a small chip before the name. The local card's chip is white; opponents' chips are filled with their accent. The chip, the local theme's portrait frame and the top edge are what mark the player.
 - **Bar:** the lap meter (§7).
-- **Status chips:** up to 3 under the bar, from `status(out)`, polled at the HUD rate and rewritten only when the list changes. Each is in the 11 px key font, on glass, with an accent outline.
+- **Status chips:** up to 3 under the bar, from `status(out)`, polled at the HUD rate and rewritten only when the list changes. Each is a solid accent block with an ink rim.
   - Spidass's come from its modules' `statusTag?()`, in module order: TETHERED (an enemy is webbed; swinging has no chip), ON WALL, DRONE (deployed).
   - The dummy's come from `TrainingDummy.statusTags(out)`: STUNNED (in hitstun), WEBBED (held on a line), REELED (being yanked in).
 - **Stack:** the top-right region holds every opponent. The first card is large and any others are compact. Only the dummy exists: don't add fake opponents.
@@ -170,7 +164,7 @@ top left: the local player                         top right: opponents, mirrore
 **No maximum.** The bar fills once every `ui.meterLap` percent (default 100), then starts again:
 - `meterLaps(percent, lap)` → `{ laps, fill }`. `laps` is the number of whole laps completed; `fill` is how far into the current one, 0..1. It's pure and tested: 0, 99, 100, 250, a negative, and the exact lap edge.
 - **Completed laps:** the track under the fill shows full, in `percentColor(laps × lap)` at 60 % brightness.
-- **Current lap:** the fill as today, accent fading to `percentColor(percent)`.
+- **Current lap:** the fill, accent fading to `percentColor(percent)`, over a `--surface` track.
 - **Lap count:** once a lap is complete, a small "×2", "×3"… chip sits at the bar's left tip.
 - **Number:** the percent has no cap either; past 999 it just gets wider.
 
@@ -206,8 +200,8 @@ It restarts on `combat:reset` of any opponent.
 
 ## 10. Crosshair (centre)
 Unchanged from T29: four tapered ticks, a centre ring and a dark outer ring.
-- The ticks use `--accent`.
-- On target (`aim.target`), they spread by 4 px and turn orange.
+- The ticks are white with an ink outline, the centre ring `--accent`.
+- On target (`aim.target`), the ticks spread by 4 px and turn `--accent`.
 - DOM writes are class toggles only.
 
 ## 11. Debug panel (top right, F2)
@@ -238,15 +232,11 @@ The user's second image, exactly: W above S, with A and D beside S. A wide Space
   - Shift and Ctrl: 96×58 each, 6 px apart.
   - Every row is centred on S's column.
 - **Cap:**
-  - Radius 7 px, background `rgba(20,28,48,.78)`, 1.5 px border `rgba(150,170,210,.35)`.
-  - A faint accent underglow: `inset 0 -2px 0`, accent at 35 %.
-  - The label is centred, in the key font: 17 px for letters, 14 px for SHIFT, CTRL and SPACE.
-- **Caption (Shift and Ctrl only):** a second line, 12 px, `#a8b3cf`, weight 500. By default "Sprint / Roll" and "Slide".
+  - Square cornered, `--surface` with halftone, a 3 px ink rim, a white keyline, standing on 5 px of ink.
+  - The label is centred: 21 px letters, 17 px SPACE, 19 px SHIFT and CTRL.
+- **Caption (Shift and Ctrl only):** a second line, 13 px. By default "Sprint / Roll" and "Slide".
 - **Held:**
-  - The border and label turn accent.
-  - An outer glow: `0 0 10px`, accent at 55 %.
-  - The background is tinted with accent at 22 %.
-  - The cap sinks 1 px.
+  - The cap turns `--accent` and drops 4 px into its slab.
   - Transition: 50 ms on, 140 ms off.
   - Any number of keys can be lit at once.
 - **Input:**
@@ -273,21 +263,21 @@ Two separate groups, right-aligned: the mouse on top, the tray under it.
    │  ZAP    BLAST   DRONE   BOMB          │
    └──────────────────────────────────────┘
 ```
-**Ability tray.** Today's ability bar, kept in the same place with the same look:
-- square slots, the `#39426a → #1b2038` gradient, a 3 px ink border and an offset shadow;
+**Ability tray.** A `--surface` slab holding the slots:
+- square `--accent` tiles with an ink rim, a white keyline and an offset shadow;
 - the conic cooldown sweep;
-- the accent outline while `active`.
+- a white rim while `active`.
 
 It changes in these ways:
 - **Slots:** only d1–d4. LMB and RMB move to the mouse.
 - **Size:** slots grow to 64 px.
-- **Icon:** the ability's icon (§14) fills the middle at 32 px, white with an accent stroke.
+- **Icon:** the ability's icon (§14) fills the middle at 32 px, white with a hard ink shadow.
 - **Key:** a mini keycap (the keyboard's cap style, 20×20) sits over the slot's top-left corner.
 - **Name:** the slot's `status().label`, 11 px, under the slot.
 - **Ready flash:** a bright outline pulse when the cooldown reaches 0.
-- **The tray itself:** faint glass at half opacity, a 1 px line, and the local theme's `edge` along its top.
+- **The tray itself:** the theme's `panel` web inside it and its `edge` along the top.
 
-**Mouse.** An SVG about 84×124, in the keycap style: a rounded body split into left and right buttons, with the wheel (MMB) between them.
+**Mouse.** An SVG about 84×124, in the keycap style: a rounded navy body split into left and right buttons, with a white wheel (MMB) between them.
 - **Held:** each button lights like a held keycap while its action is held:
   - LMB `ability.primary` (Mouse0, Q);
   - RMB `ability.secondary` (Mouse2, E);
@@ -318,6 +308,7 @@ type HintAction = 'sprintDodge' | 'slide';
 AbilityModule.icon?: string                                    // inline SVG markup
 AbilityModule.hint?(action: HintAction): string | null         // overrides while the module changes a key's job
 AbilityModule.statusTag?(): string | null                      // a card status chip while something lasts
+AbilityModule.slotLabel?(slot: AbilitySlot): string | null     // renames another slot while taking its button
 // movement
 MovementState.hints?: Partial<Record<HintAction, string>>
 // fighter

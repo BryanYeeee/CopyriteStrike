@@ -1,7 +1,7 @@
 // A combatant's card: portrait, tag, name, lap meter and status chips (docs/gui.md §6).
 import type { RosterEntry } from '../core/roster';
 import { DangerMeter } from './DangerMeter';
-import { edgeDecor, portraitDecor } from './decor';
+import { edgeDecor, panelDecor, portraitDecor } from './decor';
 import './fighterCard.css';
 
 export class FighterCard {
@@ -36,7 +36,12 @@ export class FighterCard {
     foot.append(underline, this.meter.number);
     this.chips.className = 'gh-status';
     body.append(title, this.meter.bar, foot, this.chips);
-    this.element.append(portraitFrame(source), body, ...edgeDecor(source.ui.decor));
+    const plate = document.createElement('i');
+    plate.className = 'gh-plate';
+    const face = document.createElement('i');
+    face.append(...panelDecor(source.ui.decor, 'gh-on-plate'));
+    plate.append(face);
+    this.element.append(plate, portraitFrame(source), body, ...edgeDecor(source.ui.decor));
     this.update();
   }
 
