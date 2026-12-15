@@ -5,6 +5,8 @@ export interface Anchor {
   readonly position: Vector3;
   /** Taken before any other in reach, whatever the camera's angle (a drone you launched). */
   readonly priority?: boolean;
+  /** How it is being used right now, set by whoever is tied to it. */
+  use?: 'swing' | 'zip' | null;
 }
 
 /** Authored tether points. Any grapple-like ability can use them. */
@@ -19,7 +21,7 @@ export class AnchorRegistry {
 
   /** A movable priority anchor; its owner moves `position` in place. */
   addDynamic(id: string): Anchor {
-    const anchor = { id, position: new Vector3(), priority: true };
+    const anchor: Anchor = { id, position: new Vector3(), priority: true };
     this.list.push(anchor);
     return anchor;
   }

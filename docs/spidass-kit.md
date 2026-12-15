@@ -126,12 +126,11 @@ postMove:
 `webShooter`: fireRate 10 /s (1–30) · shotFaceTime 0.35 s · webSpeed 70 m/s · webStraightTime 0.25 s · webDropGravity 30 m/s² · webLifetime 1.6 s · webRadius 0.15 m · webDamage 1.5 % · webBaseKnockback 3 · webKnockbackGrowth 1.5 · webLaunchAngle 15° · spreadCount 5 (int 1–11) · spreadAngle 40° (0–120) · spreadTiming 0.8 (0–1) · spreadDamage 3 % · spreadBaseKnockback 3 · spreadKnockbackGrowth 4 · spreadLaunchAngle 25°.
 
 ## 6. Electric web (1)
-- **Hitscan along the aim ray:**
-  - If `aim.target` is within electricRange, `dealHit` it with `stun: electricStun` and `effect: 'electric'`.
-  - Otherwise the bolt ends at the aim point, clipped to electricRange.
-- **Look (`vfx/LightningBeam`):** a jagged cyan-white bolt from hand to end point. It has 10 segments, re-jittered every 40 ms, lasts 0.2 s and is additive. Sparks at the end, a crackle on the hand. The target flickers and jitters for the stun (`combat.md` §8).
+- **A web first, then the current.** It always goes out: to `aim.target` if it is within electricRange (and follows them), otherwise to the aim point, clipped to electricRange.
+- After webTravelTime the shock arrives: `dealHit` with `stun: electricStun` and `effect: 'electric'` on whoever it stuck to, else on anyone within webTouchRadius of the line.
+- **Look (`vfx/ShockWeb`):** a white line flying out from the hand, then two jittering cyan arcs along it and forks at the end for the shock time. The target flickers and jitters for the stun (`combat.md` §8).
 
-`electricWeb`: cooldown 2.5 s · electricRange 60 m · electricDamage 8 % · electricBaseKnockback 3 · electricKnockbackGrowth 8 · electricLaunchAngle 20° · electricStun 0.6 s (0–3).
+`electricWeb`: cooldown 2.5 s · electricRange 60 m · webTravelTime 0.12 s · webTouchRadius 0.5 m · electricDamage 8 % · electricBaseKnockback 3 · electricKnockbackGrowth 8 · electricLaunchAngle 20° · electricStun 0.6 s (0–3).
 
 ## 7. Concussive 360 (2)
 - **The spin:** Spidass spins once over spinDuration with both arms out. He fires ringWebCount webs (kind `concussive`) evenly around 360° in the horizontal plane at chest height, released in angle order as he turns, alternating hands.
@@ -142,19 +141,24 @@ postMove:
 
 ## 8. Spider drone (3)
 **Casting.** There is only ever one drone.
-- Press 3 with no drone and it launches from the hand. Press 3 again and it is recalled.
+- Press 3 with no drone and it launches from the hand. Press 3 again (when not webbed to it) and it is recalled.
 - Either way its home becomes player feet + up·droneHeight, and it flies there at up to droneTravelSpeed. It never teleports.
 
 **Wandering at home.** The target is `home + (R·sin ωt, droneBob·sin 1.7ωt, R·sin 0.6ωt)`, with R = droneWanderRadius and ω = droneWanderSpeed / R, in sim time.
 
 **Anchor.**
 - The drone owns an `Anchor` with `priority: true`. `AnchorRegistry.addDynamic` adds it, and its position is moved each tick.
-- `selectAnchor` returns a priority anchor that passes range and line of sight before considering any static anchor. Priority anchors skip the angle and min-height filters.
-- The swing reads `anchor.position` every tick, so a moving anchor needs no special case. While Spidass is attached, the drone holds still (`droneHoldStill`).
+- `selectAnchor` returns a priority anchor in reach before any static one, without angle, height, minimum distance or line-of-sight checks. An enemy under the crosshair still takes the web.
+- The swing and zip mark `anchor.use`; the drone reads it.
 
-**Look:** an original small spider-bot: a rounded body, six thin bent legs that twitch, one teal eye band and two thruster glows underneath. It banks toward its travel direction. Debug draw marks its anchor.
+**Flying it (swinging from the drone).**
+- WASD flies it (camera-relative, droneDriveSpeed), Space climbs and Ctrl/C descends (droneClimbSpeed), never below droneMinHeight. Spidass hangs: no swing steering, droneSwingDrag calms him, and touching the ground doesn't detach.
+- LMB zips only when the drone is within zipDroneAngle of the crosshair; otherwise it shoots.
+- Letting go of RMB releases as usual, and the drone wanders from where it was left.
 
-`spiderDrone`: cooldown 1 s · droneHeight 8 m (2–30) · droneTravelSpeed 14 m/s · droneWanderRadius 6 m · droneWanderSpeed 2.5 m/s · droneBob 0.6 m · droneHoldStill true.
+**Look:** an original spider-bot scaled by droneSize: a rounded body, six thin bent legs that twitch, one teal eye band and two thruster glows. It banks toward its travel direction. Debug draw marks its anchor.
+
+`spiderDrone`: cooldown 1 s · droneSize 3.5 · droneHeight 22 m (2–60) · droneTravelSpeed 30 m/s · droneDriveSpeed 18 m/s · droneClimbSpeed 12 m/s · droneDriveAccel 50 m/s² · droneMinHeight 3 m · droneWanderRadius 6 m · droneWanderSpeed 2.5 m/s · droneBob 0.6 m.
 
 ## 9. Web bomb (4)
 **The throw.** Thrown from the right hand as kind `webBomb` (no direct hit):
@@ -169,9 +173,9 @@ It explodes on its first impact (world or combatant) or when the fuse runs out.
 - **Shards:** shardCount `webShard` projectiles in a fixed pattern (golden-angle azimuths, elevations 15–60°), each a small hit, lasting shardLifetime. They splat. They pass through anyone the blast caught, so a shard can't cancel the blast's launch.
 - Emit `combat:explosion`.
 
-**Look:** a white wrapped sphere with a blinking teal light, an overhand throw, an additive flash sphere growing to blastRadius over 0.15 s (`vfx/ExplosionFlash`), then the shards and splats.
+**Look:** a white wrapped sphere with a blinking teal light, a sidearm throw, an additive flash sphere growing to blastRadius over 0.15 s (`vfx/ExplosionFlash`), then the shards and splats.
 
-`webBomb`: cooldown 6 s · throwSpeed 26 m/s · throwUp 4 m/s · bombGravity 25 m/s² · fuseTime 2 s · blastRadius 5 m · blastDamage 9 % · blastEdgeFactor 0.5 (0–1) · blastBaseKnockback 10 · blastKnockbackGrowth 16 · blastLaunchAngle 45° · shardCount 8 (int 0–24) · shardSpeed 22 m/s · shardDamage 2 % · shardBaseKnockback 3 · shardKnockbackGrowth 3 · shardLaunchAngle 30°.
+`webBomb`: cooldown 6 s · throwSpeed 55 m/s · throwUp 1 m/s · bombGravity 8 m/s² · fuseTime 2 s · blastRadius 5 m · blastDamage 9 % · blastEdgeFactor 0.5 (0–1) · blastBaseKnockback 10 · blastKnockbackGrowth 16 · blastLaunchAngle 45° · shardCount 8 (int 0–24) · shardSpeed 22 m/s · shardDamage 2 % · shardBaseKnockback 3 · shardKnockbackGrowth 3 · shardLaunchAngle 30°.
 
 ## 10. Damage values (defaults; all tunable)
 Launch speeds are on the dummy (weight 100) with `knockbackScale` 1.
@@ -199,10 +203,10 @@ Launch speeds are on the dummy (weight 100) with `knockbackScale` 1.
 | pose `zip` | body stretched toward the anchor, both arms forward, legs trailing |
 | pose `dropKick` | body horizontal, both legs straight at the target, arms back; on contact, a backflip |
 | web shot | the firing arm snaps to the shot direction with a small recoil, alternating hands |
-| electric web | a firing-arm thrust; crackle on the hand |
+| electric web | the firing arm thrusts out with the web |
 | concussive 360 | a full yaw spin over spinDuration, both arms straight out |
 | drone | the left hand raised as it launches or is recalled |
-| bomb | an overhand throw with the right arm |
+| bomb | a flat sidearm fling with the right arm |
 | yank | the tether arm pulls back hard on release |
 
 Upper-body one-shots layer over the locomotion pose through `ActionLayer`. Full-body moves (kick, spin) override it.

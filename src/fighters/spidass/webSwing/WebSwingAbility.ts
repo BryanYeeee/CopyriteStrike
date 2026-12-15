@@ -1,7 +1,7 @@
 // The web line. Hold to swing from an anchor, or to web the enemy under the crosshair.
 // Fire while swinging to zip along it; fire while holding an enemy to drop kick them.
 import { Vector3 } from 'three';
-import { chestOf } from '../../../combat/hitTests';
+import { angleToPoint, chestOf } from '../../../combat/hitTests';
 import type { ButtonState } from '../../../input/actions';
 import { Layer } from '../../../physics/collisionGroups';
 import { createHit } from '../../../physics/PhysicsWorld';
@@ -14,7 +14,7 @@ import { KICK_ID, KickState } from '../webTether/KickState';
 import { webTetherSection } from '../webTether/tuning';
 import { SWING_ID, SwingState, type SwingRequest } from './SwingState';
 import { Tether } from './Tether';
-import { webSwingSection, webZipSection, type WebSwingTuning } from './tuning';
+import { webSwingSection, webZipSection, type WebSwingTuning, type WebZipTuning } from './tuning';
 import { ZIP_ID, ZipState, type ZipRequest } from './ZipState';
 
 /** How often the candidate highlight refreshes while the button is up (ticks). */
@@ -37,6 +37,7 @@ export class WebSwingAbility implements AbilityModule {
   private tuning!: WebSwingTuning;
   private state!: SwingState;
   private zip!: ZipState;
+  private zipTuning!: WebZipTuning;
   private enemy!: EnemyTether;
   private unsubscribe: (() => void) | null = null;
   private readonly zipRequest: ZipRequest = { anchor: null };
@@ -60,6 +61,7 @@ export class WebSwingAbility implements AbilityModule {
     this.state = new SwingState(this.tuning, ctx.def.body.tetherOrigin);
     ctx.motor.registerState(this.state);
     const zipTuning = ctx.tuning.register(webZipSection, { owner: ctx.def.id });
+    this.zipTuning = zipTuning;
     this.zip = new ZipState(zipTuning, ctx.def.body.tetherOrigin, () => {
       this.state.needsRepress = true;
     });
@@ -138,8 +140,12 @@ export class WebSwingAbility implements AbilityModule {
   /** While swinging, a primary press is ours: it zips to the anchor. */
   private tryZip(ctx: AbilityContext, button: Readonly<ButtonState>): void {
     if (!ctx.buttons.get('primary').pressed || !button.held) return;
+    // Hanging from the drone, the press is a shot unless you are looking at it.
+    const anchor = this.state.anchor!;
+    const cone = (this.zipTuning.zipDroneAngle * Math.PI) / 180;
+    if (anchor.priority && angleToPoint(ctx.aim.origin, ctx.aim.dir, anchor.position) > cone) return;
     ctx.buttons.claim('primary');
-    this.zipRequest.anchor = this.state.anchor;
+    this.zipRequest.anchor = anchor;
     ctx.motor.requestState(ZIP_ID, this.zipRequest);
   }
 

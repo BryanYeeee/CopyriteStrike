@@ -206,6 +206,8 @@ _Deviations: the cards are also re-checked at 10 Hz (written only on change), so
 
 _Deviations: shards pass through anyone the blast caught (a shard hit would replace the blast's launch); added shardLifetime and bombRadius._
 
+_Changed after playtesting: the electric web is a web then a shock; the drone is flown while webbed to it and is taken without line of sight; the bomb flies flat._
+
 ⏸ **Checkpoint 5:** everything in.
 
 ### [ ] T28 — Combat feel checkpoint (gate)

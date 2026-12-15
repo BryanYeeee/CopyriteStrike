@@ -5,6 +5,8 @@ export const electricWebSection = defineSection({
   params: {
     cooldown: num('Cooldown', 2.5, 0, 15, 0.1, 's'),
     electricRange: num('Range', 60, 5, 150, 1, 'm'),
+    webTravelTime: num('Web travel time', 0.12, 0, 0.6, 0.01, 's', { hint: 'Before the shock' }),
+    webTouchRadius: num('Web touch radius', 0.5, 0, 2, 0.05, 'm'),
     electricDamage: num('Damage', 8, 0, 30, 0.5, '%'),
     electricBaseKnockback: num('Knockback', 3, 0, 20, 0.5, 'm/s'),
     electricKnockbackGrowth: num('Knockback growth', 8, 0, 30, 0.5, 'm/s'),

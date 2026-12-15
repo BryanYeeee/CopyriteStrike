@@ -1,5 +1,8 @@
 // 3: launch a drone to swing from; again calls it back above you (docs/spidass-kit.md §8).
+import { Vector3 } from 'three';
 import type { ButtonState } from '../../../input/actions';
+import { Layer } from '../../../physics/collisionGroups';
+import { createHit } from '../../../physics/PhysicsWorld';
 import type { Anchor } from '../../../world/AnchorRegistry';
 import type { AbilityContext, AbilityModule, AbilityStatus, PresentContext } from '../../types';
 import { isBusy } from '../busy';
@@ -11,10 +14,14 @@ import { spiderDroneSection, type SpiderDroneTuning } from './tuning';
 
 export const DRONE_ID = 'spidass.spiderDrone';
 
+const DOWN = new Vector3(0, -1, 0);
+const _move = new Vector3();
+
 export class SpiderDroneAbility implements AbilityModule {
   readonly id = DRONE_ID;
   private tuning!: SpiderDroneTuning;
-  private readonly view = new DroneView();
+  private view!: DroneView;
+  private readonly ground = createHit();
   private drone: Drone | null = null;
   private anchor: Anchor | null = null;
   private readonly cooldown = new Cooldown();
@@ -26,18 +33,18 @@ export class SpiderDroneAbility implements AbilityModule {
 
   init(ctx: AbilityContext): void {
     this.tuning = ctx.tuning.register(spiderDroneSection, { owner: ctx.def.id });
+    this.view = new DroneView(this.tuning);
   }
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
     this.cooldown.tick(dt);
-    if (button.pressed && this.cooldown.ready && !isBusy(ctx.motor.snapshot.stateId)) {
+    // Webbed to it, the movement keys fly it; zipping to it, it holds still to be reached.
+    const use = this.anchor?.use;
+    if (button.pressed && !use && this.cooldown.ready && !isBusy(ctx.motor.snapshot.stateId)) {
       this.call(ctx);
     }
-    // A web on it holds it still, so the swing has a steady point.
-    const { attachPoint } = ctx.motor.snapshot;
-    const held = this.tuning.droneHoldStill && !!this.anchor && !!attachPoint &&
-      attachPoint.distanceToSquared(this.anchor.position) < 1e-4;
-    if (!held) this.drone?.tick(dt);
+    if (use === 'swing') this.fly(ctx, dt);
+    else if (!use) this.drone?.tick(dt);
     this.shown.cooldown = this.cooldown.share;
     this.shown.active = !!this.drone;
   }
@@ -52,6 +59,17 @@ export class SpiderDroneAbility implements AbilityModule {
 
   dispose(): void {
     this.view.dispose();
+  }
+
+  private fly(ctx: AbilityContext, dt: number): void {
+    const { wishDir, wishMag, jumpHeld, slideHeld } = ctx.intents;
+    _move.copy(wishDir).multiplyScalar(wishMag);
+    this.drone!.drive(_move, Number(jumpHeld) - Number(slideHeld), dt);
+    const at = this.anchor!.position;
+    const lowest = this.tuning.droneMinHeight;
+    if (ctx.physics.raycast(at, DOWN, lowest, Layer.WORLD, this.ground)) {
+      at.y += lowest - this.ground.distance;
+    }
   }
 
   private call(ctx: AbilityContext): void {

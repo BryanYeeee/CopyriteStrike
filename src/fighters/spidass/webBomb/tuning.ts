@@ -4,9 +4,9 @@ export const webBombSection = defineSection({
   id: 'webBomb', label: 'Web bomb (4)', scope: 'fighter', order: 57, collapsed: false,
   params: {
     cooldown: num('Cooldown', 6, 0, 30, 0.1, 's'),
-    throwSpeed: num('Throw speed', 26, 5, 60, 1, 'm/s'),
-    throwUp: num('Throw lift', 4, 0, 20, 0.5, 'm/s'),
-    bombGravity: num('Bomb gravity', 25, 0, 60, 1, 'm/s²'),
+    throwSpeed: num('Throw speed', 55, 5, 100, 1, 'm/s'),
+    throwUp: num('Throw lift', 1, 0, 20, 0.5, 'm/s'),
+    bombGravity: num('Bomb gravity', 8, 0, 60, 1, 'm/s²'),
     fuseTime: num('Fuse', 2, 0.2, 6, 0.1, 's'),
     bombRadius: num('Bomb size', 0.25, 0.05, 0.8, 0.01, 'm'),
     blastRadius: num('Blast radius', 5, 1, 20, 0.5, 'm'),

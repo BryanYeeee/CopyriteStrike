@@ -39,9 +39,11 @@ function setup(distance = 10) {
 }
 
 describe('electric web', () => {
-  it('hits what is under the crosshair at once and stuns it', () => {
-    const { dummy, hits, tap, electric } = setup();
+  it('webs what is under the crosshair, then shocks and stuns it', () => {
+    const { dummy, hits, tap, run, electric } = setup();
     tap('ability.d1');
+    expect(hits).toEqual([]);
+    run(electric.webTravelTime + SIM_DT);
     expect(hits).toEqual([ELECTRIC_ID]);
     expect(dummy.percent).toBe(electric.electricDamage);
     expect(dummy.hitstun).toBeGreaterThan(electric.electricStun - 0.05);
@@ -51,12 +53,24 @@ describe('electric web', () => {
   it('waits for its cooldown, and misses beyond its range', () => {
     const { hits, tap, run, electric } = setup();
     tap('ability.d1');
-    run(0.1);
+    run(0.3);
     tap('ability.d1');
+    run(0.3);
     expect(hits).toHaveLength(1);
     const far = setup(electric.electricRange + 10);
     far.tap('ability.d1');
+    far.run(0.3);
     expect(far.hits).toEqual([]);
+  });
+
+  it('still goes out when nothing is under the crosshair', () => {
+    const { sim, tap } = setup();
+    const ends: number[] = [];
+    sim.events.on('ability:used', ({ x }) => ends.push(x!));
+    sim.look.yaw = Math.PI / 2;
+    tap('ability.d1');
+    expect(ends).toHaveLength(1);
+    expect(ends[0]).toBeLessThan(-30);
   });
 });
 
@@ -104,17 +118,63 @@ describe('spider drone', () => {
     expect(sim.anchors.all.filter((a) => a.priority)).toHaveLength(1);
   });
 
-  it('holds still while swung from', () => {
-    const { sim } = setup();
-    call(sim);
-    sim.run(3);
-    sim.look.yaw = Math.PI / 2; // off the dummy, which would take the web first
-    sim.hold('ability.secondary');
-    sim.run(0.1);
+  /** Drone up and settled, Spidass hanging from it, the camera off the dummy. */
+  function hanging() {
+    const s = setup();
+    call(s.sim);
+    s.sim.run(2);
+    s.sim.look.yaw = Math.PI / 2;
+    s.sim.hold('ability.secondary');
+    s.sim.run(0.5);
+    expect(s.sim.motor.stateId).toBe('spidass.webSwing');
+    return { ...s, at: droneOf(s.sim).position };
+  }
+
+  it('is flown by the movement keys while webbed to it', () => {
+    const { sim, at } = hanging();
+    const start = at.clone();
+    sim.hold('move.forward');
+    sim.run(0.8);
+    sim.release('move.forward');
+    expect(at.x).toBeLessThan(start.x - 8);
+    const low = at.y;
+    sim.hold('jump');
+    sim.run(0.8);
+    sim.release('jump');
+    sim.run(0.4); // coast to a stop
+    expect(at.y).toBeGreaterThan(low + 6);
+    const high = at.y;
+    sim.hold('slide');
+    sim.run(0.8);
+    sim.release('slide');
+    expect(at.y).toBeLessThan(high - 6);
     expect(sim.motor.stateId).toBe('spidass.webSwing');
-    const at = droneOf(sim).position.clone();
+    expect(sim.motor.position.x).toBeLessThan(start.x - 5); // carried along
+
+    sim.release('ability.secondary');
+    const left = at.clone();
+    sim.hold('move.forward');
     sim.run(0.5);
-    expect(droneOf(sim).position.distanceTo(at)).toBeLessThan(0.05);
+    expect(sim.motor.stateId).not.toBe('spidass.webSwing');
+    expect(at.distanceTo(left)).toBeLessThan(4); // back to its slow wander
+  });
+
+  it('is zipped to only when looked at; otherwise the press shoots', () => {
+    const { sim, at } = hanging();
+    sim.hold('ability.primary');
+    sim.step();
+    expect(sim.motor.stateId).toBe('spidass.webSwing');
+    expect(sim.projectiles.all.some((p) => p.alive)).toBe(true);
+    sim.release('ability.primary');
+    sim.run(0.3);
+
+    const to = at.clone().sub(sim.motor.position);
+    to.y -= 1.55;
+    sim.look.yaw = Math.atan2(-to.x, -to.z);
+    sim.look.pitch = Math.atan2(to.y, Math.hypot(to.x, to.z));
+    sim.hold('ability.primary');
+    sim.step();
+    expect(sim.motor.stateId).toBe('spidass.webZip');
   });
 });
 

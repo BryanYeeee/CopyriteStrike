@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { angleDelta, damp } from '../../../core/math';
 import { PALETTE } from '../../../render/atmosphere';
+import type { SpiderDroneTuning } from './tuning';
 
 const LEGS = 6;
 const SMOOTHING = 30;
@@ -30,7 +31,7 @@ export class DroneView {
   private time = 0;
   private yaw = 0;
 
-  constructor() {
+  constructor(private readonly tuning: SpiderDroneTuning) {
     const body = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12).scale(1, 0.7, 1.2), this.shell);
     const glow = new THREE.MeshBasicMaterial({ color: PALETTE.accent });
     const eye = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.05), glow);
@@ -55,6 +56,7 @@ export class DroneView {
       this.last.copy(position);
       this.placed = this.root.visible = true;
     }
+    this.root.scale.setScalar(this.tuning.droneSize);
     this.root.position.lerp(position, 1 - Math.exp(-SMOOTHING * frameDt));
     _velocity.copy(this.root.position).sub(this.last).divideScalar(frameDt);
     this.last.copy(this.root.position);

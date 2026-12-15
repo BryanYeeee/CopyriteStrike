@@ -27,12 +27,12 @@ describe('priority anchors', () => {
     expect(pick()).toBe(drone);
   });
 
-  it('is skipped out of range or out of sight', () => {
+  it('is taken even unseen or close, and skipped only out of reach', () => {
     const { good, drone, pick } = setup();
-    expect(selectAnchor([good, drone], query, rules, (a) => !a.priority)).toBe(good);
-    drone.position.set(0, 2, 80);
-    expect(pick()).toBe(good);
+    expect(selectAnchor([good, drone], query, rules, (a) => !a.priority)).toBe(drone);
     drone.position.set(0, 1, 2);
+    expect(pick()).toBe(drone);
+    drone.position.set(0, 2, 80);
     expect(pick()).toBe(good);
   });
 });
