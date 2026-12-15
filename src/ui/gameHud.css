@@ -80,8 +80,9 @@
 
 .gh-popups span {
   position: absolute;
-  font-size: 28px;
+  font-size: 15px;
   color: #ffd27a;
+  text-shadow: -1px -1px 0 #0b0d16, 1px -1px 0 #0b0d16, -1px 1px 0 #0b0d16, 1px 1px 0 #0b0d16;
   opacity: 0;
 }
 

@@ -109,7 +109,9 @@ export class SpidassPresenter implements CharacterPresenter {
     input.speed = crawling ? snap.velocity.length() : speed; // up a wall counts too
     input.time += frameDt;
     const stride = crawling ? anim.crawlStride : anim.strideLength;
-    input.phase += ((input.speed * frameDt) / stride) * Math.PI * 2;
+    const ahead = heading(snap.facingYaw);
+    const backing = !crawling && snap.velocity.x * ahead.x + snap.velocity.z * ahead.z < -1;
+    input.phase += ((input.speed * frameDt) / stride) * Math.PI * (backing ? -2 : 2);
     if (crawling || snap.pose === 'zip' || snap.pose === 'dropKick') this.actions.stop();
     clearPose(pose);
     POSES[snap.pose](pose, input);

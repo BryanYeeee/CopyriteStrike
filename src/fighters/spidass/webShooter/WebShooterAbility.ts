@@ -2,9 +2,11 @@
 import { MathUtils, Vector3 } from 'three';
 import type { ProjectileKind } from '../../../combat/Projectiles';
 import type { ButtonState } from '../../../input/actions';
+import { yawFromDirection } from '../../../movement/states/common';
 import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
 import { isBusy } from '../busy';
 import { handPoint, type Hand } from '../hands';
+import { WALL_ID } from '../wallCrawl/WallCrawlState';
 import { webKinds } from './kinds';
 import { webShooterSection, type WebShooterTuning } from './tuning';
 
@@ -29,6 +31,8 @@ export class WebShooterAbility implements AbilityModule {
   private airJumpAt = -Infinity;
   private spreadReady = false;
   private spreadAt = Infinity;
+  /** The body stays turned to the aim until then. */
+  private faceUntil = -Infinity;
 
   init(ctx: AbilityContext): void {
     this.tuning = ctx.tuning.register(webShooterSection, { owner: ctx.def.id });
@@ -59,6 +63,11 @@ export class WebShooterAbility implements AbilityModule {
       this.spreadAt = Infinity;
       this.fan(ctx);
     }
+    // On a wall the model is laid against it, so it keeps its own heading.
+    const { stateId } = ctx.motor.snapshot;
+    if (this.clock <= this.faceUntil && stateId !== WALL_ID && !isBusy(stateId)) {
+      ctx.motor.face(this.aimYaw(ctx));
+    }
     this.shown.active = button.held && !busy;
   }
 
@@ -71,9 +80,11 @@ export class WebShooterAbility implements AbilityModule {
   }
 
   private shoot(ctx: AbilityContext): void {
-    const { position, facingYaw } = ctx.motor.snapshot;
+    const { position, facingYaw, stateId } = ctx.motor.snapshot;
+    this.faceUntil = this.clock + this.tuning.shotFaceTime;
+    const yaw = stateId === WALL_ID ? facingYaw : this.aimYaw(ctx);
     this.hand = this.hand === 'R' ? 'L' : 'R';
-    handPoint(position, facingYaw, ctx.def.body.standingHeight, this.hand, _from);
+    handPoint(position, yaw, ctx.def.body.standingHeight, this.hand, _from);
     this.toward(ctx, _from, _velocity).multiplyScalar(this.tuning.webSpeed);
     ctx.projectiles.spawn(this.kinds.web, _from, _velocity, ctx.def.id);
     this.announce(ctx, 'shot', this.hand);
@@ -82,6 +93,7 @@ export class WebShooterAbility implements AbilityModule {
   private fan(ctx: AbilityContext): void {
     const { spreadCount, spreadAngle, webSpeed } = this.tuning;
     const { position } = ctx.motor.snapshot;
+    this.faceUntil = this.clock + this.tuning.shotFaceTime;
     _from.copy(position).y += ctx.def.body.tetherOrigin;
     this.toward(ctx, _from, _aim);
     const arc = MathUtils.degToRad(spreadAngle);
@@ -91,6 +103,10 @@ export class WebShooterAbility implements AbilityModule {
       ctx.projectiles.spawn(this.kinds.spread, _from, _velocity, ctx.def.id);
     }
     this.announce(ctx, 'spread');
+  }
+
+  private aimYaw(ctx: AbilityContext): number {
+    return yawFromDirection(ctx.aim.dir.x, ctx.aim.dir.z);
   }
 
   /** Unit vector from `from` to what the crosshair rests on. */

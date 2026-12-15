@@ -93,7 +93,7 @@ Limits, by design: no ceilings; no wrapping round outer corners (you drop off); 
 - The tether visual runs from the hand to the target's chest.
 - The tether breaks past `tetherBreakDistance` or when the target resets.
 
-**Release → yank.** Clear the tether, then `dealHit` with `{ damage: yankDamage, fixedLaunch: yankSpeed, launchAngle: yankAngle }`. The direction is target → Spidass, so the target flies toward you.
+**Release → yank.** Clear the tether, `dealHit` `yankDamage`, then set `target.reel`: it flies straight at a point `yankStopDistance` in front of Spidass (who may move), ignoring gravity, at `yankSpeed + yankSpeedPerMetre · distance`. On arrival it hops up by `yankPopUp` and is stunned for `yankStun`, ready for a follow-up. It gives up after `yankMaxTime`.
 
 **LMB while holding → drop kick** (`spidass.webKick`: profile `standing`, no snap, `project`, pose `dropKick`):
 ```
@@ -107,21 +107,22 @@ postMove:
       → air
   wall.touching with wall.normal·dir < −0.5, or t ≥ kickMaxTime → clear the tether; → air
 ```
-`webTether`: tetherTargetAngle 10° (1–30) · tetherRange 45 m · tetherBreakDistance 60 m · tetherHoldDrag 4 /s · yankSpeed 24 m/s · yankAngle 15° (0–60) · yankDamage 4 % · kickSpeed 40 m/s · kickMaxTime 0.8 s · kickContactRange 0.6 m · kickDamage 12 % · kickBaseKnockback 9 · kickKnockbackGrowth 20 · kickLaunchAngle 35° (0–90) · kickBounceBack 10 m/s · kickBounceUp 12 m/s.
+`webTether`: tetherTargetAngle 10° (1–30) · tetherRange 45 m · tetherBreakDistance 60 m · tetherHoldDrag 4 /s · yankSpeed 30 m/s · yankSpeedPerMetre 2.5 /s · yankStopDistance 1.3 m · yankPopUp 5 m/s · yankStun 0.35 s · yankMaxTime 0.8 s · yankDamage 4 % · kickSpeed 40 m/s · kickMaxTime 0.8 s · kickContactRange 0.6 m · kickDamage 12 % · kickBaseKnockback 9 · kickKnockbackGrowth 20 · kickLaunchAngle 35° (0–90) · kickBounceBack 10 m/s · kickBounceUp 12 m/s.
 
 ## 5. Web shooter (`WebShooterAbility`, LMB)
 - **Hold:**
   - The first shot fires on the press tick. After that, one every 1/fireRate s, while the button is held, the press is unclaimed and Spidass isn't busy.
   - Projectile kind `web`: it flies from the next hand toward `aim.point` at webSpeed.
   - It flies straight for webStraightTime, then webDropGravity pulls it down (the fall-off), and it expires after webLifetime. It splats on walls.
-  - Spidass keeps moving normally.
+  - Spidass keeps moving normally, but turns to face the aim while shooting and for shotFaceTime after (`motor.face`), except on a wall.
+  - Webs are drawn as strands trailing back toward the hand (`vfx` `webStrandLength`, `webStrandWidth`).
 - **Double-jump spread:**
   - An LMB press within `air.flipDuration` after `movement:airJumped` claims the press. The air-jump time is recorded from the event, in sim time.
   - It schedules a spread at airJumpTime + flipDuration·spreadTiming: spreadCount webs (kind `webSpread`) from the chest, fanned evenly over spreadAngle horizontally around the aim direction.
   - One spread per air jump.
   - `flipDuration` now also times gameplay: drop its "Visual only" hint.
 
-`webShooter`: fireRate 10 /s (1–30) · webSpeed 70 m/s · webStraightTime 0.25 s · webDropGravity 30 m/s² · webLifetime 1.6 s · webRadius 0.15 m · webDamage 1.5 % · webBaseKnockback 1.5 · webKnockbackGrowth 1 · webLaunchAngle 15° · spreadCount 5 (int 1–11) · spreadAngle 40° (0–120) · spreadTiming 0.8 (0–1) · spreadDamage 3 % · spreadBaseKnockback 3 · spreadKnockbackGrowth 4 · spreadLaunchAngle 25°.
+`webShooter`: fireRate 10 /s (1–30) · shotFaceTime 0.35 s · webSpeed 70 m/s · webStraightTime 0.25 s · webDropGravity 30 m/s² · webLifetime 1.6 s · webRadius 0.15 m · webDamage 1.5 % · webBaseKnockback 3 · webKnockbackGrowth 1.5 · webLaunchAngle 15° · spreadCount 5 (int 1–11) · spreadAngle 40° (0–120) · spreadTiming 0.8 (0–1) · spreadDamage 3 % · spreadBaseKnockback 3 · spreadKnockbackGrowth 4 · spreadLaunchAngle 25°.
 
 ## 6. Electric web (1)
 - **Hitscan along the aim ray:**
@@ -175,9 +176,9 @@ It explodes on its first impact (world or combatant) or when the fuse runs out.
 Launch speeds are on the dummy (weight 100) with `knockbackScale` 1.
 | Move | Damage % | Knockback base / growth | Angle | Launch at 0 % → ≈100 % (m/s) |
 |---|---|---|---|---|
-| Web shot (LMB) | 1.5 | 1.5 / 1 | 15° | 1.5 → 2.2 (a nudge; it racks up %) |
+| Web shot (LMB) | 1.5 | 3 / 1.5 | 15° | 3 → 4 (a nudge; it racks up %) |
 | Web spread (×5) | 3 each | 3 / 4 | 25° | 3.1 → 5.9 |
-| Web yank (RMB release) | 4 | fixed 24 | 15° | 24 |
+| Web yank (RMB release) | 4 | reel | — | 30 + 2.5 per metre |
 | Drop kick | 12 | 9 / 20 | 35° | 12 → 31 |
 | Electric web (1) | 8 | 3 / 8 | 20° | 3.6 → 10.4, + 0.6 s stun |
 | Concussive shockwave (2) | 5 | 12 / 18 | 40° | 12.7 → 26 |

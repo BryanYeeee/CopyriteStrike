@@ -80,6 +80,7 @@ export class WebSwingAbility implements AbilityModule {
     this.state.held = this.zip.held = button.held;
     this.speed = ctx.motor.snapshot.velocity.length();
     const { stateId } = ctx.motor.snapshot;
+    this.enemy.pull(ctx);
     this.shown.active =
       stateId === SWING_ID || stateId === ZIP_ID || stateId === KICK_ID || !!this.enemy.target;
     if (this.enemy.target) {
@@ -148,7 +149,8 @@ export class WebSwingAbility implements AbilityModule {
     const enemy = this.enemy.target;
     const end = enemy ? chestOf(enemy, _chest) : null;
     presenter.reachFor?.(end);
-    const lineEnd = end ?? snapshot.attachPoint;
+    const { reeled } = this.enemy;
+    const lineEnd = end ?? snapshot.attachPoint ?? (reeled ? chestOf(reeled, _chest) : null);
     if (lineEnd && debug.showTether) {
       this.tether.show(presenter.getSocket('handR', _hand), lineEnd);
     } else this.tether.hide();

@@ -21,6 +21,8 @@ export interface ProjectileKind {
   readonly hit: HitSpec | null;
   /** Leaves a web splat on the world. */
   readonly splat: boolean;
+  /** Drawn as a length of web rather than a ball. */
+  readonly strand?: boolean;
   onImpact?(p: Projectile, point: Vector3, normal: Vector3 | null, target: Combatant | null): void;
   onExpire?(p: Projectile): void;
 }

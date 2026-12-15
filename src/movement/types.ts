@@ -104,5 +104,7 @@ export interface MotorApi {
   /** Resolved at the start of this tick's motor.tick. */
   requestState(id: string, payload?: unknown): void;
   addVelocity(dv: Vector3): void;
+  /** Faces this way at the end of the tick, whatever the state chose. */
+  face(yaw: number): void;
   teleport(position: Vector3, keepVelocity?: boolean): void;
 }

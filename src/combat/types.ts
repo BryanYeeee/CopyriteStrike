@@ -24,6 +24,18 @@ export interface Tethered {
   holdDrag: number;
 }
 
+/** A yank: fly straight at `point`, ignoring gravity, until there. */
+export interface Reel {
+  /** The holder moves this each tick. */
+  readonly point: Vector3;
+  speed: number;
+  /** Upward speed and hitstun on arrival. */
+  popUp: number;
+  stun: number;
+  /** Gives up after this long, if something is in the way. */
+  timeLeft: number;
+}
+
 export interface Combatant {
   readonly id: string;
   readonly displayName: string;
@@ -38,6 +50,8 @@ export interface Combatant {
   percent: number;
   /** Set each tick by whoever holds it; null when free. */
   tether: Tethered | null;
+  /** Set by whoever yanks it; any launch or reset clears it. */
+  reel: Reel | null;
   launch(velocity: Vector3, hitstun: number, hitstop: number, effect?: string): void;
 }
 

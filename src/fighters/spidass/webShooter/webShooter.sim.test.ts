@@ -46,6 +46,17 @@ describe('web shooter', () => {
     expect(fired.length).toBe(tuning.fireRate);
   });
 
+  it('turns to face a shot aimed behind, and shoots from that side', () => {
+    const { sim } = setup();
+    sim.look.yaw = Math.PI;
+    sim.hold('ability.primary');
+    sim.step();
+    expect(Math.cos(sim.motor.facingYaw)).toBeCloseTo(-1);
+    const web = sim.projectiles.all.find((p) => p.alive)!;
+    expect(web.velocity.z).toBeGreaterThan(0);
+    expect(web.position.z).toBeGreaterThan(0);
+  });
+
   it('cannot be clicked faster than the fire rate', () => {
     const { sim, tuning, fired } = setup();
     for (let i = 0; i < 30; i++) {

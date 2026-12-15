@@ -49,9 +49,28 @@ describe('enemy tether', () => {
     run(SIM_DT);
     expect(dummy.tether).toBeNull();
     expect(hits).toEqual([{ ability: TETHER_ID, damage: tuning.yankDamage }]);
-    expect(dummy.velocity.z).toBeGreaterThan(tuning.yankSpeed * 0.9);
-    run(0.3);
-    expect(dummy.position.z).toBeGreaterThan(-7);
+    expect(dummy.velocity.z).toBeGreaterThan(tuning.yankSpeed);
+    run(0.5);
+    const gap = Math.hypot(
+      dummy.position.x - sim.motor.position.x, dummy.position.z - sim.motor.position.z,
+    );
+    expect(gap).toBeCloseTo(tuning.yankStopDistance, 0);
+    expect(dummy.reel).toBeNull();
+  });
+
+  it('hauls from far off much faster, and still all the way in', () => {
+    const near = setup({ distance: 6 });
+    const far = setup({ distance: 30 });
+    const speeds = [near, far].map(({ sim, dummy, run, web }) => {
+      web();
+      sim.release('ability.secondary');
+      run(SIM_DT);
+      const speed = dummy.velocity.length();
+      run(0.6);
+      expect(dummy.position.distanceTo(sim.motor.position)).toBeLessThan(2.5);
+      return speed;
+    });
+    expect(speeds[1]! - speeds[0]!).toBeGreaterThan(40);
   });
 
   it('drags the held dummy along and never lets it get further than the line', () => {
