@@ -158,7 +158,7 @@ An original comic look for Copyrite Strike, not any existing hero's UI.
 - `ProjectileView`: one `InstancedMesh` per kind, interpolated and stretched along velocity.
 - `WebSplats`: 64 instanced decals aligned to the hit normal, fading over 4 s.
 - `HitSparks`: an additive burst at each `combat:hit`.
-- `LightningBeam`, `Shockwave`, `ExplosionFlash`: see `spidass-kit.md`.
+- `LightningBeam`, `Shockwave`, `ExplosionFlash`: see `spidass-kit.md`. Jagged lines share `bolt.ts`.
 
 Colours come from `render/atmosphere.ts` `PALETTE`; add `web`, `electric` and `spark` there. Presentation may use `Math.random`.
 

@@ -14,6 +14,8 @@ export interface GameEvents {
   /** Every move announces itself; x/y/z is an end or target point. */
   'ability:used': {
     ability: string; variant?: string; hand?: 'L' | 'R'; x?: number; y?: number; z?: number;
+    /** Seconds the move's animation should last. */
+    duration?: number;
   };
   'ability:attached': { ability: string; anchorId?: string; speed: number };
   'ability:released': { ability: string; anchorId?: string; speed: number };

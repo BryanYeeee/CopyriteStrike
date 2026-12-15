@@ -68,7 +68,7 @@ export class Game {
       def,
       {
         store, physics, anchors, events, debug: debugDraw, input: tuning.input,
-        combat, combatTuning: tuning.combat, projectiles,
+        combat, combatTuning: tuning.combat, projectiles, vfx: tuning.vfx,
       },
       { position: new Vector3(...level.spawn.position), yaw: spawnYaw },
     );

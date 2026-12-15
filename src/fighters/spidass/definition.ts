@@ -1,4 +1,6 @@
 import type { FighterDefinition } from '../types';
+import { ConcussiveBlastAbility } from './concussive/ConcussiveBlastAbility';
+import { ElectricWebAbility } from './electricWeb/ElectricWebAbility';
 import { SpidassPresenter } from './SpidassPresenter';
 import { WallCrawlAbility } from './wallCrawl/WallCrawlAbility';
 import { WebShooterAbility } from './webShooter/WebShooterAbility';
@@ -27,6 +29,8 @@ export const spidass: FighterDefinition = {
   abilities: { // order matters: the web line claims LMB before the shooter sees it
     secondary: () => new WebSwingAbility(),
     primary: () => new WebShooterAbility(),
+    d1: () => new ElectricWebAbility(),
+    d2: () => new ConcussiveBlastAbility(),
   },
   passives: [() => new WallCrawlAbility()],
   createPresenter: (ctx) => new SpidassPresenter(ctx),

@@ -13,6 +13,8 @@ import { SPIDASS_ACTIONS } from './actions';
 import { spidassParts } from './look';
 import { ShotArms } from './ShotArms';
 import { swingAnimation } from './swingAnimation';
+import { CONCUSSIVE_ID } from './concussive/ConcussiveBlastAbility';
+import { ELECTRIC_ID } from './electricWeb/ElectricWebAbility';
 import { CrawlAnimation } from './wallCrawl/crawlAnimation';
 import { TETHER_ID } from './webTether/EnemyTether';
 import { KICK_ID } from './webTether/KickState';
@@ -52,7 +54,7 @@ export class SpidassPresenter implements CharacterPresenter {
   constructor(private readonly ctx: PresenterContext) {
     this.anim = ctx.store.register(animationSection, { owner: ctx.def.id });
     const { events, tuning } = ctx;
-    const { flip, somersault, corkscrew, yank } = SPIDASS_ACTIONS;
+    const { flip, somersault, corkscrew, yank, spin } = SPIDASS_ACTIONS;
     this.unsubscribe = [
       events.on('movement:airJumped', ({ dir }) => {
         this.actions.play(flip, tuning.air.flipDuration, dir);
@@ -71,14 +73,15 @@ export class SpidassPresenter implements CharacterPresenter {
       }),
       events.on('movement:rollStarted', () => this.actions.stop()),
       events.on('ability:attached', () => this.actions.stop()),
-      events.on('ability:used', ({ ability, variant, hand, x, y, z }) => {
+      events.on('ability:used', ({ ability, variant, hand, x, y, z, duration }) => {
+        if (ability === CONCUSSIVE_ID) this.actions.play(spin, duration!);
         if (ability === TETHER_ID && variant === 'yank') {
           this.actions.play(yank, this.anim.yankArmTime);
         } else if (ability === KICK_ID && variant === 'contact') {
           const ahead = heading(this.lastYaw ?? 0); // flip back off them
           this.actions.play(flip, tuning.air.flipDuration, { x: -ahead.x, z: -ahead.z });
         }
-        if (ability !== SHOOTER_ID) return;
+        if (ability !== SHOOTER_ID && ability !== ELECTRIC_ID) return;
         const hold = this.anim.shotHoldTime;
         if (hand) this.shots.fire(hand, x!, y!, z!, hold);
         else for (const side of ['L', 'R'] as const) this.shots.fire(side, x!, y!, z!, hold);

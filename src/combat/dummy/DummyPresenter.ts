@@ -5,6 +5,7 @@ import type { EventBus } from '../../core/EventBus';
 import type { GameEvents } from '../../core/events';
 import { angleDelta } from '../../core/math';
 import { PALETTE } from '../../render/atmosphere';
+import { boltMesh, setBolt } from '../../vfx/bolt';
 import type { VfxTuning } from '../../vfx/tuning';
 import type { TrainingDummy } from './TrainingDummy';
 
@@ -18,6 +19,17 @@ const UPRIGHT = new THREE.Quaternion();
 const _color = new THREE.Color();
 const _axis = new THREE.Vector3();
 const _spin = new THREE.Quaternion();
+const _from = new THREE.Vector3();
+const _to = new THREE.Vector3();
+/** Two arcs of this many pieces crawl over a stunned body (art, not tuning). */
+const ARC_SEGMENTS = 5;
+const ARCS = 2;
+
+/** A random spot near the surface of the body, about the pivot. */
+function onBody(out: THREE.Vector3): THREE.Vector3 {
+  const turn = Math.random() * Math.PI * 2;
+  return out.set(Math.cos(turn) * 0.42, Math.random() * 1.5 - 0.7, Math.sin(turn) * 0.42);
+}
 
 export class DummyPresenter {
   readonly root = new THREE.Group();
@@ -29,6 +41,7 @@ export class DummyPresenter {
   private flash = 0;
   private squash = 0;
   private wasGrounded = true;
+  private readonly arcs = boltMesh(ARCS * ARC_SEGMENTS, PALETTE.electric);
 
   constructor(
     private readonly dummy: TrainingDummy,
@@ -39,7 +52,8 @@ export class DummyPresenter {
     this.mesh.castShadow = true;
     this.mesh.position.y = -PIVOT;
     this.pivot.position.y = PIVOT;
-    this.pivot.add(this.mesh);
+    this.arcs.visible = false;
+    this.pivot.add(this.mesh, this.arcs);
     this.root.add(this.pivot);
     this.root.rotation.y = dummy.facingYaw;
     events.on('combat:hit', ({ target }) => {
@@ -74,7 +88,25 @@ export class DummyPresenter {
     root.scale.set(1 + this.squash / 2, 1 - this.squash, 1 + this.squash / 2);
 
     this.flash = Math.max(0, this.flash - frameDt);
-    this.material.emissiveIntensity = this.flash > 0 ? 1 : 0;
+    this.glow();
+  }
+
+  /** White on a hit; cyan flicker, shivers and crawling arcs while electrocuted. */
+  private glow(): void {
+    const zapped = this.dummy.effect === 'electric' && this.dummy.hitstun > 0;
+    const white = this.flash > 0;
+    this.material.emissive.setHex(white || !zapped ? 0xffffff : PALETTE.electric);
+    this.material.emissiveIntensity = white ? 1 : zapped ? 0.2 + 0.6 * Math.random() : 0;
+    this.arcs.visible = zapped;
+    const shake = zapped ? this.tuning.stunJitter : 0;
+    this.mesh.position.set(
+      (Math.random() * 2 - 1) * shake, -PIVOT, (Math.random() * 2 - 1) * shake,
+    );
+    if (!zapped) return;
+    for (let i = 0; i < ARCS; i++) {
+      setBolt(this.arcs, i * ARC_SEGMENTS, ARC_SEGMENTS, onBody(_from), onBody(_to), 0.15, 0.03);
+    }
+    this.arcs.instanceMatrix.needsUpdate = true;
   }
 
   getSocket(_name: 'chest', out: THREE.Vector3): THREE.Vector3 {

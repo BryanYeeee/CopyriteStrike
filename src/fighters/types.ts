@@ -4,6 +4,7 @@ import type { CombatWorld } from '../combat/CombatWorld';
 import type { Projectiles } from '../combat/Projectiles';
 import type { AimResult } from '../combat/types';
 import type { SectionValues } from '../config/params';
+import type { VfxTuning } from '../vfx/tuning';
 import type { TuningStore } from '../config/TuningStore';
 import type { EventBus } from '../core/EventBus';
 import type { GameEvents } from '../core/events';
@@ -93,6 +94,8 @@ export interface AbilityContext {
   readonly aim: Readonly<AimResult>;
   readonly combat: CombatWorld;
   readonly projectiles: Projectiles;
+  /** Live effect values, for abilities that draw their own. */
+  readonly vfx: VfxTuning;
 }
 
 export interface PresentContext {

@@ -176,7 +176,7 @@ _Deviations: the cards are also re-checked at 10 Hz (written only on change), so
 
 ⏸ **Checkpoint 4:** web combat test.
 
-### [ ] T25 — Electric web (1) and concussive 360 (2)
+### [x] T25 — Electric web (1) and concussive 360 (2)
 **Read:** spidass-kit.md §6–7, §11; combat.md §10.
 **Scope:** both abilities and their sections; `LightningBeam` and `Shockwave`; the dummy's electric overlay; the spin animation.
 
