@@ -340,8 +340,30 @@ RosterEntry, Roster                                            // §5
 - **DOM writes** happen only on change: events, class toggles when a state flips, and the 10 Hz poll. No per-frame style writes, and no layout reads (`getBoundingClientRect`) in the frame loop.
 - **Data sources:** components take plain sources (the roster, functions, objects).
   - `ui/` never imports a fighter folder and never branches on a fighter or combatant id.
-  - Spidass's text, icons and decor come from its modules and definition.
+  - Each fighter's text, icons and decor come from its modules and definition (Spidass §4, J Christ `j-christ-kit.md` §12).
 - **Files:** one component per file, ≤ 300 lines.
   - TypeScript: `GameHud` (regions), `FighterCard`, `OpponentStack`, `PlayerMeter`, `DangerMeter`, `ClockView`, `Crosshair`, `KeyboardView`, `MouseView`, `AbilityTray`, `decor.ts`, `portrait.ts`.
   - CSS: `theme.css`, `decor.css`, and one file per component.
 - **Out of scope:** pause menus, a character select, settings screens.
+
+## 18. Dynamic ability indicators (phase 4)
+Fighter-agnostic. Modules drive them through `AbilityStatus`, and fighters that don't set the new fields look as before. J Christ's uses are in `j-christ-kit.md` §12.
+```ts
+interface AbilityStatus {
+  label: string; cooldown: number; active: boolean;   // as before
+  icon?: string;     // replaces the module's static icon while set (e.g. flask ↔ wine glass)
+  tint?: string;     // a colour for this slot's icon, caption and held glow (e.g. cyan ↔ burgundy)
+  timer?: number;    // seconds left in an effect that's running; shown as digits
+  hold?: boolean;    // the key must be held (a channel)
+}
+```
+- **Mouse:** each caption shows its slot's icon (`status.icon`, else the module's icon) at 18 px before the text. `tint` colours the icon, the caption and that button's held glow.
+- **Tray:**
+  - `tint` colours the tile's icon.
+  - A changed `icon` plays a 0.3 s swap flash: the old icon scales out and the new one scales in, with an outline pulse.
+  - `timer` draws whole seconds in tile numerals over the icon, plus a ring that drains as it runs out. The ring's length is the timer at its first reading.
+  - `hold` adds a small HOLD badge under the key cap.
+- **Jump pips:** `Fighter.jumpPips()` returns `{ left, total }` when the active movement profile's jump count differs from the fighter's own, and null otherwise.
+  - `KeyboardView` draws `total` small pips inside the Space cap, lit for the jumps left: the ground jump if grounded, plus `airJumpsLeft`.
+  - It's polled at the HUD rate and written on change.
+- **DOM:** everything above is written only on change, like the rest of the HUD.

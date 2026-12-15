@@ -32,6 +32,7 @@ export interface GameEvents {
   'training:resetDummy': void;
   'tuning:changed': { section: string; key: string; value: TuningValue };
   'debug:respawn': void;
+  'debug:nextFighter': void;
   'debug:togglePanel': void;
   'debug:toggleHud': void;
   'debug:toggleDraw': void;

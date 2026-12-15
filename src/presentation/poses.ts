@@ -1,5 +1,5 @@
 // The movement poses (docs/visual-direction.md §10). Joint angles are art, not tuning.
-import type { PoseId } from '../movement/types';
+import type { CorePoseId } from '../movement/types';
 import { setJoint, type Pose } from './pose';
 
 export interface PoseInput {
@@ -9,6 +9,8 @@ export interface PoseInput {
   speed: number;
   /** Seconds, for breathing and flailing. */
   time: number;
+  /** How far through a timed move's phase (0..1), for poses that need it. */
+  progress?: number;
 }
 
 export type PoseFn = (pose: Pose, input: PoseInput) => void;
@@ -163,7 +165,7 @@ const dropKick: PoseFn = (pose) => {
   setJoint(pose, 'head', -0.35);
 };
 
-export const POSES: Record<PoseId, PoseFn> = {
+export const POSES: Record<CorePoseId, PoseFn> = {
   idle, run, sprint, crouch, jump, doubleJump: tuck, fall, slide, roll, airRoll: tuck, swing,
   zip, wallCrawl, dropKick,
 };

@@ -26,6 +26,7 @@ import { CharacterBody } from '../physics/CharacterBody';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import type { VfxTuning } from '../vfx/tuning';
 import type { AnchorRegistry } from '../world/AnchorRegistry';
+import { ActionGate } from './ActionGate';
 import { ButtonClaims, IDLE_BUTTON } from './ButtonClaims';
 import { resolveHint } from './controlHint';
 import type {
@@ -88,6 +89,7 @@ export class Fighter {
   private readonly relabelled: AbilityStatus = { label: '', cooldown: 0, active: false };
   /** Updated once per tick, before the abilities run. */
   readonly aim = createAim();
+  readonly gate: ActionGate;
   private readonly context: AbilityContext;
   private readonly spawn: Spawn;
 
@@ -98,13 +100,14 @@ export class Fighter {
   ) {
     this.spawn = spawn;
     this.motor = createMotor(def, services);
+    this.gate = new ActionGate(def.actions, () => this.motor.stateId);
     this.context = {
       def,
       motor: this.motor,
       physics: services.physics,
       anchors: services.anchors,
       tuning: services.store,
-      movement: this.motor.tuning,
+      movement: this.motor.baseTuning,
       events: services.events,
       intents: this.intents,
       debug: services.debug,
@@ -113,6 +116,9 @@ export class Fighter {
       combat: services.combat,
       projectiles: services.projectiles,
       vfx: services.vfx,
+      gate: this.gate,
+      module: <T extends AbilityModule>(id: string) =>
+        this.abilities.find((a) => a.module.id === id)?.module as T | undefined,
     };
     const add = (slot: AbilitySlot | null, create: () => AbilityModule) => {
       const module = create();
@@ -184,6 +190,8 @@ export class Fighter {
     this.percent = 0;
     this.intents.clear();
     this.buttons.clear();
+    for (const { module } of this.abilities) module.reset?.();
+    this.gate.clear();
     this.motor.reset(this.spawn.position, this.spawn.yaw);
   }
 

@@ -1,5 +1,6 @@
 // 4: lob a wrapped bomb that bursts into a blast and a spray of webs (docs/spidass-kit.md §9).
 import { Vector3 } from 'three';
+import { blastDamage } from '../../../combat/blast';
 import { chestOf } from '../../../combat/hitTests';
 import type { Projectile, ProjectileKind } from '../../../combat/Projectiles';
 import type { Combatant, HitSpec } from '../../../combat/types';
@@ -10,7 +11,7 @@ import { faceAim, shotYaw, towardAim } from '../aiming';
 import { isBusy } from '../busy';
 import { Cooldown } from '../cooldown';
 import { handPoint } from '../hands';
-import { blastDamage, shardDirection } from './blast';
+import { shardDirection } from './blast';
 import { webBombSection, type WebBombTuning } from './tuning';
 
 export const BOMB_ID = 'spidass.webBomb';

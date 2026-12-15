@@ -135,4 +135,4 @@ _From the checkpoint 3 review: the whole HUD was restyled as red and blue comic 
 
 User-driven. The user plays and asks for layout or style fixes. Apply them with no new features. Recheck 1280×720 through 2560×1440, and confirm there are no per-frame DOM writes and no layout reads in the frame loop.
 
-**Done when:** the user signs off. Next: phase 1's T15 and T16.
+**Done when:** the user signs off. Next: phase 4 (`phase-4-roadmap.md`), then phase 1's T15 and T16.

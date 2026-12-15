@@ -16,7 +16,7 @@ import { SpeedGraph } from '../debug/SpeedGraph';
 import { Telemetry } from '../debug/Telemetry';
 import { TuningPanel } from '../debug/panel/TuningPanel';
 import { Fighter } from '../fighters/createFighter';
-import { findFighter } from '../fighters/registry';
+import { findFighter, listFighters } from '../fighters/registry';
 import { DEFAULT_BINDINGS, keyLabel } from '../input/bindings';
 import { InputManager } from '../input/InputManager';
 import { PlayOverlay } from '../input/PlayOverlay';
@@ -45,6 +45,10 @@ export class Game {
     const url = new URLSearchParams(window.location.search);
     const debugUrl = url.get('debug') === '1';
     const def = findFighter(url.get('fighter'));
+    const pickFighter = (id: string): void => {
+      url.set('fighter', id);
+      window.location.search = url.toString();
+    };
 
     const events = new EventBus<GameEvents>();
     const storage = browserStorage();
@@ -74,20 +78,19 @@ export class Game {
       },
       { position: new Vector3(...level.spawn.position), yaw: spawnYaw },
     );
-    const presenter = def.createPresenter({ def, events, tuning: fighter.motor.tuning, store });
+    const presenter = def.createPresenter({ def, events, tuning: fighter.motor.baseTuning, store });
     scene.add(presenter.root, ...fighter.visuals);
 
-    const follow = fighter.motor.tuning;
     const camera = new ThirdPersonCamera(renderer.camera, tuning.camera, physics, {
-      runSpeed: () => follow.ground.runSpeed,
-      transitionTime: () => follow.slide.slideTransitionTime,
+      runSpeed: () => fighter.motor.tuning.ground.runSpeed,
+      transitionTime: () => fighter.motor.tuning.slide.slideTransitionTime,
       height: (profile) => (profile === 'low' ? def.body.lowHeight : def.body.standingHeight),
     });
     camera.reset(spawnYaw);
     events.on('movement:landed', ({ impactSpeed }) => camera.land(impactSpeed));
 
     const dummy = new TrainingDummy(
-      physics, fighter.motor.tuning.collision, tuning.combat, events, level.trainingDummy!,
+      physics, fighter.motor.baseTuning.collision, tuning.combat, events, level.trainingDummy!,
     );
     combat.add(dummy);
     const dummyPresenter = new DummyPresenter(dummy, tuning.vfx, events);
@@ -160,7 +163,14 @@ export class Game {
       );
     });
 
-    const graph = new SpeedGraph(hud.panel, tuning.debug, telemetry, fighter.motor.tuning.ground);
+    const graph = new SpeedGraph(hud.panel, tuning.debug, telemetry, {
+      get runSpeed() {
+        return fighter.motor.tuning.ground.runSpeed;
+      },
+      get sprintSpeed() {
+        return fighter.motor.tuning.ground.sprintSpeed;
+      },
+    });
 
     const loop = new GameLoop(tuning.debug, {
       beginFrame: (frameDt) => {
@@ -181,7 +191,7 @@ export class Game {
           for (const anchor of anchors.all) debugDraw.cross(anchor.position, 0.6, 0x555566);
         }
         for (const module of fighter.abilityModules) {
-          module.present?.({ snapshot: snap, presenter }, frameDt);
+          module.present?.({ snapshot: snap, presenter, alpha }, frameDt);
         }
         dummyPresenter.update(alpha, frameDt, snap.position);
         sparks.update(frameDt);
@@ -202,6 +212,8 @@ export class Game {
 
     const panel = new TuningPanel(ui, store, {
       fighter: def.id,
+      fighters: listFighters().map((f) => ({ id: f.id, name: f.displayName })),
+      onPickFighter: pickFighter,
       storage,
       forceOpen: debugUrl,
       actions: {
@@ -226,6 +238,11 @@ export class Game {
       },
     });
 
+    events.on('debug:nextFighter', () => {
+      const all = listFighters();
+      const i = all.findIndex((f) => f.id === def.id);
+      pickFighter(all[(i + 1) % all.length]!.id);
+    });
     events.on('debug:respawn', () => {
       fighter.respawn();
       camera.reset(spawnYaw);

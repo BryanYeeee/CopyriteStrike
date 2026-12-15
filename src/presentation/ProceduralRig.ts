@@ -43,7 +43,7 @@ export interface RigPart {
   rotate?: [number, number, number];
 }
 
-export type Socket = 'handL' | 'handR' | 'chest';
+export type Socket = 'handL' | 'handR' | 'chest' | 'back';
 
 /** Points that can touch the floor, and how far the body reaches beyond each (m). */
 const CONTACTS: [JointName, number, number][] = [
@@ -115,6 +115,8 @@ export class ProceduralRig {
     this.addSocket('handL', 'handL', -0.06);
     this.addSocket('handR', 'handR', -0.06);
     this.addSocket('chest', 'chest', 0.1);
+    // Behind the chest, tilted for a diagonal strap (the top toward the right shoulder).
+    this.addSocket('back', 'chest', 0.12, 0.18, -0.5);
 
     this.root.updateMatrixWorld(true);
     const skeleton = new THREE.Skeleton(JOINTS.map((joint) => this.bones[joint]));
@@ -189,6 +191,14 @@ export class ProceduralRig {
     return this.sockets[name].getWorldPosition(out);
   }
 
+  /** A socket's world position and orientation, for props. */
+  socketFrame(name: Socket, pos: THREE.Vector3, quat: THREE.Quaternion): void {
+    const socket = this.sockets[name];
+    socket.updateWorldMatrix(true, false);
+    socket.getWorldPosition(pos);
+    socket.getWorldQuaternion(quat);
+  }
+
   dispose(): void {
     this.root.removeFromParent();
     for (const mesh of this.meshes) {
@@ -198,9 +208,10 @@ export class ProceduralRig {
     }
   }
 
-  private addSocket(name: Socket, joint: JointName, y: number): void {
+  private addSocket(name: Socket, joint: JointName, y: number, z = 0, tiltZ = 0): void {
     const socket = (this.sockets[name] = new THREE.Object3D());
-    socket.position.y = y;
+    socket.position.set(0, y, z);
+    socket.rotation.z = tiltZ;
     this.bones[joint].add(socket);
   }
 

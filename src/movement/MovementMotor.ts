@@ -33,6 +33,7 @@ export class MovementMotor implements MotorApi, MotorContext {
   attachPoint: Vector3 | null = null;
   emit: EventBus<GameEvents>['emit'];
 
+  private active: MovementTuningSet;
   private readonly states = new Map<string, MovementState>();
   private current!: MovementState;
   private next: { id: string; payload?: unknown } | null = null;
@@ -47,10 +48,17 @@ export class MovementMotor implements MotorApi, MotorContext {
 
   constructor(
     readonly character: CharacterBody,
-    readonly tuning: MovementTuningSet,
+    /** The fighter's own movement values. */
+    readonly baseTuning: MovementTuningSet,
     events: EventBus<GameEvents>,
   ) {
     this.emit = events.emit.bind(events);
+    this.active = baseTuning;
+  }
+
+  /** The active movement values: the base set, or a temporary profile. Read it at use time. */
+  get tuning(): MovementTuningSet {
+    return this.active;
   }
 
   get position(): Vector3 {
@@ -95,6 +103,13 @@ export class MovementMotor implements MotorApi, MotorContext {
     this.hasDesired = true;
   }
 
+  useTuning(set: MovementTuningSet | null, { refill = false }: { refill?: boolean } = {}): void {
+    this.active = set ?? this.baseTuning;
+    const { air, roll } = this.active;
+    this.airJumpsLeft = refill ? air.maxAirJumps : Math.min(this.airJumpsLeft, air.maxAirJumps);
+    this.airRollsLeft = refill ? roll.maxAirRolls : Math.min(this.airRollsLeft, roll.maxAirRolls);
+  }
+
   addVelocity(dv: Vector3): void {
     this.velocity.add(dv);
   }
@@ -113,6 +128,7 @@ export class MovementMotor implements MotorApi, MotorContext {
   /** Spawn or respawn: at rest, in the air, everything refilled. */
   reset(position: Vector3, facingYaw: number): void {
     this.current?.exit(this, 'air');
+    this.active = this.baseTuning; // a temporary profile never survives a respawn
     this.next = this.request = null;
     this.faceRequest = null;
     this.current = this.states.get('air')!;

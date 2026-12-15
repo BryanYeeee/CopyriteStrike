@@ -1,5 +1,5 @@
 // Fighters are composition (docs/architecture.md §4).
-import type { Object3D, Vector3 } from 'three';
+import type { Object3D, Quaternion, Vector3 } from 'three';
 import type { CombatWorld } from '../combat/CombatWorld';
 import type { Projectiles } from '../combat/Projectiles';
 import type { AimResult } from '../combat/types';
@@ -18,6 +18,7 @@ import type { HintAction, MotorApi, MotorSnapshot } from '../movement/types';
 import type { PhysicsQueries } from '../physics/PhysicsWorld';
 import type { BodyDimensions } from '../physics/CharacterBody';
 import type { AnchorRegistry } from '../world/AnchorRegistry';
+import type { ActionGate, ActionTable } from './ActionGate';
 
 export type { HintAction };
 
@@ -87,6 +88,8 @@ export interface FighterDefinition {
   abilities: Partial<Record<AbilitySlot, () => AbilityModule>>;
   /** No button; run after the slotted modules. */
   passives?: (() => AbilityModule)[];
+  /** The action gate's table: which moves block which (docs/j-christ-kit.md §3). */
+  actions?: ActionTable;
   createPresenter(ctx: PresenterContext): CharacterPresenter;
 }
 
@@ -102,7 +105,11 @@ export interface CharacterPresenter {
   readonly root: Object3D;
   update(snap: MotorSnapshot, frameDt: number): void;
   /** World position of an attachment point. */
-  getSocket(name: 'handL' | 'handR' | 'chest', out: Vector3): Vector3;
+  getSocket(name: 'handL' | 'handR' | 'chest' | 'back', out: Vector3): Vector3;
+  /** Position and orientation of an attachment point, for props. False if it has no frame. */
+  getSocketFrame?(
+    name: 'handL' | 'handR' | 'chest' | 'back', pos: Vector3, quat: Quaternion,
+  ): boolean;
   /** Holds the line arm toward a point an ability is tied to; null lets go. */
   reachFor?(point: Vector3 | null): void;
   dispose(): void;
@@ -114,7 +121,7 @@ export interface AbilityContext {
   readonly physics: PhysicsQueries;
   readonly anchors: AnchorRegistry;
   readonly tuning: TuningStore;
-  /** The motor's live movement values. */
+  /** The fighter's own movement values, never a temporary profile. */
   readonly movement: MovementTuningSet;
   readonly events: EventBus<GameEvents>;
   readonly intents: Readonly<MovementIntents>;
@@ -126,10 +133,15 @@ export interface AbilityContext {
   readonly projectiles: Projectiles;
   /** Live effect values, for abilities that draw their own. */
   readonly vfx: VfxTuning;
+  readonly gate: ActionGate;
+  /** A sibling module. Read it at use time, never cache it at init. */
+  module<T extends AbilityModule>(id: string): T | undefined;
 }
 
 export interface PresentContext {
   readonly snapshot: MotorSnapshot;
+  /** Where this frame falls between the last two ticks, 0..1, for interpolating sim state. */
+  readonly alpha: number;
   readonly presenter: CharacterPresenter;
 }
 
@@ -141,6 +153,8 @@ export interface AbilityModule {
   init(ctx: AbilityContext): void;
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void;
   present?(ctx: PresentContext, frameDt: number): void;
+  /** Respawn: undo transformations, props and profiles. Cooldowns keep running. */
+  reset?(): void;
   hudLine?(): string;
   status?(): Readonly<AbilityStatus>;
   /** Inline SVG shapes in a 24×24 box, for the ability tray. */

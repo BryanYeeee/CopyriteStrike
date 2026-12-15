@@ -23,6 +23,13 @@ export interface ProjectileKind {
   readonly splat: boolean;
   /** Drawn as a length of web rather than a ball. */
   readonly strand?: boolean;
+  /**
+   * How it is drawn: 'sheet' is a flat spinning page, 'hidden' is not drawn at all (a prop
+   * flies in its place). Default: a ball, or a strand.
+   */
+  readonly look?: 'sheet' | 'hidden';
+  /** Colour of its mesh (0xRRGGBB). */
+  readonly tint?: number;
   /** Carries a blinking light. */
   readonly blink?: boolean;
   /** Combatants it flies straight through. */
