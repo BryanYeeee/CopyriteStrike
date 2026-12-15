@@ -109,7 +109,7 @@ export interface FighterDefinition {
   tuning?: TuningOverrides;             // per-section default overrides: { ground: { sprintSpeed: 16 } }
   abilities: Partial<Record<AbilitySlot, () => AbilityModule>>;   // run in listed order: modules that claim another slot's press go first
   passives?: (() => AbilityModule)[];   // no button; run after the slotted modules
-  ui: { accent: string; portrait: { height: number; distance: number } };   // HUD colour and portrait framing (gui.md §6)
+  ui: FighterUi;                        // HUD colours, portrait framing and decor (gui.md §3)
   createPresenter(ctx: PresenterContext): CharacterPresenter;
 }
 
@@ -119,8 +119,9 @@ export interface AbilityModule {
   fixedUpdate(ctx: AbilityContext, button: ButtonState, dt: number): void;  // sim
   present?(ctx: PresentContext, frameDt: number): void;                     // visuals only
   status?(): Readonly<AbilityStatus>;   // { label, cooldown 0..1 remaining, active } for the HUD
-  icon?: string;                        // inline SVG for the HUD tile (gui.md §12)
-  hint?(action: HintAction): string | null;   // what a movement key does while this module changes it (gui.md §10)
+  icon?: string;                        // inline SVG for the HUD tile (gui.md §14)
+  hint?(action: HintAction): string | null;   // what Shift or Ctrl does while this module changes it (gui.md §12)
+  statusTag?(): string | null;          // a status chip on the fighter's card while something lasts (gui.md §6)
   dispose(): void;
 }
 

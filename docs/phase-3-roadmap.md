@@ -51,36 +51,82 @@ _The time reads m:ss ("6:42"), as in the reference and §1's sketch, not a padde
 
 ⏸ **Checkpoint 1:** the user reviews the cards, clock, crosshair and debug panel.
 
-### [ ] T32 — Keyboard cluster
-**Read:** gui.md §10, §13; input-and-controls.md §1–2.
+_After checkpoint 1 the user sent a redesign brief:_
+- _the player goes top left and opponents top right;_
+- _the keyboard follows their image;_
+- _the damage meter has no maximum;_
+- _each fighter gets its own HUD decor, with webs for Spidass._
+
+_gui.md was rewritten to match. T32–T36 replace the earlier T32–T34. Where the brief and gui.md differ, gui.md wins._
+
+### [ ] T32 — Roster, mirrored cards, lap meter
+**Read:** gui.md §1, §5–8, §11, §15–16.
+**Scope:**
+- `core/roster.ts`. `Game` builds the roster, and `GameHud` takes it instead of `player`/`opponents`.
+- The local player's card at the top left. Opponents' cards at the top right, as the mirrored `FighterCard`, with the debug panel under them.
+- Tag chips.
+- Status chips: `Fighter.statusTags` from Spidass's modules' `statusTag`, and `TrainingDummy.statusTags`.
+- `meterLaps` and `ui.meterLap`, replacing `dangerFill` and `dangerPercentFull`. The lap underlay, the lap chip, and the whole-bar flash on a lap crossing.
+- `PlayerCard` becomes `PlayerMeter`, without the name.
+
+**Tests:** `meterLaps`; `Roster` (the local entry, opponents in order, throws with no local entry).
+
+**Done when:**
+- Spidass's card is at the top left with a filled P1 chip.
+- The dummy's card is at the top right, mirrored, with the debug panel under it.
+- Hitting the dummy past 100 % starts a second lap with a ×2 chip, and P sweeps it back to 0.
+- Webbing the dummy shows WEBBED and hitting it shows STUNNED; swinging shows SWINGING on Spidass's card.
+- Nothing in `ui/` names the dummy or Spidass.
+
+### [ ] T33 — HUD themes and Spidass's web decor
+**Read:** gui.md §2–4, §16–17.
+**Scope:**
+- `FighterUi` and `HudDecor` (`accent2`, `decor`). `DUMMY_UI` gets `decor: null`.
+- `ui/decor.ts` and `decor.css`.
+- `fighters/spidass/hud.ts` with the five drawings.
+- Placing the screen corners, portrait frames, card edges and nodes, and the meter caps with their hairlines. The tray's edge waits for T35.
+- `ui.showDecor`.
+- `PlayerCard`'s `STRANDS` constant goes: it becomes Spidass's `meterCap`.
+
+**Done when:**
+- Thin, faded webs sit in the top-left and bottom-right corners, and the centre of the screen is clear.
+- Spidass's card has the web portrait frame and top edge; the dummy's card is plain.
+- Setting Spidass's `decor` to null gives a clean, plain HUD with no errors. Check it, then revert.
+- `showDecor` turns all decor on and off live.
+
+⏸ **Checkpoint 2:** the user reviews the card placement and the decor.
+
+### [ ] T34 — Keyboard
+**Read:** gui.md §12, §15; input-and-controls.md §1–2.
 **Scope:**
 - `InputManager.isHeld`, plus readable `keyLabel` names.
-- `MovementState.hints` (core and Spidass states), `AbilityModule.hint`, `Fighter.controlHint`.
-- `KeyCluster` at the bottom left, and `ui.showControls`.
+- `HintAction`: `MovementState.hints` (core and Spidass states), `AbilityModule.hint`, `Fighter.controlHint`.
+- `KeyboardView` at the bottom left, and `ui.showControls`.
 
 **Tests:** `keyLabel` names; `controlHint` precedence (module, then state, then default).
 
 **Done when:**
-- W sits above S with A and D beside it, and Shift, Ctrl and Space sit below.
-- Each cap lights while held, including through the C alternate for slide.
-- Captions change with context: Space reads "Double jump" in the air and "Wall jump" on a wall.
+- The shape matches gui.md §12: W above S, A and D beside it, Space wide under them, Shift and Ctrl side by side under Space.
+- Holding W and A lights both at once. Space, Shift and Ctrl light while held, and each fades back on release.
+- Shift reads "Air roll" in the air, and Ctrl reads "Drop" on a wall.
 
-### [ ] T33 — Ability tiles and mouse
-**Read:** gui.md §11–13.
+### [ ] T35 — Mouse and ability tray
+**Read:** gui.md §13–15.
 **Scope:**
-- `fighters/spidass/icons.ts` and `AbilityModule.icon`.
-- `AbilityTiles` (1–4 hexagons, key caps, cooldown sweep, ready flash, active ring).
-- `MouseView` (LMB and RMB held fills, Q/E caps, context captions, cooldowns, dim MMB).
-- Remove `AbilityBar`.
+- `fighters/spidass/icons.ts`, `AbilityModule.icon` and `Fighter.abilityIcon`.
+- `AbilityTray`: d1–d4 with icons, keycap badges, names, the sweep, the ready flash, the active outline and the tray's edge decor.
+- `MouseView`.
+- Remove `AbilityBar` and `BAR_SLOTS`.
 
 **Done when:**
-- The bottom right reads like the reference: four hex icons with key caps, then the mouse.
-- Clicking or pressing Q/E lights the right button, and the captions follow context (Web shot → Zip while swinging).
-- Cooldowns sweep and flash when ready.
+- The tray keeps today's look, now with icons and key badges.
+- Clicking, or pressing Q or E, lights the right mouse button, and MMB lights while pressed.
+- The captions follow context: Shoot becomes Zip while swinging.
+- Nothing overlaps at 1280×720, with F1 open or closed.
 
-⏸ **Checkpoint 2:** the user reviews the full HUD.
+⏸ **Checkpoint 3:** the user reviews the full HUD.
 
-### [ ] T34 — GUI review (gate)
+### [ ] T36 — GUI review (gate)
 User-driven. The user plays and asks for layout or style fixes. Apply them with no new features. Recheck 1280×720 through 2560×1440, and confirm there are no per-frame DOM writes and no layout reads in the frame loop.
 
 **Done when:** the user signs off. Next: phase 1's T15 and T16.

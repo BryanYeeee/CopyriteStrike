@@ -93,7 +93,7 @@ A preset is a set of **multipliers on the active fighter's effective defaults**,
 The Debug section also has buttons: *Pause / Resume*, *Step 1 tick* (works while paused), *Respawn* (also F4; automatic below y = −30).
 
 ## 7. HUD (`debug/Hud.ts`, F2)
-Monospace text in the debug panel at the top right (gui.md §9), updated at 10 Hz from the latest snapshot and telemetry:
+Monospace text in the debug panel at the top right, under the opponent cards (gui.md §11), updated at 10 Hz from the latest snapshot and telemetry:
 ```
 FPS 60 (16.6 ms) · ticks/frame 1 · dropped 0 · scale 1.00 · draws 42 · tris 81k
 state slide 0.42 s · pose slide · profile low · headBlocked no
