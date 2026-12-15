@@ -18,8 +18,6 @@ export const debugSection = defineSection({
     showTether: bool('Show web tether', true),
     timeScale: num('Time scale', 1, 0.05, 2, 0.05, '×'),
     fpsCap: choice('FPS cap', 'off', ['off', '30', '45', '60']),
-    // Temporary (T2): drives the placeholder cube. Removed in T5.
-    testSpin: num('Test cube spin', 90, 0, 720, 5, 'deg/s'),
   },
 });
 

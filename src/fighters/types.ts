@@ -1,0 +1,114 @@
+// Fighters are composition (docs/architecture.md §4).
+import type { Object3D, Vector3 } from 'three';
+import type { CombatWorld } from '../combat/CombatWorld';
+import type { Projectiles } from '../combat/Projectiles';
+import type { AimResult } from '../combat/types';
+import type { SectionValues } from '../config/params';
+import type { TuningStore } from '../config/TuningStore';
+import type { EventBus } from '../core/EventBus';
+import type { GameEvents } from '../core/events';
+import type { DebugDraw } from '../debug/DebugDraw';
+import type { ButtonState } from '../input/actions';
+import type { MovementIntents } from '../movement/intents';
+import type {
+  airSection, collisionSection, groundSection, MovementTuningSet, rollSection, slideSection,
+} from '../movement/tuning';
+import type { MotorApi, MotorSnapshot } from '../movement/types';
+import type { PhysicsQueries } from '../physics/PhysicsWorld';
+import type { BodyDimensions } from '../physics/CharacterBody';
+import type { AnchorRegistry } from '../world/AnchorRegistry';
+
+export type AbilitySlot =
+  | 'primary' | 'secondary' | 'tertiary' // LMB, RMB, MMB
+  | 'q' | 'e'
+  | 'd1' | 'd2' | 'd3' | 'd4' | 'd5' | 'd6' | 'd7' | 'd8' | 'd9' | 'd0';
+
+/** The ability buttons, after earlier modules have had their say. */
+export interface AbilityButtons {
+  get(slot: AbilitySlot): Readonly<ButtonState>;
+  /** Hides this press from later modules until it is released. */
+  claim(slot: AbilitySlot): void;
+}
+
+/** What the ability bar shows. */
+export interface AbilityStatus {
+  label: string;
+  /** Share of the cooldown still to run, 0..1. */
+  cooldown: number;
+  active: boolean;
+}
+
+export interface TuningOverrides {
+  ground?: Partial<SectionValues<typeof groundSection>>;
+  air?: Partial<SectionValues<typeof airSection>>;
+  slide?: Partial<SectionValues<typeof slideSection>>;
+  roll?: Partial<SectionValues<typeof rollSection>>;
+  collision?: Partial<SectionValues<typeof collisionSection>>;
+}
+
+export interface FighterDefinition {
+  id: string;
+  displayName: string;
+  body: BodyDimensions & { tetherOrigin: number };
+  capabilities: { sprint: boolean; slide: boolean; roll: boolean; airRoll: boolean };
+  tuning?: TuningOverrides;
+  /** Run in listed order: modules that claim another slot's press go first. */
+  abilities: Partial<Record<AbilitySlot, () => AbilityModule>>;
+  /** No button; run after the slotted modules. */
+  passives?: (() => AbilityModule)[];
+  createPresenter(ctx: PresenterContext): CharacterPresenter;
+}
+
+export interface PresenterContext {
+  readonly def: FighterDefinition;
+  readonly events: EventBus<GameEvents>;
+  readonly tuning: MovementTuningSet;
+  /** For the presenter's own sections. */
+  readonly store: TuningStore;
+}
+
+export interface CharacterPresenter {
+  readonly root: Object3D;
+  update(snap: MotorSnapshot, frameDt: number): void;
+  /** World position of an attachment point. */
+  getSocket(name: 'handL' | 'handR' | 'chest', out: Vector3): Vector3;
+  /** Holds the line arm toward a point an ability is tied to; null lets go. */
+  reachFor?(point: Vector3 | null): void;
+  dispose(): void;
+}
+
+export interface AbilityContext {
+  readonly def: FighterDefinition;
+  readonly motor: MotorApi;
+  readonly physics: PhysicsQueries;
+  readonly anchors: AnchorRegistry;
+  readonly tuning: TuningStore;
+  /** The motor's live movement values. */
+  readonly movement: MovementTuningSet;
+  readonly events: EventBus<GameEvents>;
+  readonly intents: Readonly<MovementIntents>;
+  readonly debug: DebugDraw;
+  readonly buttons: AbilityButtons;
+  /** This tick's crosshair ray and what it rests on. */
+  readonly aim: Readonly<AimResult>;
+  readonly combat: CombatWorld;
+  readonly projectiles: Projectiles;
+}
+
+export interface PresentContext {
+  readonly snapshot: MotorSnapshot;
+  readonly presenter: CharacterPresenter;
+}
+
+export interface AbilityModule {
+  readonly id: string;
+  /** Added to the scene, if the ability draws anything. */
+  readonly visual?: Object3D;
+  /** Register tuning sections and movement states. */
+  init(ctx: AbilityContext): void;
+  fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void;
+  present?(ctx: PresentContext, frameDt: number): void;
+  hudLine?(): string;
+  status?(): Readonly<AbilityStatus>;
+  dispose(): void;
+}

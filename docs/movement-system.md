@@ -18,7 +18,7 @@ The motor is the heart of the game. Every number below is a starting default: on
        low and currently standing → switch now (feet fixed, can't penetrate)
        standing and currently low → switch only if body.canStand(); else ctx.headBlocked = true
  5. result = body.move(desiredMove ?? velocity·dt, { snap: state.snapToGround && allowSnap, autostep: state.snapToGround })
- 6. Collision response (§5), per current.collisionResponse
+ 6. Collision response (§5), per current.collisionResponse; record ctx.wall (the contact with |n.y| < 0.7 most opposed to the move)
  7. ground = body.probeGround(); update grounded / justLanded / leftGround / timeSinceGrounded
  8. current.postMove(ctx, dt)      // landing, ledge exit, …; may transition
  9. Transition queued → exit / enter
@@ -29,7 +29,7 @@ There are at most two state changes per tick (pre-move and post-move), and no ch
 ## 3. State contract (`movement/types.ts`)
 ```ts
 interface MovementState {
-  readonly id: string;                         // 'ground' | 'air' | 'slide' | 'roll' | 'spidass.webSwing'
+  readonly id: string;                         // 'ground' | 'air' | 'slide' | 'roll' | 'airRoll' | 'spidass.webSwing' | …
   readonly snapToGround: boolean;              // KCC snap + autostep allowed
   readonly collisionResponse: 'project' | 'displacement';
   profile(ctx: MotorContext): 'standing' | 'low';
@@ -56,6 +56,8 @@ interface MotorContext {
   readonly simTime: number;
   readonly timeInState: number;
   airJumpsLeft: number;
+  airRollsLeft: number;
+  readonly wall: WallInfo;      // touching, normal (horizontal, unit, out of the wall), timeSinceTouch; from step 6
   attachPoint: Vector3 | null;  // set by tether-like states, read by presentation
   transition(id: string, payload?: unknown): void;
   setDesiredMove(move: Vector3): void;   // displacement-mode states override velocity·dt for this tick
@@ -64,7 +66,8 @@ interface MotorContext {
 
 interface MotorSnapshot {   // interpolated for render: position and facingYaw lerp; the rest from the latest tick
   position; velocity; facingYaw; stateId; pose; stateProgress; grounded; groundNormal;
-  profile; headBlocked; airJumpsLeft; sprintHeld; sprintConfirmed; attachPoint;
+  profile; headBlocked; airJumpsLeft; airRollsLeft; sprintHeld; sprintConfirmed; attachPoint;
+  wallTouching; wallNormal; aimDir;   // aimDir = intents.cameraForward, for arm aiming
 }
 ```
 Shared helpers (in `locomotion.ts` or `states/common.ts`) keep states from duplicating logic: `tryGroundJump(ctx)`, `tryAirJump(ctx)`, `rotateFacingToward(ctx, dir, rateDeg, dt)`, `canSlide(ctx)`.
@@ -78,6 +81,7 @@ Shared helpers (in `locomotion.ts` or `states/common.ts`) keep states from dupli
 | ground | postMove: not grounded | air (coyote armed, v.y = max(0, measuredVy)) |
 | air | `consume('jump')`, coyote valid | stays air, ground jump (`coyote`) |
 | air | `consume('jump')`, airJumpsLeft > 0 | stays air, air jump |
+| air | `consume('dodge')`, airRollsLeft > 0 | airRoll (with no rolls left, the press stays buffered for a landing roll) |
 | air | postMove: grounded and v.y ≤ 0 | if `consume('jump')` → ground jump, stay air (`buffered`); else if ((slideHeld and slideOnLand) or `consume('slide')`) and speedH ≥ slideMinEntrySpeed → slide; else if dodge buffered → roll; else ground |
 | slide | `consume('jump')` and not headBlocked | air, slide jump |
 | slide | `consume('dodge')` | roll |
@@ -85,6 +89,8 @@ Shared helpers (in `locomotion.ts` or `states/common.ts`) keep states from dupli
 | slide / roll | postMove: not grounded | air (no coyote from a roll) |
 | roll | `consume('jump')` and t ≥ rollJumpCancel × duration and not headBlocked | air, ground jump |
 | roll | t ≥ duration | ground |
+| airRoll | jump buffered and airJumpsLeft > 0, or t ≥ airRollDuration | air (which then consumes the jump) |
+| airRoll | postMove: grounded | roll (ground if the roll is cooling down); emit landed; refill air jumps and rolls |
 | any | ability request (e.g. web attach) | ability state |
 | spidass.webSwing | §13 | air / ground |
 
@@ -95,7 +101,7 @@ Shared helpers (in `locomotion.ts` or `states/common.ts`) keep states from dupli
 
 **Ground probe** (after each move): a downward sphere cast (radius 0.9 × capsule radius) from the bottom sphere's center, length `groundProbeDistance` + radius. `grounded = hit && normal.y ≥ cos(maxWalkableSlope) && velocity.y ≤ groundedMaxUpSpeed`. The velocity check stops a jump's first ticks from reading as grounded. A steeper surface is not ground: the character is airborne, and collide-and-slide carries it down the slope.
 
-**Snap and step.** Only states with `snapToGround` (ground, slide, roll) enable KCC snap and autostep. Snap is also skipped on a tick where `measuredVy > rampLaunchMinSpeed`, so running up and off a ramp launches instead of gluing to the crest.
+**Snap and step.** Only states with `snapToGround` (ground, slide, roll) enable KCC autostep and ground snap. Snap is the body's own downward cast, because KCC's snap ignores a capsule that hovers just above a slope. Snap is also skipped on a tick where `measuredVy > rampLaunchMinSpeed`, so running up and off a ramp launches instead of gluing to the crest.
 
 **Collision response.**
 - `project` (default): for each KCC collision normal `n` (pointing out of the obstacle): if `n.y < −0.7` and `v.y > 0` → `v.y = 0` (ceiling bonk). If `|n.y| < 0.7` (wall) → `v −= min(0, v·n)·n`, which removes only the into-wall component, so tangential momentum survives wall scrapes.
@@ -144,19 +150,27 @@ Guaranteed properties (tested): it never produces speed above max(previous speed
 ## 8. Air state
 - Gravity: `g = gravity × (v.y < 0 ? fallGravityMultiplier : (jumpCutEligible && !jumpHeld ? jumpCutGravityMultiplier : 1))`. `jumpCutEligible` is set by ground, slide, coyote and buffered jumps and cleared once v.y ≤ 0. Air jumps are never cut. Clamp `v.y ≥ −maxFallSpeed`.
 - Horizontal: `locomote` with `maxSpeed = sprintHeld ? sprintSpeed : runSpeed`, `accel = airAccel`, `noInputDecel = 0`, `reverseDecel = airAccel`, `turnGrip = groundTurnGrip × airControl`, `overspeedFriction = airFriction`. Pushing forward never bleeds momentum. Releasing input lets airFriction drift you to a stop slowly.
-- **Facing is locked in the air** (Smash-like). Only a front-flip air jump re-aims it.
+- **Facing is locked in the air** (Smash-like). An air jump re-aims it to the camera's horizontal look direction.
 - Coyote: armed only when ground was left without a jump. Valid while `timeSinceGrounded ≤ coyoteTime`, and takes priority over air jumps.
 - **Air jump (double jump):**
   ```
-  back = wishMag > 0 && dot(wishDir, facingDir) < −0.3
-  v.y = airJumpVelocity                                    // set, not added
-  if wishMag > 0:
-      vH = lerp(vH, wishDir·|vH|, airJumpRedirect) + wishDir·airJumpBoost
-      if !back: facingYaw = yaw(wishDir)                   // hidden by the flip
-  airJumpsLeft −= 1; emit airJumped{ flip: back ? 'back' : 'front' }
+  facingYaw = yaw(cameraForwardH)                         // face where you look
+  flipDir = wishMag > 0 ? wishDir : facingDir
+  v.y = airJumpVelocity                                   // set, not added
+  if wishMag > 0: vH = lerp(vH, wishDir·|vH|, airJumpRedirect) + wishDir·airJumpBoost
+  airJumpsLeft −= 1
+  emit airJumped{ flip: front|back|left|right (nearest to flipDir, relative to facing), dir: flipDir }
   ```
-  Neutral input keeps horizontal momentum and front-flips. A backward input backflips *and* drives the body backward. Jumping backward and then backflipping stacks (−10 → −13 m/s with the defaults). Facing is kept, so the character visibly flips away from the direction it's looking.
-- Landing (postMove): `justLanded` → emit `landed{impactSpeed = −v.y}`, `v.y = 0`, `airJumpsLeft = maxAirJumps`, then the landing branch from the §4 table.
+  The flip follows the input relative to the look direction: W front flip, S backflip (and the body is driven backward), A/D side flips, diagonals in between, neutral = front flip. The presenter rotates about `up × flipDir`.
+- **Air roll** (core state `airRoll`, capability `airRoll`; a Shift tap in the air): a short dodge that also pushes you down.
+  ```
+  enter: dir = wishMag > 0 ? wishDir : facingDir; facingYaw = yaw(dir)
+         vH = dir · max(airRollSpeed, vH·dir)                 // never slows you down
+         v.y = min(v.y, −airRollDownSpeed); airRollsLeft −= 1; emit airRolled{ dir }
+  update: base gravity only (no multipliers), no air control; exits per §4
+  ```
+  Profile `standing`, no snap, `project`, pose `airRoll`. `airRollsLeft` refills to `maxAirRolls` wherever air jumps refill (landing, swing attach, wall attach, respawn).
+- Landing (postMove): `justLanded` → emit `landed{impactSpeed = −v.y}`, `v.y = 0`, `airJumpsLeft = maxAirJumps`, `airRollsLeft = maxAirRolls`, then the landing branch from the §4 table.
 - If jump is pressed with no jumps left, the press stays buffered and fires on landing within `jumpBufferTime`.
 
 ## 9. Slide state (profile `low`, snaps)
@@ -194,7 +208,7 @@ Guaranteed properties (tested): it never produces speed above max(previous speed
 - **Landing dip:** on `landed`, offset the pivot down by `min(0.35, landingDip·impactSpeed)` and recover in about 0.2 s. Presentation only.
 
 ## 12. Parameter reference
-Sections are registered per fighter as `<fighterId>.<section>`. "Spidass" = override in `spidass/definition.ts`; "—" = uses the base value. Applies live unless noted.
+Sections are registered per fighter as `<fighterId>.<section>`. "Spidass" = override in `spidass/definition.ts`; "—" = uses the base value. Applies live unless noted. The Spidass column shows the initial values: after a bake, `definition.ts` is authoritative.
 
 **`ground`: General movement**
 | Key | Unit | Base | Spidass | Range | Notes |
@@ -257,6 +271,10 @@ Sections are registered per fighter as `<fighterId>.<section>`. "Spidass" = over
 | rollSteering | m/s² | 15 | — | 0–100 | directional control |
 | rollRecoveryTime | s | 0.15 | — | 0–1 | cooldown |
 | rollJumpCancel | 0–1 | 0.5 | — | 0–1 | 1 = never |
+| airRollSpeed | m/s | 16 | — | 3–50 | air roll burst |
+| airRollDownSpeed | m/s | 7 | — | 0–30 | v.y is set to at most −this |
+| airRollDuration | s | 0.2 | — | 0.05–0.6 | next roll |
+| maxAirRolls | int | 1 | — | 0–3 | refilled with air jumps |
 
 **`collision`: Collision (collapsed by default)**
 | Key | Unit | Base | Range | Notes |
@@ -311,35 +329,41 @@ The ability runs selection every tick while RMB is held and it isn't attached (h
 **Swing state** (profile `standing`, no snap, `collisionResponse: 'displacement'`, pose `swing`):
 ```
 enter(anchor):
-  A = anchor.pos; L = |o − A|; Ltarget = max(tetherMinLength, L · tetherLengthFactor)
+  A = anchor.pos (re-read every tick: anchors may move); L = |o − A|
+  Ltarget = clamp(L · tetherLengthFactor, tetherMinLength, tetherMaxLength)
   r = normalize(o − A); vt = v − (v·r)·r
   v += (|vt| > 0.5 ? normalize(vt) : cameraForward ⟂ r) · attachBoost
-  if refundAirJumps: airJumpsLeft = maxAirJumps
+  if refundAirJumps: airJumpsLeft = maxAirJumps; airRollsLeft = maxAirRolls
   attachPoint = A; emit ability:attached
 
 update(dt):
   L = moveToward(L, Ltarget, reelSpeed·dt)           // the reel lifts you off the ground and starts the arc
-  v.y −= gravity · swingGravityScale · dt             // base gravity; fall/jump-cut multipliers don't apply
+  v.y −= swingGravity · dt             // its own gravity, independent of the jump's
   s = wish3D − (wish3D·r)·r;  v += s · swingSteerAccel · dt   // wish ⟂ rope
   v *= e^(−swingDrag·dt);  clamp |v| ≤ maxSwingSpeed
   p = o + v·dt
   if |p − A| > L: p = A + normalize(p − A)·L         // taut rope: position projection (PBD)
   desiredMove = p − o                                  // motor moves by this instead of v·dt
   → after the move, v = applied / dt                   // radial velocity removed, wall hits respected
-  if !RMB held: v *= releaseVelocityMultiplier; v.y += releaseUpBoost; → air (cooldown starts)
+  if !RMB held: turn vH toward cameraForwardH by releaseAimBlend × the angle between them (speed kept);
+                v *= releaseVelocityMultiplier; v.y += releaseUpBoost; → air (cooldown starts)
 postMove: grounded continuously ≥ groundDetachTime → ground
 exit: attachPoint = null; emit ability:released
 ```
+Three rules make attaching from the ground work: it hops by `groundLiftVelocity`; `Ltarget` is also capped so the arc clears the floor below by `groundClearance`; and after a swing ends on the ground, the button must be pressed again.
+
 The constraint is one-sided: when the player is closer than L (above the anchor, or moving inward), the rope is slack and the player simply falls. Facing follows horizontal velocity. `desiredMove` is passed through `ctx.setDesiredMove()`.
 
 **Tether visual:** a thin stretched cylinder (or camera-facing quad) from `presenter.getSocket('handR')` to the anchor, updated in `present()`. Off-white with a teal emissive tint.
 
-Known simplifications (by design for now): the rope passes through geometry, there is one anchor at a time, anchors are authored points only, and Space does nothing while swinging (release RMB, then double-jump).
+Known simplifications (by design for now): the rope passes through geometry, there is one anchor at a time, anchors are authored points only, and Space does nothing while swinging (release RMB, then double-jump). LMB while swinging zips (`spidass-kit.md` §2). Priority anchors, such as the spider drone, are covered in `spidass-kit.md` §8.
+
+**Feel:** a half-swing takes ≈ π·√(L/g). Short ropes and a strong `swingGravity` keep arcs quick and deliberate. That's why `tetherMaxLength` caps L, however far away the anchor was.
 
 **`webSwing`: Web swinging**
 | Key | Unit | Default | Range | Notes |
 |---|---|---|---|---|
-| anchorMaxDistance | m | 55 | 10–120 | |
+| anchorMaxDistance | m | 120 | 10–200 | baked in T13 |
 | anchorMinDistance | m | 5 | 0–20 | |
 | anchorMinHeightAbove | m | 4 | 0–30 | |
 | anchorMaxAngle | deg | 75 | 10–180 | from camera forward (horizontal) |
@@ -348,19 +372,21 @@ Known simplifications (by design for now): the rope passes through geometry, the
 | requireLineOfSight | bool | true | | |
 | tetherLengthFactor | × | 0.88 | 0.5–1 | rope target = attach distance × factor |
 | tetherMinLength | m | 8 | 2–40 | |
-| reelSpeed | m/s | 10 | 0–40 | |
-| swingGravityScale | × | 1.0 | 0.2–3 | |
-| swingSteerAccel | m/s² | 12 | 0–60 | |
+| tetherMaxLength | m | 28 | 8–100 | caps the reeled rope |
+| reelSpeed | m/s | 40 | 0–80 | baked in T13 |
+| swingGravity | m/s² | 42 | 10–100 | replaced swingGravityScale in T13 |
+| swingSteerAccel | m/s² | 20 | 0–60 | |
 | swingDrag | 1/s | 0.04 | 0–2 | momentum loss |
 | attachBoost | m/s | 4 | 0–20 | |
 | maxSwingSpeed | m/s | 48 | 10–120 | |
 | releaseVelocityMultiplier | × | 1.08 | 0.5–1.5 | |
 | releaseUpBoost | m/s | 4 | 0–20 | |
+| releaseAimBlend | 0–1 | 0.35 | 0–1 | the release turns toward the look direction |
 | refundAirJumps | bool | true | | on attach |
 | reattachCooldown | s | 0.12 | 0–1 | |
 | groundDetachTime | s | 0.08 | 0–0.5 | |
 
-Reference numbers: rope 25 m with g = 32 gives about 28 m/s at the bottom of a swing released from 60°, and a half-swing of about 2.8 s.
+Reference numbers: after the T13 bake (air gravity 18, ropes up to ≈ 105 m), a half-swing took ≈ 7.6 s, which is why swinging felt floaty. A 28 m rope with swingGravity 42 gives a half-swing of ≈ 2.6 s and ≈ 34 m/s at the bottom from 60°.
 
 ## 14. Verification
 Headless sim tests (Rapier-compat in Node, `movement/*.sim.test.ts`, scripted intents) check the physics. Manual checks with the HUD check the feel.
@@ -373,5 +399,7 @@ Headless sim tests (Rapier-compat in Node, `movement/*.sim.test.ts`, scripted in
 | Wall at 45 m/s | capsule never ends a tick overlapping `WORLD`; tangential speed kept |
 | Slide under the 1.2 m overhang | stays low while headBlocked, stands on exit, no pop, never stuck |
 | Swing rope | `|o − A| ≤ L + 0.02` after every tick |
+| Air roll | entry v.y ≤ −airRollDownSpeed; one per airtime; refilled on landing |
+| Flip direction | `airJumped.dir` = wishDir (or facing); facing = camera yaw |
 | Frame-rate independence | the same scripted input gives identical positions at fpsCap 30 and uncapped (fixed step ⇒ exact) |
 | Feel (manual) | slide ≈ 15–20 m from sprint; roll ≈ 4–5 m; release-from-swing flows into a flip; no state ever zeroes speed unexpectedly |

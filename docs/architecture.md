@@ -53,7 +53,7 @@ render(alpha, frameDt)
 ## 3. Module responsibilities
 
 **core/**
-- `Game.ts`: the composition root. It builds services in this order: TuningStore → Renderer/scene → PhysicsWorld → level → InputManager → Fighter (from `?fighter=`) → Camera → debug tools → GameLoop. It is the only module that knows about everything.
+- `Game.ts`: the composition root. It builds services in this order: TuningStore → Renderer/scene → PhysicsWorld → level → InputManager → CombatWorld + Projectiles → Fighter (from `?fighter=`) → training dummy → Camera → game HUD → debug tools → GameLoop. It is the only module that knows about everything.
 - `GameLoop.ts`: accumulator, `MAX_STEPS`, alpha, timeScale, pause, stepOnce, fpsCap (debug render throttle).
 - `EventBus.ts` + `events.ts`: typed synchronous pub/sub (§6).
 - `constants.ts`: `SIM_HZ`, `MAX_STEPS`, storage keys. `math.ts`: `damp` (exponential smoothing), `moveToward`, angle wrap/shortest-arc helpers, the scratch-vector pattern.
@@ -68,13 +68,13 @@ render(alpha, frameDt)
 - `CharacterBody.ts` combines a kinematic-position body, a capsule collider and a `KinematicCharacterController`. Its API: `move(desired, {snap, autostep}) → MoveResult {applied: Vector3, collisions: {normal, point}[]}`, `setProfile('standing' | 'low')`, `canStand(): boolean`, `probeGround(): GroundHit`, `teleport(pos)`. The origin is at the feet: the collider is offset up by half its height, so swapping profiles keeps the feet fixed.
 - KCC setup: offset (skin) 0.02 m, up +Y, max climb angle and autostep from the `collision` section, autostep min width 0.2 m, no impulses to dynamic bodies. Snap-to-ground and autostep are enabled per state (see `movement-system.md` §5).
 
-**movement/**: `MovementMotor.ts` (pipeline, state registry, requests, snapshot + interpolation), `types.ts`, `locomotion.ts` (pure math, unit-tested), `intents.ts`, `tuning.ts` (movement section schemas + base defaults), `states/{Ground,Air,Slide,Roll}State.ts`. See `movement-system.md`.
+**movement/**: `MovementMotor.ts` (pipeline, state registry, requests, snapshot + interpolation), `types.ts`, `locomotion.ts` (pure math, unit-tested), `intents.ts`, `tuning.ts` (movement section schemas + base defaults), `states/{Ground,Air,Slide,Roll,AirRoll}State.ts`. See `movement-system.md`.
 
 **fighters/**
 - `types.ts`: `FighterDefinition`, `AbilityModule`, `AbilitySlot`, `CharacterPresenter`, contexts.
 - `registry.ts`: `{ spidass }`. This is the only shared file that names a fighter.
 - `createFighter.ts` builds a `Fighter` (motor, abilities, presenter, tuning registration) from a definition.
-- `spidass/`: `definition.ts`, `SpidassPresenter.ts`, `webSwing/` (ability, swing state, tuning section, tether visual).
+- `spidass/`: `definition.ts`, `SpidassPresenter.ts`, `hands.ts`, and one folder per move group: `webSwing/` (swing, zip, enemy tether, kick), `wallCrawl/`, `webShooter/`, `electricWeb/`, `concussiveBlast/`, `spiderDrone/`, `webBomb/`. See `spidass-kit.md`.
 
 **world/**
 - `levels/urbanSandbox.ts`: data only (solids, road markings, prop placements, anchor-generation rules, spawn).
@@ -88,6 +88,8 @@ render(alpha, frameDt)
 **presentation/**: `ProceduralRig.ts` (a jointed rig built from primitives, with pose blending, reusable by any placeholder fighter) and `poses.ts` (idle, run cycle, sprint, …).
 
 **debug/**: `DebugDraw.ts`, `Telemetry.ts`, `Hud.ts`, `SpeedGraph.ts`, `panel/`. See `tuning-and-debug.md`.
+
+**combat/** (hits, knockback, projectiles, aim, training dummy), **vfx/** (combat effects) and **ui/** (game HUD): see `combat.md`.
 
 ## 4. Fighter composition
 
@@ -103,9 +105,10 @@ export interface FighterDefinition {
   id: string;                           // 'spidass'; also the tuning namespace
   displayName: string;
   body: { radius: number; standingHeight: number; lowHeight: number; tetherOrigin: number };
-  capabilities: { sprint: boolean; slide: boolean; roll: boolean };  // which core states register
+  capabilities: { sprint: boolean; slide: boolean; roll: boolean; airRoll: boolean };  // which core states register
   tuning?: TuningOverrides;             // per-section default overrides: { ground: { sprintSpeed: 16 } }
-  abilities: Partial<Record<AbilitySlot, () => AbilityModule>>;
+  abilities: Partial<Record<AbilitySlot, () => AbilityModule>>;   // run in listed order: modules that claim another slot's press go first
+  passives?: (() => AbilityModule)[];   // no button; run after the slotted modules
   createPresenter(ctx: PresenterContext): CharacterPresenter;
 }
 
@@ -114,6 +117,7 @@ export interface AbilityModule {
   init(ctx: AbilityContext): void;      // register tuning section(s), movement states, visuals
   fixedUpdate(ctx: AbilityContext, button: ButtonState, dt: number): void;  // sim
   present?(ctx: PresentContext, frameDt: number): void;                     // visuals only
+  status?(): Readonly<AbilityStatus>;   // { label, cooldown 0..1 remaining, active } for the HUD ability bar
   dispose(): void;
 }
 
@@ -126,6 +130,10 @@ export interface AbilityContext {
   readonly events: EventBus;
   readonly intents: Readonly<MovementIntents>;   // wishDir, camera forward, …
   readonly debug: DebugDraw;
+  readonly buttons: AbilityButtons;     // get(slot); claim(slot) hides that press from later modules until it's released
+  readonly aim: Readonly<AimResult>;    // this tick's crosshair ray and hit (combat.md §6)
+  readonly combat: CombatWorld;
+  readonly projectiles: Projectiles;
 }
 
 export interface MotorApi {
@@ -146,11 +154,11 @@ export interface CharacterPresenter {
 
 `createFighter(def, services)`:
 1. Registers the movement sections (`ground`, `air`, `slide`, `roll`, `collision`) under `def.id`, applying `def.tuning` as default overrides, and gets the live values objects back.
-2. Creates `CharacterBody` from `def.body` and `MovementMotor`, registering `ground` and `air` always, and `slide` and `roll` when their capabilities are on.
-3. For each slot → factory: creates the module and calls `init(ctx)`, which registers its tuning section and states.
+2. Creates `CharacterBody` from `def.body` and `MovementMotor`, registering `ground` and `air` always, and `slide`, `roll` and `airRoll` when their capabilities are on.
+3. For each slot → factory: creates the module and calls `init(ctx)`, which registers its tuning section and states. Then the same for each passive.
 4. Creates the presenter and adds `presenter.root` to the scene.
 
-At runtime, `Fighter.fixedUpdate(frame)`: intents → `ability.fixedUpdate(ctx, frame.button('ability.<slot>'))` for each slotted ability → `motor.tick`. A Fighter consumes an `InputFrame` and doesn't care where it came from (keyboard now; AI, replay or network later).
+At runtime, `Fighter.fixedUpdate(frame)`: intents → aim (`combat.md` §6) → `ability.fixedUpdate(ctx, button)` for each slotted ability in listed order, then each passive with an idle button → `motor.tick`. A Fighter consumes an `InputFrame` and doesn't care where it came from (keyboard now; AI, replay or network later).
 
 Spidass, as data:
 
@@ -158,10 +166,16 @@ Spidass, as data:
 export const spidass: FighterDefinition = {
   id: 'spidass',
   displayName: 'Spidass',
-  body: { radius: 0.35, standingHeight: 1.8, lowHeight: 0.9, tetherOrigin: 1.35 },
-  capabilities: { sprint: true, slide: true, roll: true },
-  tuning: { /* the "Spidass" column of movement-system.md §12 */ },
-  abilities: { secondary: () => new WebSwingAbility() },
+  body: { radius: 0.4, standingHeight: 2.05, lowHeight: 1.0, tetherOrigin: 1.55 },
+  capabilities: { sprint: true, slide: true, roll: true, airRoll: true },
+  tuning: { /* baked values */ },
+  abilities: {                                   // order matters: see spidass-kit.md §1
+    secondary: () => new WebSwingAbility(),      // swing, zip, enemy tether, kick
+    primary: () => new WebShooterAbility(),
+    d1: () => new ElectricWebAbility(), d2: () => new ConcussiveBlastAbility(),
+    d3: () => new SpiderDroneAbility(), d4: () => new WebBombAbility(),
+  },
+  passives: [() => new WallCrawlAbility()],
   createPresenter: (ctx) => new SpidassPresenter(ctx),
 };
 ```
@@ -173,7 +187,7 @@ export const spidass: FighterDefinition = {
 | Teleport | An ability validates a target with raycasts, then `motor.teleport()` and an event. Optionally a brief `x.blink` state |
 | Grappling hook | An ability reuses `AnchorRegistry` or raycasts, and registers an `x.grapple` pull state. When a second rope user appears, promote the rope math from `spidass/webSwing` to `movement/` |
 | Unusual gravity | Fighter tuning overrides the gravity values, and states may scale gravity. Gravity in a direction other than −Y would need up-vector support in the motor, which is deliberately not built |
-| Wall run / climb | A new state registered by an ability, using `PhysicsWorld` queries for wall normals |
+| Wall run / climb | As Spidass's `wallCrawl` does (`spidass-kit.md` §3): a passive ability plus a state that reads `ctx.wall` |
 
 Rule of thumb: shared code gains a feature only when a second fighter needs it. Until then it lives in the fighter's folder.
 
@@ -186,17 +200,24 @@ Synchronous, typed. Simulation emits during a tick. Presentation listeners only 
 | Event | Payload |
 |---|---|
 | `movement:stateChanged` | `{ from, to }` |
-| `movement:jumped` | `{ kind: 'ground' \| 'coyote' \| 'slide' \| 'buffered' }` |
-| `movement:airJumped` | `{ flip: 'front' \| 'back' }` |
+| `movement:jumped` | `{ kind: 'ground' \| 'coyote' \| 'slide' \| 'buffered' \| 'wall' \| 'zip' }` |
+| `movement:airJumped` | `{ flip: 'front' \| 'back' \| 'left' \| 'right', dir: { x, z } }` |
+| `movement:airRolled` | `{ dir: { x, z } }` |
 | `movement:landed` | `{ impactSpeed }` |
 | `movement:slideStarted` / `movement:slideEnded` | `{ speed }` |
 | `movement:rollStarted` / `movement:rollEnded` | `{ dir }` |
-| `ability:attached` / `ability:released` | `{ ability, anchorId?, speed }` |
+| `ability:attached` / `ability:released` | `{ ability, anchorId?, targetId?, speed }` |
+| `ability:used` | `{ ability, variant?, hand?: 'L' \| 'R', x?, y?, z? }`, for presenter one-shots and VFX |
+| `combat:hit` | `{ source, target, ability, damage, percent, launchSpeed, x, y, z }` |
+| `combat:impact` | `{ kind, x, y, z, nx, ny, nz }`: a projectile hit the world |
+| `combat:explosion` | `{ x, y, z, radius }` |
+| `combat:reset` | `{ target }` |
 | `tuning:changed` | `{ section, key, value }` |
 | `debug:respawn`, `debug:togglePanel`, `debug:toggleHud`, `debug:toggleDraw` | none |
+| `training:resetDummy` | none (P key) |
 
 ## 7. Future-proofing (interfaces exist; features don't)
 - **AI, replays, netcode:** Fighters consume an `InputFrame` from any source. The sim is fixed-step with no wall-clock time or randomness, so replays and rollback stay possible. Rapier offers a deterministic build if needed.
-- **Combat:** abilities already have slots and `fixedUpdate`. Hitboxes would be Rapier sensor colliders, with damage via events and health as a Fighter component.
+- **Combat:** built in phase 2 (`combat.md`). Players can't be hit yet. To make them hittable, a Fighter would implement `Combatant` and gain a shared `launched` movement state that reuses `knockback.ts`.
 - **Animation:** replace `ProceduralRig` with a skinned glTF + `AnimationMixer` behind the same `CharacterPresenter` interface. The sim doesn't change.
 - **Several fighters in one scene:** `Game` would hold `fighters[]`. Everything above is already per instance, with no singletons apart from services.

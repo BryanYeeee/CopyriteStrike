@@ -1,0 +1,72 @@
+// InputFrame → what the character wants to do (docs/input-and-controls.md §3).
+import { Vector3 } from 'three';
+import type { InputFrame } from '../input/actions';
+import { ActionBuffer, type BufferedAction } from '../input/ActionBuffer';
+import { resolveTapHold } from '../input/TapHoldResolver';
+
+export interface MovementIntents {
+  /** World, horizontal, unit; zero without input. */
+  readonly wishDir: Vector3;
+  readonly wishMag: number;
+  /** Full 3D, for abilities. */
+  readonly cameraForward: Vector3;
+  readonly jumpHeld: boolean;
+  readonly slideHeld: boolean;
+  readonly sprintHeld: boolean;
+  readonly sprintConfirmed: boolean;
+  /** True once if pressed within the last `window` seconds. */
+  consume(action: BufferedAction, window: number): boolean;
+  /** Whether a press is still waiting, without consuming it. */
+  peek(action: BufferedAction, window: number): boolean;
+}
+
+export class IntentResolver implements MovementIntents {
+  readonly wishDir = new Vector3();
+  wishMag = 0;
+  readonly cameraForward = new Vector3(0, 0, -1);
+  jumpHeld = false;
+  slideHeld = false;
+  sprintHeld = false;
+  sprintConfirmed = false;
+
+  private readonly buffer = new ActionBuffer();
+  private readonly sprint = { held: false, confirmed: false, tapped: false };
+  private now = 0;
+
+  update(frame: InputFrame, simTime: number, tapThreshold: number): void {
+    this.now = simTime;
+    const { move, cameraYaw: yaw, cameraPitch: pitch } = frame;
+
+    const sin = Math.sin(yaw);
+    const cos = Math.cos(yaw);
+    // forward = (−sin, 0, −cos), right = (cos, 0, −sin)
+    this.wishDir.set(cos * move.x - sin * move.y, 0, -sin * move.x - cos * move.y);
+    this.wishMag = Math.min(1, this.wishDir.length());
+    this.wishDir.normalize();
+    this.cameraForward.set(-sin * Math.cos(pitch), Math.sin(pitch), -cos * Math.cos(pitch));
+
+    const jump = frame.button('jump');
+    const slide = frame.button('slide');
+    this.jumpHeld = jump.held;
+    this.slideHeld = slide.held;
+    resolveTapHold(frame.button('sprintDodge'), tapThreshold, this.sprint);
+    this.sprintHeld = this.sprint.held;
+    this.sprintConfirmed = this.sprint.confirmed;
+
+    if (jump.pressed) this.buffer.press('jump', simTime);
+    if (slide.pressed) this.buffer.press('slide', simTime);
+    if (this.sprint.tapped) this.buffer.press('dodge', simTime);
+  }
+
+  consume(action: BufferedAction, window: number): boolean {
+    return this.buffer.consume(action, this.now, window);
+  }
+
+  peek(action: BufferedAction, window: number): boolean {
+    return this.buffer.peek(action, this.now, window);
+  }
+
+  clear(): void {
+    this.buffer.clear();
+  }
+}

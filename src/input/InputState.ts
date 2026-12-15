@@ -1,4 +1,5 @@
 // Pure input state: held codes, latched edges and the per-tick InputFrame. No DOM.
+import { Vector3 } from 'three';
 import { ACTION_IDS, type ActionId, type ButtonState, type InputFrame } from './actions';
 import type { Bindings } from './bindings';
 
@@ -41,6 +42,7 @@ export class InputState implements InputFrame {
   readonly move = { x: 0, y: 0 };
   cameraYaw = 0;
   cameraPitch = 0;
+  readonly cameraPosition = new Vector3();
 
   private readonly latches = new Map<ActionId, ButtonLatch>();
   private readonly byCode = new Map<string, ActionId[]>();
@@ -71,7 +73,10 @@ export class InputState implements InputFrame {
   }
 
   /** Consumes latched edges. Call exactly once per tick. */
-  sample(cameraYaw: number, cameraPitch: number, dt: number): InputFrame {
+  sample(
+    cameraYaw: number, cameraPitch: number, dt: number, cameraPosition?: Vector3,
+  ): InputFrame {
+    if (cameraPosition) this.cameraPosition.copy(cameraPosition);
     for (const latch of this.latches.values()) latch.sample(dt);
     this.cameraYaw = cameraYaw;
     this.cameraPitch = cameraPitch;

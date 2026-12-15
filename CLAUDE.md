@@ -2,9 +2,9 @@
 
 Browser-based 3D third-person arena fighter. Combat lineage: Pokkén Tournament, Super Smash Bros. Movement lineage: Warframe (momentum, flow), Hollow Knight: Silksong (responsiveness). Principle: **shared foundation, unique expression**: every fighter runs on the same motor, input, camera, collision and ability systems, and adds its own mechanics through extension points.
 
-**Current phase: 1, the movement foundation.** One fighter (Spidass), an urban sunset sandbox, and a live tuning panel. Right now, how the movement feels is the whole product. Progress is tracked in `docs/phase-1-roadmap.md`: the first unchecked task is the next one.
+**Current phase: 2, the Spidass kit and combat sandbox.** Phase 1 built the movement foundation: one fighter (Spidass), an urban sunset sandbox and a live tuning panel. Phase 2 adds Spidass's full move set, platform-fighter damage (percent and knockback), projectiles, a training dummy and the game HUD. Movement feel still comes first. Progress is tracked in `docs/phase-2-roadmap.md`: the first unchecked task is the next one. Phase 1's T15–T16 (atmosphere, performance) follow phase 2.
 
-Out of scope until the roadmap says otherwise: combat, damage, health, combos, more fighters, multiplayer, AI, large maps, asset pipelines, animation libraries, post-processing. Build the interfaces those will need, and nothing more.
+Out of scope until the roadmap says otherwise: more fighters, players taking damage, stocks/KOs/match flow, multiplayer, AI opponents (the dummy is passive), large maps, asset pipelines, animation libraries, audio, post-processing. Build the interfaces those will need, and nothing more.
 
 ## Stack and commands
 TypeScript (strict) · Vite · three.js (`WebGLRenderer`) · `@dimforge/rapier3d-compat` · Vitest. No UI framework, ECS library, GUI library or state-management library.
@@ -30,8 +30,11 @@ src/
   world/           level description → meshes + colliders, AnchorRegistry
   render/          renderer, lighting, sky, materials, performance governor
   camera/          third-person camera
-  presentation/    shared procedural rig + pose library
+  presentation/    shared procedural rig, pose library, action layer
   debug/           DebugDraw, Telemetry, HUD, speed graph, tuning panel
+  combat/          hits, knockback, CombatWorld, projectiles, aim, training dummy
+  vfx/             combat effects (render only)
+  ui/              game HUD: fighter cards, crosshair, ability bar
 ```
 
 ## Docs: read only what the task touches
@@ -42,19 +45,22 @@ src/
 | `docs/input-and-controls.md` | controls, bindings, pointer lock, buffering, tap/hold, browser quirks |
 | `docs/tuning-and-debug.md` | adding tunables, the F1 panel, persistence, presets, HUD, telemetry, debug draw |
 | `docs/visual-direction.md` | rendering, lighting, sky/fog, the sandbox level, character look, performance budget |
-| `docs/phase-1-roadmap.md` | choosing or finishing a task |
+| `docs/combat.md` | hits, knockback, projectiles, aim, the training dummy, the game HUD, combat VFX |
+| `docs/spidass-kit.md` | any Spidass move: zip, wall crawl, enemy tether and kick, web shooter, abilities 1–4, damage values, animations |
+| `docs/phase-2-roadmap.md` | choosing or finishing a task (`phase-1-roadmap.md` for T15–T16) |
 
 ## Architecture rules
 1. **Fixed-step simulation** at `SIM_HZ` (60) with render interpolation. Sim code never reads frame delta or wall-clock time. Render code never writes sim state.
 2. **Kinematic player.** A capsule driven by a custom `MovementMotor`. Rapier's character controller only does collide-and-slide and queries. The player is never a dynamic rigid body.
-3. **States, not conditionals.** Movement is a registry of `MovementState` objects (core: `ground`, `air`, `slide`, `roll`). Ability modules register fighter-specific states such as `spidass.webSwing`. Shared code never branches on a fighter id.
-4. **Fighters are composition.** A `FighterDefinition` is body dimensions, tuning overrides, capabilities, an ability-slot map and a presenter factory. Adding a fighter means a new folder in `src/fighters/` plus one registry line.
+3. **States, not conditionals.** Movement is a registry of `MovementState` objects (core: `ground`, `air`, `slide`, `roll`, `airRoll`). Ability modules register fighter-specific states such as `spidass.webSwing` and `spidass.wallCrawl`. Shared code never branches on a fighter id.
+4. **Fighters are composition.** A `FighterDefinition` is body dimensions, tuning overrides, capabilities, an ability-slot map, passive abilities and a presenter factory. Adding a fighter means a new folder in `src/fighters/` plus one registry line.
 5. **Config is authoritative and live.** Every tunable is declared in a typed section schema and owned by `TuningStore`. Systems keep a reference to the live values object and read fields at use time. Never copy a tunable into a field at init, and never hardcode a tuning number. Constants that can't be tuned live in `core/constants.ts` or the fighter definition.
 6. **A new tunable is a schema entry** with label, unit, min/max/step and default. The F1 panel renders it automatically.
 7. **Semantic input.** DOM events → `InputManager` → one `InputFrame` per tick. Keys are named only in `src/input/bindings.ts`, using `KeyboardEvent.code`.
 8. **Presentation is read-only.** Poses, the rig, camera effects and the tether read motor snapshots and events. They never change velocity, state or timers.
 9. **One source per level solid.** Each solid is declared once and generates both its mesh and its collider.
 10. **No allocation in hot paths.** Tick and render code reuse module-scope scratch vectors and quaternions.
+11. **Combat is sim.** Hits, knockback, projectiles and the dummy run in the fixed step from live tuning (pooled, no cached values, no `Math.random`). VFX and the game HUD only read events and state, and write the DOM only on change.
 
 ## Conventions
 - Units: m, s, m/s, m/s². Config angles are in degrees, converted at use. Durations are in seconds, never ticks.
@@ -64,7 +70,7 @@ src/
 - One responsibility per file, about 300 lines at most. Pure math lives in its own file with Vitest tests.
 
 ## Controls (Spidass)
-WASD move (camera-relative) · Space jump / double jump · Shift: hold to sprint, tap to dodge-roll · Ctrl slide (C is also bound) · hold RMB to web swing · LMB, MMB, Q, E, 0–9 reserved for abilities · F1 tuning panel · F2 HUD · F3 debug draw · F4 respawn.
+WASD move (camera-relative) · Space jump / double jump / wall jump · Shift: hold to sprint, tap to dodge-roll (air roll in the air) · Ctrl slide (C is also bound) · RMB hold: web swing, or web the enemy under the crosshair (release yanks it in) · LMB: hold to shoot webs; while swinging, zip to the anchor; while webbing an enemy, drop kick; during a double-jump flip, 5-web spread · 1 electric web · 2 concussive 360 · 3 spider drone (again: recall) · 4 web bomb · move into a wall to crawl · P reset dummy · MMB, Q, E, 5–0 reserved · F1 tuning panel · F2 HUD · F3 debug draw · F4 respawn.
 
 ## Working rules for implementation sessions
 1. Read this file, then only the docs the task touches. Don't regenerate or restate the architecture.

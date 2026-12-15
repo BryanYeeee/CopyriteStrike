@@ -1,0 +1,162 @@
+// A definition → a running fighter. Knows nothing about particular fighters.
+import { Vector3, type Object3D } from 'three';
+import { computeAim, createAim } from '../combat/aim';
+import type { CombatWorld } from '../combat/CombatWorld';
+import type { Projectiles } from '../combat/Projectiles';
+import type { CombatTuning } from '../combat/tuning';
+import type { TuningStore } from '../config/TuningStore';
+import type { InputTuning } from '../config/sections/input';
+import { KILL_HEIGHT } from '../core/constants';
+import type { EventBus } from '../core/EventBus';
+import type { GameEvents } from '../core/events';
+import type { DebugDraw } from '../debug/DebugDraw';
+import type { InputFrame } from '../input/actions';
+import { IntentResolver } from '../movement/intents';
+import { MovementMotor } from '../movement/MovementMotor';
+import { AirRollState } from '../movement/states/AirRollState';
+import { AirState } from '../movement/states/AirState';
+import { GroundState } from '../movement/states/GroundState';
+import { RollState } from '../movement/states/RollState';
+import { SlideState } from '../movement/states/SlideState';
+import {
+  airSection, collisionSection, groundSection, rollSection, slideSection,
+  type MovementTuningSet,
+} from '../movement/tuning';
+import { CharacterBody } from '../physics/CharacterBody';
+import type { PhysicsWorld } from '../physics/PhysicsWorld';
+import type { AnchorRegistry } from '../world/AnchorRegistry';
+import { ButtonClaims, IDLE_BUTTON } from './ButtonClaims';
+import type { AbilityContext, AbilityModule, AbilitySlot, FighterDefinition } from './types';
+
+export interface FighterServices {
+  store: TuningStore;
+  physics: PhysicsWorld;
+  anchors: AnchorRegistry;
+  events: EventBus<GameEvents>;
+  debug: DebugDraw;
+  input: InputTuning;
+  combat: CombatWorld;
+  combatTuning: CombatTuning;
+  projectiles: Projectiles;
+}
+
+export interface Spawn {
+  position: Vector3;
+  yaw: number;
+}
+
+/** Registers the movement sections and builds the body and motor. */
+export function createMotor(
+  def: FighterDefinition,
+  { store, physics, events, input }: Pick<FighterServices, 'store' | 'physics' | 'events' | 'input'>,
+): MovementMotor {
+  const owner = def.id;
+  const t = def.tuning ?? {};
+  const tuning: MovementTuningSet = {
+    ground: store.register(groundSection, { owner, defaults: t.ground }),
+    air: store.register(airSection, { owner, defaults: t.air }),
+    slide: store.register(slideSection, { owner, defaults: t.slide }),
+    roll: store.register(rollSection, { owner, defaults: t.roll }),
+    collision: store.register(collisionSection, { owner, defaults: t.collision }),
+    input,
+  };
+  const body = new CharacterBody(physics, def.body, tuning.collision);
+  const motor = new MovementMotor(body, tuning, events);
+  motor.registerState(new GroundState());
+  motor.registerState(new AirState());
+  if (def.capabilities.slide) motor.registerState(new SlideState());
+  if (def.capabilities.roll) motor.registerState(new RollState());
+  if (def.capabilities.airRoll) motor.registerState(new AirRollState());
+  return motor;
+}
+
+const _chest = new Vector3();
+
+export class Fighter {
+  readonly motor: MovementMotor;
+  /** Damage taken. It stays 0 until players can be hit. */
+  percent = 0;
+  readonly intents = new IntentResolver();
+  /** Slotted modules in listed order, then passives (no slot). */
+  private readonly abilities: { slot: AbilitySlot | null; module: AbilityModule }[] = [];
+  private readonly buttons = new ButtonClaims();
+  /** Updated once per tick, before the abilities run. */
+  readonly aim = createAim();
+  private readonly context: AbilityContext;
+  private readonly spawn: Spawn;
+
+  constructor(
+    readonly def: FighterDefinition,
+    private readonly services: FighterServices,
+    spawn: Spawn,
+  ) {
+    this.spawn = spawn;
+    this.motor = createMotor(def, services);
+    this.context = {
+      def,
+      motor: this.motor,
+      physics: services.physics,
+      anchors: services.anchors,
+      tuning: services.store,
+      movement: this.motor.tuning,
+      events: services.events,
+      intents: this.intents,
+      debug: services.debug,
+      buttons: this.buttons,
+      aim: this.aim,
+      combat: services.combat,
+      projectiles: services.projectiles,
+    };
+    const add = (slot: AbilitySlot | null, create: () => AbilityModule) => {
+      const module = create();
+      module.init(this.context);
+      this.abilities.push({ slot, module });
+    };
+    for (const [slot, create] of Object.entries(def.abilities)) add(slot as AbilitySlot, create);
+    for (const create of def.passives ?? []) add(null, create);
+    this.respawn();
+  }
+
+  /** Scene objects the fighter's abilities draw into. */
+  get visuals(): Object3D[] {
+    return this.abilities.flatMap((a) => (a.module.visual ? [a.module.visual] : []));
+  }
+
+  get abilityModules(): AbilityModule[] {
+    return this.abilities.map((a) => a.module);
+  }
+
+  /** What the ability bar shows for a slot; null while nothing fills it. */
+  abilityStatus(slot: AbilitySlot) {
+    return this.abilities.find((a) => a.slot === slot)?.module.status?.() ?? null;
+  }
+
+  fixedUpdate(frame: InputFrame, dt: number): void {
+    this.intents.update(frame, this.motor.simTime, this.services.input.tapThreshold);
+    if (!this.def.capabilities.sprint) this.intents.sprintHeld = this.intents.sprintConfirmed = false;
+    _chest.copy(this.motor.position).y += this.def.body.tetherOrigin;
+    computeAim(
+      frame.cameraPosition, this.intents.cameraForward, _chest,
+      this.services.combatTuning.aimRange, this.def.id,
+      this.services.physics, this.services.combat, this.aim,
+    );
+    this.buttons.begin(frame);
+    for (const { slot, module } of this.abilities) {
+      module.fixedUpdate(this.context, slot ? this.buttons.get(slot) : IDLE_BUTTON, dt);
+    }
+    this.motor.tick(this.intents, dt);
+    if (this.motor.position.y < KILL_HEIGHT) this.respawn();
+  }
+
+  respawn(): void {
+    this.percent = 0;
+    this.intents.clear();
+    this.buttons.clear();
+    this.motor.reset(this.spawn.position, this.spawn.yaw);
+  }
+
+  dispose(): void {
+    for (const { module } of this.abilities) module.dispose();
+    this.motor.character.dispose();
+  }
+}

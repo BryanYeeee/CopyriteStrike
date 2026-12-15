@@ -3,15 +3,31 @@ import type { TuningValue } from '../config/params';
 /** Every event on the bus (docs/architecture.md §6). */
 export interface GameEvents {
   'movement:stateChanged': { from: string; to: string };
-  'movement:jumped': { kind: 'ground' | 'coyote' | 'slide' | 'buffered' };
-  'movement:airJumped': { flip: 'front' | 'back' };
+  'movement:jumped': { kind: 'ground' | 'coyote' | 'slide' | 'buffered' | 'zip' | 'wall' };
+  'movement:airJumped': { flip: 'front' | 'back' | 'left' | 'right'; dir: { x: number; z: number } };
+  'movement:airRolled': { dir: { x: number; z: number } };
   'movement:landed': { impactSpeed: number };
   'movement:slideStarted': { speed: number };
   'movement:slideEnded': { speed: number };
   'movement:rollStarted': { dir: { x: number; z: number } };
   'movement:rollEnded': { dir: { x: number; z: number } };
+  /** Every move announces itself; x/y/z is an end or target point. */
+  'ability:used': {
+    ability: string; variant?: string; hand?: 'L' | 'R'; x?: number; y?: number; z?: number;
+  };
   'ability:attached': { ability: string; anchorId?: string; speed: number };
   'ability:released': { ability: string; anchorId?: string; speed: number };
+  'combat:hit': {
+    source: string; target: string; ability: string; damage: number; percent: number;
+    launchSpeed: number; x: number; y: number; z: number;
+  };
+  /** A projectile hit the world. */
+  'combat:impact': {
+    kind: string; x: number; y: number; z: number; nx: number; ny: number; nz: number;
+  };
+  'combat:explosion': { x: number; y: number; z: number; radius: number };
+  'combat:reset': { target: string };
+  'training:resetDummy': void;
   'tuning:changed': { section: string; key: string; value: TuningValue };
   'debug:respawn': void;
   'debug:togglePanel': void;

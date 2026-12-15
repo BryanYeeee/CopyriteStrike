@@ -1,0 +1,56 @@
+// What hits are and what can be hit (docs/combat.md §3).
+import type { Vector3 } from 'three';
+
+export interface HitSpec {
+  /** Percent added. */
+  damage: number;
+  /** m/s at 0 %. */
+  baseKnockback: number;
+  /** m/s per 100 %. */
+  knockbackGrowth: number;
+  /** Degrees above horizontal. */
+  launchAngle: number;
+  /** m/s; above zero it replaces the formula (yanks). */
+  fixedLaunch?: number;
+  /** Seconds added to hitstun. */
+  stun?: number;
+  /** For presentation. */
+  effect?: 'electric';
+}
+
+export interface Tethered {
+  point: Vector3;
+  length: number;
+  holdDrag: number;
+}
+
+export interface Combatant {
+  readonly id: string;
+  readonly displayName: string;
+  /** Feet. */
+  readonly position: Vector3;
+  readonly velocity: Vector3;
+  readonly radius: number;
+  readonly height: number;
+  /** 100 = standard. */
+  readonly weight: number;
+  readonly facingYaw: number;
+  percent: number;
+  /** Set each tick by whoever holds it; null when free. */
+  tether: Tethered | null;
+  launch(velocity: Vector3, hitstun: number, hitstop: number, effect?: string): void;
+}
+
+export interface CombatHit {
+  combatant: Combatant | null;
+  distance: number;
+  readonly point: Vector3;
+}
+
+export interface AimResult {
+  readonly origin: Vector3;
+  readonly dir: Vector3;
+  readonly point: Vector3;
+  distance: number;
+  target: Combatant | null;
+}

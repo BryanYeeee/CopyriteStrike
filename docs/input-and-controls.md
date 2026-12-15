@@ -7,20 +7,21 @@
 | `jump` | Space | jump / double jump |
 | `sprintDodge` | ShiftLeft, ShiftRight | hold = sprint, tap = dodge roll |
 | `slide` | ControlLeft, KeyC | Ctrl per design; C is the safe alternative (§5) |
-| `ability.primary` / `ability.secondary` / `ability.tertiary` | Mouse0 / Mouse2 / Mouse1 | LMB / RMB / MMB. Spidass: secondary = web swing (hold) |
+| `ability.primary` / `ability.secondary` / `ability.tertiary` | Mouse0 / Mouse2 / Mouse1 | LMB / RMB / MMB. Spidass: `spidass-kit.md` §1 |
 | `ability.q` / `ability.e` | KeyQ / KeyE | reserved |
-| `ability.d1` … `ability.d0` | Digit1 … Digit0 | reserved |
+| `ability.d1` … `ability.d0` | Digit1 … Digit0 | Spidass uses 1–4; 5–0 reserved |
 | `debug.panel` | F1 | handled on keydown; works while paused |
 | `debug.hud` | F2 | |
 | `debug.draw` | F3 | master toggle for debug draw |
 | `debug.respawn` | F4 | |
+| `training.resetDummy` | KeyP | resets the training dummy; dispatched on keydown like the debug keys |
 
 - Bindings are a plain data object `Record<ActionId, string[]>`. An action can have several codes. A rebinding UI can persist this object later.
 - Keys are matched with `KeyboardEvent.code` (physical and layout-independent; Shift doesn't turn Digit1 into "!"). Mouse buttons use the codes `Mouse0` (left), `Mouse1` (middle) and `Mouse2` (right).
 - Fighters never mention keys, only `AbilitySlot`s. The `ability.<slot>` action feeds that slot.
 
 ## 2. Pipeline
-DOM events → `InputManager` (held set, latched edges, mouse delta) → `sampleTick(cameraYaw, cameraPitch)` once per tick → `InputFrame` → `IntentResolver` (movement) and slotted abilities.
+DOM events → `InputManager` (held set, latched edges, mouse delta) → `sampleTick(cameraYaw, cameraPitch, cameraPosition)` once per tick → `InputFrame` → `IntentResolver` (movement) and slotted abilities.
 
 ```ts
 interface ButtonState { held: boolean; pressed: boolean; released: boolean; heldTime: number }
@@ -28,6 +29,7 @@ interface InputFrame {
   move: { x: number; y: number };    // x right, y forward; diagonal normalized to length 1
   cameraYaw: number;                  // radians, sampled at tick start
   cameraPitch: number;
+  cameraPosition: Vector3;            // world; the aim ray starts here (combat.md §6)
   button(action: ActionId): ButtonState;
 }
 ```

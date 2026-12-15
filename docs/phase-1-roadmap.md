@@ -57,12 +57,12 @@
 - Hiding the panel keeps values.
 - The HUD updates at 10 Hz with no per-frame DOM writes.
 
-### [ ] T5 — Renderer, lighting, sky, fog
+### [x] T5 — Renderer, lighting, sky, fog
 **Read:** visual-direction.md §2–6, §12.
 **Scope:** `render/Renderer.ts`, `atmosphere.ts`, `Lighting.ts` (sun + hemisphere + shadows; static shadow target for now), `Sky.ts`, `FogExp2`, the `graphics` section wired live (the quality tiers bundle comes in T16). A temporary OrbitControls camera (from `three/addons`, not a new dependency), removed in T7.
 **Done when:** the sunset mood reads on a test ground with a few boxes; the sun sliders move light, sky and fog together; shadow map size rebuilds live; 60 FPS.
 
-### [ ] T6 — Physics world and urban sandbox
+### [x] T6 — Physics world and urban sandbox
 **Read:** visual-direction.md §7–8, architecture.md §3 (physics, world).
 **Scope:**
 - `physics/PhysicsWorld.ts` + `collisionGroups.ts`.
@@ -72,7 +72,7 @@
 
 **Done when:** the layout matches the spec, anchors are visible in debug draw at sensible heights along the avenue, draw calls ≤ 80, and 60 FPS.
 
-### [ ] T7 — First playable: body, motor core, fighter framework, camera
+### [x] T7 — First playable: body, motor core, fighter framework, camera
 **Read:** architecture.md §4–6, movement-system.md §2–7 and §11, input-and-controls.md §3.
 **Scope:**
 - `physics/CharacterBody.ts`.
@@ -88,7 +88,7 @@
 - The character scrapes along buildings without sticking and auto-steps curbs.
 - The camera never enters walls or the ground, and the character shows no jitter.
 
-### [ ] T8 — Complete ground locomotion
+### [x] T8 — Complete ground locomotion
 **Read:** movement-system.md §5–7, §11.
 **Scope:**
 - Sprint (optimistic, two-stage accel), crouch gait, profile switching with clearance (`headBlocked`), slope/step/snap tuning via the `collision` section, ramp launch (`measuredVy`).
@@ -99,24 +99,25 @@
 **Sim tests:** 45 m/s into a wall → no penetration, tangential speed kept; run start/stop times.
 **Done when:** sprinting builds speed visibly on the graph; turns at speed carve without losing speed; ramps launch; tests pass.
 
-### [ ] T9 — Jumping and air
+### [x] T9 — Jumping and air
 **Read:** movement-system.md §4, §8.
 **Scope:** the full `AirState` (gravity multipliers, jump cut, coyote, buffered and landing jumps, air jump with directional flip and facing lock, air control via `locomote`, ceiling bonk), jump telemetry metrics, the placeholder presenter's flip rotation and landing squash, the camera landing dip.
 **Sim tests:** held-jump apex and tapped-jump apex per §14.
 **Done when:** the HUD's last-jump apex matches the formula; backward double jumps flip backward and carry backward; coyote and buffer are noticeable at their edges and absent when set to 0.
 
-### [ ] T10 — Slide
+### [x] T10 — Slide
 **Read:** movement-system.md §5, §9.
 **Scope:** `SlideState` (boost + cooldown, Coulomb friction, slope gravity, steering, min/max duration, exit speed, slide jump, slide-on-land), the slide→roll transition hook (the target state comes in T11), slide telemetry, the presenter's low pose, the camera's low pivot.
 **Sim test:** sliding into the lab tunnel stays low while headBlocked and stands cleanly after; never stuck.
 **Done when:** sprint→slide→slide-jump keeps momentum; ramps accelerate downhill slides; slide friction changes affect an ongoing slide; no capsule pop.
 
-### [ ] T11 — Roll
+### [x] T11 — Roll
 **Read:** movement-system.md §10, input-and-controls.md §3.
 **Scope:** `RollState` (direction, speed curve, steering, recovery cooldown, jump-cancel window), dodge buffering from the air (landing roll), roll telemetry, the presenter's tumble.
 **Done when:** a Shift tap rolls on release with no accidental rolls when holding to sprint; the roll distance shows in the HUD (≈ 4–5 m); rolls from slides and landings work; a roll flows into running without a stop.
 
-### [ ] T12 — Web swing
+### [x] T12 — Web swing
+_Deviations: a hop on ground attach, rope capped to clear the floor, a fresh press after landing, and reel speed 18 (10 was too slow to lift off the avenue). See movement-system.md §13._
 **Read:** movement-system.md §13, architecture.md §4.
 **Scope:**
 - `selectAnchor` in `AnchorRegistry` (pure, tests with a fake LOS).
@@ -130,20 +131,24 @@
 - Chained swings down the avenue work, and the camera keeps up.
 
 ### [ ] T13 — Feel checkpoint (gate)
+_Continued as the first task of `phase-2-roadmap.md` (bake + swing feel). Tick both when it's done._
 User-driven. The user plays and tunes with the panel, then reports issues and pastes exported JSON. Scope: fix the reported feel bugs and bake the tuned values (see CLAUDE.md). No new features.
 **Done when:** the user signs off on movement feel.
 
-### [ ] T14 — Presentation pass
+### [-] T14 — Presentation pass
+_Folded into phase 2's T18._
 **Read:** visual-direction.md §10.
 **Scope:** `presentation/ProceduralRig.ts` + `poses.ts`; a `SpidassPresenter` with the full look (hood, visor, scarf, launchers) and all poses with blending, banking and landing squash; tether from the `handR` socket.
 **Done when:** every state reads at a glance, poses don't pop, and a review confirms the presentation code writes no sim state.
 
 ### [ ] T15 — Atmosphere pass
+_Deferred until after phase 2's T28; budget the combat VFX._
 **Read:** visual-direction.md §4–9.
 **Scope:** shadow follow + texel snapping, the window texture with emissive, building AO + footprint decals, directional fog, the PMREM environment, the character rim light, the blob shadow, the vignette, emissive lamp bulbs.
 **Done when:** the scene matches the direction (warm avenue light, cool shade, hazy depth, a readable player), and it stays within budget at medium.
 
 ### [ ] T16 — Performance and quality tiers
+_Deferred until after phase 2's T28; include the combat VFX and the dummy._
 **Read:** visual-direction.md §11–12.
 **Scope:** quality tier bundles + `auto`, `PerformanceGovernor`, render scale / draw calls / triangles in the HUD, an allocation audit (a 60 s performance recording shows no GC sawtooth during play), a static-mesh and merge audit.
 **Done when:** the budgets are met, tiers switch live (antialias shows the reload badge), and the governor recovers from an artificial load.

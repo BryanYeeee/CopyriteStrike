@@ -1,9 +1,12 @@
+import type { Vector3 } from 'three';
+
 export const ACTION_IDS = [
   'move.forward', 'move.back', 'move.left', 'move.right',
   'jump', 'sprintDodge', 'slide',
   'ability.primary', 'ability.secondary', 'ability.tertiary', 'ability.q', 'ability.e',
   'ability.d1', 'ability.d2', 'ability.d3', 'ability.d4', 'ability.d5',
   'ability.d6', 'ability.d7', 'ability.d8', 'ability.d9', 'ability.d0',
+  'training.resetDummy',
   'debug.panel', 'debug.hud', 'debug.draw', 'debug.respawn',
 ] as const;
 
@@ -25,5 +28,7 @@ export interface InputFrame {
   readonly move: Readonly<{ x: number; y: number }>;
   readonly cameraYaw: number;
   readonly cameraPitch: number;
+  /** World; the aim ray starts here. */
+  readonly cameraPosition: Vector3;
   button(action: ActionId): Readonly<ButtonState>;
 }

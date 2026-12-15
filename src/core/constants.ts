@@ -14,3 +14,5 @@ export const STORAGE_KEYS = {
 
 export const TUNING_SAVE_DEBOUNCE_MS = 250;
 export const HUD_INTERVAL = 0.1;
+/** Falling below this height respawns (m). */
+export const KILL_HEIGHT = -30;

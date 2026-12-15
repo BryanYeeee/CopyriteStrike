@@ -1,0 +1,176 @@
+// Follow camera (docs/movement-system.md §11). Presentation only.
+import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
+import type { CameraTuning } from '../config/sections/camera';
+import { clamp, damp, lerp } from '../core/math';
+import type { MotorSnapshot } from '../movement/types';
+import { Layer } from '../physics/collisionGroups';
+import { createHit, type PhysicsQueries } from '../physics/PhysicsWorld';
+
+const MIN_DISTANCE = 0.6;
+const MAX_DIP = 0.35;
+const DIP_RECOVERY = 14;
+/** Probe used to keep the look point out of geometry (m). */
+const PIVOT_RADIUS = 0.15;
+
+const _target = new Vector3();
+const _forward = new Vector3();
+const _back = new Vector3();
+const _look = new Vector3();
+const _head = new Vector3();
+const _toLook = new Vector3();
+
+export interface FollowContext {
+  /** Live: speed above this pulls the camera back and widens the view. */
+  runSpeed(): number;
+  /** Live: how long the pivot takes to drop to its low height. */
+  transitionTime(): number;
+  height(profile: MotorSnapshot['profile']): number;
+}
+
+export class ThirdPersonCamera {
+  yaw = 0;
+  pitch = -0.15;
+  private targetYaw = 0;
+  private targetPitch = -0.15;
+  private readonly pivot = new Vector3();
+  private following = false;
+  private distance = 0;
+  private lowBlend = 0;
+  private dip = 0;
+  private shake = 0;
+  private shakeLeft = 0;
+  private readonly hit = createHit();
+
+  constructor(
+    private readonly camera: PerspectiveCamera,
+    private readonly tuning: CameraTuning,
+    private readonly physics: PhysicsQueries,
+    private readonly follow: FollowContext,
+  ) {}
+
+  /** Look behind the player, instantly. For spawn and respawn. */
+  reset(yaw: number): void {
+    this.yaw = this.targetYaw = yaw;
+    this.pitch = this.targetPitch = -0.15;
+    this.following = false;
+    this.dip = this.lowBlend = 0;
+    this.shakeLeft = 0;
+  }
+
+  /** Runs every rendered frame, so look has the lowest possible latency. */
+  applyLook(dx: number, dy: number, frameDt: number): void {
+    const c = this.tuning;
+    const sensitivity = MathUtils.degToRad(c.sensitivity);
+    this.targetYaw -= dx * sensitivity;
+    this.targetPitch = clamp(
+      this.targetPitch - dy * sensitivity * (c.invertY ? -1 : 1),
+      MathUtils.degToRad(c.pitchMin),
+      MathUtils.degToRad(c.pitchMax),
+    );
+    const keep = c.lookSmoothing > 0 ? Math.pow(c.lookSmoothing, frameDt * 60) : 0;
+    this.yaw = lerp(this.targetYaw, this.yaw, keep);
+    this.pitch = lerp(this.targetPitch, this.pitch, keep);
+  }
+
+  land(impactSpeed: number): void {
+    this.dip = Math.min(MAX_DIP, this.tuning.landingDip * impactSpeed);
+  }
+
+  /** A landed hit rattles the view, more for more damage. */
+  hitShake(damage: number): void {
+    const c = this.tuning;
+    const size = Math.min(c.hitShakeMax, c.hitShakePerDamage * damage);
+    const current = this.shake * (this.shakeLeft / c.hitShakeTime);
+    if (size < current) return;
+    this.shake = size;
+    this.shakeLeft = c.hitShakeTime;
+  }
+
+  update(snap: MotorSnapshot, frameDt: number): void {
+    const c = this.tuning;
+    const speed = Math.hypot(snap.velocity.x, snap.velocity.z);
+    const excess = Math.max(0, speed - this.follow.runSpeed());
+
+    const low = snap.profile === 'low' ? 1 : 0;
+    const blendTime = this.follow.transitionTime();
+    this.lowBlend = blendTime > 0 ? damp(this.lowBlend, low, 4 / blendTime, frameDt) : low;
+    _target.copy(snap.position);
+    _target.y += lerp(c.pivotHeight, c.lowPivotHeight, this.lowBlend);
+    this.followTarget(_target, frameDt);
+
+    const cos = Math.cos(this.pitch);
+    _forward.set(-Math.sin(this.yaw) * cos, Math.sin(this.pitch), -Math.cos(this.yaw) * cos);
+    _look.copy(this.pivot);
+    _look.x += Math.cos(this.yaw) * c.shoulderOffset;
+    _look.z -= Math.sin(this.yaw) * c.shoulderOffset;
+    _look.y -= this.dip;
+    this.dip = damp(this.dip, 0, DIP_RECOVERY, frameDt);
+    this.keepOutOfWalls(snap);
+
+    this.placeBehind(c.distance + Math.min(c.maxExtraDistance, c.speedDistanceGain * excess), frameDt);
+    this.updateFov(excess, frameDt);
+    this.applyShake(frameDt);
+  }
+
+  private applyShake(frameDt: number): void {
+    if (this.shakeLeft <= 0) return;
+    const size = this.shake * Math.min(1, this.shakeLeft / this.tuning.hitShakeTime);
+    this.shakeLeft -= frameDt;
+    this.camera.translateX((Math.random() * 2 - 1) * size);
+    this.camera.translateY((Math.random() * 2 - 1) * size);
+  }
+
+  private followTarget(target: Vector3, frameDt: number): void {
+    const c = this.tuning;
+    const p = this.pivot;
+    if (!this.following) {
+      p.copy(target);
+      this.following = true;
+      this.distance = c.distance;
+      return;
+    }
+    p.x = damp(p.x, target.x, c.followSharpnessH, frameDt);
+    p.z = damp(p.z, target.z, c.followSharpnessH, frameDt);
+    p.y = damp(p.y, target.y, c.followSharpnessV, frameDt);
+    const lag = p.distanceTo(target);
+    if (lag > c.maxLag) p.lerp(target, 1 - c.maxLag / lag);
+  }
+
+  /** Lag or the shoulder offset must not put the look point inside a wall or ceiling. */
+  private keepOutOfWalls(snap: MotorSnapshot): void {
+    _head.copy(snap.position);
+    _head.y += this.follow.height(snap.profile) - PIVOT_RADIUS - 0.05;
+    _toLook.copy(_look).sub(_head);
+    const length = _toLook.length();
+    if (length < 1e-3) return;
+    _toLook.divideScalar(length);
+    if (this.physics.castSphere(_head, PIVOT_RADIUS, _toLook, length, Layer.WORLD, this.hit)) {
+      _look.copy(_head).addScaledVector(_toLook, this.hit.distance);
+    }
+  }
+
+  private placeBehind(wanted: number, frameDt: number): void {
+    const c = this.tuning;
+    _back.copy(_forward).negate();
+    let clear = wanted;
+    if (this.physics.castSphere(_look, c.collisionRadius, _back, wanted, Layer.WORLD, this.hit)) {
+      // Keep a little distance from the player, but never at the price of entering the wall.
+      const padded = Math.max(MIN_DISTANCE, this.hit.distance - c.collisionPadding);
+      clear = Math.min(this.hit.distance, padded);
+    }
+    // In at once, out gently.
+    this.distance =
+      clear < this.distance ? clear : damp(this.distance, clear, c.collisionRecoverSharpness, frameDt);
+    this.camera.position.copy(_look).addScaledVector(_back, this.distance);
+    this.camera.lookAt(_look.addScaledVector(_forward, 0.001));
+  }
+
+  private updateFov(excess: number, frameDt: number): void {
+    const c = this.tuning;
+    const target = Math.min(c.fovMax, c.fovBase + c.fovSpeedGain * excess);
+    const fov = damp(this.camera.fov, target, c.fovSharpness, frameDt);
+    if (Math.abs(fov - this.camera.fov) < 1e-3) return;
+    this.camera.fov = fov;
+    this.camera.updateProjectionMatrix();
+  }
+}
