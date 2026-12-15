@@ -4,7 +4,7 @@ import { angleDelta, clamp, damp } from '../../core/math';
 import type { MotorSnapshot } from '../../movement/types';
 import { ActionLayer } from '../../presentation/ActionLayer';
 import { addJoint, clearPose, createPose, setJoint } from '../../presentation/pose';
-import { POSES, type PoseInput } from '../../presentation/poses';
+import { POSES, type PoseFn, type PoseInput } from '../../presentation/poses';
 import { MODEL_HEIGHT, ProceduralRig, type Socket } from '../../presentation/ProceduralRig';
 import { animationSection, type AnimationTuning } from '../../presentation/tuning';
 import { PALETTE } from '../../render/atmosphere';
@@ -121,7 +121,8 @@ export class SpidassPresenter implements CharacterPresenter {
     input.phase += ((input.speed * frameDt) / stride) * Math.PI * (backing ? -2 : 2);
     if (crawling || snap.pose === 'zip' || snap.pose === 'dropKick') this.actions.stop();
     clearPose(pose);
-    POSES[snap.pose](pose, input);
+    const shape = (POSES as Record<string, PoseFn | undefined>)[snap.pose] ?? POSES.idle;
+    shape(pose, input);
     this.landingBend(frameDt);
 
     if (this.flourish && snap.stateId === 'air' && !snap.grounded) {

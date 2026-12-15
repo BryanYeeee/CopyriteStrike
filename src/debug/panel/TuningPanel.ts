@@ -14,6 +14,9 @@ export interface SectionAction {
 
 export interface TuningPanelOptions {
   fighter: string;
+  /** The registry, for the Fighter picker. Choosing one reloads with it. */
+  fighters?: { id: string; name: string }[];
+  onPickFighter?(id: string): void;
   storage: StorageLike | null;
   forceOpen: boolean;
   /** Extra buttons, by section key. */
@@ -80,6 +83,15 @@ export class TuningPanel {
     const header = el('header');
     header.append(el('h2', '', `Tuning · ${fighter}`));
 
+    const pick = this.options.onPickFighter;
+    const picker = el('select');
+    picker.setAttribute('aria-label', 'Fighter');
+    for (const f of this.options.fighters ?? []) picker.add(new Option(f.name, f.id));
+    picker.value = fighter;
+    picker.addEventListener('change', () => {
+      if (picker.value !== fighter) pick?.(picker.value);
+    });
+
     const presets = el('select');
     presets.setAttribute('aria-label', 'Preset');
     presets.add(new Option('Preset…', ''));
@@ -105,6 +117,7 @@ export class TuningPanel {
 
     const buttons = el('div', 'tp-buttons');
     buttons.append(
+      ...(this.options.fighters?.length ? [picker] : []),
       presets,
       this.button('Reset all', () => this.store.resetAll()),
       copy,

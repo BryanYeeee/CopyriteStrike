@@ -1,0 +1,48 @@
+// J Christ: a floaty, ability-driven fighter (docs/j-christ-kit.md). His abilities arrive
+// task by task; for now he is the movement profile and his look.
+import type { FighterDefinition } from '../types';
+import { AscendAbility } from './ascend/AscendAbility';
+import { BreakdanceAbility } from './breakdance/BreakdanceAbility';
+import { BookAbility } from './book/BookAbility';
+import { FlaskAbility } from './flask/FlaskAbility';
+import { WaterToWineAbility } from './flask/WaterToWineAbility';
+import { JCHRIST_RULES } from './actionRules';
+import { JChristPresenter } from './JChristPresenter';
+
+export const jchrist: FighterDefinition = {
+  id: 'jchrist',
+  displayName: 'J Christ',
+  ui: {
+    accent: '#f2c14e', accent2: '#f5ead0', decor: null,
+    portrait: { height: 1.85, distance: 1.5 },
+  },
+  body: { radius: 0.4, standingHeight: 2.0, lowHeight: 1.0, tetherOrigin: 1.5 },
+  capabilities: { sprint: true, slide: true, roll: true, airRoll: true },
+  tuning: {
+    ground: {
+      runSpeed: 7.5, sprintSpeed: 15, groundAccel: 55, sprintAccel: 18, groundDecel: 40,
+      groundTurnGrip: 70, reverseAngle: 140, rotationSpeed: 720,
+    },
+    air: {
+      gravity: 14, fallGravityMultiplier: 1.3, jumpCutGravityMultiplier: 2, maxFallSpeed: 30,
+      jumpVelocity: 10, maxAirJumps: 1, airJumpVelocity: 15, airJumpRedirect: 0.8,
+      airJumpBoost: 1, airAccel: 40, airControl: 0.75, airFriction: 0.4, coyoteTime: 0.14,
+    },
+    slide: {
+      slideEntryBoost: 6, slideBoostMaxSpeed: 18, slideFriction: 3, slideSteering: 30,
+      slideMaxDuration: 1.8, slideExitSpeed: 6, slideJumpVelocity: 11, slideJumpBoost: 3,
+    },
+    roll: {
+      rollSpeed: 24, rollDuration: 0.24, rollSteering: 40, airRollSpeed: 22, airRollDownSpeed: 3,
+    },
+  },
+  actions: { rules: JCHRIST_RULES, busy: ['roll', 'airRoll'], busyExempt: ['toggle'] },
+  abilities: {
+    d3: () => new BreakdanceAbility(),
+    d1: () => new AscendAbility(),
+    d2: () => new WaterToWineAbility(),
+    primary: () => new BookAbility(),
+    secondary: () => new FlaskAbility(),
+  },
+  createPresenter: (ctx) => new JChristPresenter(ctx),
+};

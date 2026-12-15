@@ -1,0 +1,67 @@
+// J Christ's one-shot animations (docs/j-christ-kit.md §11). One entry each.
+import type { ActionDef } from '../../presentation/ActionLayer';
+import { setJoint } from '../../presentation/pose';
+import { arms, legs } from '../../presentation/poses';
+
+export const JCHRIST_ACTIONS = {
+  /** The cloud jump: knees up and arms spread, then a stretch upward. */
+  cloudLift: {
+    mask: 'full', blendIn: 0.04, blendOut: 0.14,
+    pose: (pose, t) => {
+      if (t < 0.4) {
+        const k = Math.sin((Math.PI / 2) * (t / 0.4));
+        legs(pose, 1.6 * k, -2.0 * k, 1.5 * k, -1.9 * k, false, 0.1);
+        arms(pose, 0.2, 0.2, 1.3 * k, 0.4);
+        setJoint(pose, 'spine', -0.2 * k);
+      } else {
+        const k = Math.sin((Math.PI / 2) * ((t - 0.4) / 0.6));
+        legs(pose, 1.6 - 1.9 * k, -2.0 + 1.7 * k, 1.5 - 1.8 * k, -1.9 + 1.5 * k, false, 0.05);
+        arms(pose, 1.3 + 1.6 * k, 1.3 + 1.7 * k, 1.3 - 1.1 * k, 0.4 - 0.3 * k);
+        setJoint(pose, 'spine', -0.2 + 0.25 * k);
+        setJoint(pose, 'head', -0.25 * k);
+      }
+    },
+  },
+  /** Left-arm backhand frisbee whip: across the body, then out wide. */
+  throwBook: {
+    mask: 'upper', blendIn: 0.04, blendOut: 0.15,
+    pose: (pose, t) => {
+      const wind = Math.min(1, t / 0.35);
+      const whip = t < 0.35 ? 0 : Math.min(1, (t - 0.35) / 0.2);
+      setJoint(pose, 'upperArmL', 0.4 + 0.9 * whip, 0, 0.7 * wind - 2.2 * whip);
+      setJoint(pose, 'foreArmL', 1.3 * wind * (1 - whip));
+      setJoint(pose, 'spine', -0.1, 0.5 * wind - 0.9 * whip);
+    },
+  },
+  /** A one-handed catch, absorbing: the arm reaches, then gives. */
+  catchBook: {
+    mask: 'upper', blendIn: 0.05, blendOut: 0.12,
+    pose: (pose, t) => {
+      const give = Math.min(1, Math.max(0, (t - 0.3) / 0.7));
+      setJoint(pose, 'upperArmL', 1.3 - 0.5 * give, 0, -0.6);
+      setJoint(pose, 'foreArmL', 0.4 + 0.8 * give);
+      setJoint(pose, 'spine', -0.05, -0.2);
+    },
+  },
+  /** A right overhand lob. */
+  throwFlask: {
+    mask: 'upper', blendIn: 0.04, blendOut: 0.15,
+    pose: (pose, t) => {
+      const wind = Math.min(1, t / 0.3);
+      const lob = t < 0.3 ? 0 : Math.min(1, (t - 0.3) / 0.25);
+      setJoint(pose, 'upperArmR', 2.6 * wind - 1.0 * lob, 0, 0.5);
+      setJoint(pose, 'foreArmR', 1.6 * wind * (1 - lob));
+      setJoint(pose, 'spine', -0.1 * lob, -0.3 * wind + 0.4 * lob);
+    },
+  },
+  /** Lifts the flask to eye level for a quick swirl. */
+  toggleFlask: {
+    mask: 'upper', blendIn: 0.06, blendOut: 0.12,
+    pose: (pose, t) => {
+      const k = Math.min(1, t * 4, (1 - t) * 4);
+      setJoint(pose, 'upperArmR', 1.9 * k + 0.1 * Math.sin(t * 25) * k, 0, 0.2);
+      setJoint(pose, 'foreArmR', 1.7 * k);
+      setJoint(pose, 'head', 0.2 * k);
+    },
+  },
+} satisfies Record<string, ActionDef>;

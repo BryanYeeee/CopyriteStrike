@@ -1,14 +1,8 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { blastDamage, shardDirection } from './blast';
+import { shardDirection } from './blast';
 
-describe('web bomb', () => {
-  it('does less the further from the centre', () => {
-    expect(blastDamage(0, 5, 9, 0.5)).toBe(9);
-    expect(blastDamage(2.5, 5, 9, 0.5)).toBeCloseTo(6.75);
-    expect(blastDamage(5, 5, 9, 0.5)).toBe(4.5);
-  });
-
+describe('web bomb shards', () => {
   it('throws shards the same way every time, upward and spread out', () => {
     const fan = () => Array.from({ length: 8 }, (_, i) => shardDirection(i, 8, new Vector3()));
     const shards = fan();

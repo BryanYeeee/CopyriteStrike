@@ -1,0 +1,206 @@
+// Drives J Christ's rig from the motor's snapshot and events. Reads only; never touches the sim.
+import * as THREE from 'three';
+import { angleDelta, clamp, damp } from '../../core/math';
+import type { MotorSnapshot } from '../../movement/types';
+import { ActionLayer } from '../../presentation/ActionLayer';
+import { addJoint, clearPose, createPose, setJoint } from '../../presentation/pose';
+import { type PoseFn, type PoseInput } from '../../presentation/poses';
+import { MODEL_HEIGHT, ProceduralRig, type Socket } from '../../presentation/ProceduralRig';
+import { animationSection, type AnimationTuning } from '../../presentation/tuning';
+import type { CharacterPresenter, PresenterContext } from '../types';
+import { BOOK_ID } from './book/BookAbility';
+import { JCHRIST_ACTIONS } from './actions';
+import { FLASK_ID } from './flask/FlaskAbility';
+import { WATER_TO_WINE_ID } from './flask/WaterToWineAbility';
+import type { PropHost } from './propHost';
+import { JChristProps, propsSection } from './JChristProps';
+import { JCHRIST_COLORS, jchristParts } from './look';
+import { JCHRIST_POSES } from './poses';
+import { AscendAura } from './vfx/ascendAura';
+import { CloudEffect, cloudSection } from './vfx/cloud';
+import type { AscendTuning } from './ascend/tuning';
+import type { BreakdanceTuning } from './breakdance/tuning';
+
+const IDENTITY = new THREE.Quaternion();
+const Z_AXIS = new THREE.Vector3(0, 0, 1);
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
+const TUMBLE_AXIS = new THREE.Vector3(-1, 0, 0);
+const _spin = new THREE.Quaternion();
+const _tilt = new THREE.Quaternion();
+
+export class JChristPresenter implements CharacterPresenter, PropHost {
+  private readonly rig = new ProceduralRig(jchristParts(), JCHRIST_COLORS.gold);
+  private readonly anim: AnimationTuning;
+  private readonly cloud: CloudEffect;
+  private readonly aura = new AscendAura();
+  private readonly ascend: AscendTuning;
+  private readonly breakdance: BreakdanceTuning;
+  readonly props: JChristProps;
+  private readonly actions = new ActionLayer();
+  private readonly pose = createPose();
+  private readonly input: PoseInput = { phase: 0, speed: 0, time: 0 };
+  private readonly unsubscribe: (() => void)[];
+  private readonly feet = new THREE.Vector3();
+  private squash = 0;
+  private lastYaw: number | null = null;
+  private bank = 0;
+
+  constructor(private readonly ctx: PresenterContext) {
+    this.anim = ctx.store.register(animationSection, { owner: ctx.def.id });
+    this.cloud = new CloudEffect(ctx.store.register(cloudSection, { owner: ctx.def.id }));
+    this.props = new JChristProps(this, ctx.store.register(propsSection, { owner: ctx.def.id }));
+    this.ascend = ctx.store.sections({ owner: ctx.def.id }).find((s) => s.key === `${ctx.def.id}.ascend`)!
+      .values as unknown as AscendTuning;
+    this.breakdance = ctx.store.sections({ owner: ctx.def.id })
+      .find((s) => s.key === `${ctx.def.id}.breakdance`)!.values as unknown as BreakdanceTuning;
+    this.rig.root.add(this.aura.root);
+    const { events, tuning } = ctx;
+    this.unsubscribe = [
+      events.on('movement:airJumped', () => {
+        // No flip: he lifts off a cloud.
+        this.actions.play(JCHRIST_ACTIONS.cloudLift, tuning.air.flipDuration);
+        this.cloud.spawn(this.feet);
+      }),
+      events.on('movement:landed', ({ impactSpeed }) => {
+        this.squash = Math.min(0.15, impactSpeed * this.anim.squashPerImpact);
+        this.actions.stop();
+      }),
+      events.on('movement:rollStarted', () => this.actions.stop()),
+      events.on('ability:used', ({ ability, variant }) => {
+        if (ability === FLASK_ID && variant?.startsWith('throw')) {
+          this.actions.play(JCHRIST_ACTIONS.throwFlask, this.anim.throwTime);
+        } else if (ability === WATER_TO_WINE_ID) {
+          this.actions.play(JCHRIST_ACTIONS.toggleFlask, 0.35);
+          this.props.flask.swirl();
+        }
+        if (ability !== BOOK_ID) return;
+        const time = this.anim.throwTime;
+        if (variant === 'throw') this.actions.play(JCHRIST_ACTIONS.throwBook, time);
+        else if (variant === 'catch') this.actions.play(JCHRIST_ACTIONS.catchBook, time * 0.7);
+      }),
+    ];
+  }
+
+  get root(): THREE.Object3D {
+    return this.rig.root;
+  }
+
+  update(snap: MotorSnapshot, frameDt: number): void {
+    const { anim, rig, pose, input } = this;
+    const speed = Math.hypot(snap.velocity.x, snap.velocity.z);
+    const size = this.ctx.def.body.standingHeight / MODEL_HEIGHT;
+    rig.root.position.copy(snap.position);
+    rig.root.rotation.y = snap.facingYaw;
+    this.feet.copy(snap.position);
+
+    // The cloud lives in the world, not on his body: next to him in the scene.
+    const scene = rig.root.parent;
+    if (scene && this.cloud.root.parent !== scene) scene.add(this.cloud.root);
+    this.cloud.update(frameDt);
+
+    input.speed = speed;
+    input.progress = snap.stateProgress;
+    input.time += frameDt;
+    const ahead = { x: -Math.sin(snap.facingYaw), z: -Math.cos(snap.facingYaw) };
+    const backing = snap.velocity.x * ahead.x + snap.velocity.z * ahead.z < -1;
+    input.phase += ((speed * frameDt) / anim.strideLength) * Math.PI * (backing ? -2 : 2);
+    clearPose(pose);
+    const shape = (JCHRIST_POSES as Record<string, PoseFn | undefined>)[snap.pose] ??
+      JCHRIST_POSES.idle;
+    shape(pose, input);
+    this.landingBend(frameDt);
+    this.tiltBody(snap, speed, frameDt);
+    this.spinBody(snap, frameDt);
+    this.windmill(snap);
+    this.streamMantle(snap, speed);
+
+    const alpha = 1 - Math.exp(-anim.poseSharpness * frameDt);
+    const blend = this.ctx.tuning.slide.slideTransitionTime;
+    const dropAlpha = blend > 0 ? 1 - Math.exp((-4 / blend) * frameDt) : 1;
+    rig.apply(pose, alpha, dropAlpha);
+    rig.root.scale.set(size, size * (1 - this.squash), size);
+    if (snap.pose === 'roll') rig.settle();
+    this.updateAura(snap, frameDt);
+    this.props.update(frameDt, scene); // after the pose, so they ride it
+  }
+
+  getSocket(name: Socket, out: THREE.Vector3): THREE.Vector3 {
+    return this.rig.socket(name, out);
+  }
+
+  getSocketFrame(name: Socket, pos: THREE.Vector3, quat: THREE.Quaternion): boolean {
+    this.rig.socketFrame(name, pos, quat);
+    return true;
+  }
+
+  dispose(): void {
+    this.props.dispose();
+    for (const off of this.unsubscribe) off();
+    this.cloud.dispose();
+    this.aura.dispose();
+    this.rig.dispose();
+  }
+
+  /** The windmill circles about the vertical; the same angle the pages leave by. */
+  private windmill(snap: MotorSnapshot): void {
+    const on = snap.pose === 'jchrist.breakdance';
+    this.props.bookView.setOpen(on);
+    if (!on) return;
+    const angle = snap.timeInState * this.breakdance.windmillRate * Math.PI * 2;
+    this.rig.tilt.setFromAxisAngle(Y_AXIS, angle);
+  }
+
+  /** Lit while he gathers, full in the Y, fading as he recovers. */
+  private updateAura(snap: MotorSnapshot, frameDt: number): void {
+    const k = snap.stateProgress;
+    const lit = snap.pose === 'jchrist.ascendGather' ? 0.25 + 0.6 * k
+      : snap.pose === 'jchrist.ascendY' ? 1
+      : snap.pose === 'jchrist.ascendRecover' ? 1 - k : 0;
+    const strength = this.ascend.ascendAura;
+    this.aura.update(frameDt, Math.min(1, lit * strength), Math.max(0, snap.velocity.y) * 0.3 * strength);
+  }
+
+  private landingBend(frameDt: number): void {
+    this.squash = damp(this.squash, 0, this.anim.squashRecovery, frameDt);
+    const bend = this.squash * 5;
+    for (const side of ['L', 'R'] as const) {
+      addJoint(this.pose, `thigh${side}`, bend);
+      addJoint(this.pose, `shin${side}`, -bend * 2);
+      addJoint(this.pose, `foot${side}`, bend);
+    }
+    this.pose.drop += this.squash * 1.2;
+  }
+
+  /** Into the turn on the ground, upright otherwise. */
+  private tiltBody(snap: MotorSnapshot, speed: number, frameDt: number): void {
+    const { anim } = this;
+    const yawRate = this.lastYaw === null || frameDt <= 0
+      ? 0 : angleDelta(this.lastYaw, snap.facingYaw) / frameDt;
+    this.lastYaw = snap.facingYaw;
+    const grounded = snap.stateId === 'ground' || snap.stateId === 'slide';
+    const lean = clamp(yawRate * speed * anim.bankPerAccel, -anim.bankMax, anim.bankMax);
+    this.bank = damp(this.bank, grounded ? lean : 0, anim.poseSharpness / 2, frameDt);
+    _tilt.setFromAxisAngle(Z_AXIS, THREE.MathUtils.degToRad(this.bank)); // +z leans left
+    this.rig.tilt.slerp(_tilt, 1 - Math.exp(-anim.swingTiltSharpness * frameDt));
+  }
+
+  /** Tumbles and one-shots; a turn that is cut short eases back instead of snapping upright. */
+  private spinBody(snap: MotorSnapshot, frameDt: number): void {
+    const turning = this.actions.spinning || snap.pose === 'roll';
+    _spin.identity();
+    if (snap.pose === 'roll') _spin.setFromAxisAngle(TUMBLE_AXIS, Math.PI * 2 * snap.stateProgress);
+    this.actions.apply(this.pose, _spin, snap.facingYaw, frameDt);
+    if (turning) this.rig.spin.copy(_spin);
+    else this.rig.spin.slerp(IDENTITY, 1 - Math.exp(-this.anim.poseSharpness * frameDt));
+  }
+
+  /** The mantle's trailing end streams behind him. */
+  private streamMantle(snap: MotorSnapshot, speed: number): void {
+    const flow = Math.min(1, Math.hypot(speed, snap.velocity.y) / this.anim.scarfFullSpeed);
+    const lift = -0.12 - THREE.MathUtils.degToRad(this.anim.scarfLift) * flow - this.pose.pitch;
+    const flutter = (phase: number) => Math.sin(this.input.time * 9 - phase) * 0.18 * flow;
+    setJoint(this.pose, 'scarf1', lift * 0.75 + flutter(0));
+    setJoint(this.pose, 'scarf2', lift * 0.15 + flutter(1.4));
+    setJoint(this.pose, 'scarf3', lift * 0.1 + flutter(2.8));
+  }
+}

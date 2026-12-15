@@ -1,9 +1,14 @@
 // The only shared file that names a fighter.
+import { jchrist } from './jchrist/definition';
 import { spidass } from './spidass/definition';
 import type { FighterDefinition } from './types';
 
-const FIGHTERS: Record<string, FighterDefinition> = { spidass };
+const FIGHTERS: Record<string, FighterDefinition> = { spidass, jchrist };
 const DEFAULT = spidass;
+
+export function listFighters(): FighterDefinition[] {
+  return Object.values(FIGHTERS);
+}
 
 export function findFighter(id: string | null): FighterDefinition {
   const found = id ? FIGHTERS[id] : undefined;

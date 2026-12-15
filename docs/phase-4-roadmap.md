@@ -14,7 +14,7 @@
 
 ---
 
-### [ ] T37 — Shared plumbing
+### [x] T37 — Shared plumbing
 **Read:** j-christ-kit.md §2–3; architecture.md §4; movement-system.md §3.
 **Scope:**
 - `ActionGate`, `FighterDefinition.actions`, `AbilityContext.gate` and `AbilityContext.module(id)`.
@@ -31,7 +31,7 @@
 - All tests pass, and Spidass plays as before.
 - The picker lists Spidass (J Christ appears in T38).
 
-### [ ] T38 — J Christ on the motor
+### [x] T38 — J Christ on the motor
 **Read:** j-christ-kit.md §1, §4, §11 (look only).
 **Scope:**
 - `fighters/jchrist/definition.ts` with the §4 movement profile, and the registry line.
@@ -47,7 +47,7 @@
 - The second jump makes a cloud and no flip.
 - His F1 sections are separate from Spidass's, and switching back and forth keeps both fighters' saved values.
 
-### [ ] T39 — Props and the cross
+### [x] T39 — Props and the cross
 **Read:** j-christ-kit.md §5.
 **Scope:**
 - `presentation/Prop.ts`.
@@ -64,7 +64,7 @@
 
 ⏸ **Checkpoint 1:** the user plays his movement and reviews the look and the props.
 
-### [ ] T40 — Book (LMB)
+### [x] T40 — Book (LMB)
 **Read:** j-christ-kit.md §3, §6.
 **Scope:**
 - The `Book` sim entity and `BookAbility`, with recall and the `bookOut` gate entry.
@@ -78,7 +78,7 @@
 - The book curves out, grows, swings round, shrinks and lands in his hand while he runs, slides and jumps.
 - It can hit the dummy twice per throw.
 
-### [ ] T41 — Flask and Water to Wine (RMB, 2)
+### [x] T41 — Flask and Water to Wine (RMB, 2)
 **Read:** j-christ-kit.md §3, §7; combat.md (projectiles, the blast).
 **Scope:**
 - `WaterToWineAbility` and `FlaskAbility`.
@@ -94,7 +94,7 @@
 - The flask visibly leaves and returns to his hand.
 - The mouse caption reads HOLY WATER or WINE.
 
-### [ ] T42 — Ascend (1)
+### [x] T42 — Ascend (1)
 **Read:** j-christ-kit.md §3, §8.
 **Scope:**
 - The `jchrist.ascend` state and `AscendAbility`.
@@ -107,7 +107,7 @@
 - From a sprint, 1 stops him and launches him straight up with a glowing Y pose.
 - Under an overhang, he stops cleanly with no jitter.
 
-### [ ] T43 — Breakdance (hold 3)
+### [x] T43 — Breakdance (hold 3)
 **Read:** j-christ-kit.md §3, §9.
 **Scope:**
 - The `jchrist.breakdance` state and `BreakdanceAbility`.

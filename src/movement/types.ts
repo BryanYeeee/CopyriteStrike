@@ -6,9 +6,12 @@ import type { BodyDimensions, Profile } from '../physics/CharacterBody';
 import type { MovementIntents } from './intents';
 import type { MovementTuningSet } from './tuning';
 
-export type PoseId =
+export type CorePoseId =
   | 'idle' | 'run' | 'sprint' | 'crouch' | 'jump' | 'doubleJump'
   | 'fall' | 'slide' | 'roll' | 'airRoll' | 'swing' | 'zip' | 'wallCrawl' | 'dropKick';
+
+/** A fighter's own poses are namespaced: 'jchrist.ascend'. */
+export type PoseId = CorePoseId | `${string}.${string}`;
 
 export interface GroundInfo {
   grounded: boolean;
@@ -112,4 +115,9 @@ export interface MotorApi {
   /** Faces this way at the end of the tick, whatever the state chose. */
   face(yaw: number): void;
   teleport(position: Vector3, keepVelocity?: boolean): void;
+  /**
+   * A temporary movement profile; null returns to the fighter's own. Air jumps and air rolls
+   * are clamped to the new maximums, or refilled with `refill`.
+   */
+  useTuning(set: MovementTuningSet | null, opts?: { refill?: boolean }): void;
 }

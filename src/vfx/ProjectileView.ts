@@ -11,6 +11,10 @@ const _scale = new THREE.Vector3();
 const _dir = new THREE.Vector3();
 const _quat = new THREE.Quaternion();
 const _matrix = new THREE.Matrix4();
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
+const _spin = new THREE.Quaternion();
+/** Pages turn this fast (rad/s). */
+const SHEET_SPIN = 14;
 
 /**
  * A length of web one metre long, head at the origin and trailing toward −Z: a tapered core
@@ -44,6 +48,8 @@ export class ProjectileView {
     new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: PALETTE.accent }), 8,
   );
   private readonly material = new THREE.MeshBasicMaterial({ color: PALETTE.web });
+  private readonly sheet = new THREE.PlaneGeometry(1.2, 1.6).rotateX(-Math.PI / 2); // lies flat, normal up
+  private readonly tinted = new Map<number, THREE.MeshBasicMaterial>();
 
   constructor(private readonly projectiles: Projectiles, private readonly tuning: VfxTuning) {}
 
@@ -53,7 +59,7 @@ export class ProjectileView {
     this.lights.count = 0;
     for (const mesh of this.meshes.values()) mesh.count = 0;
     for (const p of this.projectiles.all) {
-      if (!p.alive) continue;
+      if (!p.alive || p.kind.look === 'hidden') continue;
       const mesh = this.meshFor(p.kind);
       _position.lerpVectors(p.previous, p.position, alpha);
       const speed = p.velocity.length();
@@ -63,6 +69,10 @@ export class ProjectileView {
         // Never longer than it has flown, so it starts at the hand.
         _scale.set(width, width, Math.min(this.tuning.webStrandLength, speed * p.age));
       } else _scale.setScalar(p.kind.radius);
+      if (p.kind.look === 'sheet') {
+        // Spins flat, like a thrown card.
+        _quat.multiply(_spin.setFromAxisAngle(Y_AXIS, p.age * SHEET_SPIN));
+      }
       mesh.setMatrixAt(mesh.count++, _matrix.compose(_position, _quat, _scale));
       if (p.kind.blink && this.lights.count < 8 && Math.floor(p.age * BLINK_RATE) % 2 === 0) {
         _position.y += p.kind.radius;
@@ -76,11 +86,23 @@ export class ProjectileView {
     }
   }
 
+  private materialFor(kind: ProjectileKind): THREE.Material {
+    if (kind.tint === undefined && kind.look !== 'sheet') return this.material;
+    const color = kind.tint ?? PALETTE.web;
+    const key = kind.look === 'sheet' ? -1 - color : color;
+    let material = this.tinted.get(key);
+    if (!material) {
+      material = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
+      this.tinted.set(key, material);
+    }
+    return material;
+  }
+
   private meshFor(kind: ProjectileKind): THREE.InstancedMesh {
     let mesh = this.meshes.get(kind.id);
     if (mesh) return mesh;
-    const geometry = kind.strand ? this.strand : this.ball;
-    mesh = new THREE.InstancedMesh(geometry, this.material, POOL_SIZE);
+    const geometry = kind.strand ? this.strand : kind.look === 'sheet' ? this.sheet : this.ball;
+    mesh = new THREE.InstancedMesh(geometry, this.materialFor(kind), POOL_SIZE);
     mesh.count = 0;
     mesh.frustumCulled = false; // instances fly far from the origin
     this.meshes.set(kind.id, mesh);
