@@ -53,7 +53,7 @@ render(alpha, frameDt)
 ## 3. Module responsibilities
 
 **core/**
-- `Game.ts`: the composition root. It builds services in this order: TuningStore → Renderer/scene → PhysicsWorld → level → InputManager → CombatWorld + Projectiles → Fighter (from `?fighter=`) → training dummy → Camera → game HUD → debug tools → GameLoop. It is the only module that knows about everything.
+- `Game.ts`: the composition root. It builds services in this order: TuningStore → Renderer/scene → PhysicsWorld → level → InputManager → CombatWorld + Projectiles → Fighter (from the saved character selection) → training dummy → Camera → game HUD → debug tools → GameLoop. It is the only module that knows about everything.
 - `GameLoop.ts`: accumulator, `MAX_STEPS`, alpha, timeScale, pause, stepOnce, fpsCap (debug render throttle).
 - `EventBus.ts` + `events.ts`: typed synchronous pub/sub (§6).
 - `constants.ts`: `SIM_HZ`, `MAX_STEPS`, storage keys. `math.ts`: `damp` (exponential smoothing), `moveToward`, angle wrap/shortest-arc helpers, the scratch-vector pattern.
@@ -111,6 +111,7 @@ export interface FighterDefinition {
   passives?: (() => AbilityModule)[];   // no button; run after the slotted modules
   actions?: { rules: ActionRules; busy: string[]; busyExempt?: string[] };   // the action gate's table (j-christ-kit.md §3)
   ui: FighterUi;                        // HUD colours, portrait framing and decor (gui.md §3)
+  createPortraitSubject(height: number): PortraitSubject; // static rig for character select
   createPresenter(ctx: PresenterContext): CharacterPresenter;
 }
 

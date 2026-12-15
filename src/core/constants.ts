@@ -10,6 +10,7 @@ export const STORAGE_KEYS = {
   tuning: 'copyrite-strike:tuning:v1',
   panel: 'copyrite-strike:panel:v1',
   stickyNoteSeen: 'copyrite-strike:sticky-note:v1',
+  selectedFighter: 'copyrite-strike:fighter:v1',
 } as const;
 
 export const TUNING_SAVE_DEBOUNCE_MS = 250;

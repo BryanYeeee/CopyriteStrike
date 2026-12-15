@@ -57,6 +57,10 @@ export class InputManager {
     if (this.locked) document.exitPointerLock();
   }
 
+  prepareForNavigation(): void {
+    this.hasPlayed = false;
+  }
+
   onLockChange(listener: (locked: boolean) => void): void {
     this.lockListeners.add(listener);
   }

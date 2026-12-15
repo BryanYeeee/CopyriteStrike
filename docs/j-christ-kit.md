@@ -50,7 +50,7 @@ export const jchrist: FighterDefinition = {
 };
 ```
 - **Registry:** one line in `fighters/registry.ts`.
-- **Selecting him:** `?fighter=jchrist`, or the F1 panel's new Fighter picker (§2).
+- **Selecting him:** choose J Christ from the character-select screen at startup or after pressing Esc, or use the F1 panel's Fighter picker (§2).
 - **Ids:**
   - modules: `jchrist.book`, `jchrist.flask`, `jchrist.ascend`, `jchrist.waterToWine`, `jchrist.breakdance`, `jchrist.surf`;
   - movement states: `jchrist.ascend`, `jchrist.breakdance`.
@@ -71,7 +71,7 @@ J Christ is the second fighter, so a few things move into shared code (`architec
 | `blastDamage` | `combat/blast.ts` (moved from `spidass/webBomb/`) | The flask splash uses the same falloff. Only Spidass's import path changes. |
 | `ProjectileKind.look?: 'sheet' \| 'hidden'` and `tint?: number` | `combat/Projectiles.ts`, `vfx/ProjectileView.ts` | Pages are flat spinning sheets. The flask projectile is hidden, because the flask prop itself flies (§5). |
 | `AbilityStatus.icon?`, `tint?`, `timer?`, `hold?`; `Fighter.jumpPips()` | `fighters/types.ts`, `ui/` | Dynamic HUD indicators (`gui.md` §18). |
-| A Fighter picker in the F1 panel | `debug/panel/` | A choice of registry ids that reloads the page with `?fighter=`. It's a debug convenience, not a menu. |
+| A Fighter picker in the F1 panel | `debug/panel/` | A choice of registry ids that saves the selection and reloads the arena. The character-select screen is also available at startup and on Esc. |
 
 ## 3. Action rules
 **Who blocks what.** It's split by kind:

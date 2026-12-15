@@ -5,38 +5,74 @@ import { enterFullscreen } from './domHelpers';
 import type { InputManager } from './InputManager';
 import './overlay.css';
 
-/** "Click to play", shown whenever the pointer is free and the panel is closed. */
+export interface FighterChoice {
+  id: string;
+  name: string;
+  accent: string;
+  accent2: string;
+  portrait: string | null;
+}
+
+/** Character select shown at startup and whenever the pointer is unlocked. */
 export class PlayOverlay {
   private readonly root = document.createElement('div');
+  private readonly choices: HTMLElement;
+  private readonly note: HTMLElement;
+  private readonly status: HTMLElement;
+  private readonly playButton: HTMLButtonElement;
+  private selectedId: string;
   private panelOpen = false;
 
   constructor(
     parent: HTMLElement,
     private readonly input: InputManager,
     private readonly storage: StorageLike | null,
+    private readonly fighters: readonly FighterChoice[],
+    private readonly currentFighterId: string,
+    private readonly onPickFighter: (id: string) => boolean,
   ) {
+    this.selectedId = currentFighterId;
     this.root.className = 'play-overlay';
+    this.root.setAttribute('role', 'dialog');
+    this.root.setAttribute('aria-modal', 'true');
+    this.root.setAttribute('aria-labelledby', 'play-title');
     this.root.innerHTML = `
-      <div class="play-title">Click to play</div>
-      <button type="button">Fullscreen + keyboard lock</button>
-      <p class="play-hint">Keeps Ctrl+W in the game (Chrome and Edge).</p>
-      <p class="play-note">Windows Sticky Keys opens after five Shift taps. Turn its shortcut off in
-        Settings → Accessibility → Keyboard → Sticky keys.</p>`;
+      <section class="play-menu">
+        <p class="play-kicker">Copyrite Strike</p>
+        <h1 class="play-title" id="play-title">Choose your fighter</h1>
+        <p class="play-subtitle">Pick a fighter before you enter the arena.</p>
+        <div class="play-fighters" role="group" aria-label="Available fighters"></div>
+        <p class="play-status" role="status" aria-live="polite"></p>
+        <div class="play-actions">
+          <button type="button" class="play-start"></button>
+          <button type="button" class="play-fullscreen">Fullscreen + keyboard lock</button>
+        </div>
+        <p class="play-hint">Press Esc during a match to return here. Switching fighters restarts the arena.</p>
+        <p class="play-note">Windows Sticky Keys opens after five Shift taps. Turn its shortcut off in
+          Settings → Accessibility → Keyboard → Sticky keys.</p>
+      </section>`;
     parent.append(this.root);
 
-    const note = this.root.querySelector<HTMLElement>('.play-note')!;
-    note.hidden = !!storage?.getItem(STORAGE_KEYS.stickyNoteSeen);
+    this.choices = this.root.querySelector('.play-fighters')!;
+    this.status = this.root.querySelector('.play-status')!;
+    this.playButton = this.root.querySelector<HTMLButtonElement>('.play-start')!;
+    this.note = this.root.querySelector<HTMLElement>('.play-note')!;
+    this.note.hidden = !!storage?.getItem(STORAGE_KEYS.stickyNoteSeen);
+    this.renderChoices();
 
-    this.root.addEventListener('click', () => this.input.requestLock());
-    this.root.querySelector('button')!.addEventListener('click', async (event) => {
-      event.stopPropagation();
-      (event.currentTarget as HTMLElement).blur();
-      await enterFullscreen(keyboardCodes(DEFAULT_BINDINGS));
-      this.input.requestLock();
-    });
+    this.playButton.addEventListener('click', () => this.play());
+    this.root.querySelector<HTMLButtonElement>('.play-fullscreen')!.addEventListener(
+      'click',
+      async (event) => {
+        event.stopPropagation();
+        (event.currentTarget as HTMLElement).blur();
+        await enterFullscreen(keyboardCodes(DEFAULT_BINDINGS));
+        this.play();
+      },
+    );
     input.onLockChange((locked) => {
       if (locked) {
-        note.hidden = true;
+        this.note.hidden = true;
         this.storage?.setItem(STORAGE_KEYS.stickyNoteSeen, '1');
       }
       this.refresh();
@@ -47,6 +83,77 @@ export class PlayOverlay {
   setPanelOpen(open: boolean): void {
     this.panelOpen = open;
     this.refresh();
+  }
+
+  private renderChoices(): void {
+    for (const [index, fighter] of this.fighters.entries()) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'play-fighter';
+      card.dataset.fighterId = fighter.id;
+      card.style.setProperty('--fighter-accent', fighter.accent);
+      card.style.setProperty('--fighter-accent2', fighter.accent2);
+      card.setAttribute('aria-pressed', 'false');
+
+      let portrait: HTMLElement;
+      if (fighter.portrait) {
+        const image = document.createElement('img');
+        image.src = fighter.portrait;
+        image.alt = fighter.name;
+        portrait = image;
+      } else {
+        const fallback = document.createElement('span');
+        fallback.setAttribute('aria-hidden', 'true');
+        fallback.textContent = fighter.name.charAt(0);
+        portrait = fallback;
+      }
+      portrait.className = 'play-fighter-portrait';
+
+      const info = document.createElement('span');
+      info.className = 'play-fighter-info';
+      const number = document.createElement('span');
+      number.className = 'play-fighter-number';
+      number.textContent = `FIGHTER ${String(index + 1).padStart(2, '0')}`;
+      const name = document.createElement('span');
+      name.className = 'play-fighter-name';
+      name.textContent = fighter.name;
+      const caption = document.createElement('span');
+      caption.className = 'play-fighter-caption';
+      caption.textContent = 'READY TO FIGHT';
+      info.append(number, name, caption);
+      card.append(portrait, info);
+      card.addEventListener('click', () => {
+        this.selectedId = fighter.id;
+        this.status.textContent = '';
+        this.refreshChoices();
+      });
+      this.choices.append(card);
+    }
+    this.refreshChoices();
+  }
+
+  private refreshChoices(): void {
+    for (const card of this.choices.querySelectorAll<HTMLButtonElement>('.play-fighter')) {
+      const selected = card.dataset.fighterId === this.selectedId;
+      card.classList.toggle('is-selected', selected);
+      card.setAttribute('aria-pressed', String(selected));
+    }
+    const selected = this.fighters.find((fighter) => fighter.id === this.selectedId);
+    this.playButton.textContent = selected
+      ? this.selectedId === this.currentFighterId
+        ? `Play as ${selected.name}`
+        : `Switch to ${selected.name}`
+      : 'Play';
+  }
+
+  private play(): void {
+    if (this.selectedId !== this.currentFighterId) {
+      if (!this.onPickFighter(this.selectedId)) {
+        this.status.textContent = 'Could not save your fighter choice. Check browser storage permissions and try again.';
+      }
+      return;
+    }
+    this.input.requestLock();
   }
 
   private refresh(): void {

@@ -15,7 +15,7 @@ TypeScript (strict) · Vite · three.js (`WebGLRenderer`) · `@dimforge/rapier3d
 | `npm run check` | `tsc --noEmit` + `vitest run`. Must pass before a task is done |
 | `npm run build` | Production build |
 
-URL params: `?fighter=spidass` (default) or `?fighter=jchrist` · `?debug=1` (opens the panel and HUD on load).
+URL params: `?debug=1` (opens the panel and HUD on load). The selected fighter is saved from the character-select screen.
 
 ## Source layout
 ```

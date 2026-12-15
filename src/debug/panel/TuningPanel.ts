@@ -14,7 +14,7 @@ export interface SectionAction {
 
 export interface TuningPanelOptions {
   fighter: string;
-  /** The registry, for the Fighter picker. Choosing one reloads with it. */
+  /** The registry, for the Fighter picker. Choosing one saves and reloads with it. */
   fighters?: { id: string; name: string }[];
   onPickFighter?(id: string): void;
   storage: StorageLike | null;

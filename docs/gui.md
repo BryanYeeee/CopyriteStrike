@@ -12,6 +12,9 @@ Where this doc and an image differ, this doc wins.
 - Spidass is red and blue with white webs, big and plentiful: screen corners, panels, keys, the meter's ends (§4).
 - Never use a spider figure or emblem, droopy "Halloween" webs, or anything traced from an existing hero's logo or UI.
 
+## Start and character select
+The character-select screen appears on the starting page and whenever Esc releases pointer lock. Its compact horizontal cards pair each fighter's rendered portrait with their name and HUD colours. Choosing the current fighter and pressing Play locks the pointer; choosing another fighter and confirming saves the choice and restarts the arena. The F1 picker uses the same saved selection.
+
 ## 1. Layout
 ```
 ┌────────────────────────────────────────────────────────────────────────────────┐

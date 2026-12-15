@@ -69,6 +69,11 @@ export interface FighterUi {
   decor: HudDecor | null;
 }
 
+export interface PortraitSubject {
+  readonly root: Object3D;
+  dispose(): void;
+}
+
 /** Inline SVG markup for the HUD's decor slots, strokes only; ui/decor.ts sets the viewBoxes. */
 export interface HudDecor {
   /** A screen-corner web, drawn for the top-left corner. */
@@ -98,6 +103,7 @@ export interface FighterDefinition {
   passives?: (() => AbilityModule)[];
   /** The action gate's table: which moves block which (docs/j-christ-kit.md §3). */
   actions?: ActionTable;
+  createPortraitSubject(height: number): PortraitSubject;
   createPresenter(ctx: PresenterContext): CharacterPresenter;
 }
 

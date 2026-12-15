@@ -7,7 +7,7 @@
 
 **Checks for every task:**
 - `npm run check` passes, including Spidass's existing sim tests. Spidass must play exactly as before.
-- Play the visible changes at `?fighter=jchrist` in the browser, with a clean console at about 60 FPS.
+- Play the visible changes after choosing J Christ from the character-select screen, with a clean console at about 60 FPS.
 - Checkpoint reports include screenshots or short descriptions of what to try.
 
 **Relation to the other phases:** phase 3's T36 (the GUI review) can be signed off at any checkpoint here. Phase 1's T15–T16 (atmosphere, performance) come after this phase.
@@ -43,7 +43,7 @@
 **Tests:** his jump peaks higher and lands later than Spidass's; Spidass's sections are untouched by loading him.
 
 **Done when:**
-- `?fighter=jchrist` spawns him, and his movement feels slower on the ground and floatier in the air.
+- Choosing J Christ from the character-select screen spawns him, and his movement feels slower on the ground and floatier in the air.
 - The second jump makes a cloud and no flip.
 - His F1 sections are separate from Spidass's, and switching back and forth keeps both fighters' saved values.
 

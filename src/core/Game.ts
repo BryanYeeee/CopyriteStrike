@@ -17,6 +17,7 @@ import { Telemetry } from '../debug/Telemetry';
 import { TuningPanel } from '../debug/panel/TuningPanel';
 import { Fighter } from '../fighters/createFighter';
 import { findFighter, listFighters } from '../fighters/registry';
+import { STORAGE_KEYS } from './constants';
 import { DEFAULT_BINDINGS, keyLabel } from '../input/bindings';
 import { InputManager } from '../input/InputManager';
 import { PlayOverlay } from '../input/PlayOverlay';
@@ -44,14 +45,15 @@ export class Game {
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
     const url = new URLSearchParams(window.location.search);
     const debugUrl = url.get('debug') === '1';
-    const def = findFighter(url.get('fighter'));
-    const pickFighter = (id: string): void => {
-      url.set('fighter', id);
-      window.location.search = url.toString();
-    };
-
     const events = new EventBus<GameEvents>();
     const storage = browserStorage();
+    let selectedFighter: string | null = null;
+    try {
+      selectedFighter = storage?.getItem(STORAGE_KEYS.selectedFighter) ?? null;
+    } catch (error) {
+      console.warn('Could not read the selected fighter from browser storage', error);
+    }
+    const def = findFighter(selectedFighter);
     const store = new TuningStore({ storage, events });
     const tuning = registerCommonSections(store, { debugUrl });
     if (debugUrl) store.reset('debug', 'showHud'); // ?debug=1 wins over a stored "hidden"
@@ -66,6 +68,28 @@ export class Game {
     buildLevel(level, scene, physics, anchors);
     const debugDraw = new DebugDraw(scene, tuning.debug);
     const input = new InputManager(canvas, tuning.input, events);
+    const pickFighter = (id: string): boolean => {
+      if (!storage) {
+        console.error('Could not switch fighters: browser storage is unavailable');
+        return false;
+      }
+      try {
+        storage.setItem(STORAGE_KEYS.selectedFighter, id);
+      } catch (error) {
+        console.error('Could not save the selected fighter', error);
+        return false;
+      }
+      input.prepareForNavigation();
+      window.location.reload();
+      return true;
+    };
+    const fighters = listFighters();
+    const fighterChoices = fighters.map((f) => ({
+      id: f.id,
+      name: f.displayName,
+      accent: f.ui.accent,
+      accent2: f.ui.accent2,
+    }));
 
     const combat = new CombatWorld(tuning.combat, events);
     const projectiles = new Projectiles(physics, combat, events);
@@ -103,12 +127,37 @@ export class Game {
     events.on('training:resetDummy', () => dummy.reset());
 
     presenter.update(fighter.motor.interpolate(1), 1); // into its idle pose, for the portrait
+    const portraitById = new Map<string, string | null>();
+    for (const candidate of fighters) {
+      if (candidate.id === def.id) {
+        portraitById.set(
+          candidate.id,
+          renderPortrait(renderer.webgl, presenter.root, candidate.ui.portrait, candidate.ui.accent),
+        );
+        continue;
+      }
+      const subject = candidate.createPortraitSubject(candidate.body.standingHeight);
+      try {
+        portraitById.set(
+          candidate.id,
+          renderPortrait(
+            renderer.webgl, subject.root, candidate.ui.portrait, candidate.ui.accent,
+          ),
+        );
+      } finally {
+        subject.dispose();
+      }
+    }
     const portraits = {
-      player: renderPortrait(renderer.webgl, presenter.root, def.ui.portrait, def.ui.accent),
+      player: portraitById.get(def.id) ?? null,
       dummy: renderPortrait(
         renderer.webgl, dummyPresenter.root, DUMMY_UI.portrait, DUMMY_UI.accent,
       ),
     };
+    const characterChoices = fighterChoices.map((choice) => ({
+      ...choice,
+      portrait: portraitById.get(choice.id) ?? null,
+    }));
     const roster = new Roster();
     roster.add({
       id: def.id, name: def.displayName, local: true, tag: 'P1', ui: def.ui,
@@ -154,7 +203,7 @@ export class Game {
       },
     });
 
-    const overlay = new PlayOverlay(ui, input, storage);
+    const overlay = new PlayOverlay(ui, input, storage, characterChoices, def.id, pickFighter);
     const telemetry = new Telemetry();
     telemetry.listen(events);
     const hud = new Hud(gameHud.region('top-right'), tuning.debug, () => {
@@ -214,7 +263,7 @@ export class Game {
 
     const panel = new TuningPanel(ui, store, {
       fighter: def.id,
-      fighters: listFighters().map((f) => ({ id: f.id, name: f.displayName })),
+      fighters: fighterChoices,
       onPickFighter: pickFighter,
       storage,
       forceOpen: debugUrl,

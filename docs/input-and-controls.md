@@ -60,7 +60,7 @@ interface MovementIntents {
 ## 4. Pointer lock, focus, panel isolation
 - Clicking the canvas calls `requestPointerLock({ unadjustedMovement: true })` (raw mouse, no OS acceleration), falling back to a plain request if that's rejected. The click that acquires the lock is swallowed: it never becomes an ability press.
 - Mouse buttons reach abilities only while the pointer is locked.
-- When the lock is lost (Esc) and the panel is closed, a "Click to play" overlay appears. The sim keeps running.
+- When the lock is lost (Esc) and the panel is closed, the character-select screen appears. The sim keeps running. Choose the current fighter and press Play to resume; choose another and confirm to save the selection and restart the arena with them.
 - On `blur` or `visibilitychange` → hidden, all held state is cleared (no stuck keys) and the mouse delta is dropped.
 - Opening the panel releases pointer lock. Keyboard movement keeps working, so you can tune and test at once, except while focus is in a text or number field or a `<select>`: InputManager ignores those key presses (releases are always processed). Sliders, checkboxes and buttons don't block keys. Mouse events that target the panel never reach the game.
 - Discard absurd mouse deltas (more than 400 px in one event): browsers occasionally spike under pointer lock.
