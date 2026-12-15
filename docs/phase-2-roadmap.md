@@ -112,7 +112,8 @@ _Deviations: the zip-jump bonus also applies when the wall is touched just after
 
 ⏸ **Checkpoint 2:** traversal test.
 
-### [ ] T21 — Combat core and training dummy
+### [x] T21 — Combat core and training dummy
+_Deviations: extra tunables for numbers the doc fixes or omits (test-hit values, smallest bounce, hit shake time, and a new `vfx` section for flash, tumble, squash and sparks). `Combatant` also exposes `facingYaw` for the launch-direction fallback._
 **Read:** combat.md §1–5, §8, §11; architecture.md §6.
 **Scope:**
 - `combat/` types, knockback, hitTests, CombatWorld and tuning; `combat:*` events.

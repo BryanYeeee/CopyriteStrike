@@ -17,6 +17,17 @@ export interface GameEvents {
   };
   'ability:attached': { ability: string; anchorId?: string; speed: number };
   'ability:released': { ability: string; anchorId?: string; speed: number };
+  'combat:hit': {
+    source: string; target: string; ability: string; damage: number; percent: number;
+    launchSpeed: number; x: number; y: number; z: number;
+  };
+  /** A projectile hit the world. */
+  'combat:impact': {
+    kind: string; x: number; y: number; z: number; nx: number; ny: number; nz: number;
+  };
+  'combat:explosion': { x: number; y: number; z: number; radius: number };
+  'combat:reset': { target: string };
+  'training:resetDummy': void;
   'tuning:changed': { section: string; key: string; value: TuningValue };
   'debug:respawn': void;
   'debug:togglePanel': void;

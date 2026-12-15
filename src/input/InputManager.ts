@@ -12,8 +12,12 @@ import { InputState } from './InputState';
 const MAX_MOUSE_DELTA = 400;
 const MOUSE_CODES = ['Mouse0', 'Mouse1', 'Mouse2'];
 
-type DebugEvent = 'debug:togglePanel' | 'debug:toggleHud' | 'debug:toggleDraw' | 'debug:respawn';
+/** Actions that fire straight from keydown, so they work while the sim is paused. */
+type DebugEvent =
+  | 'debug:togglePanel' | 'debug:toggleHud' | 'debug:toggleDraw' | 'debug:respawn'
+  | 'training:resetDummy';
 const DEBUG_EVENTS: Partial<Record<ActionId, DebugEvent>> = {
+  'training.resetDummy': 'training:resetDummy',
   'debug.panel': 'debug:togglePanel',
   'debug.hud': 'debug:toggleHud',
   'debug.draw': 'debug:toggleDraw',
@@ -75,7 +79,8 @@ export class InputManager {
     if (!actions) return;
     const debugEvent = actions.map((a) => DEBUG_EVENTS[a]).find((e) => e !== undefined);
     if (isTextEntry(event.target)) {
-      if (debugEvent) event.preventDefault(); // no browser help or find, and no hotkey
+      // Swallow browser help and find, but never a letter being typed.
+      if (debugEvent && event.code.startsWith('F')) event.preventDefault();
       return;
     }
     event.preventDefault();

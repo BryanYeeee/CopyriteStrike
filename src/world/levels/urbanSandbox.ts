@@ -145,5 +145,6 @@ export function urbanSandbox(): LevelData {
     anchors: towers.anchors,
     backdrop: backdrop(),
     spawn: { position: [100, 0, 0], yawDeg: 90 },
+    trainingDummy: { position: [86, 0, 0], yawDeg: -90 }, // 14 m ahead, facing the spawn
   };
 }

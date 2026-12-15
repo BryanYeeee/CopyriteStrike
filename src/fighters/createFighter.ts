@@ -65,6 +65,8 @@ export function createMotor(
 
 export class Fighter {
   readonly motor: MovementMotor;
+  /** Damage taken. It stays 0 until players can be hit. */
+  percent = 0;
   readonly intents = new IntentResolver();
   /** Slotted modules in listed order, then passives (no slot). */
   private readonly abilities: { slot: AbilitySlot | null; module: AbilityModule }[] = [];
@@ -122,6 +124,7 @@ export class Fighter {
   }
 
   respawn(): void {
+    this.percent = 0;
     this.intents.clear();
     this.buttons.clear();
     this.motor.reset(this.spawn.position, this.spawn.yaw);

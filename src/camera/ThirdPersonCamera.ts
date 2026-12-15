@@ -37,6 +37,8 @@ export class ThirdPersonCamera {
   private distance = 0;
   private lowBlend = 0;
   private dip = 0;
+  private shake = 0;
+  private shakeLeft = 0;
   private readonly hit = createHit();
 
   constructor(
@@ -52,6 +54,7 @@ export class ThirdPersonCamera {
     this.pitch = this.targetPitch = -0.15;
     this.following = false;
     this.dip = this.lowBlend = 0;
+    this.shakeLeft = 0;
   }
 
   /** Runs every rendered frame, so look has the lowest possible latency. */
@@ -71,6 +74,16 @@ export class ThirdPersonCamera {
 
   land(impactSpeed: number): void {
     this.dip = Math.min(MAX_DIP, this.tuning.landingDip * impactSpeed);
+  }
+
+  /** A landed hit rattles the view, more for more damage. */
+  hitShake(damage: number): void {
+    const c = this.tuning;
+    const size = Math.min(c.hitShakeMax, c.hitShakePerDamage * damage);
+    const current = this.shake * (this.shakeLeft / c.hitShakeTime);
+    if (size < current) return;
+    this.shake = size;
+    this.shakeLeft = c.hitShakeTime;
   }
 
   update(snap: MotorSnapshot, frameDt: number): void {
@@ -96,6 +109,15 @@ export class ThirdPersonCamera {
 
     this.placeBehind(c.distance + Math.min(c.maxExtraDistance, c.speedDistanceGain * excess), frameDt);
     this.updateFov(excess, frameDt);
+    this.applyShake(frameDt);
+  }
+
+  private applyShake(frameDt: number): void {
+    if (this.shakeLeft <= 0) return;
+    const size = this.shake * Math.min(1, this.shakeLeft / this.tuning.hitShakeTime);
+    this.shakeLeft -= frameDt;
+    this.camera.translateX((Math.random() * 2 - 1) * size);
+    this.camera.translateY((Math.random() * 2 - 1) * size);
   }
 
   private followTarget(target: Vector3, frameDt: number): void {

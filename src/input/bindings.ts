@@ -26,6 +26,7 @@ export const DEFAULT_BINDINGS: Bindings = {
   'ability.d8': ['Digit8'],
   'ability.d9': ['Digit9'],
   'ability.d0': ['Digit0'],
+  'training.resetDummy': ['KeyP'],
   'debug.panel': ['F1'],
   'debug.hud': ['F2'],
   'debug.draw': ['F3'],

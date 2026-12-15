@@ -1,0 +1,158 @@
+// The training dummy: a combatant on its own capsule that flies, bounces and settles
+// (docs/combat.md §8). Sim only; DummyPresenter draws it.
+import { MathUtils, Vector3 } from 'three';
+import { KILL_HEIGHT } from '../../core/constants';
+import type { EventBus } from '../../core/EventBus';
+import type { GameEvents } from '../../core/events';
+import { moveToward } from '../../core/math';
+import { CharacterBody, type KccTuning } from '../../physics/CharacterBody';
+import { createHit, type PhysicsWorld } from '../../physics/PhysicsWorld';
+import type { CombatTuning } from '../tuning';
+import type { Combatant, Tethered } from '../types';
+
+export interface DummySpawn {
+  position: readonly [number, number, number];
+  yawDeg: number;
+}
+
+const RADIUS = 0.4;
+const HEIGHT = 1.9;
+/** How far below the feet still counts as standing (m). */
+const GROUND_PROBE = 0.06;
+
+const _move = new Vector3();
+const _offset = new Vector3();
+
+export class TrainingDummy implements Combatant {
+  readonly id = 'dummy';
+  readonly displayName = 'Dummy';
+  readonly radius = RADIUS;
+  readonly height = HEIGHT;
+  readonly velocity = new Vector3();
+  readonly previous = new Vector3();
+  readonly facingYaw: number;
+  percent = 0;
+  tether: Tethered | null = null;
+  grounded = true;
+  hitstun = 0;
+  hitstop = 0;
+  effect: string | undefined;
+  /** Downward speed of the latest touchdown, for presentation (m/s). */
+  landedSpeed = 0;
+  private readonly body: CharacterBody;
+  private readonly spawn = new Vector3();
+  private readonly ground = createHit();
+
+  constructor(
+    physics: PhysicsWorld,
+    private readonly collision: KccTuning,
+    private readonly tuning: CombatTuning,
+    private readonly events: EventBus<GameEvents>,
+    spawn: DummySpawn,
+  ) {
+    const dimensions = { radius: RADIUS, standingHeight: HEIGHT, lowHeight: HEIGHT };
+    this.body = new CharacterBody(physics, dimensions, collision);
+    this.spawn.fromArray(spawn.position);
+    this.facingYaw = MathUtils.degToRad(spawn.yawDeg);
+    this.reset();
+  }
+
+  get position(): Vector3 {
+    return this.body.position;
+  }
+
+  get weight(): number {
+    return this.tuning.dummyWeight;
+  }
+
+  launch(velocity: Vector3, hitstun: number, hitstop: number, effect?: string): void {
+    this.velocity.copy(velocity);
+    this.hitstun = hitstun;
+    this.hitstop = hitstop;
+    this.effect = effect;
+    this.grounded = false;
+  }
+
+  reset(): void {
+    this.percent = 0;
+    this.hitstun = this.hitstop = this.landedSpeed = 0;
+    this.tether = null;
+    this.effect = undefined;
+    this.grounded = true;
+    this.velocity.set(0, 0, 0);
+    this.body.teleport(this.spawn);
+    this.previous.copy(this.spawn);
+    this.events.emit('combat:reset', { target: this.id });
+  }
+
+  tick(dt: number): void {
+    this.previous.copy(this.position);
+    if (this.hitstop > 0) {
+      this.hitstop -= dt; // frozen in place: the weight of the hit
+      return;
+    }
+    this.hitstun = Math.max(0, this.hitstun - dt);
+    this.accelerate(dt);
+
+    const settled = this.grounded && this.hitstun === 0;
+    this.body.move(_move.copy(this.velocity).multiplyScalar(dt), settled, settled);
+    if (this.tether) this.holdOnLine(this.tether);
+    this.collide();
+    this.probe(dt);
+    if (this.position.y < KILL_HEIGHT) this.reset();
+  }
+
+  private accelerate(dt: number): void {
+    const t = this.tuning;
+    const v = this.velocity;
+    if (!this.grounded || this.hitstun > 0) {
+      const keep = Math.exp(-t.launchDrag * dt);
+      v.x *= keep;
+      v.z *= keep;
+      v.y -= t.dummyGravity * dt;
+    }
+    // Standing counts even with the hair of upward speed a ground contact can leave behind.
+    if (this.grounded && this.hitstun === 0) {
+      v.y = 0;
+      const speed = Math.hypot(v.x, v.z);
+      const scale = speed > 0 ? moveToward(speed, 0, t.dummyGroundFriction * dt) / speed : 0;
+      v.x *= scale;
+      v.z *= scale;
+    }
+    if (this.tether) v.multiplyScalar(Math.exp(-this.tether.holdDrag * dt));
+  }
+
+  /** A held web line is one-sided: it only stops the dummy getting further away. */
+  private holdOnLine({ point, length }: Tethered): void {
+    _offset.copy(this.position).sub(point);
+    _offset.y += HEIGHT * 0.6;
+    const distance = _offset.length();
+    if (distance <= length) return;
+    _offset.divideScalar(distance);
+    const outward = this.velocity.dot(_offset);
+    if (outward > 0) this.velocity.addScaledVector(_offset, -outward);
+    this.body.move(_move.copy(_offset).multiplyScalar(length - distance), false, false);
+  }
+
+  /** While reeling from a hit it bounces off whatever it strikes; otherwise it just stops. */
+  private collide(): void {
+    const { dummyBounce, dummyBounceMinSpeed } = this.tuning;
+    const v = this.velocity;
+    for (let i = 0; i < this.body.normalCount; i++) {
+      const n = this.body.normals[i]!;
+      const into = v.dot(n);
+      if (into >= 0) continue;
+      const bounces = this.hitstun > 0 && -into * dummyBounce >= dummyBounceMinSpeed;
+      v.addScaledVector(n, -into * (bounces ? 1 + dummyBounce : 1));
+    }
+  }
+
+  private probe(dt: number): void {
+    const was = this.grounded;
+    const walkable = Math.cos(MathUtils.degToRad(this.collision.maxWalkableSlope));
+    this.grounded = this.velocity.y <= 0.01 &&
+      this.body.probeGround(GROUND_PROBE, this.ground) && this.ground.normal.y >= walkable;
+    if (!this.grounded || was) return;
+    this.landedSpeed = Math.max(0, (this.previous.y - this.position.y) / dt);
+  }
+}

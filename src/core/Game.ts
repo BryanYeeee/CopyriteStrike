@@ -1,5 +1,9 @@
 import { Scene, Vector3 } from 'three';
 import { ThirdPersonCamera } from '../camera/ThirdPersonCamera';
+import { CombatWorld } from '../combat/CombatWorld';
+import { testHit } from '../combat/debugHits';
+import { DummyPresenter } from '../combat/dummy/DummyPresenter';
+import { TrainingDummy } from '../combat/dummy/TrainingDummy';
 import { registerCommonSections } from '../config/sections';
 import { browserStorage } from '../config/storage';
 import { TuningStore } from '../config/TuningStore';
@@ -17,6 +21,7 @@ import { PlayOverlay } from '../input/PlayOverlay';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
 import { Environment } from '../render/Environment';
 import { Renderer } from '../render/Renderer';
+import { HitSparks } from '../vfx/HitSparks';
 import { AnchorRegistry } from '../world/AnchorRegistry';
 import { buildLevel } from '../world/buildLevel';
 import { urbanSandbox } from '../world/levels/urbanSandbox';
@@ -68,6 +73,17 @@ export class Game {
     camera.reset(spawnYaw);
     events.on('movement:landed', ({ impactSpeed }) => camera.land(impactSpeed));
 
+    const combat = new CombatWorld(tuning.combat, events);
+    const dummy = new TrainingDummy(
+      physics, fighter.motor.tuning.collision, tuning.combat, events, level.trainingDummy!,
+    );
+    combat.add(dummy);
+    const dummyPresenter = new DummyPresenter(dummy, tuning.vfx, events);
+    const sparks = new HitSparks(tuning.vfx, events);
+    scene.add(dummyPresenter.root, sparks.mesh);
+    events.on('combat:hit', ({ damage }) => camera.hitShake(damage));
+    events.on('training:resetDummy', () => dummy.reset());
+
     const overlay = new PlayOverlay(ui, input, storage);
     const hudColumn = document.createElement('div');
     hudColumn.className = 'hud-column';
@@ -91,6 +107,7 @@ export class Game {
       },
       fixedUpdate: (dt) => {
         fighter.fixedUpdate(input.sampleTick(camera.yaw, camera.pitch), dt);
+        dummy.tick(dt);
         telemetry.sample(fighter.motor.snapshot, fighter.motor.simTime);
       },
       render: (alpha, frameDt) => {
@@ -102,6 +119,8 @@ export class Game {
         for (const module of fighter.abilityModules) {
           module.present?.({ snapshot: snap, presenter }, frameDt);
         }
+        dummyPresenter.update(alpha, frameDt, snap.position);
+        sparks.update(frameDt);
         camera.update(snap, frameDt);
         environment.update(renderer.camera, snap.position);
         drawMotorDebug(debugDraw, fighter, snap);
@@ -118,6 +137,14 @@ export class Game {
       storage,
       forceOpen: debugUrl,
       actions: {
+        combat: [
+          {
+            label: () => 'Hit dummy',
+            run: () => testHit(combat, dummy, fighter.motor.position, tuning.combat),
+          },
+          { label: () => 'Set dummy to 100 %', run: () => (dummy.percent = 100) },
+          { label: () => 'Reset dummy (P)', run: () => events.emit('training:resetDummy') },
+        ],
         debug: [
           { label: () => (loop.paused ? 'Resume' : 'Pause'), run: () => loop.togglePause() },
           { label: () => 'Step 1 tick', run: () => loop.stepOnce() },

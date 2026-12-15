@@ -25,6 +25,10 @@ export const PALETTE = {
   accent: 0x2bf0d0,
   scarf: 0xf2eee6,
   gunmetal: 0x565b66,
+  web: 0xf4f6ff,
+  electric: 0x6fe8ff,
+  spark: 0xffd27a,
+  dummy: { canvas: 0xc9ae7f, tape: 0xe0702c, face: 0x2a2420 },
 } as const;
 
 /** Unit vector toward the sun from azimuth/elevation in degrees. */

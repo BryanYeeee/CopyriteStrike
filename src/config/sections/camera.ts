@@ -29,6 +29,9 @@ export const cameraSection = defineSection({
     collisionPadding: num('Collision padding', 0.1, 0, 0.5, 0.01, 'm'),
     collisionRecoverSharpness: num('Collision recovery', 5, 0.5, 30, 0.5, '1/s'),
     landingDip: num('Landing dip', 0.012, 0, 0.05, 0.001, 'm per m/s'),
+    hitShakePerDamage: num('Hit shake', 0.02, 0, 0.1, 0.005, 'm per %'),
+    hitShakeMax: num('Hit shake max', 0.35, 0, 1, 0.01, 'm'),
+    hitShakeTime: num('Hit shake time', 0.2, 0.05, 1, 0.01, 's'),
   },
 });
 
