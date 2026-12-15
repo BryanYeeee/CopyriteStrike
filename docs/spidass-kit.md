@@ -166,7 +166,7 @@ It explodes on its first impact (world or combatant) or when the fuse runs out.
 
 **The explosion:**
 - **Blast:** every combatant within blastRadius is hit. Damage falls linearly from blastDamage at the centre to blastDamage·blastEdgeFactor at the edge. The direction is centre → target, or straight up when the target is directly above.
-- **Shards:** shardCount `webShard` projectiles in a fixed pattern (golden-angle azimuths, elevations 15–60°), each a small hit. They splat.
+- **Shards:** shardCount `webShard` projectiles in a fixed pattern (golden-angle azimuths, elevations 15–60°), each a small hit, lasting shardLifetime. They splat. They pass through anyone the blast caught, so a shard can't cancel the blast's launch.
 - Emit `combat:explosion`.
 
 **Look:** a white wrapped sphere with a blinking teal light, an overhand throw, an additive flash sphere growing to blastRadius over 0.15 s (`vfx/ExplosionFlash`), then the shards and splats.

@@ -196,13 +196,15 @@ _Deviations: the cards are also re-checked at 10 Hz (written only on change), so
 - Swinging from it is stable.
 - Pressing 3 again calls it above you.
 
-### [ ] T27 — Web bomb (4)
+### [x] T27 — Web bomb (4)
 **Read:** spidass-kit.md §9; combat.md §7, §10.
 **Scope:** the bomb kind, the radial blast, the shard pattern, `ExplosionFlash`, the throw animation.
 
 **Tests:** blast damage falls off with distance; shards are deterministic; the fuse explodes it in mid-air.
 
 **Done when:** 4 lobs a bomb at the crosshair that bursts into webs and launches the dummy away from the centre.
+
+_Deviations: shards pass through anyone the blast caught (a shard hit would replace the blast's launch); added shardLifetime and bombRadius._
 
 ⏸ **Checkpoint 5:** everything in.
 

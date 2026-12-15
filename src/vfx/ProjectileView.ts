@@ -32,16 +32,25 @@ function strandGeometry(): THREE.BufferGeometry {
   return mergeGeometries([core, thread(0), thread(Math.PI)]);
 }
 
+/** Blinks per second. */
+const BLINK_RATE = 8;
+
 export class ProjectileView {
   readonly root = new THREE.Group();
   private readonly meshes = new Map<string, THREE.InstancedMesh>();
   private readonly ball = new THREE.SphereGeometry(1, 8, 6);
   private readonly strand = strandGeometry();
+  private readonly lights = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: PALETTE.accent }), 8,
+  );
   private readonly material = new THREE.MeshBasicMaterial({ color: PALETTE.web });
 
   constructor(private readonly projectiles: Projectiles, private readonly tuning: VfxTuning) {}
 
   update(alpha: number): void {
+    if (this.lights.parent !== this.root) this.root.add(this.lights);
+    this.lights.frustumCulled = false;
+    this.lights.count = 0;
     for (const mesh of this.meshes.values()) mesh.count = 0;
     for (const p of this.projectiles.all) {
       if (!p.alive) continue;
@@ -55,7 +64,12 @@ export class ProjectileView {
         _scale.set(width, width, Math.min(this.tuning.webStrandLength, speed * p.age));
       } else _scale.setScalar(p.kind.radius);
       mesh.setMatrixAt(mesh.count++, _matrix.compose(_position, _quat, _scale));
+      if (p.kind.blink && this.lights.count < 8 && Math.floor(p.age * BLINK_RATE) % 2 === 0) {
+        _position.y += p.kind.radius;
+        this.lights.setMatrixAt(this.lights.count++, _matrix.makeTranslation(_position));
+      }
     }
+    this.lights.instanceMatrix.needsUpdate = true;
     for (const mesh of this.meshes.values()) {
       mesh.visible = mesh.count > 0;
       mesh.instanceMatrix.needsUpdate = true;

@@ -25,6 +25,7 @@ import { Environment } from '../render/Environment';
 import { Renderer } from '../render/Renderer';
 import { BAR_SLOTS } from '../ui/AbilityBar';
 import { GameHud } from '../ui/GameHud';
+import { ExplosionFlash } from '../vfx/ExplosionFlash';
 import { HitSparks } from '../vfx/HitSparks';
 import { ProjectileView } from '../vfx/ProjectileView';
 import { WebSplats } from '../vfx/WebSplats';
@@ -92,7 +93,8 @@ export class Game {
     const sparks = new HitSparks(tuning.vfx, events);
     const shots = new ProjectileView(projectiles, tuning.vfx);
     const splats = new WebSplats(tuning.vfx, events, (kind) => projectiles.splats(kind));
-    scene.add(dummyPresenter.root, sparks.mesh, shots.root, splats.mesh);
+    const blasts = new ExplosionFlash(tuning.vfx, events);
+    scene.add(dummyPresenter.root, sparks.mesh, shots.root, splats.mesh, blasts.mesh);
     events.on('combat:hit', ({ damage }) => camera.hitShake(damage));
     events.on('training:resetDummy', () => dummy.reset());
 
@@ -157,6 +159,7 @@ export class Game {
         sparks.update(frameDt);
         shots.update(alpha);
         splats.update(frameDt);
+        blasts.update(frameDt);
         camera.update(snap, frameDt);
         environment.update(renderer.camera, snap.position);
         drawMotorDebug(debugDraw, fighter, snap);

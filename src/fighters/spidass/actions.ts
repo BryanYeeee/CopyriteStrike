@@ -39,6 +39,16 @@ export const SPIDASS_ACTIONS = {
       setJoint(pose, 'spine', 0.15, -0.5);
     },
   },
+  /** An overhand lob with the right arm. */
+  throwBomb: {
+    mask: 'upper', blendIn: 0.04, blendOut: 0.15,
+    pose: (pose, t) => {
+      const swing = smooth(Math.min(1, t * 1.6));
+      arms(pose, 0.3, 3.4 - 2.6 * swing, 0.25, 0.3);
+      setJoint(pose, 'foreArmR', 1.6 * (1 - swing));
+      setJoint(pose, 'spine', 0.2 - 0.45 * swing, -0.4 + 0.7 * swing);
+    },
+  },
   /** Sending the drone off, or calling it. */
   signal: {
     mask: 'upper', blendIn: 0.08, blendOut: 0.2,

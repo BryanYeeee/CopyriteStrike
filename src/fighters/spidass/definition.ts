@@ -4,6 +4,7 @@ import { SpiderDroneAbility } from './drone/SpiderDroneAbility';
 import { ElectricWebAbility } from './electricWeb/ElectricWebAbility';
 import { SpidassPresenter } from './SpidassPresenter';
 import { WallCrawlAbility } from './wallCrawl/WallCrawlAbility';
+import { WebBombAbility } from './webBomb/WebBombAbility';
 import { WebShooterAbility } from './webShooter/WebShooterAbility';
 import { WebSwingAbility } from './webSwing/WebSwingAbility';
 
@@ -33,6 +34,7 @@ export const spidass: FighterDefinition = {
     d1: () => new ElectricWebAbility(),
     d2: () => new ConcussiveBlastAbility(),
     d3: () => new SpiderDroneAbility(),
+    d4: () => new WebBombAbility(),
   },
   passives: [() => new WallCrawlAbility()],
   createPresenter: (ctx) => new SpidassPresenter(ctx),

@@ -117,3 +117,36 @@ describe('spider drone', () => {
     expect(droneOf(sim).position.distanceTo(at)).toBeLessThan(0.05);
   });
 });
+
+describe('web bomb', () => {
+  const lob = (s: ReturnType<typeof setup>) => {
+    s.sim.hold('ability.d4');
+    s.run(SIM_DT);
+    s.sim.release('ability.d4');
+  };
+
+  it('blows the dummy away from the centre, and its shards leave that launch alone', () => {
+    const s = setup(10);
+    s.sim.look.pitch = -0.05;
+    let launched = 0;
+    lob(s);
+    for (let i = 0; i < 150; i++) {
+      s.run(SIM_DT);
+      if (s.hits.length > 0 && launched === 0) launched = s.dummy.velocity.length();
+    }
+    expect(s.hits).toEqual(['spidass.webBomb']);
+    expect(launched).toBeGreaterThan(8);
+  });
+
+  it('goes off on its fuse in mid-air', () => {
+    const s = setup(10);
+    const blasts: number[] = [];
+    s.sim.events.on('combat:explosion', ({ y }) => blasts.push(y));
+    s.sim.store.set('spidass.webBomb', 'fuseTime', 0.3);
+    s.sim.look.pitch = 1.2;
+    lob(s);
+    s.run(0.5);
+    expect(blasts).toHaveLength(1);
+    expect(blasts[0]).toBeGreaterThan(5);
+  });
+});

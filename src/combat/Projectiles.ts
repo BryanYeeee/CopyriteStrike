@@ -23,6 +23,10 @@ export interface ProjectileKind {
   readonly splat: boolean;
   /** Drawn as a length of web rather than a ball. */
   readonly strand?: boolean;
+  /** Carries a blinking light. */
+  readonly blink?: boolean;
+  /** Combatants it flies straight through. */
+  spares?(target: Combatant): boolean;
   onImpact?(p: Projectile, point: Vector3, normal: Vector3 | null, target: Combatant | null): void;
   onExpire?(p: Projectile): void;
 }
@@ -121,7 +125,7 @@ export class Projectiles {
       ? Math.max(0, this.world.distance - kind.radius) : Infinity;
     const struck = this.combat.sweep(p.position, _next, kind.radius, p.ownerId, this.body);
 
-    if (struck && this.body.distance <= wall) {
+    if (struck && this.body.distance <= wall && !kind.spares?.(this.body.combatant!)) {
       const target = this.body.combatant!;
       p.position.copy(this.body.point);
       const hit = kind.hit;

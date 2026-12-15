@@ -18,6 +18,7 @@ export const vfxSection = defineSection({
     boltRefresh: num('Bolt re-jitter', 0.04, 0.01, 0.2, 0.005, 's'),
     boltJitter: num('Bolt jitter', 0.35, 0, 1.5, 0.05, 'm'),
     boltWidth: num('Bolt width', 0.06, 0.01, 0.3, 0.005, 'm'),
+    flashTime: num('Blast flash time', 0.15, 0.05, 1, 0.01, 's'),
     shockRingTime: num('Shock ring time', 0.3, 0.05, 1, 0.01, 's'),
     stunJitter: num('Stun jitter', 0.05, 0, 0.3, 0.005, 'm'),
     splatSize: num('Splat size', 0.45, 0.1, 2, 0.05, 'm'),
