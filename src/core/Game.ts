@@ -45,6 +45,10 @@ export class Game {
     const url = new URLSearchParams(window.location.search);
     const debugUrl = url.get('debug') === '1';
     const def = findFighter(url.get('fighter'));
+    const pickFighter = (id: string): void => {
+      url.set('fighter', id);
+      window.location.search = url.toString();
+    };
 
     const events = new EventBus<GameEvents>();
     const storage = browserStorage();
@@ -209,10 +213,7 @@ export class Game {
     const panel = new TuningPanel(ui, store, {
       fighter: def.id,
       fighters: listFighters().map((f) => ({ id: f.id, name: f.displayName })),
-      onPickFighter: (id) => {
-        url.set('fighter', id);
-        window.location.search = url.toString();
-      },
+      onPickFighter: pickFighter,
       storage,
       forceOpen: debugUrl,
       actions: {
@@ -237,6 +238,11 @@ export class Game {
       },
     });
 
+    events.on('debug:nextFighter', () => {
+      const all = listFighters();
+      const i = all.findIndex((f) => f.id === def.id);
+      pickFighter(all[(i + 1) % all.length]!.id);
+    });
     events.on('debug:respawn', () => {
       fighter.respawn();
       camera.reset(spawnYaw);

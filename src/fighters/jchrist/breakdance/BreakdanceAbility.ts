@@ -92,9 +92,7 @@ export class BreakdanceAbility implements AbilityModule {
   private canStart(ctx: AbilityContext): boolean {
     const { stateId, grounded } = ctx.motor.snapshot;
     const onFloor = grounded && (stateId === 'ground' || stateId === 'slide');
-    const book = ctx.module<BookAbility>(BOOK_ID);
-    return onFloor && this.cooldown.ready && (book?.held ?? true) &&
-      ctx.gate.allows(BREAKDANCE_ACTION);
+    return onFloor && this.cooldown.ready && ctx.gate.allows(BREAKDANCE_ACTION);
   }
 
   private spin(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
@@ -118,7 +116,10 @@ export class BreakdanceAbility implements AbilityModule {
     const spin = timeInState * t.windmillRate * Math.PI * 2;
     const yaw = facingYaw + spin + (yawJitter(i, t.pageSpread) * Math.PI) / 180;
     const lift = ((t.pageLift + elevationJitter(i, t.pageSpread)) * Math.PI) / 180;
-    handPoint(feet, facingYaw + spin, ctx.def.body.lowHeight, 'L', _from);
+    // From the book if it is out (it hangs there for the windmill), else from his hand.
+    const book = ctx.module<BookAbility>(BOOK_ID);
+    if (book?.away) _from.copy(book.entity.position);
+    else handPoint(feet, facingYaw + spin, ctx.def.body.lowHeight, 'L', _from);
     const flat = Math.cos(lift) * t.pageSpeed;
     _velocity.set(-Math.sin(yaw) * flat, Math.sin(lift) * t.pageSpeed, -Math.cos(yaw) * flat);
     ctx.projectiles.spawn(this.page, _from, _velocity, ctx.def.id);

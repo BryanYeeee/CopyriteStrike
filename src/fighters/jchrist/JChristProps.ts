@@ -21,6 +21,8 @@ export class JChristProps {
   readonly book = this.bookParts.prop;
   readonly bookView = this.bookParts.view;
   readonly flask = new FlaskProp();
+  /** Flasks in the air, one per slot of the flask ability. */
+  readonly flying: FlaskProp[] = Array.from({ length: 10 }, () => new FlaskProp());
   readonly strap = createStrap();
   readonly board = new CrossBoard();
   readonly cross = new Prop();
@@ -32,6 +34,7 @@ export class JChristProps {
     this.cross.content.add(this.board.root);
     this.holdBook(0);
     this.holdFlask(0);
+    for (const f of this.flying) f.prop.hide(0);
     this.strap.held(this.source, 'chest', { offset: [0, 0.03, -0.155] });
     this.cross.held(this.source, 'back', { offset: [0, -0.3, 0.08] });
   }
@@ -55,10 +58,11 @@ export class JChristProps {
     this.holdFlask(0);
     this.flask.prop.show(0);
     this.flask.prop.snap();
+    for (const f of this.flying) f.prop.hide(0);
   }
 
   private get props(): Prop[] {
-    return [this.book, this.flask.prop, this.strap, this.cross];
+    return [this.book, this.flask.prop, ...this.flying.map((f) => f.prop), this.strap, this.cross];
   }
 
   update(frameDt: number, scene: THREE.Object3D | null): void {
@@ -67,6 +71,7 @@ export class JChristProps {
     }
     this.board.setMorph(this.tuning.crossMorph);
     this.flask.update(frameDt);
+    for (const f of this.flying) f.update(frameDt);
     this.bookView.update(frameDt);
     for (const prop of this.props) prop.update(frameDt);
   }
@@ -74,6 +79,7 @@ export class JChristProps {
   dispose(): void {
     for (const prop of this.props) prop.dispose();
     this.flask.dispose();
+    for (const f of this.flying) f.dispose();
     this.board.dispose();
   }
 }

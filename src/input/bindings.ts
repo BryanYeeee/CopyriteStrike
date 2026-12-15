@@ -31,6 +31,7 @@ export const DEFAULT_BINDINGS: Bindings = {
   'debug.hud': ['F2'],
   'debug.draw': ['F3'],
   'debug.respawn': ['F4'],
+  'debug.nextFighter': ['Tab'],
 };
 
 /** A short name for a bound code, as shown on screen. */

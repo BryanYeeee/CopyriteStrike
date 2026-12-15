@@ -22,7 +22,7 @@ export function flaskSection(id: string, label: string, order: number, d: FlaskD
       splashBaseKnockback: num('Knockback', d.splashBaseKnockback, 0, 40, 0.5, 'm/s'),
       splashKnockbackGrowth: num('Knockback growth', d.splashKnockbackGrowth, 0, 60, 0.1, 'm/s'),
       splashLaunchAngle: num('Launch angle', d.splashLaunchAngle, 0, 90, 1, 'deg'),
-      refillTime: num('Refill time', d.refillTime, 0, 6, 0.1, 's'),
+      refillTime: num('Throw interval', d.refillTime, 0.05, 6, 0.05, 's', { hint: 'Flasks can be in the air together' }),
     },
   });
 }
@@ -30,13 +30,13 @@ export function flaskSection(id: string, label: string, order: number, d: FlaskD
 export const holyWaterSection = flaskSection('holyWater', 'Holy water (RMB)', 51, {
   flaskSpeed: 30, flaskGravity: 12, flaskRadius: 0.2, flaskLifetime: 2.5,
   splashRadius: 3.5, splashDamage: 6, splashEdge: 0.5,
-  splashBaseKnockback: 8, splashKnockbackGrowth: 0.8, splashLaunchAngle: 50, refillTime: 0.7,
+  splashBaseKnockback: 8, splashKnockbackGrowth: 0.8, splashLaunchAngle: 50, refillTime: 0.2,
 });
 
 export const wineSection = flaskSection('wine', 'Wine (RMB)', 52, {
   flaskSpeed: 17, flaskGravity: 16, flaskRadius: 0.3, flaskLifetime: 3.5,
   splashRadius: 6, splashDamage: 11, splashEdge: 0.6,
-  splashBaseKnockback: 11, splashKnockbackGrowth: 1.1, splashLaunchAngle: 60, refillTime: 1.3,
+  splashBaseKnockback: 11, splashKnockbackGrowth: 1.1, splashLaunchAngle: 60, refillTime: 0.4,
 });
 
 export type FlaskTuning = SectionValues<typeof holyWaterSection>;

@@ -69,19 +69,20 @@ describe('flask', () => {
     expect(percentAfter(true)).toBeGreaterThan(0);
   });
 
-  it('throws nothing while the flask is out or refilling', () => {
-    const { flask, tap, run, throwsOf, holy } = setup();
+  it('throws several flasks at once, one per interval', () => {
+    const { sim, flask, tap, run, throwsOf, holy } = setup();
     tap('ability.secondary');
-    for (let i = 0; i < 12; i++) { // through the flight and most of the refill
-      run(0.05);
-      tap('ability.secondary');
-    }
+    run(holy.refillTime * 0.5);
+    tap('ability.secondary'); // inside the interval: nothing
     expect(throwsOf()).toHaveLength(1);
-    expect(flask.phase).not.toBe('ready');
-    run(holy.flaskLifetime + holy.refillTime + 1);
-    expect(flask.phase).toBe('ready');
+    run(holy.refillTime);
     tap('ability.secondary');
     expect(throwsOf()).toHaveLength(2);
+    expect(flask.inFlight).toBe(2);
+    expect(sim.projectiles.all.filter((p) => p.alive)).toHaveLength(2);
+    run(holy.flaskLifetime + 1);
+    expect(flask.inFlight).toBe(0);
+    expect(flask.phase).toBe('ready');
   });
 
   it('toggling mid-flight changes the next flask only', () => {
@@ -89,7 +90,7 @@ describe('flask', () => {
     tap('ability.secondary');
     run(0.1);
     tap('ability.d2');
-    run(holy.flaskLifetime + holy.refillTime + 1);
+    run(holy.flaskLifetime + 1);
     expect(log.some((e) => e.variant === 'splashHoly')).toBe(true);
     expect(log.some((e) => e.variant === 'splashWine')).toBe(false);
     tap('ability.secondary');
@@ -103,7 +104,6 @@ describe('flask', () => {
     tap('ability.secondary');
     sim.fighter.respawn();
     expect(flask.phase).toBe('ready');
-    expect(sim.fighter.gate.isRunning('flaskOut')).toBe(false);
     expect(sim.projectiles.all.some((p) => p.alive)).toBe(false);
     expect(sim.fighter.abilityStatus('secondary')!.label).toBe('WINE');
   });

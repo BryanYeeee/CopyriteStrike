@@ -1,5 +1,7 @@
 // The thrown book (docs/j-christ-kit.md §6): pure sim, a phase machine, no teleports.
 //   held ──throw──▶ out ──(time, a wall, recall)──▶ back ──(near the catch point)──▶ held
+// While `keep` is set, the end of the outward leg (or a return in progress) stops it where it is
+// and it hovers, spinning fast with a wide hit area, until `keep` is cleared.
 import { MathUtils, Vector3 } from 'three';
 import type { CombatWorld } from '../../../combat/CombatWorld';
 import { distanceToSegment } from '../../../combat/hitTests';
@@ -9,7 +11,7 @@ import { SOLIDS } from '../../../physics/collisionGroups';
 import { createHit, type PhysicsQueries } from '../../../physics/PhysicsWorld';
 import type { BookTuning } from './tuning';
 
-export type BookPhase = 'held' | 'out' | 'back';
+export type BookPhase = 'held' | 'out' | 'hover' | 'back';
 export const BOOK_ABILITY = 'jchrist.book';
 
 const UP = new Vector3(0, 1, 0);
@@ -26,8 +28,14 @@ export class Book {
   readonly previous = new Vector3();
   readonly velocity = new Vector3();
   scale = 1;
-  /** Seconds since the throw, for the spin. */
+  /** Seconds since the throw. */
   flightTime = 0;
+  /** Set each tick by the ability: stay out (hover) instead of coming home. */
+  keep = false;
+  /** Spin about the vertical (rad) and its rate (rad/s), for drawing. */
+  spinAngle = 0;
+  spinRate = 0;
+  private hoverClock = 0;
   private phaseTime = 0;
   private readonly world = createHit();
   private readonly touched: Combatant[] = [];
@@ -46,6 +54,7 @@ export class Book {
     this.phase = 'out';
     this.phaseTime = this.flightTime = 0;
     this.scale = 1;
+    this.spinAngle = 0;
     this.touched.length = 0;
     this.position.copy(origin);
     this.previous.copy(origin);
@@ -54,12 +63,14 @@ export class Book {
 
   /** Sends it home early. Only meaningful while it is out. */
   recall(): void {
-    if (this.phase === 'out') this.toBack();
+    if (this.phase === 'out' || this.phase === 'hover') this.toBack();
   }
 
   reset(): void {
     this.phase = 'held';
     this.scale = 1;
+    this.keep = false;
+    this.spinRate = 0;
     this.velocity.set(0, 0, 0);
     this.touched.length = 0;
   }
@@ -72,11 +83,17 @@ export class Book {
     this.previous.copy(this.position);
     this.phaseTime += dt;
     this.flightTime += dt;
+    if (this.phase === 'back' && this.keep) this.toHover();
     if (this.phase === 'out') this.fly(dt);
+    else if (this.phase === 'hover') this.hover(dt);
     else this.returnHome(dt);
+    const hovering = this.phase === 'hover';
+    this.spinRate = (hovering ? this.tuning.bookHoverSpin : this.tuning.bookSpin) * Math.PI * 2;
+    this.spinAngle += this.spinRate * dt;
 
     this.combat.forEachInRadius(
-      this.position, this.tuning.bookRadius * this.scale, ownerId, this.touch,
+      this.position, this.tuning.bookRadius * this.scale * (hovering ? this.tuning.bookHoverRadius : 1),
+      ownerId, this.touch,
     );
     if (this.phase === 'back' &&
       distanceToSegment(this.catchPoint, this.previous, this.position) <= this.tuning.bookCatchRadius) {
@@ -98,10 +115,10 @@ export class Book {
     const radius = t.bookRadius * this.scale;
     if (this.physics.castSphere(this.position, radius, _dir, length, SOLIDS, this.world)) {
       this.position.addScaledVector(_dir, Math.max(0, this.world.distance));
-      this.toBack();
+      this.endOut();
     } else {
       this.position.add(_next.copy(this.velocity).multiplyScalar(dt));
-      if (this.phaseTime >= t.bookOutTime) this.toBack();
+      if (this.phaseTime >= t.bookOutTime) this.endOut();
     }
   }
 
@@ -134,6 +151,33 @@ export class Book {
     this.scale = moveToward(this.scale, target, (t.bookMaxScale - 1) / Math.max(t.bookGrowTime, 0.01) * dt);
   }
 
+  /** The outward leg is over: hover if asked to stay out, else come home. */
+  private endOut(): void {
+    if (this.keep) this.toHover();
+    else this.toBack();
+  }
+
+  private toHover(): void {
+    this.phase = 'hover';
+    this.phaseTime = this.hoverClock = 0;
+    this.velocity.set(0, 0, 0);
+    this.touched.length = 0;
+  }
+
+  private hover(dt: number): void {
+    const t = this.tuning;
+    if (!this.keep) {
+      this.toBack();
+      return;
+    }
+    this.scale = moveToward(this.scale, t.bookMaxScale, (t.bookMaxScale - 1) / Math.max(t.bookGrowTime, 0.01) * dt);
+    this.hoverClock += dt;
+    if (this.hoverClock >= t.bookHoverRehit) {
+      this.hoverClock = 0;
+      this.touched.length = 0; // it can hit everyone in reach again
+    }
+  }
+
   private toBack(): void {
     this.phase = 'back';
     this.phaseTime = 0;
@@ -145,13 +189,15 @@ export class Book {
     this.touched.push(c);
     const t = this.tuning;
     const out = this.phase === 'out';
+    const hover = this.phase === 'hover';
     const h = this.hit;
-    h.damage = out ? t.bookDamage : t.bookReturnDamage;
+    h.damage = hover ? t.bookHoverDamage : out ? t.bookDamage : t.bookReturnDamage;
     h.baseKnockback = t.bookBaseKnockback;
     h.knockbackGrowth = t.bookKnockbackGrowth;
     h.launchAngle = t.bookLaunchAngle;
     // Out, it launches along its travel; back, toward him.
     if (out) _dir.copy(this.velocity);
+    else if (hover) _dir.copy(c.position).sub(this.position); // thrown clear of it
     else _dir.copy(this.catchPoint).sub(c.position);
     this.combat.dealHit(c, h, _dir, this.ownerId, BOOK_ABILITY, this.position);
   }

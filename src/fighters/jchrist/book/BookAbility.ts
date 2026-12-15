@@ -4,6 +4,7 @@ import type { ButtonState } from '../../../input/actions';
 import type {
   AbilityContext, AbilityModule, AbilityStatus, PresentContext,
 } from '../../types';
+import { SIM_DT } from '../../../core/constants';
 import { aimYaw, handPoint, towardAim } from '../aiming';
 import type { PropHost } from '../propHost';
 import { Book, BOOK_ABILITY, type BookPhase } from './Book';
@@ -33,6 +34,9 @@ export class BookAbility implements AbilityModule {
   private tuning!: BookTuning;
   private book!: Book;
   private facing = 0;
+  /** How long LMB has been down since the throw, and whether that made it a hold. */
+  private downTime = 0;
+  private holdMode = false;
   private snapProps = false;
   private shownPhase: BookPhase = 'held';
   private readonly shown: AbilityStatus = { label: 'Book', cooldown: 0, active: false };
@@ -40,6 +44,11 @@ export class BookAbility implements AbilityModule {
   /** In his hand. Breakdance reads this. */
   get held(): boolean {
     return this.book.phase === 'held';
+  }
+
+  /** Out of his hand (flying, hovering or coming home). Breakdance fires pages from it. */
+  get away(): boolean {
+    return this.book.phase !== 'held';
   }
 
   /** For tests and debug drawing. */
@@ -54,11 +63,26 @@ export class BookAbility implements AbilityModule {
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
     this.facing = Math.max(0, this.facing - dt);
+    // The windmill keeps it out; holding LMB past the hold time does too.
+    const dancing = ctx.gate.isRunning('breakdance');
     if (button.pressed) {
-      // Recall works anywhere: it isn't a gate action.
-      if (this.book.phase === 'out') this.book.recall();
-      else if (this.book.phase === 'held' && ctx.gate.allows('book')) this.throw(ctx);
+      // Recall works anywhere: it isn't a gate action. Not while the windmill needs it.
+      if (this.book.phase === 'held') {
+        if (ctx.gate.allows('book')) this.throw(ctx);
+      } else if (!dancing && this.book.phase !== 'back') {
+        this.holdMode = false;
+        this.book.keep = false;
+        this.book.recall();
+      }
     }
+    if (this.book.phase === 'held') this.holdMode = false;
+    else if (button.held && !this.holdMode && this.downTime >= 0) {
+      this.downTime += dt;
+      if (this.downTime >= this.tuning.bookHoldTime) this.holdMode = true;
+    }
+    if (!button.held) this.downTime = 0; // released: a new press is a new throw or recall
+    this.book.keep = dancing || this.holdMode;
+    if (this.holdMode && !button.held && !dancing) this.holdMode = false;
     if (this.book.phase !== 'held') {
       const { position } = ctx.motor.snapshot;
       _chest.copy(position).y += ctx.def.body.tetherOrigin;
@@ -82,6 +106,8 @@ export class BookAbility implements AbilityModule {
   reset(): void {
     this.book.reset();
     this.facing = 0;
+    this.downTime = 0;
+    this.holdMode = false;
     this.snapProps = true; // the prop jumps back into his hand with no animation
     this.refreshStatus();
   }
@@ -104,7 +130,8 @@ export class BookAbility implements AbilityModule {
     if (phase === 'held') return;
     _pos.lerpVectors(this.book.previous, this.book.position, alpha);
     // Flat, cover up, spinning about the vertical.
-    _spin.setFromAxisAngle(Y_AXIS, this.book.flightTime * this.tuning.bookSpin * Math.PI * 2);
+    const angle = this.book.spinAngle - (1 - alpha) * this.book.spinRate * SIM_DT;
+    _spin.setFromAxisAngle(Y_AXIS, angle);
     _quat.copy(_spin).multiply(_flat);
     props.book.place(_pos, _quat, this.book.scale);
   }
@@ -116,13 +143,15 @@ export class BookAbility implements AbilityModule {
     handPoint(position, facingYaw, ctx.def.body.standingHeight, 'L', _origin);
     this.book.throw(_origin, towardAim(ctx, _origin, _dir));
     ctx.gate.begin(BOOK_OUT);
+    this.downTime = 0;
+    this.holdMode = false;
     this.facing = FACE_TIME;
     ctx.events.emit('ability:used', { ability: BOOK_ID, variant: 'throw', hand: 'L' });
   }
 
   private refreshStatus(): void {
     const phase = this.book.phase;
-    this.shown.label = phase === 'out' ? 'Recall' : phase === 'back' ? 'Returning' : 'Book';
-    this.shown.active = phase === 'out';
+    this.shown.label = phase === 'out' || phase === 'hover' ? 'Recall' : phase === 'back' ? 'Returning' : 'Book';
+    this.shown.active = phase === 'out' || phase === 'hover';
   }
 }

@@ -5,6 +5,5 @@ import type { ActionRules } from '../ActionGate';
 export const JCHRIST_RULES: ActionRules = {
   breakdance: { blocks: '*' },
   ascend: { blocks: ['book', 'flask', 'breakdance', 'surf'] },
-  bookOut: { blocks: ['breakdance'] },
-  flaskOut: { blocks: ['flask'] },
+  bookOut: { blocks: [] },
 };

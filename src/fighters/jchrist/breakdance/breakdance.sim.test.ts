@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { TrainingDummy } from '../../../combat/dummy/TrainingDummy';
 import { SIM_DT } from '../../../core/constants';
 import { createSim } from '../../../movement/testHarness';
+import { BOOK_ID, type BookAbility } from '../book/BookAbility';
 import { jchrist } from '../definition';
 import { BREAKDANCE_STATE } from './BreakdanceState';
 import { elevationJitter, pageNoise, yawJitter } from './pageJitter';
@@ -87,16 +88,32 @@ describe('breakdance', () => {
     expect(sim.motor.position.y).toBeLessThan(0.05);
   });
 
-  it('waits while the book is out, then starts', () => {
-    const { sim, run, inDance } = setup();
+  it('starts with the book out, fires pages from it, and keeps it out until the end', () => {
+    const { sim, run, inDance, t } = setup();
+    const book = sim.fighter.abilityModules.find((m) => m.id === BOOK_ID) as BookAbility;
     sim.hold('ability.primary');
     sim.step();
     sim.release('ability.primary');
+    run(0.1);
+    expect(book.entity.phase).toBe('out');
     sim.hold('ability.d3');
-    run(0.3);
-    expect(inDance()).toBe(false);
-    run(4);
+    run(3);
     expect(inDance()).toBe(true);
+    expect(book.entity.phase).toBe('hover');
+    const at = book.entity.position.clone();
+    const pages = sim.projectiles.all.filter((p) => p.alive && p.kind.id === 'page');
+    expect(pages.length).toBeGreaterThan(0);
+    // Pages leave from the book, far from his feet.
+    expect(at.distanceTo(sim.motor.position)).toBeGreaterThan(3);
+    sim.hold('ability.primary');
+    sim.step();
+    sim.release('ability.primary'); // a click during the windmill does not recall it
+    expect(book.entity.phase).toBe('hover');
+    sim.release('ability.d3');
+    const seen = new Set<string>();
+    run(t.breakdanceRecovery + 3, () => seen.add(book.entity.phase));
+    expect(seen.has('back')).toBe(true);
+    expect(book.entity.phase).toBe('held');
   });
 
   it('stops by itself at the longest spin, then waits out its cooldown', () => {

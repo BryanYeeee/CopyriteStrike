@@ -1,4 +1,4 @@
-// RMB: lob the flask; it bursts into a splash and refills in the hand (docs/j-christ-kit.md §7).
+// RMB: lob flasks; each bursts into a splash, and several can be in the air at once (docs/j-christ-kit.md §7).
 import * as THREE from 'three';
 import { blastDamage } from '../../../combat/blast';
 import { chestOf } from '../../../combat/hitTests';
@@ -16,17 +16,15 @@ import {
 import { WATER_TO_WINE_ID, type FlaskMode, type WaterToWineAbility } from './WaterToWineAbility';
 
 export const FLASK_ID = 'jchrist.flask';
-/** The gate entry for the flask in flight or refilling. */
-export const FLASK_OUT = 'flaskOut';
 /** The aim pitch plus this gives the flask a lob (deg). */
 const LOB = 6;
 const FACE_TIME = 0.25;
-/** Past its lifetime by this much, a flask that never burst is given up on (s). */
-const LOST_MARGIN = 0.5;
-/** The tumble: end-over-end turns per second. */
 const TUMBLE = 1.5;
+/** The tumble: end-over-end turns per second. */
 
-type Phase = 'ready' | 'flying' | 'refilling';
+type Phase = 'ready' | 'cooling';
+/** How many flasks can be in the air at once (matches the flying props in JChristProps). */
+export const MAX_FLYING = 10;
 const UP = new THREE.Vector3(0, 1, 0);
 const _from = new THREE.Vector3();
 const _velocity = new THREE.Vector3();
@@ -37,21 +35,26 @@ const _pos = new THREE.Vector3();
 const _side = new THREE.Vector3();
 const _quat = new THREE.Quaternion();
 
+interface Flying {
+  projectile: Projectile | null;
+  serial: number;
+  mode: FlaskMode;
+  /** Whether its prop is currently out (set by present). */
+  shown: boolean;
+}
+
 export class FlaskAbility implements AbilityModule {
   readonly id = FLASK_ID;
   private context!: AbilityContext;
   private readonly tunings = {} as Record<FlaskMode, FlaskTuning>;
   private readonly kinds = {} as Record<FlaskMode, ProjectileKind>;
   private splash!: Splash;
+  /** 'cooling' is the short gap between throws; the hand flask is back after it. */
   phase: Phase = 'ready';
-  /** The mode of the flask that was thrown, while it is out. */
-  private thrown: FlaskMode = 'holy';
-  private projectile: Projectile | null = null;
-  private serial = 0;
-  private timer = 0;
+  private readonly flying: Flying[] = [];
   private facing = 0;
-  private refillLeft = 0;
-  private refillTime = 0;
+  private cooldownLeft = 0;
+  private cooldownTime = 0;
   private shownPhase: Phase = 'ready';
   private snapProps = false;
   private off: (() => void) | null = null;
@@ -64,8 +67,16 @@ export class FlaskAbility implements AbilityModule {
     return this.splash.root;
   }
 
+  /** Flasks in the air right now. */
+  get inFlight(): number {
+    return this.flying.reduce((n, f) => n + (f.projectile ? 1 : 0), 0);
+  }
+
   init(ctx: AbilityContext): void {
     this.context = ctx;
+    for (let i = 0; i < MAX_FLYING; i++) {
+      this.flying.push({ projectile: null, serial: 0, mode: 'holy', shown: false });
+    }
     this.tunings.holy = ctx.tuning.register(holyWaterSection, { owner: ctx.def.id });
     this.tunings.wine = ctx.tuning.register(wineSection, { owner: ctx.def.id });
     this.kinds.holy = flaskKind('flaskHoly', this.tunings.holy, (p) => this.burst(p, 'holy'));
@@ -79,18 +90,16 @@ export class FlaskAbility implements AbilityModule {
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
     this.facing = Math.max(0, this.facing - dt);
-    if (button.pressed && this.phase === 'ready' && ctx.gate.allows('flask')) this.throw(ctx);
-
-    if (this.phase === 'flying') {
-      this.timer += dt;
-      if (this.timer > this.tunings[this.thrown].flaskLifetime + LOST_MARGIN) this.startRefill();
-    } else if (this.phase === 'refilling') {
-      this.refillLeft -= dt;
-      if (this.refillLeft <= 0) {
-        this.phase = 'ready';
-        ctx.gate.end(FLASK_OUT);
-        ctx.events.emit('ability:used', { ability: FLASK_ID, variant: 'refill', hand: 'R' });
-      }
+    if (this.phase === 'cooling') {
+      this.cooldownLeft -= dt;
+      if (this.cooldownLeft <= 0) this.phase = 'ready';
+    }
+    // Held: keep throwing every interval.
+    if ((button.pressed || (button.held && this.phase === 'ready')) &&
+      this.phase === 'ready' && ctx.gate.allows('flask')) this.throw(ctx);
+    // A flask whose projectile has gone without bursting is given up on.
+    for (const f of this.flying) {
+      if (f.projectile && (!f.projectile.alive || f.projectile.serial !== f.serial)) f.projectile = null;
     }
     if (this.facing > 0) ctx.motor.face(aimYaw(ctx));
     this.refreshStatus(ctx);
@@ -101,10 +110,12 @@ export class FlaskAbility implements AbilityModule {
   }
 
   reset(): void {
-    if (this.projectile?.serial === this.serial) this.projectile.alive = false;
-    this.projectile = null;
+    for (const f of this.flying) {
+      if (f.projectile?.serial === f.serial) f.projectile.alive = false;
+      f.projectile = null;
+    }
     this.phase = 'ready';
-    this.refillLeft = 0;
+    this.cooldownLeft = 0;
     this.facing = 0;
     this.snapProps = true;
   }
@@ -118,24 +129,36 @@ export class FlaskAbility implements AbilityModule {
       props.reset();
       this.shownPhase = 'ready';
       this.snapProps = false;
+      for (const f of this.flying) f.shown = false;
     }
     if (this.phase !== this.shownPhase) {
-      if (this.phase === 'flying') flask.prop.free(0.05);
-      else if (this.phase === 'refilling') flask.prop.hide(0.05);
+      if (this.phase === 'cooling') flask.prop.hide(0.05);
       else {
         props.holdFlask(0);
-        flask.prop.show(0.2);
-        flask.sparkle();
+        flask.prop.show(0.12);
       }
       this.shownPhase = this.phase;
     }
-    const p = this.projectile;
-    if (this.phase !== 'flying' || !p || p.serial !== this.serial || !p.alive) return;
-    _pos.lerpVectors(p.previous, p.position, alpha);
-    _side.crossVectors(p.velocity, UP);
-    if (_side.lengthSq() < 1e-6) _side.set(1, 0, 0);
-    _quat.setFromAxisAngle(_side.normalize(), p.age * TUMBLE * Math.PI * 2);
-    flask.prop.place(_pos, _quat, 1);
+    for (let i = 0; i < this.flying.length; i++) {
+      const f = this.flying[i]!;
+      const prop = props.flying[i]!;
+      const p = f.projectile;
+      if (!p) {
+        if (f.shown) prop.prop.hide(0);
+        f.shown = false;
+        continue;
+      }
+      if (!f.shown) {
+        prop.setMode(f.mode);
+        prop.prop.show(0);
+        f.shown = true;
+      }
+      _pos.lerpVectors(p.previous, p.position, alpha);
+      _side.crossVectors(p.velocity, UP);
+      if (_side.lengthSq() < 1e-6) _side.set(1, 0, 0);
+      _quat.setFromAxisAngle(_side.normalize(), p.age * TUMBLE * Math.PI * 2);
+      prop.prop.place(_pos, _quat, 1);
+    }
   }
 
   dispose(): void {
@@ -144,6 +167,8 @@ export class FlaskAbility implements AbilityModule {
   }
 
   private throw(ctx: AbilityContext): void {
+    const slot = this.flying.find((f) => !f.projectile);
+    if (!slot) return;
     const mode = ctx.module<WaterToWineAbility>(WATER_TO_WINE_ID)?.mode ?? 'holy';
     const t = this.tunings[mode];
     const { position, facingYaw } = ctx.motor.snapshot;
@@ -156,13 +181,13 @@ export class FlaskAbility implements AbilityModule {
       _dir.set((_dir.x / flat) * Math.cos(pitch), Math.sin(pitch), (_dir.z / flat) * Math.cos(pitch));
     }
     _velocity.copy(_dir).multiplyScalar(t.flaskSpeed);
-    this.projectile = ctx.projectiles.spawn(this.kinds[mode], _from, _velocity, ctx.def.id);
-    this.serial = this.projectile.serial;
-    this.thrown = mode;
-    this.phase = 'flying';
-    this.timer = 0;
+    slot.projectile = ctx.projectiles.spawn(this.kinds[mode], _from, _velocity, ctx.def.id);
+    slot.serial = slot.projectile.serial;
+    slot.mode = mode;
+    slot.shown = false;
+    this.phase = 'cooling';
+    this.cooldownLeft = this.cooldownTime = t.refillTime;
     this.facing = FACE_TIME;
-    ctx.gate.begin(FLASK_OUT);
     ctx.events.emit('ability:used', {
       ability: FLASK_ID, variant: mode === 'wine' ? 'throwWine' : 'throwHoly', hand: 'R',
     });
@@ -170,6 +195,8 @@ export class FlaskAbility implements AbilityModule {
 
   private burst(p: Projectile, mode: FlaskMode): void {
     const ctx = this.context;
+    const slot = this.flying.find((f) => f.projectile === p && f.serial === p.serial);
+    if (slot) slot.projectile = null;
     const t = this.tunings[mode];
     _centre.copy(p.position);
     const hit = this.splashHit;
@@ -186,20 +213,13 @@ export class FlaskAbility implements AbilityModule {
       ability: FLASK_ID, variant: mode === 'wine' ? 'splashWine' : 'splashHoly',
       x: _centre.x, y: _centre.y, z: _centre.z,
     });
-    this.startRefill();
-  }
-
-  private startRefill(): void {
-    if (this.phase !== 'flying') return;
-    this.phase = 'refilling';
-    this.refillTime = this.refillLeft = this.tunings[this.thrown].refillTime;
   }
 
   private refreshStatus(ctx: AbilityContext): void {
     const mode = ctx.module<WaterToWineAbility>(WATER_TO_WINE_ID)?.mode ?? 'holy';
     this.shown.label = mode === 'wine' ? 'WINE' : 'HOLY WATER';
-    this.shown.active = this.phase === 'flying';
-    this.shown.cooldown = this.phase === 'flying' ? 1
-      : this.phase === 'refilling' && this.refillTime > 0 ? this.refillLeft / this.refillTime : 0;
+    this.shown.active = this.inFlight > 0;
+    this.shown.cooldown = this.phase === 'cooling' && this.cooldownTime > 0
+      ? this.cooldownLeft / this.cooldownTime : 0;
   }
 }

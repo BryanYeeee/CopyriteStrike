@@ -15,7 +15,7 @@ const MOUSE_CODES = ['Mouse0', 'Mouse1', 'Mouse2'];
 
 /** Actions that fire straight from keydown, so they work while the sim is paused. */
 type DebugEvent =
-  | 'debug:togglePanel' | 'debug:toggleHud' | 'debug:toggleDraw' | 'debug:respawn'
+  | 'debug:togglePanel' | 'debug:toggleHud' | 'debug:toggleDraw' | 'debug:respawn' | 'debug:nextFighter'
   | 'training:resetDummy';
 const DEBUG_EVENTS: Partial<Record<ActionId, DebugEvent>> = {
   'training.resetDummy': 'training:resetDummy',
@@ -23,6 +23,7 @@ const DEBUG_EVENTS: Partial<Record<ActionId, DebugEvent>> = {
   'debug.hud': 'debug:toggleHud',
   'debug.draw': 'debug:toggleDraw',
   'debug.respawn': 'debug:respawn',
+  'debug.nextFighter': 'debug:nextFighter',
 };
 
 export class InputManager {

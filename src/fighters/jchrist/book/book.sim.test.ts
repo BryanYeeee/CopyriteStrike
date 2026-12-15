@@ -135,10 +135,10 @@ describe('book return', () => {
       for (let i = 0; i < Math.round(seconds / SIM_DT); i++) book.tick(SIM_DT, far, 'x');
       return book.velocity.length();
     };
-    const base = speedAt(1);
-    expect(base).toBeCloseTo(26);
-    const late = speedAt(3.5); // 4.5 s home: 2 s past the 2.5 s mark
-    expect(late).toBeCloseTo(26 * 4, 0);
+    const base = speedAt(0.5);
+    expect(base).toBeCloseTo(42);
+    const late = speedAt(2.5); // 3 s home: 2 s past the 1 s mark
+    expect(late).toBeCloseTo(42 * 4, 0);
   });
 
   it('swings round in an arc instead of reversing on the spot', () => {
@@ -150,5 +150,36 @@ describe('book return', () => {
     expect(book.velocity.z).toBeLessThan(0); // still heading the old way a moment later
     for (let i = 0; i < 240 && book.phase === 'back'; i++) book.tick(SIM_DT, behind, 'x');
     expect(book.phase).toBe('held');
+  });
+
+  describe('holding LMB', () => {
+    it('keeps the book out, hovering and spinning fast, until released', () => {
+      const { sim, module, tuning } = setup();
+      sim.hold('ability.primary');
+      sim.run(tuning.bookOutTime + 1.5);
+      const book = module.entity;
+      expect(book.phase).toBe('hover');
+      expect(book.spinRate).toBeCloseTo(tuning.bookHoverSpin * Math.PI * 2);
+      expect(book.spinRate).toBeGreaterThan(tuning.bookSpin * Math.PI * 2);
+      const at = book.position.clone();
+      sim.run(0.5);
+      expect(book.position.distanceTo(at)).toBeLessThan(1e-6);
+      sim.release('ability.primary');
+      const seen = new Set<string>();
+      sim.run(3, () => seen.add(book.phase));
+      expect(seen.has('back')).toBe(true);
+      expect(book.phase).toBe('held');
+    });
+
+    it('a tap still comes home on its own', () => {
+      const { sim, module, tuning } = setup();
+      sim.hold('ability.primary');
+      sim.step();
+      sim.release('ability.primary');
+      const seen = new Set<string>();
+      sim.run(tuning.bookOutTime + 3, () => seen.add(module.entity.phase));
+      expect(seen.has('hover')).toBe(false);
+      expect(module.entity.phase).toBe('held');
+    });
   });
 });
