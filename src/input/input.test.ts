@@ -62,6 +62,24 @@ describe('edge latching', () => {
     expect(input.button('slide')).toMatchObject({ released: true, held: false });
   });
 
+  it('uses Q and E as aliases for primary and secondary abilities', () => {
+    const { input, tick } = setup();
+    input.press('KeyQ');
+    tick();
+    expect(input.button('ability.primary')).toMatchObject({ pressed: true, held: true });
+    input.press('Mouse0');
+    input.release('KeyQ');
+    tick();
+    expect(input.button('ability.primary')).toMatchObject({ pressed: false, released: false, held: true });
+    input.release('Mouse0');
+    tick();
+    expect(input.button('ability.primary')).toMatchObject({ released: true, held: false });
+
+    input.press('KeyE');
+    tick();
+    expect(input.button('ability.secondary')).toMatchObject({ pressed: true, held: true });
+  });
+
   it('clear() drops held keys without emitting edges', () => {
     const { input, tick } = setup();
     input.press('KeyW');
