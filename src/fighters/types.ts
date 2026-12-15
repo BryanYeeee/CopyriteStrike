@@ -40,6 +40,14 @@ export interface AbilityStatus {
   /** Share of the cooldown still to run, 0..1. */
   cooldown: number;
   active: boolean;
+  /** Replaces the module's static icon while set (e.g. flask ↔ wine glass). */
+  icon?: string;
+  /** A colour for this slot's icon, caption and held glow. */
+  tint?: string;
+  /** Seconds left in an effect that is running; shown as digits and a draining ring. */
+  timer?: number;
+  /** The key must be held (a channel). */
+  hold?: boolean;
 }
 
 export interface TuningOverrides {

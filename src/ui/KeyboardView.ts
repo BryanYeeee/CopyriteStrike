@@ -11,6 +11,8 @@ export interface KeyboardSource {
   held(action: ActionId): boolean;
   /** What Shift or Ctrl does right now. */
   hint(action: HintAction): string;
+  /** Jumps to draw on Space while a profile changes the count; null otherwise. */
+  pips(): Readonly<{ left: number; total: number }> | null;
 }
 
 /** W above S, then Space, then Shift beside Ctrl. */
@@ -37,6 +39,8 @@ export class KeyboardView {
   readonly element = document.createElement('div');
   private readonly caps: Cap[] = [];
   private readonly captions: Caption[] = [];
+  private pips: HTMLElement | null = null;
+  private pipKey = '';
 
   constructor(private readonly source: KeyboardSource, private readonly decor: HudDecor | null) {
     this.element.className = 'gh-keyboard';
@@ -64,6 +68,31 @@ export class KeyboardView {
       const text = this.source.hint(caption.action);
       if (text !== caption.text) caption.text = caption.element.textContent = text;
     }
+    this.updatePips();
+  }
+
+  /** Small dots inside Space, one per jump, lit for those left. Written on change. */
+  private updatePips(): void {
+    const pips = this.pips;
+    if (!pips) return;
+    const now = this.source.pips();
+    const endless = !!now && !Number.isFinite(now.total);
+    const key = endless ? '∞' : now ? `${now.left}/${now.total}` : '';
+    if (key === this.pipKey) return;
+    if (endless) {
+      pips.replaceChildren(Object.assign(document.createElement('b'), { textContent: '∞' }));
+      pips.hidden = false;
+      this.pipKey = key;
+      return;
+    }
+    if (pips.querySelector('b')) pips.replaceChildren();
+    const total = now?.total ?? 0;
+    if (pips.childElementCount !== total) {
+      pips.replaceChildren(...Array.from({ length: total }, () => document.createElement('i')));
+    }
+    for (let i = 0; i < total; i++) pips.children[i]!.classList.toggle('gh-lit', i < now!.left);
+    pips.hidden = total === 0;
+    this.pipKey = key;
   }
 
   private cap(action: ActionId): HTMLElement {
@@ -77,7 +106,13 @@ export class KeyboardView {
     if (ROWS.findIndex((row) => row.includes(action)) > 1) {
       element.prepend(...panelDecor(this.decor, 'gh-on-key'));
     }
-    if (action === 'jump') element.classList.add('gh-key-space');
+    if (action === 'jump') {
+      element.classList.add('gh-key-space');
+      this.pips = document.createElement('div');
+      this.pips.className = 'gh-pips';
+      this.pips.hidden = true;
+      element.append(this.pips);
+    }
     if (action === 'sprintDodge' || action === 'slide') {
       element.classList.add('gh-key-wide');
       const small = document.createElement('small');

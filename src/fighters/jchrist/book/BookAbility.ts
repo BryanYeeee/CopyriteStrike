@@ -7,6 +7,7 @@ import type {
 import { SIM_DT } from '../../../core/constants';
 import { aimYaw, handPoint, towardAim } from '../aiming';
 import type { PropHost } from '../propHost';
+import { JCHRIST_ICONS } from '../icons';
 import { Book, BOOK_ABILITY, type BookPhase } from './Book';
 import { bookSection, type BookTuning } from './tuning';
 
@@ -31,6 +32,7 @@ const _spin = new THREE.Quaternion();
 
 export class BookAbility implements AbilityModule {
   readonly id = BOOK_ID;
+  readonly icon = JCHRIST_ICONS.book;
   private tuning!: BookTuning;
   private book!: Book;
   private facing = 0;

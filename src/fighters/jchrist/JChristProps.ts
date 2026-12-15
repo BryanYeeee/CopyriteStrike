@@ -1,20 +1,11 @@
 // The props he carries (docs/j-christ-kit.md §5): where each one rests, and the temporary
 // controls that stand in for the abilities until they exist. Render only.
 import type * as THREE from 'three';
-import { defineSection, num, type SectionValues } from '../../config/params';
 import { Prop, type SocketSource } from '../../presentation/Prop';
+import type { SurfFeed } from './surf/SurfRider';
 import { CrossBoard } from './CrossBoard';
 import { createBook, createStrap, FlaskProp } from './props';
 
-/** A debug stand-in: the morph goes with Surf Mode (T45). */
-export const propsSection = defineSection({
-  id: 'props', label: 'Props (debug)', scope: 'fighter', order: 80, collapsed: false,
-  params: {
-    crossMorph: num('Cross → board', 0, 0, 1, 0.01, undefined, { hint: 'Temporary, until Surf Mode' }),
-  },
-});
-
-export type PropsTuning = SectionValues<typeof propsSection>;
 
 export class JChristProps {
   private readonly bookParts = createBook();
@@ -26,17 +17,30 @@ export class JChristProps {
   readonly strap = createStrap();
   readonly board = new CrossBoard();
   readonly cross = new Prop();
+  /** While set, the board's shape; otherwise the cross (0). */
+  boardMorph: number | null = null;
+  /** What the surf ability tells the board's rider each frame (see SurfRider). */
+  readonly surfFeed: SurfFeed = { phase: 'off', mountProgress: 0, resets: 0 };
 
   constructor(
     private readonly source: SocketSource,
-    private readonly tuning: PropsTuning,
   ) {
     this.cross.content.add(this.board.root);
     this.holdBook(0);
     this.holdFlask(0);
     for (const f of this.flying) f.prop.hide(0);
     this.strap.held(this.source, 'chest', { offset: [0, 0.03, -0.155] });
-    this.cross.held(this.source, 'back', { offset: [0, -0.3, 0.08] });
+    this.stowCross(0);
+  }
+
+  /** The cross in his right hand, from wherever it is. */
+  crossToHand(blendTime: number): void {
+    this.cross.held(this.source, 'handR', { offset: [0, 0.45, 0], blendTime });
+  }
+
+  /** The cross on his back; blends in from wherever it is. */
+  stowCross(blendTime: number): void {
+    this.cross.held(this.source, 'back', { offset: [0, -0.3, 0.08], blendTime });
   }
 
   /** The book in his left hand, cover out; blends in from wherever it is. */
@@ -59,6 +63,9 @@ export class JChristProps {
     this.flask.prop.show(0);
     this.flask.prop.snap();
     for (const f of this.flying) f.prop.hide(0);
+    this.boardMorph = null;
+    this.stowCross(0);
+    this.cross.snap();
   }
 
   private get props(): Prop[] {
@@ -69,7 +76,7 @@ export class JChristProps {
     if (scene) {
       for (const prop of this.props) if (prop.root.parent !== scene) scene.add(prop.root);
     }
-    this.board.setMorph(this.tuning.crossMorph);
+    this.board.setMorph(this.boardMorph ?? 0);
     this.flask.update(frameDt);
     for (const f of this.flying) f.update(frameDt);
     this.bookView.update(frameDt);

@@ -74,3 +74,36 @@
   box-shadow: inset 0 0 0 2px #fff, 0 1px 0 var(--ink);
   transition-duration: 50ms;
 }
+
+/* Jump pips inside Space, while a profile changes the jump count (docs/gui.md §18). */
+.gh-pips {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  display: flex;
+  gap: 4px;
+  translate: 0 -50%;
+}
+
+.gh-pips[hidden] {
+  display: none;
+}
+
+.gh-pips i {
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: transparent;
+}
+
+.gh-pips i.gh-lit {
+  background: var(--accent);
+  box-shadow: 0 0 0 1px #fff;
+}
+
+.gh-pips b {
+  font: bold 18px/1 var(--keyfont);
+  color: var(--accent);
+  text-shadow: 1px 1px 0 var(--ink);
+}

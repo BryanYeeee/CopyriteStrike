@@ -1,8 +1,10 @@
 // J Christ: a floaty, ability-driven fighter (docs/j-christ-kit.md). His abilities arrive
 // task by task; for now he is the movement profile and his look.
 import type { FighterDefinition } from '../types';
+import { JCHRIST_DECOR } from './hud';
 import { AscendAbility } from './ascend/AscendAbility';
 import { BreakdanceAbility } from './breakdance/BreakdanceAbility';
+import { SurfAbility } from './surf/SurfAbility';
 import { BookAbility } from './book/BookAbility';
 import { FlaskAbility } from './flask/FlaskAbility';
 import { WaterToWineAbility } from './flask/WaterToWineAbility';
@@ -13,7 +15,7 @@ export const jchrist: FighterDefinition = {
   id: 'jchrist',
   displayName: 'J Christ',
   ui: {
-    accent: '#f2c14e', accent2: '#f5ead0', decor: null,
+    accent: '#f2c14e', accent2: '#f5ead0', decor: JCHRIST_DECOR,
     portrait: { height: 1.85, distance: 1.5 },
   },
   body: { radius: 0.4, standingHeight: 2.0, lowHeight: 1.0, tetherOrigin: 1.5 },
@@ -39,6 +41,7 @@ export const jchrist: FighterDefinition = {
   actions: { rules: JCHRIST_RULES, busy: ['roll', 'airRoll'], busyExempt: ['toggle'] },
   abilities: {
     d3: () => new BreakdanceAbility(),
+    d4: () => new SurfAbility(),
     d1: () => new AscendAbility(),
     d2: () => new WaterToWineAbility(),
     primary: () => new BookAbility(),

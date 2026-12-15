@@ -69,3 +69,29 @@
 .gh-mouse-caption.gh-cooling {
   opacity: 0.4;
 }
+
+/* A caption's icon, before its text; a slot's tint colours both and the held button (§18). */
+.gh-mouse-caption b {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--tint, inherit);
+}
+
+.gh-cap-icon[hidden] {
+  display: none;
+}
+
+.gh-cap-icon svg {
+  fill: none;
+  stroke: var(--tint, #fff);
+  stroke-width: 2px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: none;
+  overflow: visible;
+}
+
+.gh-mouse [data-button].gh-held {
+  fill: var(--tint, var(--accent));
+}

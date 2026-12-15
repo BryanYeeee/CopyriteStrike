@@ -64,4 +64,38 @@ export const JCHRIST_ACTIONS = {
       setJoint(pose, 'head', 0.2 * k);
     },
   },
+  /** Mounting the board: reach back, pull the cross, swing it overhead, drop it, hop on. */
+  surfMount: {
+    mask: 'upper', blendIn: 0.05, blendOut: 0.15,
+    pose: (pose, t) => {
+      const reach = Math.min(1, t / 0.25);
+      const pull = t < 0.25 ? 0 : Math.min(1, (t - 0.25) / 0.15);
+      const over = t < 0.4 ? 0 : Math.min(1, (t - 0.4) / 0.3);
+      const drop = t < 0.7 ? 0 : Math.min(1, (t - 0.7) / 0.2);
+      const arm = -1.6 * reach * (1 - pull) + 3.0 * over * (1 - drop) + 0.3 * pull * (1 - over);
+      setJoint(pose, 'upperArmR', arm + 0.5 * drop, 0, 0.35);
+      setJoint(pose, 'foreArmR', 0.9 * reach * (1 - pull) + 0.4 * pull);
+      setJoint(pose, 'spine', 0.2 * reach * (1 - pull) - 0.15 * over * (1 - drop), 0.3 * reach * (1 - pull));
+      setJoint(pose, 'head', -0.2 * over * (1 - drop));
+    },
+  },
+  /** A trick on the board: the legs tuck under him. */
+  surfTrick: {
+    mask: 'full', blendIn: 0.04, blendOut: 0.16,
+    pose: (pose, t) => {
+      const k = Math.sin(Math.PI * Math.min(1, t));
+      legs(pose, 1.1 * k, -1.7 * k, 0.9 * k, -1.5 * k, false, 0.08);
+      arms(pose, 0.4, 0.3, 0.9 * k, 0.3);
+      setJoint(pose, 'spine', 0.15 * k);
+    },
+  },
+  /** Stepping off: the right arm reaches out to catch the cross. */
+  surfDismount: {
+    mask: 'upper', blendIn: 0.05, blendOut: 0.2,
+    pose: (pose, t) => {
+      const k = Math.sin(Math.PI * Math.min(1, t));
+      setJoint(pose, 'upperArmR', 1.0 * k, 0, 0.4);
+      setJoint(pose, 'foreArmR', 0.7 * k);
+    },
+  },
 } satisfies Record<string, ActionDef>;

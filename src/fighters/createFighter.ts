@@ -145,13 +145,30 @@ export class Fighter {
     if (!status) return null;
     for (const { module } of this.abilities) {
       const label = module.slotLabel?.(slot);
-      if (label) return Object.assign(this.relabelled, status, { label });
+      if (label) {
+        this.relabelled.icon = this.relabelled.tint = this.relabelled.timer = this.relabelled.hold = undefined;
+        return Object.assign(this.relabelled, status, { label });
+      }
     }
     return status;
   }
 
   abilityIcon(slot: AbilitySlot): string | null {
     return this.abilities.find((a) => a.slot === slot)?.module.icon ?? null;
+  }
+
+  private readonly pips: { left: number; total: number } = { left: 0, total: 0 };
+
+  /**
+   * The jump count to show on Space while a temporary profile changes it; null otherwise.
+   * The ground jump counts if he is grounded, plus the air jumps left.
+   */
+  jumpPips(): Readonly<{ left: number; total: number }> | null {
+    const now = this.motor.tuning.air.maxAirJumps;
+    if (now === this.motor.baseTuning.air.maxAirJumps) return null;
+    this.pips.total = 1 + now;
+    this.pips.left = (this.motor.snapshot.grounded ? 1 : 0) + this.motor.airJumpsLeft;
+    return this.pips;
   }
 
   /** What Shift or Ctrl does right now. */

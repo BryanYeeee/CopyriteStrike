@@ -4,6 +4,7 @@ import type { ProjectileKind } from '../../../combat/Projectiles';
 import type { HitSpec } from '../../../combat/types';
 import type { ButtonState } from '../../../input/actions';
 import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
+import { JCHRIST_ICONS } from '../icons';
 import { handPoint } from '../aiming';
 import { BOOK_ID, type BookAbility } from '../book/BookAbility';
 import { Cooldown } from '../cooldown';
@@ -21,6 +22,7 @@ const _velocity = new Vector3();
 
 export class BreakdanceAbility implements AbilityModule {
   readonly id = BREAKDANCE_ID;
+  readonly icon = JCHRIST_ICONS.breakdance;
   private tuning!: BreakdanceTuning;
   private state!: BreakdanceState;
   private page!: ProjectileKind;
@@ -28,7 +30,7 @@ export class BreakdanceAbility implements AbilityModule {
   private wasIn = false;
   private pageClock = 0;
   private pageIndex = 0;
-  private readonly shown: AbilityStatus = { label: 'Breakdance', cooldown: 0, active: false };
+  private readonly shown: AbilityStatus = { label: 'Breakdance', cooldown: 0, active: false, hold: true };
 
   init(ctx: AbilityContext): void {
     const t = ctx.tuning.register(breakdanceSection, { owner: ctx.def.id });

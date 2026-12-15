@@ -137,11 +137,13 @@ export class Game {
         held: (action) => input.isHeld(action),
         alternate: (action) => keyLabel(DEFAULT_BINDINGS[action][1] ?? ''),
         status: (slot) => fighter.abilityStatus(slot),
+        icon: (slot) => fighter.abilityIcon(slot),
       },
       keys: {
         label: (action) => keyLabel(DEFAULT_BINDINGS[action][0]!),
         held: (action) => input.isHeld(action),
         hint: (action) => fighter.controlHint(action),
+        pips: () => fighter.jumpPips(),
       },
       simTime: () => fighter.motor.simTime,
       onTarget: () => fighter.aim.target !== null,

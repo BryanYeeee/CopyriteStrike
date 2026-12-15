@@ -123,7 +123,7 @@
 
 ⏸ **Checkpoint 2:** the user plays LMB, RMB and 1–3.
 
-### [ ] T44 — Surf Mode mechanics (4)
+### [x] T44 — Surf Mode mechanics (4)
 **Read:** j-christ-kit.md §3, §10 (phases, profile, endings).
 **Scope:**
 - `SurfAbility`: mount, riding, ending, 4 again, cooldown and `reset`.
@@ -137,7 +137,7 @@
 - 4 makes him faster and floatier, with four jumps, for 20 s.
 - It always ends cleanly, even in mid-air or with 4 pressed again.
 
-### [ ] T45 — Surf Mode presentation
+### [x] T45 — Surf Mode presentation
 **Read:** j-christ-kit.md §5, §10 (presentation), §11.
 **Scope:**
 - The mount sequence (cross off the back → flip and morph → under the feet).
@@ -151,7 +151,7 @@
 - Each of the four jumps looks different.
 - The board weaves when turning and floats when still.
 
-### [ ] T46 — J Christ HUD
+### [x] T46 — J Christ HUD
 **Read:** j-christ-kit.md §12; gui.md §3, §13, §18.
 **Scope:**
 - `JCHRIST_DECOR` and the icons.

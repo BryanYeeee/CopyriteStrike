@@ -13,9 +13,11 @@ import { JCHRIST_ACTIONS } from './actions';
 import { FLASK_ID } from './flask/FlaskAbility';
 import { WATER_TO_WINE_ID } from './flask/WaterToWineAbility';
 import type { PropHost } from './propHost';
-import { JChristProps, propsSection } from './JChristProps';
+import { JChristProps } from './JChristProps';
 import { JCHRIST_COLORS, jchristParts } from './look';
 import { JCHRIST_POSES } from './poses';
+import { STANCE_YAW, SurfRider } from './surf/SurfRider';
+import type { SurfTuning } from './surf/tuning';
 import { AscendAura } from './vfx/ascendAura';
 import { CloudEffect, cloudSection } from './vfx/cloud';
 import type { AscendTuning } from './ascend/tuning';
@@ -27,6 +29,9 @@ const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const TUMBLE_AXIS = new THREE.Vector3(-1, 0, 0);
 const _spin = new THREE.Quaternion();
 const _tilt = new THREE.Quaternion();
+const _lean = new THREE.Quaternion();
+const _along = new THREE.Vector3();
+const _across = new THREE.Vector3();
 
 export class JChristPresenter implements CharacterPresenter, PropHost {
   private readonly rig = new ProceduralRig(jchristParts(), JCHRIST_COLORS.gold);
@@ -36,6 +41,9 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
   private readonly ascend: AscendTuning;
   private readonly breakdance: BreakdanceTuning;
   readonly props: JChristProps;
+  private readonly rider: SurfRider;
+  private lastSurfPhase = 'off';
+  private readonly surf: SurfTuning;
   private readonly actions = new ActionLayer();
   private readonly pose = createPose();
   private readonly input: PoseInput = { phase: 0, speed: 0, time: 0 };
@@ -48,20 +56,35 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
   constructor(private readonly ctx: PresenterContext) {
     this.anim = ctx.store.register(animationSection, { owner: ctx.def.id });
     this.cloud = new CloudEffect(ctx.store.register(cloudSection, { owner: ctx.def.id }));
-    this.props = new JChristProps(this, ctx.store.register(propsSection, { owner: ctx.def.id }));
+    this.props = new JChristProps(this);
     this.ascend = ctx.store.sections({ owner: ctx.def.id }).find((s) => s.key === `${ctx.def.id}.ascend`)!
       .values as unknown as AscendTuning;
     this.breakdance = ctx.store.sections({ owner: ctx.def.id })
       .find((s) => s.key === `${ctx.def.id}.breakdance`)!.values as unknown as BreakdanceTuning;
+    this.surf = ctx.store.sections({ owner: ctx.def.id })
+      .find((s) => s.key === `${ctx.def.id}.surf`)!.values as unknown as SurfTuning;
+    this.rider = new SurfRider(this.props, this.surf);
     this.rig.root.add(this.aura.root);
     const { events, tuning } = ctx;
     this.unsubscribe = [
+      events.on('movement:jumped', ({ kind }) => {
+        if (kind === 'zip' || kind === 'wall' || !this.rider.riding) return;
+        this.rider.jumped(false);
+        this.actions.play(JCHRIST_ACTIONS.surfTrick, 0.5);
+      }),
       events.on('movement:airJumped', () => {
+        if (this.rider.riding) {
+          // On the board: a trick, not a cloud.
+          this.rider.jumped(true);
+          this.actions.play(JCHRIST_ACTIONS.surfTrick, 0.5);
+          return;
+        }
         // No flip: he lifts off a cloud.
         this.actions.play(JCHRIST_ACTIONS.cloudLift, tuning.air.flipDuration);
         this.cloud.spawn(this.feet);
       }),
       events.on('movement:landed', ({ impactSpeed }) => {
+        this.rider.landed();
         this.squash = Math.min(0.15, impactSpeed * this.anim.squashPerImpact);
         this.actions.stop();
       }),
@@ -89,9 +112,13 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
     const { anim, rig, pose, input } = this;
     const speed = Math.hypot(snap.velocity.x, snap.velocity.z);
     const size = this.ctx.def.body.standingHeight / MODEL_HEIGHT;
-    rig.root.position.copy(snap.position);
-    rig.root.rotation.y = snap.facingYaw;
     this.feet.copy(snap.position);
+    const scene0 = rig.root.parent;
+    this.rider.update(snap, frameDt, this.props.surfFeed, scene0);
+    this.surfEdges();
+    rig.root.position.copy(snap.position);
+    rig.root.position.y += this.rider.lift;
+    rig.root.rotation.y = snap.facingYaw + STANCE_YAW * this.rider.stance;
 
     // The cloud lives in the world, not on his body: next to him in the scene.
     const scene = rig.root.parent;
@@ -105,13 +132,15 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
     const backing = snap.velocity.x * ahead.x + snap.velocity.z * ahead.z < -1;
     input.phase += ((speed * frameDt) / anim.strideLength) * Math.PI * (backing ? -2 : 2);
     clearPose(pose);
-    const shape = (JCHRIST_POSES as Record<string, PoseFn | undefined>)[snap.pose] ??
+    const surfing = this.rider.stance > 0.5 && ['idle', 'run', 'sprint', 'crouch'].includes(snap.pose);
+    const shape = (JCHRIST_POSES as Record<string, PoseFn | undefined>)[surfing ? 'jchrist.surfStance' : snap.pose] ??
       JCHRIST_POSES.idle;
     shape(pose, input);
     this.landingBend(frameDt);
     this.tiltBody(snap, speed, frameDt);
     this.spinBody(snap, frameDt);
     this.windmill(snap);
+    this.counterLean();
     this.streamMantle(snap, speed);
 
     const alpha = 1 - Math.exp(-anim.poseSharpness * frameDt);
@@ -138,7 +167,38 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
     for (const off of this.unsubscribe) off();
     this.cloud.dispose();
     this.aura.dispose();
+    this.rider.dispose();
     this.rig.dispose();
+  }
+
+  /** Mount and dismount start their arm actions on the ability's phase changes. */
+  private surfEdges(): void {
+    const phase = this.props.surfFeed.phase;
+    if (phase === this.lastSurfPhase) return;
+    if (phase === 'mounting') this.actions.play(JCHRIST_ACTIONS.surfMount, this.surfMountTime());
+    else if (phase === 'off' && this.lastSurfPhase !== 'mounting') {
+      this.actions.play(JCHRIST_ACTIONS.surfDismount, 0.5);
+    }
+    this.lastSurfPhase = phase;
+  }
+
+  private surfMountTime(): number {
+    return this.surf.surfMountTime;
+  }
+
+  /** Riding: the body leans against the board's roll. */
+  private counterLean(): void {
+    if (this.rider.stance < 0.3) return;
+    // In the board's frame: roll about its long axis, lean along it. He stands side-on, so the
+    // rig's own axes are turned by the stance angle.
+    const stance = STANCE_YAW * this.rider.stance;
+    const sin = Math.sin(stance);
+    const cos = Math.cos(stance);
+    _along.set(sin, 0, -cos); // the direction of travel, as the rig sees it
+    _tilt.setFromAxisAngle(_along, this.rider.roll * 0.6 * this.rider.stance);
+    _across.set(-cos, 0, -sin); // up × travel: positive turns the head forward
+    _lean.setFromAxisAngle(_across, this.rider.lean * this.rider.stance);
+    this.rig.tilt.copy(_lean).multiply(_tilt);
   }
 
   /** The windmill circles about the vertical; the same angle the pages leave by. */
