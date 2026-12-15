@@ -4,14 +4,16 @@ import type { CombatTuning } from '../combat/tuning';
 import { HUD_INTERVAL } from '../core/constants';
 import type { EventBus } from '../core/EventBus';
 import type { GameEvents } from '../core/events';
+import type { Roster } from '../core/roster';
 import { AbilityBar, type SlotSource } from './AbilityBar';
 import { ClockView } from './ClockView';
 import { Crosshair } from './Crosshair';
 import { DamagePopups, type Project } from './DamagePopups';
-import type { CardSource, FighterCard } from './FighterCard';
+import { cornerDecor } from './decor';
+import { FighterCard } from './FighterCard';
 import { hudScale } from './layout';
 import { OpponentStack } from './OpponentStack';
-import { PlayerCard } from './PlayerCard';
+import { PlayerMeter } from './PlayerMeter';
 import type { UiTuning } from './tuning';
 import './theme.css';
 import './gameHud.css';
@@ -26,11 +28,10 @@ export interface GameHudOptions {
   events: EventBus<GameEvents>;
   tuning: CombatTuning;
   ui: UiTuning;
-  player: CardSource;
-  /** The first is shown large. */
-  opponents: CardSource[];
+  /** Who is in the match; the local entry's colours theme the HUD. */
+  roster: Roster;
   slots: SlotSource[];
-  /** Seconds of simulation so far; the clock counts from the last dummy reset. */
+  /** Seconds of simulation so far; the clock counts from the last opponent reset. */
   simTime(): number;
   /** Whether the crosshair rests on someone. */
   onTarget(): boolean;
@@ -42,7 +43,8 @@ export class GameHud {
   private readonly regions = {} as Record<HudRegion, HTMLElement>;
   private readonly crosshair = new Crosshair();
   private readonly clock = new ClockView();
-  private readonly cards: (FighterCard | PlayerCard)[];
+  /** Every card and the meter; the local player has two entries. */
+  private readonly cards: (FighterCard | PlayerMeter)[];
   private readonly abilities: AbilityBar;
   private elapsed = 0;
   private clockStart = 0;
@@ -56,19 +58,27 @@ export class GameHud {
       this.regions[name] = region;
     }
 
-    const full = () => options.ui.dangerPercentFull;
-    const opponents = new OpponentStack(options.opponents, full);
-    const player = new PlayerCard(options.player, full);
-    this.cards = [...opponents.cards, player];
-    this.regions['top-left'].append(...opponents.elements);
-    this.regions['bottom-centre'].append(player.element);
+    const { local, opponents: others } = options.roster;
+    this.root.style.setProperty('--accent', local.ui.accent);
+    this.root.style.setProperty('--accent2', local.ui.accent2);
+    const lap = () => options.ui.meterLap;
+    const mine = new FighterCard(local, 'left', lap);
+    const opponents = new OpponentStack(others, lap);
+    const meter = new PlayerMeter(local, lap);
+    this.cards = [mine, ...opponents.cards, meter];
+    this.regions['top-left'].append(mine.element);
+    this.regions['top-right'].append(...opponents.elements);
+    this.regions['bottom-centre'].append(meter.element);
     this.abilities = new AbilityBar(options.slots);
     this.regions['bottom-right'].append(this.abilities.element);
     this.regions.centre.append(this.crosshair.element);
     this.regions['top-centre'].append(this.clock.element);
 
     const popups = new DamagePopups(options.project);
-    this.root.append(popups.element, ...REGIONS.map((name) => this.regions[name]));
+    this.root.append(
+      ...cornerDecor(local.ui.decor), // behind every panel
+      popups.element, ...REGIONS.map((name) => this.regions[name]),
+    );
     parent.append(this.root);
 
     this.layout();
@@ -76,13 +86,12 @@ export class GameHud {
     events.on('tuning:changed', ({ section }) => section === 'ui' && this.layout());
 
     events.on('combat:hit', ({ target, percent, damage, x, y, z }) => {
-      this.card(target)?.meter.hit(percent);
+      for (const card of this.cardsFor(target)) card.meter.hit(percent);
       if (tuning.showDamagePopups) popups.show(damage, x, y, z);
     });
     events.on('combat:reset', ({ target }) => {
-      const card = this.card(target);
-      card?.meter.reset(card.source.percent());
-      if (target !== options.opponents[0]?.id) return;
+      for (const card of this.cardsFor(target)) card.meter.reset(card.source.percent());
+      if (!others.some((entry) => entry.id === target)) return;
       this.clockStart = options.simTime();
       this.clock.setTime(0);
     });
@@ -104,7 +113,7 @@ export class GameHud {
     this.elapsed = 0;
     this.crosshair.set(this.options.onTarget());
     this.clock.setTime(this.options.simTime() - this.clockStart);
-    for (const card of this.cards) card.meter.set(card.source.percent());
+    for (const card of this.cards) card.update();
     this.abilities.update();
   }
 
@@ -114,9 +123,10 @@ export class GameHud {
     this.root.style.setProperty('--hud-scale', scale.toFixed(3));
     this.root.style.setProperty('--hud-margin', `${ui.hudMargin}px`);
     this.clock.element.hidden = !ui.showClock;
+    this.root.classList.toggle('gh-no-decor', !ui.showDecor);
   }
 
-  private card(id: string): FighterCard | PlayerCard | undefined {
-    return this.cards.find((card) => card.source.id === id);
+  private cardsFor(id: string): (FighterCard | PlayerMeter)[] {
+    return this.cards.filter((card) => card.source.id === id);
   }
 }

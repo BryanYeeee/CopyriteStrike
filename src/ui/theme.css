@@ -6,9 +6,11 @@
   --orange: #ff8c2a;
   --ink: #0b0d16;
   --accent: var(--teal);
+  --accent2: var(--teal);
   --line: rgba(255, 255, 255, 0.18);
   --glass: linear-gradient(rgba(18, 22, 38, 0.82), rgba(8, 10, 18, 0.72));
   --numerals: Impact, 'Arial Black', sans-serif;
+  --keyfont: 'Segoe UI', system-ui, sans-serif;
   color: #fff;
   font-family: var(--numerals);
 }

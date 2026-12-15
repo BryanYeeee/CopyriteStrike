@@ -1,44 +1,63 @@
-// An opponent's card: portrait, name, danger bar and percent (docs/gui.md §3).
+// A combatant's card: portrait, tag, name, lap meter and status chips (docs/gui.md §6).
+import type { RosterEntry } from '../core/roster';
 import { DangerMeter } from './DangerMeter';
+import { edgeDecor, portraitDecor } from './decor';
 import './fighterCard.css';
-
-export interface CardSource {
-  /** The combatant id that hits name. */
-  readonly id: string;
-  readonly name: string;
-  readonly accent: string;
-  /** A data URL, or null when the snapshot failed. */
-  readonly portrait: string | null;
-  percent(): number;
-}
 
 export class FighterCard {
   readonly element = document.createElement('div');
   readonly meter: DangerMeter;
+  private readonly chips = document.createElement('div');
+  private readonly tags: string[] = [];
+  private listed = '';
 
-  constructor(readonly source: CardSource, full: () => number) {
-    this.element.className = 'gh-card';
-    this.element.style.setProperty('--accent', source.accent);
-    this.meter = new DangerMeter(this.element, full);
+  /** The `right` side is the same card mirrored. */
+  constructor(readonly source: RosterEntry, side: 'left' | 'right', lap: () => number) {
+    this.element.className = `gh-card gh-${side}${source.local ? ' gh-local' : ''}`;
+    this.element.style.setProperty('--accent', source.ui.accent);
+    this.element.style.setProperty('--accent2', source.ui.accent2);
+    this.meter = new DangerMeter(this.element, lap);
 
     const body = document.createElement('div');
     body.className = 'gh-card-body';
+    const title = document.createElement('div');
+    title.className = 'gh-card-title';
+    const tag = document.createElement('span');
+    tag.className = 'gh-chip gh-tag';
+    tag.textContent = source.tag;
     const name = document.createElement('b');
     name.className = 'gh-name gh-numeral';
     name.textContent = source.name;
+    title.append(tag, name);
     const foot = document.createElement('div');
     foot.className = 'gh-card-foot';
     const underline = document.createElement('i');
     underline.className = 'gh-underline';
     foot.append(underline, this.meter.number);
-    body.append(name, this.meter.bar, foot);
-    this.element.append(portraitFrame(source), body);
-    this.meter.set(source.percent());
+    this.chips.className = 'gh-status';
+    body.append(title, this.meter.bar, foot, this.chips);
+    this.element.append(portraitFrame(source), body, ...edgeDecor(source.ui.decor));
+    this.update();
+  }
+
+  /** Call at the HUD rate; writes only what changed. */
+  update(): void {
+    this.meter.set(this.source.percent());
+    this.source.status(this.tags);
+    const listed = this.tags.join('|');
+    if (listed === this.listed) return;
+    this.listed = listed;
+    this.chips.replaceChildren(...this.tags.map((text) => {
+      const chip = document.createElement('span');
+      chip.className = 'gh-chip';
+      chip.textContent = text;
+      return chip;
+    }));
   }
 }
 
 /** The snapshot in a slanted frame; the name's first letter if there is none. */
-function portraitFrame({ name, portrait }: CardSource): HTMLElement {
+function portraitFrame({ name, portrait, ui }: RosterEntry): HTMLElement {
   const frame = document.createElement('div');
   frame.className = 'gh-portrait';
   const inside = document.createElement('div');
@@ -53,6 +72,6 @@ function portraitFrame({ name, portrait }: CardSource): HTMLElement {
     letter.textContent = name.charAt(0);
     inside.append(letter);
   }
-  frame.append(inside);
+  frame.append(inside, ...portraitDecor(ui.decor));
   return frame;
 }

@@ -125,6 +125,10 @@ export class WebSwingAbility implements AbilityModule {
     return this.shown;
   }
 
+  statusTag(): string | null {
+    return this.enemy.target ? 'TETHERED' : null;
+  }
+
   /** Release yanks them in; a primary press is ours, and drop kicks them. */
   private holdEnemy(ctx: AbilityContext, button: Readonly<ButtonState>, stateId: string): void {
     if (stateId === KICK_ID) {

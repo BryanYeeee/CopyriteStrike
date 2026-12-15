@@ -134,6 +134,15 @@ export class Fighter {
     return this.abilities.find((a) => a.slot === slot)?.module.status?.() ?? null;
   }
 
+  /** Clears `out`, then adds up to 3 status chips, in module order. */
+  statusTags(out: string[]): void {
+    out.length = 0;
+    for (const { module } of this.abilities) {
+      const tag = module.statusTag?.();
+      if (tag && out.length < 3) out.push(tag);
+    }
+  }
+
   fixedUpdate(frame: InputFrame, dt: number): void {
     this.intents.update(frame, this.motor.simTime, this.services.input.tapThreshold);
     if (!this.def.capabilities.sprint) this.intents.sprintHeld = this.intents.sprintConfirmed = false;

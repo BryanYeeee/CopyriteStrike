@@ -1,28 +1,39 @@
-// A card's danger bar and percent, and how they react to hits and resets (docs/gui.md §5).
-import { dangerFill, percentColor, percentDigits } from './percent';
+// The lap meter and its percent, and how they react to hits and resets (docs/gui.md §7–8).
+import { meterLaps, percentColor, percentDigits } from './percent';
 import './dangerMeter.css';
 
 export class DangerMeter {
+  /** The slanted bar and its lap chip. */
   readonly bar = document.createElement('div');
   readonly number = document.createElement('div');
+  private readonly under = document.createElement('i');
   private readonly fill = document.createElement('i');
   private readonly added = document.createElement('i');
+  private readonly chip = document.createElement('b');
   private readonly whole = document.createElement('span');
   private shown = NaN;
   private fraction = NaN;
+  private laps = 0;
+  private lapSize = NaN;
 
   constructor(
     /** Flashes on a hit. */
     private readonly card: HTMLElement,
-    /** The percent that fills the bar, read live. */
-    private readonly full: () => number,
+    /** The percent in one lap of the bar, read live. */
+    private readonly lap: () => number,
   ) {
-    this.bar.className = 'gh-bar';
+    this.bar.className = 'gh-meter';
+    const shape = document.createElement('div');
+    shape.className = 'gh-bar';
     const track = document.createElement('div');
+    this.under.className = 'gh-bar-under';
     this.fill.className = 'gh-bar-fill';
     this.added.className = 'gh-bar-added';
-    track.append(this.fill, this.added);
-    this.bar.append(track);
+    track.append(this.under, this.fill, this.added);
+    shape.append(track);
+    this.chip.className = 'gh-lap';
+    this.chip.hidden = true;
+    this.bar.append(shape, this.chip);
     this.number.className = 'gh-percent gh-numeral';
     const sign = document.createElement('small');
     sign.textContent = '%';
@@ -38,23 +49,28 @@ export class DangerMeter {
       this.number.style.color = color;
       this.fill.style.background = `linear-gradient(90deg, var(--accent), ${color})`;
     }
-    const fraction = dangerFill(percent, this.full());
-    if (fraction !== this.fraction) {
-      this.fraction = fraction;
-      this.fill.style.width = `${fraction * 100}%`;
+    const size = this.lap();
+    const { laps, fill } = meterLaps(percent, size);
+    if (laps !== this.laps || size !== this.lapSize) {
+      this.laps = laps;
+      this.lapSize = size;
+      this.under.style.background = laps ? percentColor(laps * size) : '';
+      this.chip.textContent = `×${laps + 1}`;
+      this.chip.hidden = laps === 0;
+    }
+    if (fill !== this.fraction) {
+      this.fraction = fill;
+      this.fill.style.width = `${fill * 100}%`;
     }
   }
 
   /** The bar grows at once, the new part flashing white; the number pops and shakes. */
   hit(percent: number): void {
     const from = this.fraction;
+    const laps = this.laps;
     this.set(percent);
-    if (this.fraction > from) {
-      this.added.style.left = `${from * 100}%`;
-      this.added.style.width = `${(this.fraction - from) * 100}%`;
-      cancel(this.added);
-      this.added.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, easing: 'ease-in' });
-    }
+    if (this.laps > laps) this.flash(0, 1); // a new lap: the whole bar
+    else if (this.fraction > from) this.flash(from, this.fraction - from);
     this.number.animate(
       [
         { translate: '0 0', scale: 1.35 },
@@ -69,7 +85,7 @@ export class DangerMeter {
 
   /** The bar sweeps back and the new number flashes. */
   reset(percent: number): void {
-    const from = this.fraction;
+    const from = this.laps ? 1 : this.fraction;
     this.set(percent);
     cancel(this.added);
     this.fill.animate(
@@ -80,6 +96,13 @@ export class DangerMeter {
       [{ filter: 'brightness(2.5)', scale: 1.15 }, { filter: 'brightness(1)', scale: 1 }],
       { duration: 250, easing: 'ease-out' },
     );
+  }
+
+  private flash(from: number, width: number): void {
+    this.added.style.left = `${from * 100}%`;
+    this.added.style.width = `${width * 100}%`;
+    cancel(this.added);
+    this.added.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, easing: 'ease-in' });
   }
 }
 

@@ -53,6 +53,10 @@ export class SpiderDroneAbility implements AbilityModule {
     return this.shown;
   }
 
+  statusTag(): string | null {
+    return this.drone ? 'DRONE' : null;
+  }
+
   present(_: PresentContext, frameDt: number): void {
     if (this.anchor) this.view.update(this.anchor.position, frameDt);
   }

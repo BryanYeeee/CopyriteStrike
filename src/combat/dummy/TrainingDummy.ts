@@ -89,6 +89,14 @@ export class TrainingDummy implements Combatant {
     this.events.emit('combat:reset', { target: this.id });
   }
 
+  /** Clears `out`, then adds what is happening to it, for its HUD card. */
+  statusTags(out: string[]): void {
+    out.length = 0;
+    if (this.hitstun > 0) out.push('STUNNED');
+    if (this.tether) out.push('WEBBED');
+    if (this.reel) out.push('REELED');
+  }
+
   tick(dt: number): void {
     this.previous.copy(this.position);
     if (this.hitstop > 0) {

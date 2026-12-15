@@ -85,6 +85,13 @@
   }
 }
 
+/* Short screens: a squat speed graph keeps the debug panel off the crosshair. */
+@media (max-height: 850px) {
+  .gh-panel-open .debug-panel .speed-graph {
+    height: 30px;
+  }
+}
+
 .gh-popups span {
   position: absolute;
   font-size: calc(18px * var(--hud-scale));

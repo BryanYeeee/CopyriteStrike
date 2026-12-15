@@ -36,6 +36,7 @@ import { urbanSandbox } from '../world/levels/urbanSandbox';
 import { EventBus } from './EventBus';
 import type { GameEvents } from './events';
 import { GameLoop } from './GameLoop';
+import { Roster } from './roster';
 
 /** Composition root: the only module that knows about everything. */
 export class Game {
@@ -106,19 +107,25 @@ export class Game {
         renderer.webgl, dummyPresenter.root, DUMMY_UI.portrait, DUMMY_UI.accent,
       ),
     };
+    const roster = new Roster();
+    roster.add({
+      id: def.id, name: def.displayName, local: true, tag: 'P1', ui: def.ui,
+      portrait: portraits.player,
+      percent: () => fighter.percent,
+      status: (out) => fighter.statusTags(out),
+    });
+    roster.add({
+      id: dummy.id, name: dummy.displayName, local: false, tag: 'TRAINING', ui: DUMMY_UI,
+      portrait: portraits.dummy,
+      percent: () => dummy.percent,
+      status: (out) => dummy.statusTags(out),
+    });
     const projected = new Vector3();
     const gameHud = new GameHud(ui, {
       events,
       tuning: tuning.combat,
       ui: tuning.ui,
-      player: {
-        id: def.id, name: def.displayName, accent: def.ui.accent, portrait: portraits.player,
-        percent: () => fighter.percent,
-      },
-      opponents: [{
-        id: dummy.id, name: dummy.displayName, accent: DUMMY_UI.accent, portrait: portraits.dummy,
-        percent: () => dummy.percent,
-      }],
+      roster,
       slots: BAR_SLOTS.map((slot) => ({
         key: keyLabel(DEFAULT_BINDINGS[`ability.${slot}`][0]!),
         status: () => fighter.abilityStatus(slot),

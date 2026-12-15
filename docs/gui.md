@@ -153,14 +153,14 @@ top left: the local player                         top right: opponents, mirrore
  ⬡ portrait  [P1] SPIDASS                       TRAINING DUMMY [TRAINING]  portrait ⬡
              ╲███████████░░░░░░░░░░░░╱                ╲░░░░░░░░░░░░███████████╱
               ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  0%             32%  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
-             [SWINGING]                                         [STUNNED] [WEBBED]
+             [TETHERED]                                         [STUNNED] [WEBBED]
 ```
 - **Left side:** today's card: a 96 px portrait, the name, a 320×22 bar, the underline and a 44 px percent.
 - **Right side:** the same card mirrored. The portrait goes on the right, the text is right-aligned, the bar fills right to left and its slants flip.
 - **Tag chip:** the roster `tag`, in a small chip before the name. The local card's chip is filled with its accent; opponents' chips are outlined. The chip, the local theme's portrait frame and the top edge are what mark the player.
 - **Bar:** the lap meter (§7).
 - **Status chips:** up to 3 under the bar, from `status(out)`, polled at the HUD rate and rewritten only when the list changes. Each is in the 11 px key font, on glass, with an accent outline.
-  - Spidass's come from its modules' `statusTag?()`, in module order: SWINGING, TETHERED (an enemy is webbed), ON WALL, DRONE (deployed).
+  - Spidass's come from its modules' `statusTag?()`, in module order: TETHERED (an enemy is webbed; swinging has no chip), ON WALL, DRONE (deployed).
   - The dummy's come from `TrainingDummy.statusTags(out)`: STUNNED (in hitstun), WEBBED (held on a line), REELED (being yanked in).
 - **Stack:** the top-right region holds every opponent. The first card is large and any others are compact. Only the dummy exists: don't add fake opponents.
 

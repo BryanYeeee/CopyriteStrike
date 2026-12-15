@@ -47,11 +47,29 @@ export interface TuningOverrides {
   collision?: Partial<SectionValues<typeof collisionSection>>;
 }
 
-/** How the HUD shows a fighter (docs/gui.md §6). */
+/** How the HUD shows a combatant: its colours, portrait framing and decor (docs/gui.md §3). */
 export interface FighterUi {
-  /** CSS colour of the fighter's card and portrait rim light. */
+  /** Main colour, also the portrait's rim light. */
   accent: string;
+  /** Fine secondary lines. */
+  accent2: string;
   portrait: { height: number; distance: number };
+  /** Null: plain panels. */
+  decor: HudDecor | null;
+}
+
+/** Inline SVG markup for the HUD's decor slots, strokes only; ui/decor.ts sets the viewBoxes. */
+export interface HudDecor {
+  /** A screen-corner web, drawn for the top-left corner. */
+  corner: string;
+  /** A hairline along a panel's top edge, stretched to its width. */
+  edge: string;
+  /** A small decal where lines meet. */
+  node: string;
+  /** Laid over a card's portrait frame. */
+  portraitFrame: string;
+  /** The damage meter's right tip; mirrored for the left. */
+  meterCap: string;
 }
 
 export interface FighterDefinition {
@@ -121,5 +139,7 @@ export interface AbilityModule {
   present?(ctx: PresentContext, frameDt: number): void;
   hudLine?(): string;
   status?(): Readonly<AbilityStatus>;
+  /** A card status chip while something lasts. */
+  statusTag?(): string | null;
   dispose(): void;
 }

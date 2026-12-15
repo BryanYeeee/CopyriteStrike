@@ -59,7 +59,7 @@ _After checkpoint 1 the user sent a redesign brief:_
 
 _gui.md was rewritten to match. T32–T36 replace the earlier T32–T34. Where the brief and gui.md differ, gui.md wins._
 
-### [ ] T32 — Roster, mirrored cards, lap meter
+### [x] T32 — Roster, mirrored cards, lap meter
 **Read:** gui.md §1, §5–8, §11, §15–16.
 **Scope:**
 - `core/roster.ts`. `Game` builds the roster, and `GameHud` takes it instead of `player`/`opponents`.
@@ -75,10 +75,12 @@ _gui.md was rewritten to match. T32–T36 replace the earlier T32–T34. Where t
 - Spidass's card is at the top left with a filled P1 chip.
 - The dummy's card is at the top right, mirrored, with the debug panel under it.
 - Hitting the dummy past 100 % starts a second lap with a ×2 chip, and P sweeps it back to 0.
-- Webbing the dummy shows WEBBED and hitting it shows STUNNED; swinging shows SWINGING on Spidass's card.
+- Webbing the dummy shows WEBBED and hitting it shows STUNNED; tethering shows TETHERED on Spidass's card.
 - Nothing in `ui/` names the dummy or Spidass.
 
-### [ ] T33 — HUD themes and Spidass's web decor
+_Below 850 px of window height with F1 open, the speed graph is squashed to 30 px so the debug panel clears the crosshair._
+
+### [x] T33 — HUD themes and Spidass's web decor
 **Read:** gui.md §2–4, §16–17.
 **Scope:**
 - `FighterUi` and `HudDecor` (`accent2`, `decor`). `DUMMY_UI` gets `decor: null`.

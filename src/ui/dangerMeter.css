@@ -16,6 +16,7 @@
   clip-path: polygon(0 0, 100% 0, calc(100% - var(--cut)) 100%, var(--cut) 100%);
 }
 
+.gh-bar-under,
 .gh-bar-fill,
 .gh-bar-added {
   position: absolute;
@@ -24,8 +25,31 @@
   left: 0;
 }
 
+/* Laps already done, dimmed behind the one filling. */
+.gh-bar-under {
+  right: 0;
+  filter: brightness(0.6);
+}
+
 .gh-bar-fill {
   width: 0;
+}
+
+.gh-meter {
+  position: relative;
+}
+
+/* "×2" at the tip the bar fills from. */
+.gh-lap {
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  translate: 0 -50%;
+  padding: 1px 5px;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  background: var(--ink);
+  font: 700 11px/1.2 var(--keyfont);
 }
 
 /* A light top edge and a shaded bottom. */

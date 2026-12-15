@@ -19,9 +19,11 @@ export function percentColor(percent: number): string {
   return `rgb(${channel(0)}, ${channel(1)}, ${channel(2)})`;
 }
 
-/** How full the danger bar is, 0..1; `full` is the percent that fills it. */
-export function dangerFill(percent: number, full: number): number {
-  return Math.min(1, Math.max(0, percent / full));
+/** The bar fills once every `lap` percent: whole laps done, and how far into this one, 0..1. */
+export function meterLaps(percent: number, lap: number): { laps: number; fill: number } {
+  const shown = Math.max(0, Math.round(percent * 10) / 10); // in step with the digits
+  const laps = Math.floor(shown / lap);
+  return { laps, fill: (shown - laps * lap) / lap };
 }
 
 /** The whole number a card shows before its "%". */

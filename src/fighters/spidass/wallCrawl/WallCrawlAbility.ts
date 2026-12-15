@@ -8,6 +8,7 @@ import { WALL_ID, WallCrawlState, type WallRequest } from './WallCrawlState';
 export class WallCrawlAbility implements AbilityModule {
   readonly id = WALL_ID;
   private tuning!: WallCrawlTuning;
+  private context!: AbilityContext;
   /** Horizontal speed on the previous tick: what it was before the wall stopped it. */
   private lastSpeed = 0;
   private readonly request: WallRequest = {};
@@ -15,6 +16,7 @@ export class WallCrawlAbility implements AbilityModule {
   private unsubscribe: (() => void) | null = null;
 
   init(ctx: AbilityContext): void {
+    this.context = ctx;
     this.tuning = ctx.tuning.register(wallCrawlSection, { owner: ctx.def.id });
     ctx.motor.registerState(new WallCrawlState(this.tuning, ctx.physics, ctx.def.body));
     this.unsubscribe = ctx.events.on('ability:used', ({ ability, variant }) => {
@@ -37,6 +39,10 @@ export class WallCrawlAbility implements AbilityModule {
     this.request.runSpeed = runSpeed;
     this.request.sinceZip = this.sinceZip;
     ctx.motor.requestState(WALL_ID, this.request); // the state checks height and cooldown
+  }
+
+  statusTag(): string | null {
+    return this.context.motor.snapshot.stateId === WALL_ID ? 'ON WALL' : null;
   }
 
   dispose(): void {

@@ -1,12 +1,13 @@
-// Every opponent's card in order: the first large, the rest compact (docs/gui.md §3).
-import { FighterCard, type CardSource } from './FighterCard';
+// Every opponent's card, mirrored, in order: the first large, the rest compact (docs/gui.md §6).
+import type { RosterEntry } from '../core/roster';
+import { FighterCard } from './FighterCard';
 
 export class OpponentStack {
   readonly cards: FighterCard[];
 
-  constructor(sources: CardSource[], full: () => number) {
-    this.cards = sources.map((source, i) => {
-      const card = new FighterCard(source, full);
+  constructor(entries: readonly RosterEntry[], lap: () => number) {
+    this.cards = entries.map((entry, i) => {
+      const card = new FighterCard(entry, 'right', lap);
       if (i > 0) card.element.classList.add('gh-compact');
       return card;
     });
