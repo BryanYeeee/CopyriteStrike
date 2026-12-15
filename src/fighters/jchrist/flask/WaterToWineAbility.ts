@@ -1,15 +1,20 @@
 // 2: swap the flask's mode between holy water and wine (docs/j-christ-kit.md §7).
 import type { ButtonState } from '../../../input/actions';
 import type { AbilityContext, AbilityModule, AbilityStatus, PresentContext } from '../../types';
+import { JCHRIST_ICONS } from '../icons';
 import { Cooldown } from '../cooldown';
 import type { PropHost } from '../propHost';
 import { waterToWineSection, type WaterToWineTuning } from './tuning';
 
 export const WATER_TO_WINE_ID = 'jchrist.waterToWine';
 export type FlaskMode = 'holy' | 'wine';
+/** The HUD colours of the two modes: cyan water, burgundy wine. */
+export const HOLY_TINT = '#5fd4f4';
+export const WINE_TINT = '#d23a5c';
 
 export class WaterToWineAbility implements AbilityModule {
   readonly id = WATER_TO_WINE_ID;
+  readonly icon = JCHRIST_ICONS.swap;
   /** The next flask's mode. Read it at use time. */
   mode: FlaskMode = 'holy';
   private tuning!: WaterToWineTuning;
@@ -28,6 +33,7 @@ export class WaterToWineAbility implements AbilityModule {
       ctx.events.emit('ability:used', { ability: this.id, variant: this.mode, hand: 'R' });
     }
     this.shown.cooldown = this.cooldown.share;
+    this.shown.tint = this.mode === 'wine' ? WINE_TINT : HOLY_TINT;
   }
 
   status(): Readonly<AbilityStatus> {

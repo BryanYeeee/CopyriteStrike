@@ -1,6 +1,7 @@
 // 1: rise straight up on his own power; again, end the rise early (docs/j-christ-kit.md §8).
 import type { ButtonState } from '../../../input/actions';
 import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
+import { JCHRIST_ICONS } from '../icons';
 import { Cooldown } from '../cooldown';
 import { AscendState, ASCEND_STATE } from './AscendState';
 import { ascendSection, type AscendTuning } from './tuning';
@@ -11,6 +12,7 @@ export const ASCEND_ACTION = 'ascend';
 
 export class AscendAbility implements AbilityModule {
   readonly id = ASCEND_ID;
+  readonly icon = JCHRIST_ICONS.ascend;
   private tuning!: AscendTuning;
   private state!: AscendState;
   private readonly cooldown = new Cooldown();

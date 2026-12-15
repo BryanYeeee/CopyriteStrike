@@ -13,7 +13,10 @@ import { flaskKind } from './flaskKind';
 import {
   holyWaterSection, wineSection, type FlaskTuning,
 } from './tuning';
-import { WATER_TO_WINE_ID, type FlaskMode, type WaterToWineAbility } from './WaterToWineAbility';
+import { JCHRIST_ICONS } from '../icons';
+import {
+  HOLY_TINT, WATER_TO_WINE_ID, WINE_TINT, type FlaskMode, type WaterToWineAbility,
+} from './WaterToWineAbility';
 
 export const FLASK_ID = 'jchrist.flask';
 /** The aim pitch plus this gives the flask a lob (deg). */
@@ -218,6 +221,8 @@ export class FlaskAbility implements AbilityModule {
   private refreshStatus(ctx: AbilityContext): void {
     const mode = ctx.module<WaterToWineAbility>(WATER_TO_WINE_ID)?.mode ?? 'holy';
     this.shown.label = mode === 'wine' ? 'WINE' : 'HOLY WATER';
+    this.shown.icon = mode === 'wine' ? JCHRIST_ICONS.wine : JCHRIST_ICONS.flask;
+    this.shown.tint = mode === 'wine' ? WINE_TINT : HOLY_TINT;
     this.shown.active = this.inFlight > 0;
     this.shown.cooldown = this.phase === 'cooling' && this.cooldownTime > 0
       ? this.cooldownLeft / this.cooldownTime : 0;

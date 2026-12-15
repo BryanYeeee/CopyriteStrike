@@ -86,11 +86,23 @@ const breakdanceUp: PoseFn = (pose, input) => {
   pose.drop *= 1 - k;
 };
 
+/** Riding: side-on, knees soft, arms loose. */
+const surfStance: PoseFn = (pose, { time, speed }) => {
+  const sway = Math.sin(time * 1.6) * 0.06;
+  const crouch = 0.45 + Math.min(0.2, speed * 0.01);
+  legs(pose, crouch + sway, -crouch * 1.5, crouch - sway * 0.5, -crouch * 1.3, false, 0.14);
+  arms(pose, 0.35 + sway, -0.2 - sway, 0.75, 0.35);
+  setJoint(pose, 'spine', 0.12, 0.15);
+  setJoint(pose, 'head', -0.05, -0.2);
+  pose.drop = 0.1;
+};
+
 export const JCHRIST_POSES: Record<string, PoseFn> = {
   ...POSES, run, sprint, jump: soar, doubleJump: soar, fall,
   'jchrist.ascendGather': ascendGather,
   'jchrist.ascendY': ascendY,
   'jchrist.ascendRecover': ascendRecover,
+  'jchrist.surfStance': surfStance,
   'jchrist.breakdance': breakdance,
   'jchrist.breakdanceUp': breakdanceUp,
 };

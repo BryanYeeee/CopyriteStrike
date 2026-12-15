@@ -11,6 +11,8 @@ export interface MouseSource {
   /** The keyboard key that does the same. */
   alternate(action: ActionId): string;
   status(slot: MouseSlot): Readonly<AbilityStatus> | null;
+  /** The module's own icon for this button (SVG shapes in 24×24), if it has one. */
+  icon?(slot: MouseSlot): string | null;
 }
 
 const BUTTONS: ActionId[] = ['ability.primary', 'ability.secondary', 'ability.tertiary'];
@@ -29,6 +31,10 @@ interface Caption {
   name: HTMLElement;
   text: string;
   cooling: boolean;
+  label: HTMLElement;
+  icon: HTMLElement;
+  shapes: string;
+  tint: string;
 }
 
 export class MouseView {
@@ -64,7 +70,22 @@ export class MouseView {
       const status = this.source.status(caption.slot);
       const text = status?.label ?? '';
       const cooling = !!status && status.cooldown > 0;
-      if (text !== caption.text) caption.text = caption.name.textContent = text;
+      if (text !== caption.text) caption.text = caption.label.textContent = text;
+      const shapes = status?.icon ?? this.source.icon?.(caption.slot) ?? '';
+      if (shapes !== caption.shapes) {
+        caption.shapes = shapes;
+        caption.icon.innerHTML = shapes ? `<svg viewBox="0 0 24 24" width="18" height="18">${shapes}</svg>` : '';
+        caption.icon.hidden = !shapes;
+      }
+      const tint = status?.tint ?? '';
+      if (tint !== caption.tint) {
+        caption.tint = tint;
+        const style = this.buttons[caption.slot === 'primary' ? 0 : 1]!.element as SVGElement;
+        for (const target of [caption.element, style]) {
+          if (tint) target.style.setProperty('--tint', tint);
+          else target.style.removeProperty('--tint');
+        }
+      }
       if (cooling === caption.cooling) continue;
       caption.cooling = cooling;
       caption.element.classList.toggle('gh-cooling', cooling);
@@ -75,10 +96,15 @@ export class MouseView {
     const element = document.createElement('div');
     element.className = 'gh-mouse-caption';
     const name = document.createElement('b');
+    const icon = document.createElement('span');
+    icon.className = 'gh-cap-icon';
+    icon.hidden = true;
     const key = document.createElement('kbd');
     key.className = 'gh-minikey';
     key.textContent = this.source.alternate(`ability.${slot}`);
+    const label = document.createElement('span');
+    name.append(icon, label);
     element.append(name, key);
-    return { slot, element, name, text: '', cooling: false };
+    return { slot, element, name, text: '', cooling: false, label, icon, shapes: '', tint: '' };
   }
 }
