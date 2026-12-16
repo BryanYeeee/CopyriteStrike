@@ -2,9 +2,9 @@
 
 Browser-based 3D third-person arena fighter. Combat lineage: Pokkén Tournament, Super Smash Bros. Movement lineage: Warframe (momentum, flow), Hollow Knight: Silksong (responsiveness). Principle: **shared foundation, unique expression**: every fighter runs on the same motor, input, camera, collision and ability systems, and adds its own mechanics through extension points.
 
-**Current phase: 5, the third fighter, George Pig.** Phase 1 built the movement foundation: one fighter (Spidass), an urban sunset sandbox and a live tuning panel. Phase 2 added Spidass's full move set, percent-and-knockback damage, projectiles and a training dummy. Phase 3 rebuilt the in-play HUD with per-fighter themes. Phase 4 added J Christ, with an action gate, temporary movement profiles and props. Phase 5 adds George Pig: a bunny-hopping mud fighter with recoil oinks, a fart-jet dash, cookie meteors and a dinosaur transformation. He needs a few shared extensions: launched air entries, a surface-patch store, body resizing, camera scale, HUD forms and a push for winds. Progress is tracked in `docs/phase-5-roadmap.md`: the first unchecked task is the next one. Phase 4's T47 (J Christ feel gate) and phase 1's T15–T16 (atmosphere, performance) are still open.
+**Current roster: Spidass, J Christ, George Pig and 4V4T4R.** Phase 1 built the movement foundation: one fighter (Spidass), an urban sunset sandbox and a live tuning panel. Phase 2 added Spidass's full move set, percent-and-knockback damage, projectiles and a training dummy. Phase 3 rebuilt the in-play HUD with per-fighter themes. Phase 4 added J Christ, with an action gate, temporary movement profiles and props. Phase 5 adds George Pig: a bunny-hopping mud fighter with recoil oinks, a fart-jet dash, cookie meteors and a dinosaur transformation. He needs a few shared extensions: launched air entries, a surface-patch store, body resizing, camera scale, HUD forms and a push for winds. Progress is tracked in `docs/phase-5-roadmap.md`: the first unchecked task is the next one. 4V4T4R adds elemental combat and team support. The local arena registers the controlled fighter as a combatant and can load a passive ally to test support. Phase 4's T47 (J Christ feel gate) and phase 1's T15–T16 (atmosphere, performance) are still open.
 
-Out of scope until the roadmap says otherwise: fighters beyond George Pig, players taking damage, stocks/KOs/match flow, multiplayer, AI opponents (the dummy is passive), large maps, asset pipelines, animation libraries, audio, post-processing, menus and settings screens. Build the interfaces those will need, and nothing more.
+Out of scope until the roadmap says otherwise: fighters beyond the current roster, stocks, KOs, match flow, multiplayer, AI opponents, large maps, asset pipelines, animation libraries, audio and settings screens. Build the interfaces those will need, and nothing more.
 
 ## Stack and commands
 TypeScript (strict) · Vite · three.js (`WebGLRenderer`) · `@dimforge/rapier3d-compat` · Vitest. No UI framework, ECS library, GUI library or state-management library.
@@ -81,6 +81,10 @@ Movement keys as Spidass (second jump: cloud jump) · LMB throw the book (again 
 
 ## Controls (George Pig)
 Movement keys as Spidass, but holding Shift bunny-hops instead of sprinting (second jump: belly-slap air jump) · LMB throw mud (hold while hopping: throw → hop → splash) · RMB Big Oink (shove and recoil, 3 charges) · 1 Cry (water patches speed him up) · 2 Backflip Dash · 3 Cookie Meteor · 4 Dinosaur Mode (as a dinosaur: hold LMB to chomp and tail-combo, hold RMB to roar, hold Space to charge a smash jump and release to leap, hold Shift to stomp-hop with a slam each landing, 4 again ends it) · P and F1–F4 as Spidass.
+
+## Controls (4V4T4R)
+
+WASD, Space, Shift and Ctrl use the shared movement controls. LMB or Q attacks, and RMB or E defends. Hold changes the action for LMB and for Water healing. Keys 1–4 select the current technique, activate soul vision, cast G44NG, and cycle Air → Fire → Water → Earth. The F1 Combat section can enable and injure an ally or apply a test hit to the player. See [4V4T4R controls](docs/input-and-controls.md#4v4t4r) for the elemental actions.
 
 ## Working rules for implementation sessions
 1. Read this file, then only the docs the task touches. Don't regenerate or restate the architecture.

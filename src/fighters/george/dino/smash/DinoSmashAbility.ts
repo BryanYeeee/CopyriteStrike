@@ -88,7 +88,7 @@ export class DinoSmashAbility implements AbilityModule {
     ctx.events.emit('ability:used', {
       ability: SMASH_ID, variant: 'slam', x: position.x, y: position.y, z: position.z, charge: c,
     });
-    ctx.combat.forEachInRadius(_centre, radius, ctx.def.id, (target: Combatant) => {
+    ctx.combat.forEachInRadius(_centre, radius, ctx.self.id, (target: Combatant) => {
       const away = Math.hypot(target.position.x - _centre.x, target.position.z - _centre.z) / radius;
       const falloff = 1 - (1 - t.smashEdge) * Math.min(1, away);
       _dir.set(target.position.x - _centre.x, 0, target.position.z - _centre.z);
@@ -99,7 +99,7 @@ export class DinoSmashAbility implements AbilityModule {
       this.spec.knockbackGrowth = t.smashKnockbackGrowth;
       this.spec.launchAngle = t.smashLaunchAngle;
       _hit.copy(target.position).y += target.height * 0.5;
-      ctx.combat.dealHit(target, this.spec, _dir, ctx.def.id, `${SMASH_ID}.slam`, _hit);
+      ctx.combat.dealHit(target, this.spec, _dir, ctx.self.id, `${SMASH_ID}.slam`, _hit);
     });
   }
 }

@@ -85,3 +85,27 @@ interface MovementIntents {
 | actionBufferTime | s | 0.15 | 0–0.4 | slide / dodge buffer |
 | confirmLeave | bool | true | | beforeunload guard |
 | rawMouse | bool | true | | takes effect on the next pointer lock |
+
+
+## 4V4T4R
+
+| Element | LMB / Q tap | LMB / Q hold | RMB / E tap | RMB / E hold | Key 1 |
+| --- | --- | --- | --- | --- | --- |
+| Air | Windburst and shove | Charge a damage-free shove or upward launch | Dodge upward and backward | — | Deploy or fold glider while airborne |
+| Fire | Fireball and burn | Charge, then release to launch an area fireball | Sight-blocking fire ring | — | Toggle Lightning bolts and shock ring |
+| Water | Water Ball and slow | Rapid Water Balls | Heal aimed ally or self on empty aim | Heal aimed allies in pulses | Toggle Blood root on tap and damage on hold, with healing disabled |
+| Earth | Boulder, or shove an aimed placed wall | Push an aimed wall, otherwise rapid boulders | Place or replace one wall | — | Toggle Metal shots and walls |
+
+Hold Windburst to charge, then release to push visible enemies in an 80° cone up to 18 m away. Aim at the ground on release to launch straight up instead. Both scale with charge and have no cooldown.
+
+While gliding, steer with WASD or turn the camera to change course while coasting. Hold Shift to dive with the glider open and build speed. Release Shift to level out, or look up as you pull out to trade speed for altitude. Press 1 to fold the glider.
+
+Holding Blood Control immobilizes the targeted enemy between damage pulses until you release or aim away. Blood Control locks the caster in place from the moment you press **LMB / Q**, even in the air. You can still aim. Release the button or switch techniques or elements to move again.
+
+In Earth or Metal, press **RMB / E** to place one 6 m wide, 4.5 m tall wall at the crosshair. In open air it appears 3.4 m ahead. A successful cast replaces your previous wall immediately. Holding the button does not repeat the cast. There is no cooldown.
+
+Aim at the wall and hold **LMB / Q** to push it at 10 m/s. Release to stop. Tapping shoves the wall 4 m. Windburst pushes Earth walls 1.5 m on tap and up to 3.5 m at full charge, scaling linearly. Metal resists Windburst. The wall has 50 HP, takes direct projectile damage and loses 5 HP per second of sustained movement. A full-health wall breaks after 10 seconds of movement, with pauses excluded. A stripe shows remaining health when damaged. It lasts until destroyed, replaced or you respawn.
+
+Key 2 activates through-cover soul vision for six seconds. White outlines identify allies and red outlines identify opponents. Key 3 applies the current element’s G44NG effect to self and allies. Air increases movement speed, Water restores damage percent, Fire boosts outgoing damage, and Earth adds a temporary damage buffer. Key 4 cycles Air → Fire → Water → Earth. A cycle cancels a held mouse action. A fresh press uses the newly selected element.
+
+Use **F1 → Combat → Enable training ally** and **Injure training ally** to practice healing or regen. **Hit player** exercises incoming damage and the Earth buffer. The moving enemy circles beside the stationary dummy. Adjust its speed under **F1 → Combat → Circling dummy speed**. P resets all enabled dummies.

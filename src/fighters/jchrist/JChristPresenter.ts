@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { angleDelta, clamp, damp } from '../../core/math';
 import type { MotorSnapshot } from '../../movement/types';
 import { ActionLayer } from '../../presentation/ActionLayer';
-import { addJoint, clearPose, createPose, setJoint } from '../../presentation/pose';
-import { type PoseFn, type PoseInput } from '../../presentation/poses';
+import { addJoint, clearPose, createPose } from '../../presentation/pose';
+import { streamMantle, type PoseFn, type PoseInput } from '../../presentation/poses';
 import { MODEL_HEIGHT, ProceduralRig, type Socket } from '../../presentation/ProceduralRig';
 import { animationSection, type AnimationTuning } from '../../presentation/tuning';
 import type { CharacterPresenter, PresenterContext } from '../types';
@@ -141,7 +141,7 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
     this.spinBody(snap, frameDt);
     this.windmill(snap);
     this.counterLean();
-    this.streamMantle(snap, speed);
+    streamMantle(pose, input, snap.velocity.y, anim);
 
     const alpha = 1 - Math.exp(-anim.poseSharpness * frameDt);
     const blend = this.ctx.tuning.slide.slideTransitionTime;
@@ -252,15 +252,5 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
     this.actions.apply(this.pose, _spin, snap.facingYaw, frameDt);
     if (turning) this.rig.spin.copy(_spin);
     else this.rig.spin.slerp(IDENTITY, 1 - Math.exp(-this.anim.poseSharpness * frameDt));
-  }
-
-  /** The mantle's trailing end streams behind him. */
-  private streamMantle(snap: MotorSnapshot, speed: number): void {
-    const flow = Math.min(1, Math.hypot(speed, snap.velocity.y) / this.anim.scarfFullSpeed);
-    const lift = -0.12 - THREE.MathUtils.degToRad(this.anim.scarfLift) * flow - this.pose.pitch;
-    const flutter = (phase: number) => Math.sin(this.input.time * 9 - phase) * 0.18 * flow;
-    setJoint(this.pose, 'scarf1', lift * 0.75 + flutter(0));
-    setJoint(this.pose, 'scarf2', lift * 0.15 + flutter(1.4));
-    setJoint(this.pose, 'scarf3', lift * 0.1 + flutter(2.8));
   }
 }

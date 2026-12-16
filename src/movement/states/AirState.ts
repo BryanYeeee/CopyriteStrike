@@ -25,6 +25,8 @@ export interface AirEntry {
   jumped?: boolean;
   /** Pushed up or away by something else: no coyote, no jump cut. */
   launched?: boolean;
+  /** An ability took over vertical movement and suppressed coyote time. */
+  powered?: boolean;
   /** Arms coyote whatever state this came from (running off a ledge from a custom gait). */
   coyote?: boolean;
 }
@@ -57,7 +59,7 @@ export class AirState implements MovementState {
     // and is never cut short by letting go of Space.
     const launched = jumped || p?.launched === true;
     this.jumpCutEligible = jumped;
-    this.coyoteArmed = !jumped &&
+    this.coyoteArmed = !jumped && !p?.powered &&
       (p?.coyote === true || (!launched && (from === 'ground' || from === 'slide')));
     this.airJumpedAt = -Infinity;
     // First half of the leapfrog for a jump or launch that moves on this same tick.
@@ -94,7 +96,7 @@ export class AirState implements MovementState {
       v.y < 0 ? a.fallGravityMultiplier
       : this.jumpCutEligible && !ctx.intents.jumpHeld ? a.jumpCutGravityMultiplier
       : 1;
-    v.y = Math.max(v.y - a.gravity * multiplier * time, -a.maxFallSpeed);
+    v.y = Math.max(v.y - a.gravity * multiplier * (this.jumpCutEligible ? a.groundJumpRiseGravity : 1) * time, -a.maxFallSpeed);
   }
 
   private tryJump(ctx: MotorContext): void {
@@ -153,7 +155,7 @@ export class AirState implements MovementState {
   private move(ctx: MotorContext, dt: number): void {
     const { ground: g, air: a } = ctx.tuning;
     const p = this.loco;
-    p.maxSpeed = ctx.intents.sprintHeld ? g.sprintSpeed : g.runSpeed;
+    p.maxSpeed = (ctx.intents.sprintHeld ? g.sprintSpeed : g.runSpeed) * ctx.moveSpeedScale;
     p.accel = p.reverseDecel = a.airAccel;
     p.noInputDecel = 0;
     p.turnGrip = g.groundTurnGrip * a.airControl;

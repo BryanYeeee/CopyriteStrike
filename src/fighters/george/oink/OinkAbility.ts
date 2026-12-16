@@ -148,7 +148,7 @@ export class OinkAbility implements AbilityModule {
     const hit = this.hit;
     const elevation = Math.asin(THREE.MathUtils.clamp(_d.y, -1, 1)) / DEG;
     for (const c of ctx.combat.all) {
-      if (c.id === ctx.def.id) continue;
+      if (c.id === ctx.self.id) continue;
       chestOf(c, _chest);
       const distance = _chest.distanceTo(_origin);
       if (distance > t.oinkRange || angleToPoint(_origin, _d, _chest) > t.oinkHalfAngle * DEG) continue;
@@ -157,7 +157,7 @@ export class OinkAbility implements AbilityModule {
       hit.baseKnockback = t.oinkKnockback * k;
       hit.knockbackGrowth = t.oinkKnockbackGrowth * k;
       hit.launchAngle = Math.max(t.oinkMinAngle, elevation);
-      ctx.combat.dealHit(c, hit, _d, ctx.def.id, OINK_ID, _chest);
+      ctx.combat.dealHit(c, hit, _d, ctx.self.id, OINK_ID, _chest);
     }
   }
 

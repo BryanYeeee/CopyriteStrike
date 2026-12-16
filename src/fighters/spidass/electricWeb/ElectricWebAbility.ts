@@ -103,7 +103,7 @@ export class ElectricWebAbility implements AbilityModule {
     const t = this.tuning;
     let victim = this.stuck;
     if (victim) chestOf(victim, this.end);
-    else if (ctx.combat.sweep(this.from, this.end, t.webTouchRadius, ctx.def.id, this.touched)) {
+    else if (ctx.combat.sweep(this.from, this.end, t.webTouchRadius, ctx.self.id, this.touched)) {
       victim = this.touched.combatant;
     }
     if (!victim) return;
@@ -114,7 +114,7 @@ export class ElectricWebAbility implements AbilityModule {
     this.hit.stun = t.electricStun;
     _dir.copy(this.end).sub(this.from);
     ctx.combat.dealHit(
-      victim, this.hit, _dir, ctx.def.id, ELECTRIC_ID, chestOf(victim, _chest),
+      victim, this.hit, _dir, ctx.self.id, ELECTRIC_ID, chestOf(victim, _chest),
     );
   }
 }

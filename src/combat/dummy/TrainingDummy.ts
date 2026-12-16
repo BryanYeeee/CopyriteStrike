@@ -9,11 +9,13 @@ import { CharacterBody, type KccTuning } from '../../physics/CharacterBody';
 import { createHit, type PhysicsWorld } from '../../physics/PhysicsWorld';
 import { chestOf } from '../hitTests';
 import type { CombatTuning } from '../tuning';
-import type { Combatant, Reel, Tethered } from '../types';
+import type { CombatIdentity, Combatant, Reel, Tethered } from '../types';
 
 export interface DummySpawn {
   position: readonly [number, number, number];
   yawDeg: number;
+  /** Spawn on the +X edge of the route. Omit for a stationary target. */
+  circleRadius?: number;
 }
 
 const RADIUS = 0.4;
@@ -25,8 +27,9 @@ const _move = new Vector3();
 const _offset = new Vector3();
 
 export class TrainingDummy implements Combatant {
-  readonly id = 'dummy';
-  readonly displayName = 'Training dummy';
+  readonly id: string;
+  readonly teamId?: string;
+  readonly displayName: string;
   readonly radius = RADIUS;
   readonly height = HEIGHT;
   readonly velocity = new Vector3();
@@ -42,6 +45,7 @@ export class TrainingDummy implements Combatant {
   /** Downward speed of the latest touchdown, for presentation (m/s). */
   landedSpeed = 0;
   private readonly body: CharacterBody;
+  private readonly circleRadius: number;
   private readonly spawn = new Vector3();
   private readonly ground = createHit();
 
@@ -51,13 +55,26 @@ export class TrainingDummy implements Combatant {
     private readonly tuning: CombatTuning,
     private readonly events: EventBus<GameEvents>,
     spawn: DummySpawn,
+    identity: CombatIdentity & { displayName?: string } = { id: 'dummy' },
   ) {
+    this.id = identity.id;
+    this.teamId = identity.teamId;
+    this.displayName = identity.displayName ?? 'Training dummy';
     const dimensions = { radius: RADIUS, standingHeight: HEIGHT, lowHeight: HEIGHT };
     this.body = new CharacterBody(physics, dimensions, collision);
+    this.circleRadius = spawn.circleRadius ?? 0;
     this.spawn.fromArray(spawn.position);
     this.facingYaw = MathUtils.degToRad(spawn.yawDeg);
     this.reset();
   }
+
+  setEnabled(enabled: boolean): void { this.body.setEnabled(enabled); }
+
+  dispose(): void {
+    this.body.dispose();
+  }
+
+  get colliderHandle(): number { return this.body.colliderHandle; }
 
   get position(): Vector3 {
     return this.body.position;
@@ -103,8 +120,12 @@ export class TrainingDummy implements Combatant {
     if (this.reel) out.push('REELED');
   }
 
-  tick(dt: number): void {
+  tick(dt: number, rooted = false, slow = 0): void {
     this.previous.copy(this.position);
+    if (rooted) {
+      this.velocity.set(0, 0, 0);
+      return;
+    }
     if (this.hitstop > 0) {
       this.hitstop -= dt; // frozen in place: the weight of the hit
       return;
@@ -117,11 +138,23 @@ export class TrainingDummy implements Combatant {
     this.accelerate(dt);
 
     const settled = this.grounded && this.hitstun === 0;
+    if (settled && !this.tether && this.circleRadius > 0) this.circle(dt, slow);
     this.body.move(_move.copy(this.velocity).multiplyScalar(dt), settled, settled);
     if (this.tether) this.holdOnLine(this.tether);
     this.collide();
     this.probe(dt);
     if (this.position.y < KILL_HEIGHT) this.reset();
+  }
+
+  private circle(dt: number, slow: number): void {
+    const radius = this.circleRadius;
+    const speed = this.tuning.dummyCircleSpeed * Math.max(0, 1 - slow);
+    const x = this.position.x - this.spawn.x + radius;
+    const z = this.position.z - this.spawn.z;
+    // Steer back from knockback at the same speed, without snapping to the route.
+    const angle = Math.atan2(z, x) + speed * dt / radius;
+    this.velocity.set(radius * Math.cos(angle) - x, 0, radius * Math.sin(angle) - z)
+      .multiplyScalar(1 / dt).clampLength(0, speed);
   }
 
   /** Straight to the point, then a small hop so it hangs there for a follow-up. */

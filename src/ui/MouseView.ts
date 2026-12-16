@@ -35,6 +35,7 @@ interface Caption {
   icon: HTMLElement;
   shapes: string;
   tint: string;
+  progress: HTMLProgressElement;
 }
 
 export class MouseView {
@@ -77,6 +78,9 @@ export class MouseView {
         caption.icon.innerHTML = shapes ? `<svg viewBox="0 0 24 24" width="18" height="18">${shapes}</svg>` : '';
         caption.icon.hidden = !shapes;
       }
+      const progress = status?.progress;
+      if (caption.progress.hidden !== (progress === undefined)) caption.progress.hidden = progress === undefined;
+      if (progress !== undefined && caption.progress.value !== progress) caption.progress.value = progress;
       const tint = status?.tint ?? '';
       if (tint !== caption.tint) {
         caption.tint = tint;
@@ -104,7 +108,12 @@ export class MouseView {
     key.textContent = this.source.alternate(`ability.${slot}`);
     const label = document.createElement('span');
     name.append(icon, label);
-    element.append(name, key);
-    return { slot, element, name, text: '', cooling: false, label, icon, shapes: '', tint: '' };
+    const progress = document.createElement('progress');
+    progress.className = 'gh-mouse-progress';
+    progress.max = 1;
+    progress.hidden = true;
+    progress.setAttribute('aria-label', `${slot} ability charge`);
+    element.append(name, key, progress);
+    return { slot, element, name, text: '', cooling: false, label, icon, shapes: '', tint: '', progress };
   }
 }

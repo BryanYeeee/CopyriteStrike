@@ -39,5 +39,6 @@ export interface LevelData {
   anchors: Vec3[];
   backdrop: BackdropBox[];
   spawn: { position: Vec3; yawDeg: number };
+  circlingDummy?: { position: Vec3; yawDeg: number; circleRadius: number };
   trainingDummy?: { position: Vec3; yawDeg: number };
 }

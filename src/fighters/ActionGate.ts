@@ -56,6 +56,14 @@ export class ActionGate {
     return this.running.has(action);
   }
 
+  cancelAll(): void {
+    for (const name of this.running.keys()) {
+      const cancel = this.running.get(name);
+      this.running.delete(name);
+      cancel?.();
+    }
+  }
+
   /** Respawn: nothing runs any more (modules undo their own work in `reset`). */
   clear(): void {
     this.running.clear();

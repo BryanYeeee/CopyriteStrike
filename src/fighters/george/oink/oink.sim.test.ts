@@ -38,8 +38,12 @@ function setup(dummyAt?: [number, number]) {
 describe('Big Oink: the cone', () => {
   it('hits a dummy inside the cone and launches it away', () => {
     const c = setup([0, -5]);
+    const sources: string[] = [];
+    c.sim.events.on('combat:hit', ({ source }) => sources.push(source));
     c.oink();
     c.run(0.5);
+    expect(sources).toEqual([c.sim.fighter.id]);
+    expect(c.sim.fighter.percent).toBe(0);
     expect(c.dummy!.percent).toBeGreaterThan(0);
     expect(c.dummy!.position.z).toBeLessThan(-5.5);
   });

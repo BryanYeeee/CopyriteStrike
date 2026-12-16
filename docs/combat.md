@@ -3,8 +3,7 @@
 Shared by every fighter; Spidass's moves (`spidass-kit.md`) are built on it. The model is platform-fighter style: hits add **percent**, and the higher the percent, the faster and further a hit launches.
 
 ## 1. Scope
-In: percent damage, knockback, hitstun, hitstop, projectiles, hitscan, the training dummy, the game HUD, combat VFX.
-Out: players taking damage, stocks/KOs/match flow, shields, grabs, AI, PvP. Players will take hits later by implementing `Combatant` plus a shared `launched` movement state that reuses `knockback.ts`.
+The local fighter and practice dummies implement `Combatant`. Actor IDs identify runtime combatants, while fighter definition IDs identify the selected kit and its tuning. Two distinct actors with the same explicit team ID are allies. The local arena supports percent damage, knockback, hitstun, hitstop, projectiles, timed effects, team support, and temporary cover. Stocks, match flow, AI and PvP remain outside its scope.
 
 ## 2. Files
 ```
@@ -20,7 +19,7 @@ combat/
 vfx/               ProjectileView, WebSplats, HitSparks, LightningBeam, Shockwave, ExplosionFlash (render, read-only)
 ui/                the game HUD (gui.md)
 ```
-Tick order: fighter (intents → aim → abilities → motor) → dummy → projectiles. All of it is sim: fixed step, sim time only, no `Math.random`, no allocation after init.
+Tick order is queued collider edits → timed effects → fighter (intents → aim → abilities → motor) → training actors → projectiles. All of it is sim: fixed step, sim time only, no `Math.random`, no allocation after init.
 
 ## 3. Types
 ```ts
@@ -171,3 +170,10 @@ Events: `architecture.md` §6.
 | showDamagePopups | bool | true | |
 
 Add to `camera`: `hitShakePerDamage` (m per %, 0.02, 0–0.1) and `hitShakeMax` (m, 0.35, 0–1).
+
+
+## 4V4T4R interactions
+
+- Air tap deals increased damage to a burning opponent. Sustained Air applies a shove and player thrust without damage. Water Ball still slows a burning opponent while adding zero percent.
+- The Fire or shock ring obscures ordinary aim raycasts. It damages enemy capsules touching the visible shell. Fire applies burn. The Earth or Metal wall is solid to players and projectiles and shares a transform with its mesh.
+- Damage boost applies before an incoming damage buffer. Healing and regen reduce accumulated percent toward zero. Periodic burn and Blood channel ticks do not launch or freeze targets. On reset or removal, combat clears status contributions owned by and applied to the actor.

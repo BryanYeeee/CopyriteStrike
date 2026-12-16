@@ -1,4 +1,6 @@
 // The movement poses (docs/visual-direction.md §10). Joint angles are art, not tuning.
+import { MathUtils } from 'three';
+import type { AnimationTuning } from './tuning';
 import type { CorePoseId } from '../movement/types';
 import { setJoint, type Pose } from './pose';
 
@@ -169,3 +171,17 @@ export const POSES: Record<CorePoseId, PoseFn> = {
   idle, run, sprint, crouch, jump, doubleJump: tuck, fall, slide, roll, airRoll: tuck, swing,
   zip, wallCrawl, dropKick,
 };
+
+/** Lift the trailing stole with speed, compensating for the body's lean in a slide. */
+export function streamMantle(
+  pose: Pose, input: PoseInput, verticalSpeed: number,
+  tuning: Pick<AnimationTuning, 'scarfFullSpeed' | 'scarfLift'>,
+): void {
+  const flow = Math.min(1, Math.hypot(input.speed, verticalSpeed) / tuning.scarfFullSpeed);
+  const lift = -0.12 - MathUtils.degToRad(tuning.scarfLift) * flow - pose.pitch;
+  const phase = input.time * 9;
+  const amplitude = 0.18 * flow;
+  setJoint(pose, 'scarf1', lift * 0.75 + Math.sin(phase) * amplitude);
+  setJoint(pose, 'scarf2', lift * 0.15 + Math.sin(phase - 1.4) * amplitude);
+  setJoint(pose, 'scarf3', lift * 0.1 + Math.sin(phase - 2.8) * amplitude);
+}

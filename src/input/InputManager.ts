@@ -11,7 +11,6 @@ import { InputState } from './InputState';
 
 /** Browsers occasionally spike under pointer lock; larger moves are discarded (px). */
 const MAX_MOUSE_DELTA = 400;
-const MOUSE_CODES = ['Mouse0', 'Mouse1', 'Mouse2'];
 
 /** Immediate UI/debug actions work even while the simulation is paused. */
 type ImmediateEvent =
@@ -205,8 +204,7 @@ export class InputManager {
         this.hasPlayed = true;
         (document.activeElement as HTMLElement | null)?.blur();
       } else {
-        for (const code of MOUSE_CODES) this.state.release(code);
-        this.pending.x = this.pending.y = 0;
+        this.reset();
       }
       for (const listener of this.lockListeners) listener(locked);
     });

@@ -19,7 +19,8 @@ export class ExplosionFlash {
 
   constructor(private readonly tuning: VfxTuning, events: EventBus<GameEvents>) {
     this.mesh.visible = false;
-    events.on('combat:explosion', ({ x, y, z, radius }) => {
+    events.on('combat:explosion', ({ x, y, z, radius, particlesOnly }) => {
+      if (particlesOnly) return;
       this.mesh.position.set(x, y, z);
       this.radius = radius;
       this.age = 0;

@@ -103,7 +103,7 @@ export class DashAbility implements AbilityModule {
     this.prevChest.copy(_to);
     this.havePrev = true;
     if (this.hitThisDash) return false;
-    if (!ctx.combat.sweep(_from, _to, t.dashHitRadius * scale, ctx.def.id, this.combatHit)) return false;
+    if (!ctx.combat.sweep(_from, _to, t.dashHitRadius * scale, ctx.self.id, this.combatHit)) return false;
     const target = this.combatHit.combatant;
     if (!target) return false;
     this.hitThisDash = true;
@@ -112,7 +112,7 @@ export class DashAbility implements AbilityModule {
     spec.baseKnockback = t.dashBaseKnockback;
     spec.knockbackGrowth = t.dashKnockbackGrowth;
     spec.launchAngle = t.dashLaunchAngle;
-    ctx.combat.dealHit(target, spec, dir, ctx.def.id, DASH_ID, this.combatHit.point);
+    ctx.combat.dealHit(target, spec, dir, ctx.self.id, DASH_ID, this.combatHit.point);
     return true;
   }
 }

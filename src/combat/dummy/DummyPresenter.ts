@@ -54,7 +54,9 @@ export class DummyPresenter {
     private readonly dummy: TrainingDummy,
     private readonly tuning: VfxTuning,
     events: EventBus<GameEvents>,
+    tint = 0xffffff,
   ) {
+    this.material.color.setHex(tint);
     this.mesh = new THREE.Mesh(buildBody(), this.material);
     this.mesh.castShadow = true;
     this.mesh.position.y = -PIVOT;

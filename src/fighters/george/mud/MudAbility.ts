@@ -173,7 +173,7 @@ export class MudAbility implements AbilityModule {
       ? ctx.module<BunnyHopAbility>(HOP_ABILITY)?.state : undefined;
     const lead = hop ? this.leadVelocity(ctx, hop) : false;
     if (!lead) _velocity.copy(_dir).multiplyScalar(this.tuning.mudSpeed);
-    const ball = ctx.projectiles.spawn(this.kind, _from, _velocity, ctx.def.id);
+    const ball = ctx.projectiles.spawn(this.kind, _from, _velocity, ctx.self.id);
     if (lead && hop) {
       this.leadSerials[this.leadCursor++ % LEAD_SLOTS] = ball.serial;
       this.lastThrowHops = hop.hops;

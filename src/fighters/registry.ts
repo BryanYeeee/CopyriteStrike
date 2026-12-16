@@ -1,10 +1,11 @@
 // The only shared file that names a fighter.
+import { fourAvatar } from './4v4t4r/definition';
 import { george } from './george/definition';
 import { jchrist } from './jchrist/definition';
 import { spidass } from './spidass/definition';
 import type { FighterDefinition } from './types';
 
-const FIGHTERS: Record<string, FighterDefinition> = { spidass, jchrist, george };
+const FIGHTERS: Record<string, FighterDefinition> = { spidass, jchrist, george, '4v4t4r': fourAvatar };
 const DEFAULT = spidass;
 
 export function listFighters(): FighterDefinition[] {

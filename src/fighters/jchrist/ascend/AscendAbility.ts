@@ -2,7 +2,7 @@
 import type { ButtonState } from '../../../input/actions';
 import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
 import { JCHRIST_ICONS } from '../icons';
-import { Cooldown } from '../cooldown';
+import { Cooldown } from '../../Cooldown';
 import { AscendState, ASCEND_STATE } from './AscendState';
 import { ascendSection, type AscendTuning } from './tuning';
 

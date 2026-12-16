@@ -73,6 +73,8 @@ export class CharacterBody {
     this.snapShape = new RAPIER.Ball(radius - SNAP_INSET);
   }
 
+  get colliderHandle(): number { return this.collider.handle; }
+
   /** The body's size right now. */
   get dimensions(): Readonly<BodyDimensions> {
     return this.dims;
@@ -176,6 +178,11 @@ export class CharacterBody {
   teleport(position: Vector3): void {
     this.position.copy(position);
     this.sync();
+  }
+
+  setEnabled(enabled: boolean): void {
+    this.body.setEnabled(enabled);
+    this.world.refreshQueries();
   }
 
   dispose(): void {

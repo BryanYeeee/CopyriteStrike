@@ -165,14 +165,14 @@ export class ComboAttack {
     _facing.set(-Math.sin(yaw), 0, -Math.cos(yaw));
     _centre.copy(ctx.motor.snapshot.position).addScaledVector(_facing, t.chompReach * k);
     _centre.y += t.chompHeight * k;
-    ctx.combat.forEachInRadius(_centre, t.chompRadius * k, ctx.def.id, (c: Combatant) => {
+    ctx.combat.forEachInRadius(_centre, t.chompRadius * k, ctx.self.id, (c: Combatant) => {
       if (this.alreadyHit(c.id)) return;
       spec.damage = t.chompDamage;
       spec.baseKnockback = t.chompBaseKnockback;
       spec.knockbackGrowth = t.chompKnockbackGrowth;
       spec.launchAngle = t.chompLaunchAngle;
       _hit.copy(c.position).y += c.height * 0.6;
-      ctx.combat.dealHit(c, spec, _facing, ctx.def.id, `${DINO_ABILITY}.chomp`, _hit);
+      ctx.combat.dealHit(c, spec, _facing, ctx.self.id, `${DINO_ABILITY}.chomp`, _hit);
     });
   }
 
@@ -187,7 +187,7 @@ export class ComboAttack {
     _hips.copy(snap.position);
     _hips.y += ctx.motor.body.standingHeight * 0.4;
     for (const c of ctx.combat.all) {
-      if (c.id === ctx.def.id) continue;
+      if (c.id === ctx.self.id) continue;
       _chest.copy(c.position).y += c.height * 0.5;
       const dx = _chest.x - _hips.x;
       const dz = _chest.z - _hips.z;
@@ -207,9 +207,8 @@ export class ComboAttack {
       spec.baseKnockback = t.tailBaseKnockback;
       spec.knockbackGrowth = t.tailKnockbackGrowth;
       spec.launchAngle = t.tailLaunchAngle;
-      ctx.combat.dealHit(c, spec, _dir, ctx.def.id, `${DINO_ABILITY}.${this.name}`, _chest);
+      ctx.combat.dealHit(c, spec, _dir, ctx.self.id, `${DINO_ABILITY}.${this.name}`, _chest);
     }
     this.lastTail = now;
   }
 }
-

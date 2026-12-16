@@ -22,7 +22,7 @@ export const airSection = defineSection({
   id: 'air', label: 'Jumping', scope: 'fighter', order: 20, collapsed: false,
   params: {
     gravity: num('Gravity', 32, 5, 100, 1, 'm/s²'),
-    fallGravityMultiplier: num('Fall gravity', 1.5, 1, 4, 0.1, '×'),
+    groundJumpRiseGravity: num('Ground jump rise gravity', 1, 1, 4, 0.05, '×'),    fallGravityMultiplier: num('Fall gravity', 1.5, 1, 4, 0.1, '×'),
     jumpCutGravityMultiplier: num('Jump cut gravity', 2.2, 1, 5, 0.1, '×'),
     maxFallSpeed: num('Max fall speed', 55, 10, 120, 1, 'm/s'),
     jumpVelocity: num('Jump velocity', 13, 3, 40, 0.1, 'm/s'),

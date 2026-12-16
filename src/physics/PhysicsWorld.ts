@@ -6,16 +6,17 @@ import { interactionGroups } from './collisionGroups';
 
 export interface Hit {
   distance: number;
+  collider: number | null;
   readonly normal: Vector3;
 }
 
 export function createHit(): Hit {
-  return { distance: 0, normal: new Vector3() };
+  return { distance: 0, collider: null, normal: new Vector3() };
 }
 
 /** What gameplay code may ask of the world. */
 export interface PhysicsQueries {
-  raycast(origin: Vector3, dir: Vector3, maxDistance: number, mask: number, out: Hit): boolean;
+  raycast(origin: Vector3, dir: Vector3, maxDistance: number, mask: number, out: Hit, exclude?: number | null): boolean;
   castSphere(
     origin: Vector3, radius: number, dir: Vector3, maxDistance: number, mask: number, out: Hit,
   ): boolean;
@@ -26,6 +27,19 @@ const IDENTITY = new Quaternion();
 const MAX_COLLIDER_EXTENT = 80;
 
 export class PhysicsWorld implements PhysicsQueries {
+  private edits: (() => void)[] = [];
+
+  queueEdit(edit: () => void): void { this.edits.push(edit); }
+
+  flushEdits(): void {
+    if (!this.edits.length) return;
+    const edits = this.edits;
+    this.edits = [];
+    for (const edit of edits) edit();
+  }
+
+  refreshQueries(): void { this.step(); }
+
   /** For other files in src/physics only. */
   readonly raw: RAPIER.World;
   private readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
@@ -70,7 +84,7 @@ export class PhysicsWorld implements PhysicsQueries {
   }
 
   /** `dir` must be unit length. */
-  raycast(origin: Vector3, dir: Vector3, maxDistance: number, mask: number, out: Hit): boolean {
+  raycast(origin: Vector3, dir: Vector3, maxDistance: number, mask: number, out: Hit, exclude?: number | null): boolean {
     const { ray } = this;
     ray.origin.x = origin.x;
     ray.origin.y = origin.y;
@@ -80,8 +94,10 @@ export class PhysicsWorld implements PhysicsQueries {
     ray.dir.z = dir.z;
     const hit = this.raw.castRayAndGetNormal(
       this.ray, maxDistance, true, undefined, interactionGroups(0xffff, mask),
+      exclude != null ? this.raw.getCollider(exclude) : undefined,
     );
     if (!hit) return false;
+    out.collider = hit.collider.handle;
     out.distance = hit.timeOfImpact;
     out.normal.set(hit.normal.x, hit.normal.y, hit.normal.z);
     return true;
@@ -97,6 +113,7 @@ export class PhysicsWorld implements PhysicsQueries {
       undefined, interactionGroups(0xffff, mask),
     );
     if (!hit) return false;
+    out.collider = hit.collider.handle;
     out.distance = hit.time_of_impact;
     out.normal.set(hit.normal1.x, hit.normal1.y, hit.normal1.z);
     return true;

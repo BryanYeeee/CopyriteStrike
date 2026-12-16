@@ -37,9 +37,9 @@ function setup(solids: Solid[] = []) {
   events.on('combat:hit', ({ target }) => hits.push(target));
   events.on('combat:impact', ({ z }) => walls.push(z));
   /** A still combatant standing at `z`. */
-  const stand = (id: string, z: number) => {
+  const stand = (id: string, z: number, teamId?: string) => {
     const c = {
-      id, position: new Vector3(0, 0, z), radius: 0.4, height: 1.9, weight: 100, percent: 0,
+      id, teamId, position: new Vector3(0, 0, z), radius: 0.4, height: 1.9, weight: 100, percent: 0,
       facingYaw: 0, launch: () => {},
     } as unknown as Combatant;
     combat.add(c);
@@ -90,11 +90,21 @@ describe('projectiles', () => {
 
   it('never hits its owner', () => {
     const { stand, shoot, run, hits } = setup();
-    stand('me', 0);
     stand('me', -6);
+    stand('other', -12);
     shoot();
     run(0.3);
-    expect(hits).toEqual([]);
+    expect(hits).toEqual(['other']);
+  });
+
+  it('sweeps past a teammate without hiding an enemy crossed in the same tick', () => {
+    const { stand, shoot, run, hits } = setup();
+    stand('me', 0, 'one');
+    stand('ally', -2, 'one');
+    stand('enemy', -4, 'two');
+    shoot(300);
+    run(SIM_DT);
+    expect(hits).toEqual(['enemy']);
   });
 
   it('recycles the oldest slot without growing the pool', () => {

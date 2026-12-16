@@ -1,3 +1,4 @@
+import type { LiveHudTheme } from '../fighters/types';
 // The in-play HUD (docs/gui.md): seven corner-anchored regions and the components in them.
 // Writes the DOM on events and resizes, and at the HUD rate only when something changed.
 import type { CombatTuning } from '../combat/tuning';
@@ -32,6 +33,7 @@ export interface GameHudOptions {
   ui: UiTuning;
   /** Who is in the match; the local entry's colours theme the HUD. */
   roster: Roster;
+  theme?(): LiveHudTheme | undefined;
   /** The ability tray, in order. */
   slots: TraySlot[];
   keys: KeyboardSource;
@@ -54,6 +56,7 @@ export class GameHud {
   private readonly mouse: MouseView;
   private readonly keyboard: KeyboardView;
   private elapsed = 0;
+  private themeKey = '';
   private clockStart = 0;
   private readonly unsubscribe: (() => void)[] = [];
   private readonly onResize = (): void => this.layout();
@@ -95,6 +98,7 @@ export class GameHud {
       popups.element, ...REGIONS.map((name) => this.regions[name]),
     );
     parent.append(this.root);
+    this.updateTheme();
 
     this.layout();
     window.addEventListener('resize', this.onResize);
@@ -104,6 +108,7 @@ export class GameHud {
 
     this.unsubscribe.push(
       events.on('combat:hit', ({ target, percent, damage, x, y, z }) => {
+        if (damage <= 0) return;
         for (const card of this.cardsFor(target)) card.meter.hit(percent);
         if (tuning.showDamagePopups) popups.show(damage, x, y, z);
       }),
@@ -138,12 +143,24 @@ export class GameHud {
     this.elapsed += frameDt;
     if (this.elapsed < HUD_INTERVAL) return;
     this.elapsed = 0;
+    this.updateTheme();
     this.crosshair.set(this.options.onTarget());
     this.clock.setTime(this.options.simTime() - this.clockStart);
     for (const card of this.cards) card.update();
     this.abilities.update();
     this.keyboard.update();
     this.mouse.update();
+  }
+
+  private updateTheme(): void {
+    const theme = this.options.theme?.();
+    if (!theme || this.themeKey === theme.key) return;
+    this.themeKey = theme.key;
+    this.root.dataset.liveTheme = theme.key;
+    this.root.style.setProperty('--accent', theme.accent);
+    for (const card of this.cards) {
+      if (card.source.local) card.element.style.setProperty('--accent', theme.accent);
+    }
   }
 
   private layout(): void {

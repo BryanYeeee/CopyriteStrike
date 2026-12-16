@@ -14,6 +14,8 @@ export interface MovementIntents {
   readonly slideHeld: boolean;
   readonly sprintHeld: boolean;
   readonly sprintConfirmed: boolean;
+  /** Claim the initial press so releasing it won't also trigger a dodge. */
+  consumeSprintPress(): boolean;
   /** True once if pressed within the last `window` seconds. */
   consume(action: BufferedAction, window: number): boolean;
   /** Whether a press is still waiting, without consuming it. */
@@ -29,6 +31,8 @@ export class IntentResolver implements MovementIntents {
   sprintHeld = false;
   sprintConfirmed = false;
 
+  private sprintPressed = false;
+  private sprintClaimed = false;
   private readonly buffer = new ActionBuffer();
   private readonly sprint = { held: false, confirmed: false, tapped: false };
   private now = 0;
@@ -49,13 +53,24 @@ export class IntentResolver implements MovementIntents {
     const slide = frame.button('slide');
     this.jumpHeld = jump.held;
     this.slideHeld = slide.held;
-    resolveTapHold(frame.button('sprintDodge'), tapThreshold, this.sprint);
+    const sprint = frame.button('sprintDodge');
+    this.sprintPressed = sprint.pressed;
+    if (sprint.pressed) this.sprintClaimed = false;
+    resolveTapHold(sprint, tapThreshold, this.sprint);
     this.sprintHeld = this.sprint.held;
     this.sprintConfirmed = this.sprint.confirmed;
 
     if (jump.pressed) this.buffer.press('jump', simTime);
     if (slide.pressed) this.buffer.press('slide', simTime);
-    if (this.sprint.tapped) this.buffer.press('dodge', simTime);
+    if (this.sprint.tapped && !this.sprintClaimed) this.buffer.press('dodge', simTime);
+  }
+
+  consumeSprintPress(): boolean {
+    if (!this.sprintPressed) return false;
+    this.sprintPressed = false;
+    this.sprintClaimed = true;
+    this.buffer.consume('dodge', this.now, 0); // Press and release may share a tick.
+    return true;
   }
 
   consume(action: BufferedAction, window: number): boolean {
@@ -67,6 +82,7 @@ export class IntentResolver implements MovementIntents {
   }
 
   clear(): void {
+    this.sprintPressed = false;
     this.buffer.clear();
   }
 }

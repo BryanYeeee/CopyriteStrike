@@ -93,7 +93,7 @@ export class ConcussiveBlastAbility implements AbilityModule {
     this.count = t.ringWebCount;
     this.startYaw = aimYaw(ctx);
     _center.copy(ctx.motor.snapshot.position).y += ctx.def.body.tetherOrigin;
-    ctx.combat.forEachInRadius(_center, t.shockRadius, ctx.def.id, this.shove);
+    ctx.combat.forEachInRadius(_center, t.shockRadius, ctx.self.id, this.shove);
     this.wave.burst(_center, t.shockRadius);
     const { x, y, z } = _center;
     ctx.events.emit('ability:used', {
@@ -109,7 +109,7 @@ export class ConcussiveBlastAbility implements AbilityModule {
     this.shock.knockbackGrowth = t.shockKnockbackGrowth;
     this.shock.launchAngle = t.shockLaunchAngle;
     _dir.copy(target.position).sub(ctx.motor.snapshot.position);
-    ctx.combat.dealHit(target, this.shock, _dir, ctx.def.id, CONCUSSIVE_ID, chestOf(target, _at));
+    ctx.combat.dealHit(target, this.shock, _dir, ctx.self.id, CONCUSSIVE_ID, chestOf(target, _at));
   };
 
   /** Releases the webs that have come due as he turns. */
@@ -123,7 +123,7 @@ export class ConcussiveBlastAbility implements AbilityModule {
       handPoint(position, yaw, ctx.def.body.standingHeight, hand, _from);
       _from.y = position.y + ctx.def.body.tetherOrigin;
       _dir.set(-Math.sin(yaw), 0, -Math.cos(yaw)).multiplyScalar(t.ringWebSpeed);
-      ctx.projectiles.spawn(this.web, _from, _dir, ctx.def.id);
+      ctx.projectiles.spawn(this.web, _from, _dir, ctx.self.id);
     }
     this.time += dt;
   }

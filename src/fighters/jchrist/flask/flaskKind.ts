@@ -10,6 +10,7 @@ export function flaskKind(
     get radius() { return t.flaskRadius; },
     get gravity() { return t.flaskGravity; },
     get lifetime() { return t.flaskLifetime; },
+    coverDamage: () => t.splashDamage,
     onImpact: burst,
     onExpire: burst,
   };

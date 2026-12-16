@@ -11,7 +11,7 @@ const body = createCombatHit();
 export function createAim(): AimResult {
   return {
     origin: new Vector3(), dir: new Vector3(0, 0, -1), point: new Vector3(),
-    distance: 0, target: null,
+    distance: 0, target: null, collider: null,
   };
 }
 
@@ -28,10 +28,18 @@ export function computeAim(
   out.origin.copy(camera).addScaledVector(forward, skip);
   out.distance = range;
   out.target = null;
-  if (physics.raycast(out.origin, out.dir, range, SOLIDS, level)) out.distance = level.distance;
+  out.collider = null;
+  if (physics.raycast(out.origin, out.dir, range, SOLIDS, level)) {
+    out.distance = level.distance;
+    out.collider = level.collider;
+  }
+  const sight = combat.sightDistance(out.origin, out.dir, out.distance);
+  if (sight < out.distance) out.collider = null;
+  out.distance = sight;
   if (combat.raycast(out.origin, out.dir, out.distance, selfId, body)) {
     out.distance = body.distance;
     out.target = body.combatant;
+    out.collider = null;
   }
   out.point.copy(out.origin).addScaledVector(out.dir, out.distance);
   return out;

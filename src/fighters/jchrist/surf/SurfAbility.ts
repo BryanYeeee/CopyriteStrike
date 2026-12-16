@@ -7,7 +7,7 @@ import type {
   AbilityContext, AbilityModule, AbilityStatus, PresentContext,
 } from '../../types';
 import { JCHRIST_ICONS } from '../icons';
-import { Cooldown } from '../cooldown';
+import { Cooldown } from '../../Cooldown';
 import type { PropHost } from '../propHost';
 import { createSurfSet } from './surfSet';
 import { surfSection, type SurfTuning } from './tuning';

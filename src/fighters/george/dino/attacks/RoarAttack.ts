@@ -91,7 +91,7 @@ export class RoarAttack {
   private inCone(ctx: AbilityContext, fn: (c: Combatant, distance: number) => void): void {
     const range = this.t.roarRange * this.scale();
     this.aim(ctx, _dir, _mouth);
-    ctx.combat.forEachInRadius(_mouth, range, ctx.def.id, (c, distance) => {
+    ctx.combat.forEachInRadius(_mouth, range, ctx.self.id, (c, distance) => {
       chestOf(c, _chest);
       if (angleToPoint(_mouth, _dir, _chest) > this.t.roarHalfAngle * DEG) return;
       fn(c, distance);
@@ -107,7 +107,7 @@ export class RoarAttack {
       spec.baseKnockback = t.roarBaseKnockback;
       spec.knockbackGrowth = t.roarKnockbackGrowth;
       spec.launchAngle = t.roarLaunchAngle;
-      ctx.combat.dealHit(c, spec, _dir, ctx.def.id, `${DINO_ABILITY}.roar`, chestOf(c, _out));
+      ctx.combat.dealHit(c, spec, _dir, ctx.self.id, `${DINO_ABILITY}.roar`, chestOf(c, _out));
     });
   }
 

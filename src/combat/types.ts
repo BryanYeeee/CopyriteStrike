@@ -36,8 +36,12 @@ export interface Reel {
   timeLeft: number;
 }
 
-export interface Combatant {
+export interface CombatIdentity {
   readonly id: string;
+  readonly teamId?: string;
+}
+
+export interface Combatant extends CombatIdentity {
   readonly displayName: string;
   /** Feet. */
   readonly position: Vector3;
@@ -47,6 +51,7 @@ export interface Combatant {
   /** 100 = standard. */
   readonly weight: number;
   readonly facingYaw: number;
+  readonly colliderHandle?: number;
   percent: number;
   /** Set each tick by whoever holds it; null when free. */
   tether: Tethered | null;
@@ -72,4 +77,5 @@ export interface AimResult {
   readonly point: Vector3;
   distance: number;
   target: Combatant | null;
+  collider: number | null;
 }

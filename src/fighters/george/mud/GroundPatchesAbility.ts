@@ -146,11 +146,11 @@ export class GroundPatchesAbility implements AbilityModule {
       if (!p.alive || p.spent || !p.floor || p.kind.id !== MUD_PUDDLE || p.ownerId !== ctx.def.id) continue;
       const radius = this.patches.radiusOf(p);
       _centre.copy(p.position).y += 0.5;
-      ctx.combat.forEachInRadius(_centre, radius, ctx.def.id, (c: Combatant) => {
+      ctx.combat.forEachInRadius(_centre, radius, ctx.self.id, (c: Combatant) => {
         if (Math.abs(c.position.y - p.position.y) > 1.5) return; // standing in it, not flying over it
         _dir.set(0, 0, 0);
         chestOf(c, _chest);
-        ctx.combat.dealHit(c, hit, _dir, ctx.def.id, `${MUD_ID}.puddle`, _chest);
+        ctx.combat.dealHit(c, hit, _dir, ctx.self.id, `${MUD_ID}.puddle`, _chest);
       });
     }
   }
@@ -184,14 +184,14 @@ export class GroundPatchesAbility implements AbilityModule {
     const radius = t.splashRadius * puddle.scale * boost;
     this.splashView.burst(puddle.position.x, puddle.position.y, puddle.position.z, radius);
     _centre.copy(puddle.position).y += 0.4;
-    ctx.combat.forEachInRadius(_centre, radius, ctx.def.id, (c: Combatant, distance) => {
+    ctx.combat.forEachInRadius(_centre, radius, ctx.self.id, (c: Combatant, distance) => {
       chestOf(c, _chest);
       _dir.copy(_chest).sub(puddle.position); // outward from the puddle
       hit.damage = blastDamage(distance, radius, t.splashDamage * boost, t.splashEdge);
       hit.baseKnockback = t.splashBaseKnockback * boost;
       hit.knockbackGrowth = t.splashKnockbackGrowth;
       hit.launchAngle = t.splashLaunchAngle;
-      ctx.combat.dealHit(c, hit, _dir, ctx.def.id, MUD_ID, _chest);
+      ctx.combat.dealHit(c, hit, _dir, ctx.self.id, MUD_ID, _chest);
     });
     ctx.events.emit('ability:used', {
       ability: MUD_ID, variant: 'splash', x: puddle.position.x, y: puddle.position.y, z: puddle.position.z,

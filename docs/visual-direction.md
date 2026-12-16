@@ -1,7 +1,7 @@
 # Visual direction and performance
 
 ## 1. Direction
-Atmosphere over detail: lighting, silhouettes, color temperature and depth carry the image. Golden-hour sunset, a low warm sun raking down an avenue, cool blue-violet shade, long shadows, haze that dissolves the distance into the sky. Geometry is simple boxes, textures are generated in code, there's no post-processing, and the character pops through contrasting color and a rim light.
+Atmosphere over detail: lighting, silhouettes, color temperature and depth carry the image. The golden-hour sky and distance haze set the atmosphere. Uniform ambient light keeps the street, facades, and characters readable from every side. Geometry is simple boxes, textures are generated in code, there's no post-processing, and the character pops through contrasting color and a rim light.
 
 ## 2. Palette (single source: `render/atmosphere.ts`, shared by sky, fog and lights)
 | Role | Color |
@@ -23,15 +23,13 @@ The teal and white character set against a warm orange world is a complementary 
 - `new WebGLRenderer({ antialias: graphics.antialias, powerPreference: 'high-performance', stencil: false })`.
 - `outputColorSpace = SRGBColorSpace`, `toneMapping = ACESFilmicToneMapping`, `toneMappingExposure = graphics.exposure`.
 - Pixel ratio = `min(devicePixelRatio, graphics.maxPixelRatio) × renderScale` (renderScale comes from the governor).
-- Shadows enabled, using the PCF soft variant the installed three version recommends.
+- Shadow maps are disabled.
 - Camera near 0.1, far 1500.
 
 ## 4. Lighting (`render/Lighting.ts`)
-- **Sun:** one `DirectionalLight`, the only shadow caster. Direction toward the sun = (sin az·cos el, sin el, cos az·cos el), defaulting to az 262°, el 11°. The main avenue runs along X, so the sun sets *down the avenue*: warm light runs along the street while the flanking facades sit in cool shade, and shadows stretch along the road.
-- **Shadow follow:** an orthographic shadow camera ±`shadowExtent` around the player, near 1, far 700. Light position = target + dirToSun × 350. Snap the target to the shadow-map texel grid in light space so shadows don't shimmer while moving. Start at bias −0.0004 and normalBias 0.04, then tune.
-- **Fill:** a `HemisphereLight` (cool sky over warm dark ground). This is what makes shadowed faces read blue-violet against warm lit faces.
-- **Environment (medium/high):** PMREM of the sky dome → `scene.environment`, at `envIntensity`. Regenerate on sun-param changes (debounced 300 ms). It gives cheap, convincing ambient and specular.
-- No other light sources. Lamp bulbs and windows are emissive only.
+- A neutral `AmbientLight` illuminates every surface direction throughout the arena. Adjust **Global ambient light** in the F1 Graphics section.
+- A warm directional sun adds surface definition without casting shadows. Its direction follows the sky, and its default intensity is 0.9.
+- Lamp bulbs and windows use emissive materials.
 
 ## 5. Sky (`render/Sky.ts`)
 A dome (radius 1200, `BackSide`, `depthWrite: false`, `fog: false`, renderOrder −1) that follows the camera, with a small custom shader:
@@ -71,7 +69,6 @@ Data only. `buildLevel.ts` turns each solid into a mesh and a collider (cuboids;
 
 ## 9. Player readability
 - **Rim light:** the character material's `onBeforeCompile` adds `rimColor·pow(1 − saturate(dot(N, V)), 3)·0.6` (rim #9FE8FF) to emissive. Nearly free, strong separation.
-- **Blob shadow / landing marker:** a transparent radial decal on the ground directly below the player (raycast down 60 m each frame). Opacity lerps 0.55 → 0.12 and scale 1.0 → 0.55 over 0–15 m of height. Always on: with a low sun the real shadow falls far to the side, so this is the landing cue.
 - **Vignette:** a CSS radial-gradient overlay (`pointer-events: none`). Free.
 
 ## 10. Spidass and presentation
@@ -98,14 +95,12 @@ New moves and ability animations: `spidass-kit.md` §11. One-shots (shots, throw
 
 ## 11. Performance budget and quality
 **Target:** 60 FPS at 1080p on *medium* with an integrated GPU (Iris Xe / Radeon 680M class), and *high* on discrete GPUs.
-**Budget:** ≤ 120 draw calls · ≤ 250k triangles · 1 shadow-casting light · 0 post-processing passes · JS ≤ 4 ms per frame · no steady-state per-frame allocations · procedural textures only (≤ 16 MB GPU).
-**Shadows:** casters are buildings, lab solids, the character and lamp posts. Receivers are the ground, sidewalks, buildings and lab. The ground plane doesn't cast, and the backdrop is excluded.
+**Budget:** ≤ 120 draw calls · ≤ 250k triangles · 0 post-processing passes · JS ≤ 4 ms per frame · no steady-state per-frame allocations · procedural textures only (≤ 16 MB GPU).
 
 | Setting | Low | Medium | High |
 |---|---|---|---|
 | maxPixelRatio | 0.75 | 1.0 | 1.5 |
 | antialias (reload) | off | on | on |
-| shadows | off (blob only) | 1024, ±45 m | 2048, ±70 m |
 | environment map | off | on | on |
 | directional fog | off | on | on |
 
@@ -117,14 +112,11 @@ New moves and ability animations: `spidass-kit.md` §11. One-shots (shots, throw
 | quality | choice | auto | auto/low/medium/high | writes bundle |
 | maxPixelRatio | × | 1.5 | 0.5–2 | live |
 | antialias | bool | true | | reload |
-| shadows | bool | true | | live |
-| shadowMapSize | choice | 2048 | 512/1024/2048/4096 | rebuild |
-| shadowExtent | m | 70 | 20–150 | live |
 | exposure | — | 1.0 | 0.3–2.5 | live |
 | sunElevation | deg | 11 | 2–60 | live (env rebuild debounced) |
 | sunAzimuth | deg | 262 | 0–360 | live (env rebuild debounced) |
-| sunIntensity | — | 3.0 | 0–8 | live |
-| skyLightIntensity | — | 0.9 | 0–3 | live |
+| sunIntensity | — | 0.9 | 0–8 | live |
+| ambientIntensity | — | 2.2 | 0–4 | live |
 | envIntensity | — | 0.35 | 0–1.5 | live |
 | fogDensity | 1/m | 0.0035 | 0–0.02 | live |
 | directionalFog | bool | true | | live |

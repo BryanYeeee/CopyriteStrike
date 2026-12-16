@@ -139,7 +139,7 @@ export class MeteorAbility implements AbilityModule {
     if (_flat.lengthSq() < 1e-6) _flat.set(-Math.sin(ctx.motor.snapshot.facingYaw), 0, -Math.cos(ctx.motor.snapshot.facingYaw));
     _flat.normalize();
 
-    this.target = ctx.combat.findInCone(_chest, _flat, t.meteorTargetAngle, t.meteorTargetRange, ctx.def.id,
+    this.target = ctx.combat.findInCone(_chest, _flat, t.meteorTargetAngle, t.meteorTargetRange, ctx.self.id,
       (c) => this.visibleFrom(ctx, c));
     this.noFloor = false;
     if (this.target) {
@@ -185,7 +185,7 @@ export class MeteorAbility implements AbilityModule {
     this.casting = false;
     ctx.gate.end(METEOR_ACTION);
     this.aim(_velocity, this.impact, this.spawn);
-    const p = ctx.projectiles.spawn(this.active, this.spawn, _velocity, ctx.def.id);
+    const p = ctx.projectiles.spawn(this.active, this.spawn, _velocity, ctx.self.id);
     this.proj = p;
     this.projSerial = p.serial;
     ctx.events.emit('ability:used', { ability: METEOR_ID, variant: 'slam' });
@@ -211,14 +211,14 @@ export class MeteorAbility implements AbilityModule {
     this.proj = null;
     const radius = t.meteorBlastRadius * this.sizeOf(kind);
     const damage = t.meteorDamage * (kind === this.dinoKind ? this.dinoScale('dinoMeteorDamageScale') : 1);
-    ctx.combat.forEachInRadius(point, radius, ctx.def.id, (c, distance) => {
+    ctx.combat.forEachInRadius(point, radius, ctx.self.id, (c, distance) => {
       chestOf(c, _centre);
       _dir.copy(_centre).sub(point);
       hit.damage = blastDamage(distance, radius, damage, t.meteorEdge);
       hit.baseKnockback = t.meteorBaseKnockback;
       hit.knockbackGrowth = t.meteorKnockbackGrowth;
       hit.launchAngle = t.meteorLaunchAngle;
-      ctx.combat.dealHit(c, hit, _dir, ctx.def.id, METEOR_ID, _centre);
+      ctx.combat.dealHit(c, hit, _dir, ctx.self.id, METEOR_ID, _centre);
     });
     ctx.events.emit('ability:used', {
       ability: METEOR_ID, variant: 'impact', x: point.x, y: point.y, z: point.z,
