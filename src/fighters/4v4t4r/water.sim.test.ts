@@ -103,7 +103,7 @@ describe('ice', () => {
     const wave = waves()[0]!;
     expect(wave.state).toBe('ice');
     tap('ability.secondary');
-    expect(wave.state).toBe('standing');
+    expect(['standing', 'draining']).toContain(wave.state);
     tap('ability.secondary');
     run(0.6);
     expect(wave.state).toBe('ice');

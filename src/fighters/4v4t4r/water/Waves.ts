@@ -90,7 +90,7 @@ export class Waves {
       else if (wave.state === 'draining' && wave.age >= t.waveDrain) wave.state = 'free';
       else if (wave.state === 'ice' && wave.age >= t.iceLife) {
         this.hulls[i]!.remove();
-        this.water(wave, 1);
+        this.water(wave, this.tuning.thawStand);
       }
     }
   }

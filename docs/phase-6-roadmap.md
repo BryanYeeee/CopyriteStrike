@@ -266,7 +266,7 @@
 
 ⏸ **Checkpoint 5: the base kit in every element.** Try §13 chains 3 (jet → lift → slam → dive), 7 (X-cut → slam) and 8 (ice ramp → jet or glide), then free play between all four elements.
 
-### [ ] T79 — Stances, the Air aura and Earth armour
+### [x] T79 — Stances, the Air aura and Earth armour
 **Read:** §10.1–10.3, §15.2 (aura), §15.4 (armour).
 **Scope:**
 - `4v4t4r.stance` tuning.
