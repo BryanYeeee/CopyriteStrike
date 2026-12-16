@@ -28,7 +28,7 @@ const BURST_TIME = 0.55;
 /** Streams of the ring being swallowed. */
 const STREAMS = 5;
 /** Flecks in the flamethrower's spray. */
-const FLECKS = 700;
+const FLECKS = 950;
 const X = new Vector3(1, 0, 0);
 const Y = new Vector3(0, 1, 0);
 const side = new Vector3();
@@ -166,7 +166,7 @@ export class Halo {
       const out = Math.sqrt(noise(i + 13)) * spread * far * 0.8 + 0.08;
       tip.copy(mouth).addScaledVector(back, far)
         .addScaledVector(side, Math.cos(angle) * out).addScaledVector(lift, Math.sin(angle) * out);
-      this.jets.particle(tip.x, tip.y, tip.z, 0.05 + age * 0.3 * (0.4 + noise(i + 19)), 'fire',
+      this.jets.particle(tip.x, tip.y, tip.z, 0.08 + age * 0.48 * (0.4 + noise(i + 19)), 'fire',
         0.95 - age * 0.9, Math.min(1, age * 12) * (1 - age) * 0.85, back.x, 1, back.y);
     }
   }
