@@ -107,7 +107,15 @@ export interface MotorSnapshot {
 }
 
 export interface MotorApi {
+  /** The active movement values: the base set or a temporary profile. Read it at use time. */
+  readonly tuning: MovementTuningSet;
+  /** The body's current dimensions. */
+  readonly body: Readonly<BodyDimensions>;
   readonly snapshot: Readonly<MotorSnapshot>;
+  /** Whether a standing capsule of `dims` fits where he stands. */
+  canResizeBody(dims: Readonly<BodyDimensions>): boolean;
+  /** Resizes the capsule (null: the definition's body). False, and unchanged, if it doesn't fit. */
+  resizeBody(dims: Readonly<BodyDimensions> | null): boolean;
   registerState(state: MovementState): void;
   /** Resolved at the start of this tick's motor.tick. */
   requestState(id: string, payload?: unknown): void;

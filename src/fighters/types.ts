@@ -90,10 +90,18 @@ export interface HudDecor {
   meterCap: string;
 }
 
+/** A second look for the HUD while a module says the fighter is in that form (docs/gui.md). */
+export interface FighterForm {
+  ui: FighterUi;
+  createPortraitSubject(height: number): PortraitSubject;
+}
+
 export interface FighterDefinition {
   id: string;
   displayName: string;
   ui: FighterUi;
+  /** HUD looks for forms the fighter can take, by the name a module's `form()` returns. */
+  forms?: Readonly<Record<string, FighterForm>>;
   body: BodyDimensions & { tetherOrigin: number };
   capabilities: { sprint: boolean; slide: boolean; roll: boolean; airRoll: boolean };
   tuning?: TuningOverrides;
@@ -175,6 +183,12 @@ export interface AbilityModule {
   readonly icon?: string;
   /** Renames another slot while this module takes its button. */
   slotLabel?(slot: AbilitySlot): string | null;
+  /** A slot's whole status while this module takes it over (checked before `slotLabel`). */
+  slotStatus?(slot: AbilitySlot): Readonly<AbilityStatus> | null;
+  /** A pull-back for the camera, as a multiple of its distances; null for no opinion. */
+  cameraScale?(): number | null;
+  /** The HUD form this fighter is in right now (a key of `def.forms`), or null for the usual one. */
+  hudForm?(): string | null;
   /** Overrides a key's caption while the module changes its job. */
   hint?(action: HintAction): string | null;
   /** A card status chip while something lasts. */

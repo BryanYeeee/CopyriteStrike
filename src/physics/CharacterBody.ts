@@ -43,17 +43,20 @@ export class CharacterBody {
   private readonly body: RAPIER.RigidBody;
   private readonly collider: RAPIER.Collider;
   private readonly controller: RAPIER.KinematicCharacterController;
-  private readonly standingShape: RAPIER.Capsule;
-  private readonly probeShape: RAPIER.Ball;
-  private readonly snapShape: RAPIER.Ball;
+  private standingShape: RAPIER.Capsule;
+  private probeShape: RAPIER.Ball;
+  private snapShape: RAPIER.Ball;
+  /** The current size: the definition's, or a temporary one from `resize`. */
+  private dims: BodyDimensions;
   private collision: RAPIER.CharacterCollision | undefined;
 
   constructor(
     private readonly world: PhysicsWorld,
-    readonly dimensions: BodyDimensions,
+    private readonly base: BodyDimensions,
     private readonly tuning: KccTuning,
   ) {
-    const { radius, standingHeight } = dimensions;
+    this.dims = { ...base };
+    const { radius, standingHeight } = base;
     this.body = world.raw.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
     this.collider = world.raw.createCollider(
       RAPIER.ColliderDesc.capsule(standingHeight / 2 - radius, radius)
@@ -68,6 +71,11 @@ export class CharacterBody {
     this.standingShape = new RAPIER.Capsule(standingHeight / 2 - radius, radius - 0.01);
     this.probeShape = new RAPIER.Ball(radius * 0.9);
     this.snapShape = new RAPIER.Ball(radius - SNAP_INSET);
+  }
+
+  /** The body's size right now. */
+  get dimensions(): Readonly<BodyDimensions> {
+    return this.dims;
   }
 
   get height(): number {
@@ -117,6 +125,32 @@ export class CharacterBody {
     return !this.world.raw.intersectionWithShape(
       _origin, IDENTITY, this.standingShape, undefined, GROUPS,
     );
+  }
+
+  /** Whether a standing capsule of `dims` fits where he stands. */
+  fits(dims: Readonly<BodyDimensions>): boolean {
+    _origin.copy(this.position).y += dims.standingHeight / 2;
+    const shape = new RAPIER.Capsule(dims.standingHeight / 2 - dims.radius, dims.radius - 0.01);
+    return !this.world.raw.intersectionWithShape(_origin, IDENTITY, shape, undefined, GROUPS);
+  }
+
+  /** Changes the body's size, feet fixed. Test with `fits` first. Null restores the definition's. */
+  resize(dims: Readonly<BodyDimensions> | null): void {
+    const next = dims ?? this.base;
+    if (next.radius === this.dims.radius && next.standingHeight === this.dims.standingHeight &&
+      next.lowHeight === this.dims.lowHeight) return;
+    this.dims.radius = next.radius;
+    this.dims.standingHeight = next.standingHeight;
+    this.dims.lowHeight = next.lowHeight;
+    const { radius, standingHeight } = this.dims;
+    const half = this.height / 2;
+    this.collider.setRadius(radius);
+    this.collider.setHalfHeight(half - radius);
+    this.collider.setTranslationWrtParent({ x: 0, y: half, z: 0 });
+    this.standingShape = new RAPIER.Capsule(standingHeight / 2 - radius, radius - 0.01);
+    this.probeShape = new RAPIER.Ball(radius * 0.9);
+    this.snapShape = new RAPIER.Ball(radius - SNAP_INSET);
+    this.world.raw.propagateModifiedBodyPositionsToColliders();
   }
 
   /** Sphere cast down from the bottom cap, reaching `distance` below the feet. */
