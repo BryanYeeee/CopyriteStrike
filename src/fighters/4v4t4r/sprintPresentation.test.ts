@@ -11,8 +11,7 @@ it.each(['fire', 'water', 'earth'] as const)('only shows %s sprint effects durin
   const snap = createSnapshot();
   snap.velocity.z = -12;
   const visible = (sprinting: boolean) => {
-    // Fire glides on its flames at a run too.
-    snap.pose = sprinting ? 'sprint' : element === 'fire' ? 'idle' : 'run';
+    snap.pose = sprinting ? 'sprint' : 'run';
     snap.sprintHeld = snap.sprintConfirmed = sprinting;
     effects.update(snap, element, SIM_DT, rig);
     return effects.root.children.some(child => child.visible);

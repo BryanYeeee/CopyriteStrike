@@ -1,6 +1,6 @@
 // The tide ring around her, its ring waves, the ice storm and the smoke shots' projectiles.
 import {
-  BoxGeometry, ConeGeometry, DoubleSide, Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3,
+  BoxGeometry, BufferAttribute, BufferGeometry, Euler, DoubleSide, Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3,
 } from 'three';
 import { areAllies } from '../../../combat/CombatWorld';
 import { chestOf } from '../../../combat/hitTests';
@@ -31,6 +31,32 @@ const matrix = new Matrix4();
 const UP = new Vector3(0, 1, 0);
 const FORWARD = new Vector3(0, 0, 1);
 
+/** A long jagged point along +Z with splinters breaking off behind it, one unit long. */
+function shardGeometry(): BufferGeometry {
+  const positions: number[] = [];
+  /** A crooked spike: an uneven ring between a tip and a tail. */
+  const spike = (x: number, y: number, z: number, wide: number, long: number, yaw: number, pitch: number): void => {
+    const lean = new Euler(pitch, yaw, 0);
+    const point = (a: number, b: number, c: number) => new Vector3(a, b, c).applyEuler(lean).add(new Vector3(x, y, z));
+    const ring = [[0.5, 0], [0.1, 0.32], [-0.38, 0.12], [-0.18, -0.45], [0.26, -0.2]]
+      .map(([a, b]) => point(a! * wide, b! * wide, -long * 0.12));
+    const tip = point(0, 0, long * 0.62);
+    const tail = point(0, 0, -long * 0.38);
+    ring.forEach((at, i) => {
+      const next = ring[(i + 1) % ring.length]!;
+      for (const v of [at, next, tip, next, at, tail]) positions.push(v.x, v.y, v.z);
+    });
+  };
+  spike(0, 0, 0, 1, 1, 0, 0);
+  spike(0.3, 0.12, -0.14, 0.45, 0.55, 0.5, -0.25);
+  spike(-0.28, -0.08, -0.2, 0.4, 0.5, -0.55, 0.15);
+  spike(0.04, -0.3, -0.26, 0.35, 0.4, 0.1, 0.6);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 export class Tide {
   readonly visual = new Group();
   private readonly water = new InstancedMesh(swell(), new MeshStandardMaterial({
@@ -40,7 +66,7 @@ export class Tide {
   private readonly foam = new InstancedMesh(new BoxGeometry(1, 1, 1),
     new MeshBasicMaterial({ color: 0xdffaff }), (RING + WAVES * CRESTS) * SPRAY);
   /** Sharp cones, point first. */
-  private readonly ice = new InstancedMesh(new ConeGeometry(0.5, 1, 5).rotateX(Math.PI / 2),
+  private readonly ice = new InstancedMesh(shardGeometry(),
     new MeshStandardMaterial({ color: 0xe4faff, emissive: 0x4fb6e8, flatShading: true, roughness: 0.2 }), SHARDS);
   private projectiles: AbilityContext['projectiles'] | null = null;
   private readonly waves = Array.from({ length: WAVES }, () => ({
@@ -185,7 +211,7 @@ export class Tide {
       if (!p.alive || p.kind !== this.shard || this.ice.count >= SHARDS) continue;
       dir.copy(p.velocity).normalize();
       this.ice.setMatrixAt(this.ice.count++,
-        matrix.compose(p.position, turn.setFromUnitVectors(FORWARD, dir), scale.set(0.32, 0.32, 1.3)));
+        matrix.compose(p.position, turn.setFromUnitVectors(FORWARD, dir), scale.set(0.34, 0.34, 1.4)));
     }
     for (const mesh of [this.water, this.foam, this.ice]) mesh.instanceMatrix.needsUpdate = true;
   }

@@ -1,3 +1,4 @@
+import { setJoint } from '../../presentation/pose';
 import { Vector3, type Quaternion } from 'three';
 import type { CorePoseId, MotorSnapshot } from '../../movement/types';
 import { angleDelta } from '../../core/math';
@@ -160,12 +161,14 @@ export class FourAvatarPresenter implements CharacterPresenter {
     this.root.position.y += (scooterLift() * rise + hop) * this.root.scale.y;
     if (riding) {
       airSeat(this.pose, motion.time);
-    } else if ((sprinting || snap.pose === 'run') && this.element === 'fire') {
+    } else if (sprinting && this.element === 'fire') {
       skatePose(this.pose, motion.time);
       this.root.position.y += (0.14 + 0.03 * Math.sin(motion.time * 7)) * this.root.scale.y;
     } else if (sprinting && this.element === 'water') {
       legs(this.pose, 0.46, -0.74, 0.74, -1.08, true, 0.12);
-      arms(this.pose, 0.25, -0.28, 0.45, 0.5);
+      setJoint(this.pose, 'spine', -0.6);
+      setJoint(this.pose, 'head', 0.5);
+      arms(this.pose, -1.35, -1.35, 0.22, 0.05);
     } else if (sprinting && this.element === 'earth') {
       this.root.rotation.y += 0.75;
       legs(this.pose, 0.55, -1.1, 0.42, -0.86, true, 0.42);
