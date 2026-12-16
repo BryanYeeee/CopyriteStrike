@@ -102,7 +102,7 @@
 
 *Deviation:* the clap cooldown starts when the ring leaves her hands, so a switch or hit during the windup spends nothing. The ring reuses `vfx/elementCurtain.ts`.
 
-### [ ] T68 — Fire dive
+### [x] T68 — Fire dive
 **Read:** §9.3, §14, §15.5 (fire dive).
 **Scope:**
 - `4v4t4r.fireDive`: hang, dive and kneel.
@@ -114,7 +114,7 @@
 
 **Done when:** RMB in the air shoots fire up, drops her like a stone and lands in a kneel with a big ring.
 
-### [ ] T69 — Lightning strike
+### [x] T69 — Lightning strike
 **Read:** §9.4, §15.5 (lightning strike).
 **Scope:**
 - The Fire handler for 2: the windup with `castSpeed`, the aim freezing at release, the lingering thin sweep, the cooldown, and the cancel on switch.
@@ -124,6 +124,8 @@
 **Tests:** the linger hits a dummy that walks into the line and misses one 0.5 m beside it; a switch in the windup costs no cooldown; the strike stops at the first solid.
 
 **Done when:** the strike is slow to start, long, thin, hard to land on the circling dummy and easy on a still one.
+
+*Deviation:* the beam re-branches every 0.05 s with the shared `vfx/bolt` jitter (render only), not a deterministic noise seed.
 
 ⏸ **Checkpoint 2: the Fire kit.** Try:
 - Hover and punch.

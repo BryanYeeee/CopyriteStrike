@@ -1,6 +1,7 @@
 import type { ButtonState } from '../../input/actions';
 import type { AbilityContext, AbilityModule, AbilityStatus } from '../types';
 import { airSection, type AirTuning } from './air/tuning';
+import { DIVE_ID } from './fire/DiveState';
 import { fireSection, type FireTuning } from './fire/tuning';
 import { AVATAR_ICONS } from './icons';
 import { createElementProfiles, ELEMENTS, type Element } from './movementProfiles';
@@ -40,7 +41,8 @@ export class ElementSelection implements AbilityModule {
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>): void {
     this.castSpeed = 1;
-    if (button.pressed) {
+    // The dive can't be switched out of; the press is dropped.
+    if (button.pressed && ctx.motor.snapshot.stateId !== DIVE_ID) {
       const step = ctx.intents.slideHeld ? ELEMENTS.length - 1 : 1;
       this.show(ELEMENTS[(ELEMENTS.indexOf(this.element) + step) % ELEMENTS.length]!);
     }

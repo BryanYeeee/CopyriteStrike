@@ -56,3 +56,16 @@ export const clap: ActionDef = {
     setJoint(pose, 'head', 0.1 * fling);
   },
 };
+
+/** Sword hands: two fingers at the target, the other hand drawn back over her head. */
+export const lightning: ActionDef = {
+  mask: 'upper', blendIn: 0.12, blendOut: 0.15,
+  pose(pose) {
+    setJoint(pose, 'spine', -0.05, -0.5);
+    setJoint(pose, 'head', 0, 0.5);
+    setJoint(pose, 'upperArmL', 1.57, 0, 0.45);
+    setJoint(pose, 'foreArmL', 0);
+    setJoint(pose, 'upperArmR', 2.5, 0, 0.5);
+    setJoint(pose, 'foreArmR', 1.4);
+  },
+};

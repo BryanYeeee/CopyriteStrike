@@ -9,8 +9,8 @@ import { animationSection } from '../../presentation/tuning';
 import type { CharacterPresenter, PresenterContext } from '../types';
 import type { Element } from './movementProfiles';
 import { ElementMovementView, scooterLift } from './vfx/ElementMovementView';
-import { clap, CLAP_CONTACT, cross, jab, PUNCH_TIME } from './fire/actions';
-import { cranePose } from './fire/poses';
+import { clap, CLAP_CONTACT, cross, jab, lightning, PUNCH_TIME } from './fire/actions';
+import { cranePose, divePose } from './fire/poses';
 import { ElementStance } from './elementStances';
 import { airSeat, ballPush, flightPitch, glidePose, jetLean, jetPose } from './air/poses';
 import { avatarParts, GOLD } from './look';
@@ -59,6 +59,10 @@ export class FourAvatarPresenter implements CharacterPresenter {
           this.actions.play(hand === 'L' ? jab : cross, PUNCH_TIME);
         } else if (variant === 'clap') {
           this.actions.play(clap, (duration ?? 0.07) / CLAP_CONTACT);
+        } else if (variant === 'lightningWindup') {
+          this.actions.play(lightning, (duration ?? 0.5) + 0.35);
+        } else if (variant === 'fireDive') {
+          this.actions.stop();
         } else if (ability === '4v4t4r.motion') {
           this.effects.scooter = variant === 'scooterReady';
           if (variant === 'scooterBall') this.actions.play(ballPush, 0.3);
@@ -113,6 +117,8 @@ export class FourAvatarPresenter implements CharacterPresenter {
     } else if (snap.pose === '4v4t4r.hover') {
       cranePose(this.pose);
       this.root.position.y += 0.03 * Math.sin(motion.time * 4);
+    } else if (snap.pose === '4v4t4r.fireDive') {
+      divePose(this.pose, snap.stateProgress);
     } else if (snap.pose === '4v4t4r.glide') {
       glidePose(this.pose, motion.time, flightPitch(snap.velocity));
     }

@@ -33,3 +33,23 @@ export function fireRun(pose: Pose, input: PoseInput): void {
   setJoint(pose, 'spine', -0.35, 0.14 * a * s);
   setJoint(pose, 'head', 0.28, -0.1 * a * s);
 }
+
+/** The dive: hanging with the right fist to the sky, dropping, then the kneel. `phase` 0, 0.5, 1. */
+export function divePose(pose: Pose, phase: number): void {
+  clearPose(pose);
+  if (phase >= 1) {
+    pose.drop = 0.42;
+    legs(pose, 1.5, -1.6, -0.15, -1.75);
+    setJoint(pose, 'spine', -0.5);
+    setJoint(pose, 'head', 0.3);
+    arms(pose, 0.75, -0.5, 0.15, 0.2);
+  } else if (phase > 0) {
+    legs(pose, 0.05, -0.1, 0.05, -0.1);
+    setJoint(pose, 'spine', -0.15);
+    arms(pose, 2.6, -0.2, 0.3, 1.9);
+  } else {
+    legs(pose, 1.2, -1.8, 0.9, -1.6);
+    arms(pose, 2.4, 3.05, 0.25, 2);
+    setJoint(pose, 'foreArmR', 0.05);
+  }
+}

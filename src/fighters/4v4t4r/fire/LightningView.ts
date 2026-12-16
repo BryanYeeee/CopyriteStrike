@@ -1,0 +1,60 @@
+import { Group, Vector3 } from 'three';
+import type { CharacterPresenter } from '../../types';
+import { boltMesh, setBolt } from '../../../vfx/bolt';
+
+const SEGMENTS = 28;
+const ARCS = 8;
+/** How often the beam re-branches, and how long it takes to fade from the base (s). */
+const REBRANCH = 0.05;
+const FADE = 0.15;
+
+const left = new Vector3();
+const right = new Vector3();
+const chest = new Vector3();
+const start = new Vector3();
+
+/** The arcs crawling up her arms, and the beam. Render only. */
+export class LightningView {
+  readonly root = new Group();
+  private readonly core = boltMesh(SEGMENTS, 0xffffff);
+  private readonly glow = boltMesh(SEGMENTS, 0x8fd8ff);
+  private readonly arcs = boltMesh(ARCS * 2, 0x8fd8ff);
+  private clock = 0;
+  private fade = 0;
+
+  constructor() {
+    this.root.add(this.core, this.glow, this.arcs);
+    this.reset();
+  }
+
+  reset(): void {
+    this.fade = 0;
+    this.core.visible = this.glow.visible = this.arcs.visible = false;
+  }
+
+  update(
+    presenter: CharacterPresenter, dt: number, charge: number, firing: boolean, from: Vector3, to: Vector3,
+  ): void {
+    this.clock -= dt;
+    const redraw = this.clock <= 0;
+    if (redraw) this.clock = REBRANCH;
+    this.arcs.visible = charge > 0;
+    if (charge > 0 && redraw) {
+      presenter.getSocket('handL', left);
+      presenter.getSocket('handR', right);
+      presenter.getSocket('chest', chest);
+      const width = 0.015 + 0.04 * charge;
+      setBolt(this.arcs, 0, ARCS, right, chest, 0.16, width);
+      setBolt(this.arcs, ARCS, ARCS, chest, left, 0.16, width);
+      this.arcs.instanceMatrix.needsUpdate = true;
+    }
+    const lit = this.fade > 0;
+    this.fade = firing ? FADE : Math.max(0, this.fade - dt);
+    this.core.visible = this.glow.visible = this.fade > 0;
+    if (this.fade <= 0 || (!redraw && lit)) return;
+    start.lerpVectors(from, to, 1 - this.fade / FADE);
+    setBolt(this.core, 0, SEGMENTS, start, to, 0.07, 0.06);
+    setBolt(this.glow, 0, SEGMENTS, start, to, 0.22, 0.11);
+    this.core.instanceMatrix.needsUpdate = this.glow.instanceMatrix.needsUpdate = true;
+  }
+}

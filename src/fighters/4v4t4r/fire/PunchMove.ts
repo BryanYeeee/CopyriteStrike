@@ -57,7 +57,12 @@ export class PunchMove implements ElementMove {
     if (button.pressed) this.armed = this.queued = true;
     if (!button.held) this.armed = false;
     this.shown.active = this.armed;
-    if ((!this.armed && !this.queued) || !this.cooldown.ready || !ctx.gate.allows('primary')) return;
+    // A tap while something blocks her is dropped, not saved for later.
+    if (!ctx.gate.allows('primary')) {
+      this.queued = false;
+      return;
+    }
+    if ((!this.armed && !this.queued) || !this.cooldown.ready) return;
     this.throwOne(ctx);
   }
 

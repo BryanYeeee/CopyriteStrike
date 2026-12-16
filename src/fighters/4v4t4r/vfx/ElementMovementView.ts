@@ -101,6 +101,13 @@ export class ElementMovementView {
       }
     }
     if (snap.pose === '4v4t4r.hover') this.hoverFlames(snap, rig);
+    if (snap.pose === '4v4t4r.fireDive' && snap.stateProgress < 1) {
+      // A pillar skyward from the raised fist, streaming up behind the drop.
+      rig.root.worldToLocal(rig.socket('handR', socket));
+      energyJet(this.jets, socket, back.set(0, 1, 0), 3.6, 0.4, this.time, false);
+      rig.root.worldToLocal(rig.socket('chest', socket));
+      if (snap.stateProgress > 0) energyJet(this.jets, socket, back, 2.6, 0.55, this.time + 0.4, false);
+    }
     this.jets.flush();
   }
 
