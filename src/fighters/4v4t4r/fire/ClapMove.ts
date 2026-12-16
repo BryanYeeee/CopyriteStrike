@@ -123,7 +123,8 @@ export class ClapMove implements ElementMove {
       });
     } else this.ring.quenchAt(Infinity, null);
     if (chosen.stance === 'fire') {
-      this.ring.launchFrom(chosen.stanceTuning.haloRadius, 1);
+      const s = chosen.stanceTuning;
+      this.ring.launchFrom(s.haloRadius, s.burstReach, s.burstSlow);
       ctx.module<StanceAbility>(STANCE_ID)!.halo.spend();
     } else this.ring.launchFrom(null);
     this.ring.start(ctx, chosen.fire, ctx.self.position);

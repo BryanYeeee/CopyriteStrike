@@ -206,6 +206,6 @@ describe('fire halo', () => {
     kit.run(0.1);
     kit.sim.release('ability.primary');
     kit.press('ability.secondary');
-    expect(kit.sim.fighter.abilityStatus('secondary')!.label).toBe('Melted');
+    expect(kit.sim.fighter.abilityStatus('secondary')!.label).toBe('-');
   });
 });

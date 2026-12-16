@@ -44,11 +44,13 @@ export class FireRing {
 
   private from: number | null = null;
   private extra = 0;
+  private slow = 1;
 
   /** Launched off the halo: it starts that wide and reaches further. Set before `start`. */
-  launchFrom(radius: number | null, extra = 0): void {
+  launchFrom(radius: number | null, extra = 0, slow = 1): void {
     this.from = radius;
     this.extra = extra;
+    this.slow = slow;
   }
 
   /** It stops at `radius` and calls `then`. Set before `start`. */
@@ -77,7 +79,7 @@ export class FireRing {
     if (this.radius(t) >= this.limit) {
       this.age = null;
       this.quenched?.();
-    } else if (this.age >= this.shape.time(t) - 1e-9) this.age = null;
+    } else if (this.age >= this.time(t) - 1e-9) this.age = null;
   }
 
   reset(): void {
@@ -90,8 +92,12 @@ export class FireRing {
     if (this.age === null) return;
     this.mesh.position.copy(this.center);
     const thickness = this.thickness(t);
-    this.curtain.update(frameDt, this.shape.time(t) - this.age, this.radius(t) - thickness / 2,
+    this.curtain.update(frameDt, this.time(t) - this.age, this.radius(t) - thickness / 2,
       thickness, this.height(t), false, this.shape.grain * (1 + this.power * 0.2));
+  }
+
+  private time(t: FireTuning): number {
+    return this.shape.time(t) * this.slow;
   }
 
   private thickness(t: FireTuning): number {
@@ -103,7 +109,7 @@ export class FireRing {
   }
 
   private radius(t: FireTuning): number {
-    const share = Math.min(1, (this.age ?? 0) / this.shape.time(t));
+    const share = Math.min(1, (this.age ?? 0) / this.time(t));
     const reach = this.shape.radius(t) * (1 + this.power * this.boost) + this.extra;
     const start = this.from ?? t.clapStart;
     return start + (reach - start) * share;

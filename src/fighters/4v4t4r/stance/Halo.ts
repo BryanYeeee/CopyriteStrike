@@ -19,6 +19,14 @@ import type { StanceTuning } from './tuning';
 /** A tapped flamethrower (s). */
 const BURST = 0.3;
 const up = new Vector3(0, 1, 0);
+/** Height of the ring above her feet: her waist (m). */
+const WAIST = 1.1;
+/** Fire explosions alive at once, and the tongues each throws out. */
+const BURSTS = 4;
+const TONGUES = 14;
+const BURST_TIME = 0.55;
+/** Streams of the ring being swallowed. */
+const STREAMS = 5;
 const chest = new Vector3();
 const away = new Vector3();
 const mouth = new Vector3();
@@ -30,11 +38,14 @@ const world = createHit();
 export class Halo {
   readonly visual = new Group();
   private readonly curtain = new ElementCurtain();
-  private readonly jets = new EnergyParticles(3 * JET_CAPACITY);
+  private readonly jets = new EnergyParticles((3 + STREAMS + 8 + BURSTS * TONGUES) * JET_CAPACITY);
   private readonly big: ProjectileKind;
   private readonly breath: ProjectileKind;
   private context!: AbilityContext;
   private time = 0;
+  private yaw = 0;
+  private readonly bursts = Array.from({ length: BURSTS }, () => ({ at: new Vector3(), radius: 0, age: BURST_TIME }));
+  private nextBurst = 0;
   /** Seconds until the ring is whole again. */
   private gone = 0;
   private contactIn = 0;
@@ -46,15 +57,15 @@ export class Halo {
   constructor(private readonly tuning: StanceTuning) {
     const t = tuning;
     this.big = {
-      id: '4v4t4r.fireball', radius: 0.5, gravity: 0, straightTime: 2, lifetime: 2, splat: false,
-      look: 'flame', tint: 0xff6a10,
+      id: '4v4t4r.fireball', radius: 0.8, gravity: 0, straightTime: 3, lifetime: 3, splat: false,
+      look: 'hidden',
       hit: { get damage() { return t.bigDamage; }, baseKnockback: 12, knockbackGrowth: 10, launchAngle: 40 },
       onImpact: (_p, point, _n, target) => this.burst(point, t.bigBlast, t.bigBlastDamage, target),
     };
     const charged = (p: Projectile, a: number, b: number) => a + (b - a) * p.power;
     this.breath = {
-      id: '4v4t4r.fireBolt', radius: 0.65, gravity: 0, straightTime: 2, lifetime: 2, splat: false,
-      look: 'flame', tint: 0xff8a1a, hit: null,
+      id: '4v4t4r.fireBolt', radius: 1, gravity: 0, straightTime: 3, lifetime: 3, splat: false,
+      look: 'hidden', hit: null,
       onImpact: (p, point, _n, target) => this.burst(point,
         charged(p, t.mouthBlastMin, t.mouthBlastMax), charged(p, t.mouthDamageMin, t.mouthDamageMax), null, target),
     };
@@ -112,28 +123,88 @@ export class Halo {
   present(at: Vector3, on: boolean, dt: number): void {
     this.time += dt;
     const t = this.tuning;
-    this.curtain.mesh.visible = on && this.up;
+    // It reignites from nothing: wider and taller as it comes back.
+    const grown = t.haloRegrow > 0 ? 1 - this.gone / t.haloRegrow : 1;
+    const eased = grown * grown * (3 - 2 * grown);
+    this.curtain.mesh.visible = on && eased > 0.02;
     if (this.curtain.mesh.visible) {
       this.curtain.mesh.position.copy(at);
-      this.curtain.mesh.position.y += 0.75;
-      this.curtain.update(dt, 1, Math.max(0.2, t.haloRadius * (1 - 0.85 * this.drawn)), 0.25, 0.55, false, 0.7);
+      this.curtain.mesh.position.y += WAIST;
+      this.curtain.update(dt, 1, t.haloRadius * (0.45 + 0.55 * eased), 0.25 * eased,
+        0.55 * eased * (1 - 0.75 * this.drawn), false, 0.3 + 0.4 * eased);
     }
     this.jets.clear(this.time);
-    if (on && this.flameLeft > 0 && this.context) {
-      this.lips(this.context);
-      back.copy(this.context.aim.dir).negate();
-      for (let i = 0; i < 3; i++) {
-        // A jet is drawn from its head backward, so the head goes at the far end.
-        const length = t.flameRange * (1 - i * 0.18);
-        tip.copy(mouth).addScaledVector(this.context.aim.dir, length);
-        energyJet(this.jets, tip, back, length, 0.3 + i * 0.3, this.time + i * 0.37, false);
+    if (on && this.context) {
+      if (this.drawn > 0) this.swallow(at);
+      if (this.flameLeft > 0) {
+        this.lips(this.context);
+        back.copy(this.context.aim.dir).negate();
+        for (let i = 0; i < 3; i++) {
+          // A jet is drawn from its head backward, so the head goes at the far end.
+          const length = t.flameRange * (1 - i * 0.18);
+          tip.copy(mouth).addScaledVector(this.context.aim.dir, length);
+          energyJet(this.jets, tip, back, length, 0.3 + i * 0.3, this.time + i * 0.37, false);
+        }
       }
     }
+    this.tails();
+    this.explosions(dt);
     this.jets.flush();
+  }
+
+  /** Ribbons from the front of the ring up into her mouth, never through her head. */
+  private swallow(at: Vector3): void {
+    const ctx = this.context;
+    this.lips(ctx);
+    const yaw = ctx.self.facingYaw;
+    for (let i = 0; i < STREAMS; i++) {
+      const angle = yaw + (i / (STREAMS - 1) - 0.5) * 1.9;
+      tip.set(at.x - Math.sin(angle) * this.tuning.haloRadius, at.y + WAIST, at.z - Math.cos(angle) * this.tuning.haloRadius);
+      back.subVectors(tip, mouth);
+      const whole = back.length();
+      back.divideScalar(whole);
+      // Each tongue runs up the line and vanishes at the lips.
+      const along = (this.time * 2.2 + i * 0.23) % 1;
+      tip.copy(mouth).addScaledVector(back, whole * (1 - along));
+      const length = Math.min(whole * along, 1.1);
+      if (length > 0.1) energyJet(this.jets, tip, back, length, 0.2 * (1 - along * 0.7), this.time + i, false);
+    }
+  }
+
+  /** Long tails behind the fireballs in flight. */
+  private tails(): void {
+    for (const p of this.context?.projectiles.all ?? []) {
+      if (!p.alive || (p.kind !== this.big && p.kind !== this.breath)) continue;
+      back.copy(p.velocity).normalize().negate();
+      const breath = p.kind === this.breath;
+      const size = breath ? 0.8 + 0.5 * p.power : 0.7;
+      const length = Math.min(breath ? 8 : 6, 0.4 + p.age * p.velocity.length());
+      energyJet(this.jets, p.position, back, length, size, this.time, false);
+      tip.copy(p.position).addScaledVector(back, -size * 0.6);
+      energyJet(this.jets, tip, back, size * 2.2, size * 1.2, this.time + 0.5, false);
+    }
+  }
+
+  private explosions(dt: number): void {
+    for (const blast of this.bursts) {
+      if (blast.age >= BURST_TIME) continue;
+      blast.age += dt;
+      const k = Math.min(1, blast.age / BURST_TIME);
+      const reach = blast.radius * (0.3 + 0.9 * Math.sqrt(k));
+      for (let i = 0; i < TONGUES; i++) {
+        // Spread over a sphere by a fixed pattern.
+        const y = 1 - 2 * ((i + 0.5) / TONGUES);
+        const flat = Math.sqrt(1 - y * y);
+        back.set(-Math.cos(i * 2.4) * flat, -y, -Math.sin(i * 2.4) * flat);
+        tip.copy(blast.at).addScaledVector(back, -reach);
+        energyJet(this.jets, tip, back, reach, 0.25 * blast.radius * (1 - k) + 0.05, this.time + i * 0.31, false);
+      }
+    }
   }
 
   reset(): void {
     this.gone = 0;
+    for (const blast of this.bursts) blast.age = BURST_TIME;
     this.stop();
     this.curtain.reset();
     this.jets.clear(this.time);
@@ -174,7 +245,11 @@ export class Halo {
       }, away.normalize(), ctx.self.id, '4v4t4r.fireBlast', chest);
       applyBurn(ctx, selection(ctx).fire, c.id);
     }
-    ctx.events.emit('combat:explosion', { x: at.x, y: at.y, z: at.z, radius });
+    const blast = this.bursts[this.nextBurst]!;
+    this.nextBurst = (this.nextBurst + 1) % BURSTS;
+    blast.at.copy(at);
+    blast.radius = radius;
+    blast.age = 0;
   }
 
   private burnTouching(ctx: AbilityContext, dt: number): void {

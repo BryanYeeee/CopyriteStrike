@@ -120,7 +120,8 @@ export class DiveMove implements DiveControl {
       });
     } else this.ring.quenchAt(Infinity, null);
     if (chosen.stance === 'fire') {
-      this.ring.launchFrom(chosen.stanceTuning.haloRadius);
+      const s = chosen.stanceTuning;
+      this.ring.launchFrom(s.haloRadius, s.burstReach, s.burstSlow);
       ctx.module<StanceAbility>(STANCE_ID)!.halo.spend();
     } else this.ring.launchFrom(null);
     this.ring.start(ctx, t, at, this.popped, this.power, t.slamHighScale);
