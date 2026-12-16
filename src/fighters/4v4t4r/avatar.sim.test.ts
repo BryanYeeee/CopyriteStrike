@@ -93,3 +93,20 @@ describe('avatar state', () => {
     expect(sim.motor.snapshot.stateId).not.toBe(FLIGHT_ID);
   });
 });
+
+describe('avatar buttons', () => {
+  it('ignores the second button while the first is held', () => {
+    const { sim, run, rise, avatar, volleys } = setup();
+    rise();
+    sim.hold('ability.primary');
+    run(1);
+    const fired = volleys();
+    sim.hold('ability.secondary');
+    run(1);
+    expect(volleys()).toBeGreaterThan(fired);
+    expect(avatar.ammo.rebuilding).toBe(false);
+    sim.release('ability.primary');
+    run(0.5);
+    expect(avatar.ammo.rebuilding).toBe(true);
+  });
+});

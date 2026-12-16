@@ -48,6 +48,7 @@ export class AvatarStateAbility implements AbilityModule {
   /** Seconds of the state left, or null. */
   private left: number | null = null;
   private grown = false;
+  private holding: 'fire' | 'rebuild' | null = null;
   private time = 0;
 
   get active(): boolean { return this.left !== null; }
@@ -102,7 +103,11 @@ export class AvatarStateAbility implements AbilityModule {
     if (state !== FLIGHT_ID && !state.startsWith('combat.')) ctx.motor.requestState(FLIGHT_ID);
     if (this.rise.left > 0 || state !== FLIGHT_ID) return;
     const before = this.rings.rebuilding;
-    const volley = this.rings.tick(primary.held || primary.pressed, secondary.held, dt, (ring, segment) => this.shoot(ctx, ring, segment));
+    // One at a time: the button held first keeps her until it is let go.
+    if (this.holding === 'fire' && !primary.held) this.holding = null;
+    if (this.holding === 'rebuild' && !secondary.held) this.holding = null;
+    this.holding ??= primary.held || primary.pressed ? 'fire' : secondary.held ? 'rebuild' : null;
+    const volley = this.rings.tick(this.holding === 'fire', this.holding === 'rebuild', dt, (ring, segment) => this.shoot(ctx, ring, segment));
     if (volley) ctx.events.emit('ability:used', { ability: AVATAR_ID, variant: 'volley' });
     if (this.rings.rebuilding !== before) {
       ctx.events.emit('ability:used', { ability: AVATAR_ID, variant: before ? 'rebuildEnd' : 'rebuild' });
@@ -155,6 +160,7 @@ export class AvatarStateAbility implements AbilityModule {
     this.rise.left = t.riseTime;
     this.time = 0;
     this.rings.fill();
+    this.holding = null;
     // Whatever she was casting or carrying ends here.
     ctx.gate.cancelAll();
     ctx.gate.begin('avatar');

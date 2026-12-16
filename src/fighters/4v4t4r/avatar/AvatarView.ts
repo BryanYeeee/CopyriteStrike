@@ -1,35 +1,33 @@
 // The air ball, the three rings, the rebuild streams and the closing burst. Render only.
 import {
-  BoxGeometry, DodecahedronGeometry, Euler, Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial,
+  DodecahedronGeometry, Euler, Group, InstancedMesh, Matrix4, MeshStandardMaterial,
   Quaternion, SphereGeometry, Vector3,
 } from 'three';
 import { energyJet, JET_CAPACITY } from '../../../vfx/energyJet';
 import { EnergyParticles, noise } from '../../../vfx/EnergyParticles';
+import { windBall } from '../../../vfx/wind';
 import type { AvatarRings } from './AvatarRings';
 import { ringPoint } from './ringLayout';
 import type { AvatarTuning } from './tuning';
 
-const STRANDS = 900;
-const CIRCLES = 18;
+/** How solid the ball is against the sprint's. */
+const SHEER = 0.38;
+const TILT = new Vector3(0.19, 1, 0.12).normalize();
 const SLOTS = 24;
 const MOTES = 90;
 const END_TIME = 0.6;
 
 const place = new Vector3();
 const ahead = new Vector3();
-const along = new Vector3();
 const back = new Vector3();
 const scale = new Vector3();
 const turn = new Quaternion();
-const tip = new Quaternion();
 const spin = new Euler();
 const matrix = new Matrix4();
-const FORWARD = new Vector3(0, 0, 1);
 
 export class AvatarView {
   readonly root = new Group();
-  private readonly wind = new InstancedMesh(new BoxGeometry(1, 1, 1),
-    new MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.4, depthWrite: false }), STRANDS);
+  private readonly wind = new EnergyParticles(400);
   private readonly rocks = new InstancedMesh(new DodecahedronGeometry(0.6, 0),
     new MeshStandardMaterial({ color: 0x9a8468, roughness: 1, flatShading: true }), SLOTS + MOTES);
   private readonly water = new InstancedMesh(new SphereGeometry(0.5, 8, 6), new MeshStandardMaterial({
@@ -42,13 +40,14 @@ export class AvatarView {
   private shown = false;
 
   constructor() {
-    for (const mesh of [this.wind, this.rocks, this.water]) {
+    for (const mesh of [this.rocks, this.water]) {
       mesh.frustumCulled = false;
       mesh.count = 0;
       mesh.userData.skipSoulMask = true;
       this.root.add(mesh);
     }
-    this.root.add(this.flames.mesh);
+    this.wind.mesh.userData.skipSoulMask = true;
+    this.root.add(this.wind.mesh, this.flames.mesh);
     this.root.visible = false;
   }
 
@@ -84,33 +83,19 @@ export class AvatarView {
   }
 
   dispose(): void {
-    for (const mesh of [this.wind, this.rocks, this.water]) {
+    for (const mesh of [this.rocks, this.water]) {
       mesh.geometry.dispose();
-      (mesh.material as MeshBasicMaterial).dispose();
+      (mesh.material as MeshStandardMaterial).dispose();
     }
     this.flames.dispose();
+    this.wind.dispose();
   }
 
-  /** Wind racing round broken great circles. */
+  /** The sprint's air ball, grown huge and thinned so she shows through it. */
   private ball(centre: Vector3, radius: number, strength: number): void {
-    this.wind.count = 0;
-    const each = STRANDS / CIRCLES;
-    for (let c = 0; c < CIRCLES; c++) {
-      tip.setFromEuler(spin.set(noise(c) * Math.PI, noise(c + 40) * Math.PI * 2, noise(c + 80) * Math.PI));
-      const rate = (1.2 + noise(c + 7) * 2) * (c % 2 ? 1 : -1);
-      for (let i = 0; i < each; i++) {
-        // Gaps break each circle into arcs.
-        if (noise(c * 61 + Math.floor(i / 6)) < 0.35) continue;
-        const angle = (i / each) * Math.PI * 2 + this.time * rate;
-        place.set(Math.cos(angle), 0, Math.sin(angle)).applyQuaternion(tip);
-        along.set(-Math.sin(angle), 0, Math.cos(angle)).applyQuaternion(tip);
-        place.multiplyScalar(radius * (0.95 + 0.1 * noise(c * 13 + i))).add(centre);
-        turn.setFromUnitVectors(FORWARD, along);
-        this.wind.setMatrixAt(this.wind.count++, matrix.compose(place, turn,
-          scale.set(0.05 * strength, 0.05 * strength, radius * 0.11 * strength)));
-      }
-    }
-    this.wind.instanceMatrix.needsUpdate = true;
+    this.wind.clear();
+    windBall(this.wind, centre, TILT, radius, this.time * 11, SHEER * strength);
+    this.wind.flush();
   }
 
   private ringsAt(

@@ -37,7 +37,7 @@ export function windCoil(
 
 /** Several latitudes share a rotating axis so the sphere reads from the side and above. */
 export function windBall(
-  particles: EnergyParticles, center: Vector3, axis: Vector3, radius: number, phase: number,
+  particles: EnergyParticles, center: Vector3, axis: Vector3, radius: number, phase: number, fade = 1,
 ): void {
   side.crossVectors(axis, Math.abs(axis.y) > 0.95 ? X : Y).normalize();
   top.crossVectors(axis, side);
@@ -48,7 +48,7 @@ export function windBall(
     const r = radius * Math.sqrt(1 - h * h) * 0.94;
     point.copy(center).addScaledVector(axis, h * radius)
       .addScaledVector(side, r * octCos(angle)).addScaledVector(top, r * octSin(angle));
-    particles.particle(point.x, point.y, point.z, radius * 0.49, 'wind', 0, 0.28, 0, 0, 0);
+    particles.particle(point.x, point.y, point.z, radius * 0.49, 'wind', 0, 0.28 * fade, 0, 0, 0);
   }
   for (let i = 0; i < 210; i++) {
     const t = i / 210;
@@ -63,7 +63,7 @@ export function windBall(
     tangent.copy(side).multiplyScalar(-s).addScaledVector(top, c).addScaledVector(axis, 0.06);
     const gleam = 0.5 + 0.5 * Math.sin(angle * 1.56 + phase * 0.3);
     particles.particle(point.x, point.y, point.z, radius * (0.085 + 0.12 * gleam),
-      'wind', gleam, 0.22 + 0.51 * gleam, tangent.x, tangent.y, tangent.z);
+      'wind', gleam, (0.22 + 0.51 * gleam) * fade, tangent.x, tangent.y, tangent.z);
   }
-  particles.particle(center.x, center.y, center.z, radius * 1.4, 'wind', 0.12, 0.51, 0, 0, 0);
+  particles.particle(center.x, center.y, center.z, radius * 1.4, 'wind', 0.12, 0.51 * fade, 0, 0, 0);
 }
