@@ -17,7 +17,7 @@ export const earthSection = {
     raiseAngle: num('Rising launch angle', 78, 0, 90, 1, '°'),
     selfLift: num('Wall elevator launch', 13, 0, 30, 0.5, 'm/s'),
     launchAssist: num('Wall aim assist', 12, 0, 40, 1, '°'),
-    launchWindup: num('Launch windup', 0.16, 0, 1, 0.01, 's'),
+    launchWindup: num('Launch windup', 0.26, 0, 1, 0.01, 's'),
     launchLift: num('Launch lift', 0.6, 0, 2, 0.05, 'm'),
     launchLiftTime: num('Launch lift time', 0.18, 0.02, 1, 0.01, 's'),
     launchSpeed: num('Launched wall speed', 30, 5, 90, 1, 'm/s'),

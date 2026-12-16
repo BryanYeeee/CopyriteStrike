@@ -334,7 +334,7 @@
 
 **Done when:** at a glance, the HUD shows her element, the stance and its element, cooldowns, fuel, charges and wall count, through every switch.
 
-### [ ] T85 — Look and animation polish
+### [x] T85 — Look and animation polish
 **Read:** §15 (all); visual-direction.md (performance budget).
 **Scope:**
 - Audit every move against §15: contact frames match windups, the martial-arts shapes read, the palette, and blocky stepping.

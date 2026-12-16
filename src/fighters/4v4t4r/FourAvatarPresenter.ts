@@ -143,7 +143,7 @@ export class FourAvatarPresenter implements CharacterPresenter {
         } else if (variant === 'wallKick' || variant === 'wallPunch') {
           // In the air there is nothing to sink into: always the kick.
           const kick = variant === 'wallKick' || !this.grounded;
-          this.actions.play(kick ? wallKick : wallPunch, kick ? 0.72 : 0.45);
+          this.actions.play(kick ? wallKick : wallPunch, kick ? 0.52 : 0.72);
         } else if (variant === 'wallPull' || variant === 'wallCarry') {
           this.hauling = variant;
         } else if (variant === 'wallDrop' || variant === 'wallThrow') {
