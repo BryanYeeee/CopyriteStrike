@@ -1,6 +1,5 @@
-import type { ActionDef } from '../../presentation/ActionLayer';
-import { clearPose, setJoint, type Pose } from '../../presentation/pose';
-import { arms, legs } from '../../presentation/poses';
+import { clearPose, setJoint, type Pose } from '../../../presentation/pose';
+import { arms, legs } from '../../../presentation/poses';
 
 /** Knees out, ankles folded across the front of the air ball. */
 export function airSeat(pose: Pose, time: number): void {
@@ -31,16 +30,3 @@ export function glidePose(pose: Pose, time: number, pitch = 0): void {
   arms(pose, 0.89, 0.89, 2.36, -0.1);
   legs(pose, -0.09 + sway, -0.46, -0.22 - sway, -0.64, false, 0.19);
 }
-
-export function windPalm(pose: Pose): void {
-  setJoint(pose, 'spine', -0.16, 0.18);
-  setJoint(pose, 'head', 0.14, -0.18);
-  setJoint(pose, 'upperArmR', 1.64, -0.16, 0.12);
-  setJoint(pose, 'foreArmR', 0.12);
-  setJoint(pose, 'upperArmL', -0.38, 0, -0.78);
-  setJoint(pose, 'foreArmL', 0.54);
-}
-
-export const windStrike: ActionDef = {
-  mask: 'upper', blendIn: 0.025, blendOut: 0.15, pose: windPalm,
-};

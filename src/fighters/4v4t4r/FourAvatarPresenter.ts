@@ -1,16 +1,13 @@
 import { Vector3, type Quaternion } from 'three';
 import type { CorePoseId, MotorSnapshot } from '../../movement/types';
 import { ProceduralRig, MODEL_HEIGHT, type Socket } from '../../presentation/ProceduralRig';
-import { ActionLayer } from '../../presentation/ActionLayer';
 import { clearPose, createPose } from '../../presentation/pose';
 import { arms, legs, POSES, streamMantle } from '../../presentation/poses';
 import { animationSection } from '../../presentation/tuning';
 import type { CharacterPresenter, PresenterContext } from '../types';
 import type { Element } from './movementProfiles';
 import { ElementMovementView } from './vfx/ElementMovementView';
-import { airSeat, flightPitch, glidePose, windPalm, windStrike } from './airPoses';
-import { bloodGrip, waterSweep } from './waterActions';
-import { fireActions, gather } from './fireActions';
+import { airSeat, flightPitch, glidePose } from './air/poses';
 import { avatarParts, GOLD } from './look';
 
 const poseStep = Math.PI / 24;
@@ -21,8 +18,6 @@ export class FourAvatarPresenter implements CharacterPresenter {
   readonly root = this.rig.root;
   private readonly anim;
   private readonly pose = createPose();
-  private readonly actions = new ActionLayer();
-  private charging = false;
   private readonly effects = new ElementMovementView();
   private readonly off: (() => void)[];
   element: Element = 'air';
@@ -37,35 +32,7 @@ export class FourAvatarPresenter implements CharacterPresenter {
     this.root.add(this.effects.root);
     this.off = [
       ctx.events.on('ability:used', ({ ability, variant }) => {
-        if (ability === '4v4t4r.element' && variant) {
-          this.effects.clearCast();
-          this.element = variant as Element;
-          this.effects.electric = false;
-          this.charging = false;
-          this.actions.stop();
-        } else if (ability === '4v4t4r.technique') {
-          this.effects.clearCast();
-          this.effects.electric = variant === 'lightning';
-        } else if (ability === '4v4t4r.primary') {
-          if (variant === 'water' || variant === 'blood') this.effects.cast(variant);
-          else if (variant === 'air') this.actions.play(windStrike, 0.28);
-          else if (variant === 'fire' || variant === 'chargedFire') {
-            this.actions.play(fireActions.strike, variant === 'fire' ? 0.29 : 0.42);
-          } else if (variant === 'lightning' || variant === 'chargedLightning') {
-            this.actions.play(fireActions.discharge, variant === 'lightning' ? 0.32 : 0.46);
-          }
-        } else if (ability === '4v4t4r.secondary' && variant === 'heal') {
-          this.effects.cast('water');
-        } else if (ability === '4v4t4r.secondary' && variant === 'airDodge') {
-          this.effects.dodge();
-        } else if (ability === '4v4t4r.gang' && variant === 'air') {
-          this.effects.gust();
-        } else if (ability === '4v4t4r.secondary' && (variant === 'fireRing' || variant === 'shockRing')) {
-          this.actions.play(fireActions.sweep, 0.55);
-        }
-      }),
-      ctx.events.on('ability:charging', ({ ability, active }) => {
-        if (ability === '4v4t4r.primary') this.charging = active;
+        if (ability === '4v4t4r.element' && variant) this.element = variant as Element;
       }),
       ctx.events.on('movement:jumped', () => this.effects.jump(this.element)),
       ctx.events.on('movement:airJumped', () => this.effects.jump(this.element)),
@@ -100,17 +67,7 @@ export class FourAvatarPresenter implements CharacterPresenter {
     }
     const rolling = snap.pose === 'roll' || snap.pose === 'airRoll' || snap.pose === 'doubleJump';
     this.rig.spin.setFromAxisAngle(axis, rolling ? -Math.PI * 2 * snap.stateProgress : 0);
-    if (rolling || snap.pose === '4v4t4r.glide') this.actions.stop();
-    else {
-      if (this.charging && this.element === 'water') this.effects.cast('blood');
-      if (this.effects.casting === 'blood') bloodGrip(this.pose, motion.time);
-      else if (this.effects.casting === 'water') waterSweep(this.pose, this.effects.castPhase);
-      else if (this.element === 'water' && snap.pose === 'jump') {
-        arms(this.pose, -0.32, -0.32, 1.15, 0.24);
-      } else if (this.charging && this.element === 'air') windPalm(this.pose);
-      else if (this.charging && this.element === 'fire') gather(this.pose, motion.time);
-      this.actions.apply(this.pose, this.rig.spin, snap.facingYaw, dt);
-    }
+    if (this.element === 'water' && snap.pose === 'jump') arms(this.pose, -0.32, -0.32, 1.15, 0.24);
     streamMantle(this.pose, motion, snap.velocity.y, this.anim);
     // Snap the authored joint targets, leaving root motion, aim and the wing pitch continuous.
     const angles = this.pose.angles;

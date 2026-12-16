@@ -1,14 +1,16 @@
 import { createPortraitSubject } from '../../presentation/portraitSubject';
 import type { FighterDefinition } from '../types';
+import { AvatarStateAbility } from './avatar/AvatarStateAbility';
+import { ElementMotion } from './ElementMotion';
 import { ELEMENT_TINT, ElementSelection } from './ElementSelection';
 import { FourAvatarPresenter } from './FourAvatarPresenter';
-import { SecondaryAbility } from './SecondaryAbility';
-import { TechniqueAbility } from './TechniqueAbility';
-import { SoulVisionAbility } from './SoulVisionAbility';
-import { GangAbility } from './GangAbility';
-import { PrimaryAbility } from './PrimaryAbility';
 import { AVATAR_DECOR } from './hud';
 import { avatarParts, GOLD } from './look';
+import { PrimaryAbility } from './PrimaryAbility';
+import { SecondaryAbility } from './SecondaryAbility';
+import { SoulSight } from './SoulSight';
+import { StanceAbility } from './stance/StanceAbility';
+import { TechniqueAbility } from './TechniqueAbility';
 
 // The rig scales uniformly from standingHeight. Keep the capsule and portrait in step.
 const SCALE = 1.2;
@@ -28,14 +30,16 @@ export const fourAvatar: FighterDefinition = {
     air: { gravity: 18, jumpVelocity: 9, airJumpVelocity: 11, maxAirJumps: 1 },
     slide: { slideJumpVelocity: 9 },
   },
+  // Run in this order: Avatar State claims the mouse, then the switch, before every consumer.
   abilities: {
-    d4: () => new ElementSelection(),
-    d1: () => new TechniqueAbility(),
-    d2: () => new SoulVisionAbility(),
-    d3: () => new GangAbility(),
+    d4: () => new AvatarStateAbility(),
+    d1: () => new ElementSelection(),
+    d2: () => new TechniqueAbility(),
+    d3: () => new StanceAbility(),
     secondary: () => new SecondaryAbility(),
     primary: () => new PrimaryAbility(),
   },
+  passives: [() => new ElementMotion(), () => new SoulSight()],
   createPortraitSubject: (height) => createPortraitSubject(avatarParts(), GOLD, height),
   createPresenter: (ctx) => new FourAvatarPresenter(ctx),
 };

@@ -1,12 +1,13 @@
-import { AVATAR_ICONS } from './icons';
 import type { ButtonState } from '../../input/actions';
 import type { AbilityContext, AbilityModule, AbilityStatus } from '../types';
+import { AVATAR_ICONS } from './icons';
 import { createElementProfiles, ELEMENTS, type Element } from './movementProfiles';
-import { elementMovementSection } from './tuning';
+import { elementMovementSection, type ElementMovementTuning } from './tuning';
 
-export type Variant = 'base' | 'lightning' | 'blood' | 'metal';
 export const ELEMENT_ID = '4v4t4r.element';
-export const ELEMENT_TINT = { air: '#ffbe63', fire: '#ff5145', water: '#55b9fa', earth: '#76ba69' };
+export const ELEMENT_TINT: Record<Element, string> = {
+  air: '#ffbe63', water: '#55b9fa', earth: '#76ba69', fire: '#ff5145',
+};
 export const title = (value: string): string => value.charAt(0).toUpperCase() + value.slice(1);
 
 export class ElementSelection implements AbilityModule {
@@ -14,40 +15,37 @@ export class ElementSelection implements AbilityModule {
   readonly inputWhileControlled = true;
   readonly icon = AVATAR_ICONS.cycle;
   private readonly theme = { key: 'avatar-air', accent: ELEMENT_TINT.air };
+  private readonly shown: AbilityStatus = { label: 'Air', cooldown: 0, active: false };
   element: Element = 'air';
-  variant: Variant = 'base';
+  /** Bumps on every change, so held presses can tell they belong to another element. */
   revision = 0;
+  /** This tick's slow-down from casting; moves lower it with `slow`. */
+  castSpeed = 1;
+  tuning!: ElementMovementTuning;
   private profiles!: ReturnType<typeof createElementProfiles>;
   private applied = false;
-  private readonly shown: AbilityStatus = { label: 'Air', cooldown: 0, active: false };
 
   init(ctx: AbilityContext): void {
-    this.profiles = createElementProfiles(ctx.movement, ctx.tuning.register(elementMovementSection, { owner: ctx.def.id }));
-  }
-
-  toggle(variant: Variant): void {
-    this.variant = this.variant === variant ? 'base' : variant;
-    this.theme.key = this.variant === 'metal' ? 'avatar-metal' : `avatar-${this.element}`;
-    this.revision++;
+    this.tuning = ctx.tuning.register(elementMovementSection, { owner: ctx.def.id });
+    this.profiles = createElementProfiles(ctx.movement, this.tuning, () => this.castSpeed);
+    this.show('air');
   }
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>): void {
+    this.castSpeed = 1;
     if (button.pressed) {
-      this.element = ELEMENTS[(ELEMENTS.indexOf(this.element) + 1) % ELEMENTS.length]!;
-      this.variant = 'base';
-      this.revision++;
-      this.applied = false;
+      const step = ctx.intents.slideHeld ? ELEMENTS.length - 1 : 1;
+      this.show(ELEMENTS[(ELEMENTS.indexOf(this.element) + step) % ELEMENTS.length]!);
     }
-    if (!this.applied) {
-      ctx.motor.useTuning(this.profiles[this.element]);
-      this.applied = true;
-      ctx.events.emit('ability:used', { ability: this.id, variant: this.element });
-    }
-    this.shown.label = title(this.element);
-    this.shown.tint = ELEMENT_TINT[this.element];
-    this.shown.icon = AVATAR_ICONS[this.element];
-    this.theme.key = this.variant === 'metal' ? 'avatar-metal' : `avatar-${this.element}`;
-    this.theme.accent = this.shown.tint;
+    if (this.applied) return;
+    ctx.motor.useTuning(this.profiles[this.element]);
+    this.applied = true;
+    ctx.events.emit('ability:used', { ability: this.id, variant: this.element });
+  }
+
+  /** The slowest cast wins. */
+  slow(factor: number): void {
+    this.castSpeed = Math.min(this.castSpeed, factor);
   }
 
   hudTheme() { return this.theme; }
@@ -55,18 +53,21 @@ export class ElementSelection implements AbilityModule {
   status(): Readonly<AbilityStatus> { return this.shown; }
 
   reset(): void {
-    this.element = 'air';
-    this.variant = 'base';
-    this.theme.key = 'avatar-air';
-    this.theme.accent = ELEMENT_TINT.air;
-    this.shown.label = 'Air';
-    this.shown.icon = AVATAR_ICONS.air;
-    this.shown.tint = ELEMENT_TINT.air;
-    this.revision++;
-    this.applied = false;
+    this.castSpeed = 1;
+    this.show('air');
   }
 
   dispose(): void {}
+
+  private show(element: Element): void {
+    this.element = element;
+    this.revision++;
+    this.applied = false;
+    this.shown.label = title(element);
+    this.shown.icon = AVATAR_ICONS[element];
+    this.shown.tint = this.theme.accent = ELEMENT_TINT[element];
+    this.theme.key = `avatar-${element}`;
+  }
 }
 
 export function selection(ctx: AbilityContext): ElementSelection {

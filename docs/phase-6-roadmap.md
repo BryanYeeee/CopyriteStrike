@@ -23,7 +23,8 @@
 
 ---
 
-### [ ] T63 — Re-slot and strip
+### [x] T63 — Re-slot and strip
+*Deviation:* the Air section is `4v4t4r.airKit` (`4v4t4r.air` is already the shared Jumping section); `hold` sits in `elementMovement`; `water/`, `earth/` and `fire/` appear with their first files; the real-browser Ctrl+1 tab check is left to the user (synthetic keys confirm only that the page cancels the default).
 **Read:** 4v4t4r.md §1, §2, §4, §12; architecture.md §4.
 **Scope:**
 - The new slot map, passives and module order (§1). New modules:

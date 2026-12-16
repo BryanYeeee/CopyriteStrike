@@ -4,8 +4,7 @@
 [data-live-theme="avatar-air"] .gh-decor-edge .av-air,
 [data-live-theme="avatar-fire"] .gh-decor-edge .av-fire,
 [data-live-theme="avatar-water"] .gh-decor-edge .av-water,
-[data-live-theme="avatar-earth"] .gh-decor-edge .av-earth,
-[data-live-theme="avatar-metal"] .gh-decor-edge .av-metal {
+[data-live-theme="avatar-earth"] .gh-decor-edge .av-earth {
   display: inline;
 }
 [data-live-theme="avatar-fire"] .gh-decor-edge {

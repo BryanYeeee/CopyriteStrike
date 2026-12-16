@@ -1,8 +1,8 @@
 import { Vector3 } from 'three';
-import { horizontalSpeed, rotateFacingToward, yawFromDirection } from '../../movement/states/common';
-import { createLocoParams, locomote } from '../../movement/locomotion';
-import type { MotorContext, MovementState } from '../../movement/types';
-import type { TechniqueTuning } from './tuning';
+import { horizontalSpeed, rotateFacingToward, yawFromDirection } from '../../../movement/states/common';
+import { createLocoParams, locomote } from '../../../movement/locomotion';
+import type { MotorContext, MovementState } from '../../../movement/types';
+import type { AirTuning } from './tuning';
 
 const UP = new Vector3(0, 1, 0);
 export const GLIDE_ID = '4v4t4r.glide';
@@ -16,7 +16,7 @@ export class GlideState implements MovementState {
   private cameraYaw = 0;
   private readonly locomotion = createLocoParams();
 
-  constructor(private readonly tuning: TechniqueTuning) {}
+  constructor(private readonly tuning: AirTuning) {}
   canEnter(ctx: MotorContext): boolean {
     return !ctx.ground.grounded && !ctx.headBlocked && ctx.profile === 'standing';
   }

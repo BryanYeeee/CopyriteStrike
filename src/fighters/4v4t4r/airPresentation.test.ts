@@ -1,16 +1,10 @@
-import RAPIER from '@dimforge/rapier3d-compat';
 import { Vector3 } from 'three';
-import { beforeAll, expect, it } from 'vitest';
-import { SIM_DT } from '../../core/constants';
-import { createSim } from '../../movement/testHarness';
+import { expect, it } from 'vitest';
 import { createPose } from '../../presentation/pose';
 import { ProceduralRig } from '../../presentation/ProceduralRig';
-import { airSeat, flightPitch, glidePose } from './airPoses';
-import { fourAvatar } from './definition';
+import { airSeat, flightPitch, glidePose } from './air/poses';
 import { avatarParts, GOLD } from './look';
 import { Glider } from './vfx/Glider';
-
-beforeAll(async () => { await RAPIER.init(); });
 
 it('folds both legs above the ball and aligns glider grips with both hands at character scale', () => {
   const rig = new ProceduralRig(avatarParts(), GOLD);
@@ -50,38 +44,4 @@ it('folds both legs above the ball and aligns glider grips with both hands at ch
   expect(wing.mesh.visible).toBe(false);
   wing.dispose();
   rig.dispose();
-});
-
-it('shows Windburst charge, release and cancellation without cooldown', () => {
-  const sim = createSim({ def: fourAvatar });
-  const presenter = fourAvatar.createPresenter({
-    def: fourAvatar, events: sim.events, tuning: sim.motor.baseTuning, store: sim.store,
-  });
-  const primary = sim.fighter.abilityModules.find(m => m.id === '4v4t4r.primary')!;
-  const drawing = () => {
-    const snapshot = sim.motor.interpolate(1);
-    presenter.update(snapshot, SIM_DT);
-    primary.present!({ snapshot, presenter, alpha: 1 }, SIM_DT);
-    return primary.visual!.visible;
-  };
-  sim.hold('ability.primary');
-  sim.run(0.25);
-  expect(drawing()).toBe(true);
-  sim.run(4);
-  expect(drawing()).toBe(true);
-  expect(primary.status!().progress).toBe(1);
-  expect(primary.status!().cooldown).toBe(0);
-  sim.releaseAll();
-  sim.step();
-  expect(drawing()).toBe(true);
-  for (let i = 0; i < 40; i++) drawing();
-  expect(drawing()).toBe(false);
-  sim.hold('ability.primary');
-  sim.run(0.25);
-  expect(drawing()).toBe(true);
-  sim.hold('ability.d4');
-  sim.step();
-  expect(drawing()).toBe(false);
-  presenter.dispose();
-  sim.fighter.dispose();
 });
