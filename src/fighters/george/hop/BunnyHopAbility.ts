@@ -1,6 +1,6 @@
 // Holding Shift while moving turns the walk into the bunny-hop run (docs/characters/george-pig.md
 // §4.2). A passive: it asks for the state, and tells it which lead-thrown puddles are worth
-// hopping into (§6). Pig form only.
+// hopping into (§6). As a dinosaur the hop is a stomping one, and each landing slams.
 import * as THREE from 'three';
 import type { ButtonState } from '../../../input/actions';
 import type { MotorContext } from '../../../movement/types';
@@ -42,7 +42,7 @@ export class BunnyHopAbility implements AbilityModule {
     // `sprintConfirmed` is Shift held past the tap threshold, so a dodge tap never starts a hop.
     if (snap.stateId !== 'ground' || !snap.grounded || !snap.sprintConfirmed) return;
     if (ctx.intents.wishMag <= 0) return;
-    if (ctx.module<GeorgeBody>(GEORGE_BODY_ID)?.form !== 'pig') return;
+    if (!ctx.module<GeorgeBody>(GEORGE_BODY_ID)) return;
     ctx.motor.requestState(HOP_STATE);
   }
 

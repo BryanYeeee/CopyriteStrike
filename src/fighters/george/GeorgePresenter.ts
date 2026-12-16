@@ -83,9 +83,11 @@ export class GeorgePresenter implements CharacterPresenter {
       ctx.events.on('movement:airJumped', jumpFx),
       ctx.events.on('movement:landed', ({ impactSpeed }) => {
         this.squash = Math.min(0.15, impactSpeed * this.anim.squashPerImpact);
-        this.actions.stop();
+        if (!this.dino.busy) this.actions.stop();
       }),
-      ctx.events.on('movement:rollStarted', () => this.actions.stop()),
+      ctx.events.on('movement:rollStarted', () => {
+        if (!this.dino.busy) this.actions.stop();
+      }),
       ctx.events.on('ability:used', ({ ability, variant, duration, charge }) => {
         if (ability === SMASH_ID) {
           this.dino.onSmash(variant, charge ?? 0, this.feet);
@@ -155,7 +157,7 @@ export class GeorgePresenter implements CharacterPresenter {
 
     const arc = this.updateHop(snap, frameDt);
     rig.root.position.copy(snap.position);
-    rig.root.position.y += dino ? 0 : arc.lift;
+    rig.root.position.y += arc.lift * (dino ? this.dino.hopLift() : 1);
     rig.root.rotation.y = snap.facingYaw + (dino ? view.yawOffset : 0);
 
     input.speed = speed;
@@ -179,7 +181,7 @@ export class GeorgePresenter implements CharacterPresenter {
     // Squash and stretch: the landing bend, the belly slap and the hop's contact and takeoff.
     this.slap = Math.min(SLAP_TIME, this.slap + frameDt);
     const bump = Math.sin((Math.PI * this.slap) / SLAP_TIME) * (this.slap < SLAP_TIME ? 1 : 0);
-    const k = (dino ? 0 : arc.stretch) - this.squash - 0.06 * bump + 0.05 * view.wobble;
+    const k = (dino ? arc.stretch * 0.3 : arc.stretch) - this.squash - 0.06 * bump + 0.05 * view.wobble;
     const full = dino ? this.dino.fullScale(this.ctx.def.body.standingHeight) * view.dinoScale : size;
     const w = dino ? 1 : 1 - 0.5 * k;
     rig.root.scale.set(full * (dino ? 1 : w), full * (dino ? 1 : 1 + k), full * (dino ? 1 : w));

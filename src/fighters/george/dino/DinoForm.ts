@@ -77,6 +77,16 @@ export class DinoForm {
     this.rig.root.visible = false;
   }
 
+  /** Eating, growing or shrinking: nothing may cut the animation short. */
+  get busy(): boolean {
+    return this.eatTime >= 0 || this.state === 'growing' || this.state === 'shrinking';
+  }
+
+  /** How much taller his hop arc is than the pig's. */
+  hopLift(): number {
+    return this.dino.dinoScale * 0.6;
+  }
+
   get isDino(): boolean {
     return this.state !== 'pig';
   }

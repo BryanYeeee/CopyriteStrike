@@ -80,7 +80,7 @@ WASD move (camera-relative) · Space jump / double jump / wall jump · Shift: ho
 Movement keys as Spidass (second jump: cloud jump) · LMB throw the book (again while it's out: recall) · RMB throw flasks (several at once, no reload) · 1 Ascend (again: end the rise) · 2 Water to Wine (swap the flask's mode) · hold 3 Breakdance · 4 Surf Mode for 20 s (again: get off) · P and F1–F4 as Spidass.
 
 ## Controls (George Pig)
-Movement keys as Spidass, but holding Shift bunny-hops instead of sprinting (second jump: belly-slap air jump) · LMB throw mud (hold while hopping: throw → hop → splash) · RMB Big Oink (shove and recoil, 3 charges) · 1 Cry (water patches speed him up) · 2 Backflip Dash · 3 Cookie Meteor · 4 Dinosaur Mode (as a dinosaur: hold LMB to chomp and tail-combo, hold RMB to roar, hold Space to charge a smash jump and release to leap, 4 again ends it) · P and F1–F4 as Spidass.
+Movement keys as Spidass, but holding Shift bunny-hops instead of sprinting (second jump: belly-slap air jump) · LMB throw mud (hold while hopping: throw → hop → splash) · RMB Big Oink (shove and recoil, 3 charges) · 1 Cry (water patches speed him up) · 2 Backflip Dash · 3 Cookie Meteor · 4 Dinosaur Mode (as a dinosaur: hold LMB to chomp and tail-combo, hold RMB to roar, hold Space to charge a smash jump and release to leap, hold Shift to stomp-hop with a slam each landing, 4 again ends it) · P and F1–F4 as Spidass.
 
 ## Working rules for implementation sessions
 1. Read this file, then only the docs the task touches. Don't regenerate or restate the architecture.

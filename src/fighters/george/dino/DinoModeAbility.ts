@@ -68,9 +68,17 @@ export class DinoModeAbility implements AbilityModule {
     return this.hudForm() ? 'DINO' : null;
   }
 
+  /** The form's pull-back, plus a little more the faster he runs, so splashes don't fill the screen. */
   cameraScale(): number | null {
     const body = this.ctx.module<GeorgeBody>(GEORGE_BODY_ID);
-    return body?.form === 'dino' ? body.dino.dinoCameraScale : null;
+    if (!body) return null;
+    const d = body.dino;
+    const g = this.ctx.motor.tuning.ground;
+    const v = this.ctx.motor.snapshot.velocity;
+    const speed = Math.hypot(v.x, v.z);
+    const run = Math.min(1, Math.max(0, (speed - g.runSpeed * 0.8) / Math.max(1, g.sprintSpeed - g.runSpeed * 0.8)));
+    const base = body.form === 'dino' ? d.dinoCameraScale : 1;
+    return base * (1 + d.runZoom * run);
   }
 
   reset(): void {

@@ -8,6 +8,7 @@ export const dinoSmashSection = defineSection({
     smashMaxVelocity: num('Full charge velocity', 56, 5, 120, 0.5, 'm/s'),
     smashForward: num('Forward leap', 22, 0, 80, 0.5, 'm/s', { hint: 'At full charge, toward the move keys or his facing' }),
     smashMoveScale: num('Brake while charging', 6, 0, 30, 0.5, '1/s'),
+    smashHopCharge: num('Hop slam charge', 0.2, 0, 1, 0.05, '', { hint: 'Each stomp-run landing slams as if this charged' }),
     smashMinAir: num('Min air time for a slam', 0.2, 0, 1, 0.01, 's'),
     smashMinRadius: num('Tap slam radius', 12, 1, 60, 0.5, 'm'),
     smashRadius: num('Full slam radius', 36, 1, 100, 0.5, 'm'),

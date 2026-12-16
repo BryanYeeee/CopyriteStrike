@@ -3,8 +3,9 @@ import { defineSection, int, num, type SectionValues } from '../../../config/par
 export const dinoSection = defineSection({
   id: 'dino', label: 'Dinosaur Mode (4)', scope: 'fighter', order: 58, collapsed: true,
   params: {
-    dinoDuration: num('Duration', 15, 5, 60, 1, 's', { hint: 'Provisional' }),
+    dinoDuration: num('Duration', 40, 5, 120, 1, 's', { hint: 'Provisional' }),
     dinoCooldown: num('Cooldown', 30, 0, 120, 1, 's', { hint: 'Provisional; from the end of the shrink' }),
+    runZoom: num('Run camera pull-back', 0.5, 0, 2, 0.05, '×', { hint: 'Extra pull-back at sprint speed, either form' }),
     dinoEatTime: num('Eat time', 0.9, 0.3, 2, 0.05, 's'),
     dinoGrowTime: num('Grow time', 0.5, 0.1, 2, 0.05, 's'),
     dinoShrinkTime: num('Shrink time', 0.45, 0.1, 2, 0.05, 's'),

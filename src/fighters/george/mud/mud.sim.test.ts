@@ -18,6 +18,7 @@ const WALL = new Vector3(1, 0, 0);
 function setup(dummyAt?: [number, number]) {
   const sim = createSim({ def: george, level: testLevel([box([0, 10, -12.5], [60, 20, 1])]) });
   sim.store.set('george.puddle', 'splashRadius', 3);
+  sim.store.set('george.puddle', 'puddleDamage', 0); // the standing damage has its own tests
   const patches = sim.fighter.abilityModules.find((m) => m.id === PATCHES_ID) as GroundPatchesAbility;
   const dummy = dummyAt
     ? new TrainingDummy(sim.physics, sim.motor.baseTuning.collision, sim.combatTuning, sim.events,
@@ -132,7 +133,7 @@ describe('puddle splash', () => {
     const once = dummy!.percent;
     expect(splashes).toHaveLength(1);
     expect(once).toBeGreaterThan(0);
-    expect(once).toBeLessThanOrEqual(7.01);
+    expect(once).toBeLessThanOrEqual(7.01 * 3); // one splash, at most the full-fall bonus
   });
 
   it('does nothing for a dummy outside the splash radius', () => {
@@ -162,5 +163,36 @@ describe('puddle lifecycle', () => {
     expect(puddles()).toHaveLength(1);
     sim.fighter.respawn();
     expect(puddles()).toHaveLength(0);
+  });
+});
+
+describe('standing in a puddle and falling into one', () => {
+  it('hurts an enemy standing in a puddle, over time, and not one beside it', () => {
+    const { sim, patches, dummy, run } = setup([1, 0]);
+    sim.store.set('george.puddle', 'puddleDamage', 2);
+    patches.spawnPuddle(new Vector3(0, 0, 0), UP);
+    run(2);
+    expect(dummy!.percent).toBeGreaterThanOrEqual(6);
+    expect(dummy!.percent).toBeLessThan(14);
+  });
+
+  it('leaves a dummy outside the puddle alone', () => {
+    const { sim, patches, dummy, run } = setup([8, 0]);
+    sim.store.set('george.puddle', 'puddleDamage', 2);
+    patches.spawnPuddle(new Vector3(0, 0, 0), UP);
+    run(2);
+    expect(dummy!.percent).toBe(0);
+  });
+
+  it('splashes bigger and harder the faster he lands', () => {
+    const hit = (height: number) => {
+      const { sim, patches, dummy, run } = setup([2.5, 0]);
+      sim.place(0, height, 0);
+      patches.spawnPuddle(new Vector3(0, 0, 0), UP);
+      run(4);
+      void sim;
+      return dummy!.percent;
+    };
+    expect(hit(30)).toBeGreaterThan(hit(0.2) * 1.5);
   });
 });

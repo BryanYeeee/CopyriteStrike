@@ -100,3 +100,17 @@ describe('Dinosaur at full size', () => {
     expect(sim.motor.body.standingHeight).toBeCloseTo(1.45 * 10);
   });
 });
+
+describe('Dinosaur stomp-run', () => {
+  it('hops while sprinting and slams the ground on each landing', () => {
+    const c = setup(true);
+    c.sim.hold('move.forward');
+    c.sim.hold('sprintDodge');
+    c.run(0.8);
+    c.slams.length = 0;
+    c.run(1);
+    expect(c.sim.motor.stateId).toBe('george.hop');
+    expect(c.slams.length).toBeGreaterThanOrEqual(2);
+    expect(c.slams[0]).toBeCloseTo(0.2);
+  });
+});

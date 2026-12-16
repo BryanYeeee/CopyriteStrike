@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { Combatant, HitSpec } from '../../../../combat/types';
 import type { ButtonState } from '../../../../input/actions';
 import type { AbilityContext, AbilityModule } from '../../../types';
+import { HOP_ABILITY } from '../../hop/HopState';
 import { GEORGE_BODY_ID, type GeorgeBody } from '../../GeorgeBody';
 import { SMASH_STATE, SmashState } from './SmashState';
 import { dinoSmashSection, type DinoSmashTuning } from './tuning';
@@ -18,6 +19,7 @@ export class DinoSmashAbility implements AbilityModule {
   readonly id = SMASH_ID;
   state!: SmashState;
   private tuning!: DinoSmashTuning;
+  private readonly offs: (() => void)[] = [];
   private leaping = false;
   private charge = 0;
   private airTime = 0;
@@ -26,6 +28,12 @@ export class DinoSmashAbility implements AbilityModule {
 
   init(ctx: AbilityContext): void {
     this.tuning = ctx.tuning.register(dinoSmashSection, { owner: ctx.def.id });
+    // Every landing of the stomp-run hop slams the ground.
+    this.offs.push(ctx.events.on('ability:used', ({ ability, variant }) => {
+      if (ability !== HOP_ABILITY || variant !== 'land') return;
+      if (ctx.module<GeorgeBody>(GEORGE_BODY_ID)?.form !== 'dino') return;
+      this.slam(ctx, this.tuning.smashHopCharge);
+    }));
     this.state = new SmashState(this.tuning);
     ctx.motor.registerState(this.state);
   }
@@ -55,7 +63,9 @@ export class DinoSmashAbility implements AbilityModule {
     this.leaping = false;
   }
 
-  dispose(): void {}
+  dispose(): void {
+    for (const off of this.offs) off();
+  }
 
   /** The leap ends when he is down again after having been up. */
   private track(ctx: AbilityContext, grounded: boolean, stateId: string, dt: number): void {
@@ -66,12 +76,11 @@ export class DinoSmashAbility implements AbilityModule {
     }
     if (!this.sawAir || stateId === SMASH_STATE) return;
     this.leaping = false;
-    if (this.airTime >= this.tuning.smashMinAir) this.slam(ctx);
+    if (this.airTime >= this.tuning.smashMinAir) this.slam(ctx, this.charge);
   }
 
-  private slam(ctx: AbilityContext): void {
+  private slam(ctx: AbilityContext, c: number): void {
     const t = this.tuning;
-    const c = this.charge;
     const radius = THREE.MathUtils.lerp(t.smashMinRadius, t.smashRadius, c);
     const damage = THREE.MathUtils.lerp(t.smashMinDamage, t.smashDamage, c);
     const { position } = ctx.motor.snapshot;

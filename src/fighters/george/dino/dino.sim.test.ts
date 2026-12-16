@@ -92,7 +92,7 @@ describe('Dinosaur Mode: transformation', () => {
   it('shrinks back when the time runs out, and the pig is exactly as before', () => {
     const c = setup();
     c.transform();
-    c.sim.run(15);
+    c.sim.run(41);
     c.sim.run(1.2);
     expect(c.body.form).toBe('pig');
     expect(c.sim.motor.body.standingHeight).toBeCloseTo(PIG_HEIGHT);

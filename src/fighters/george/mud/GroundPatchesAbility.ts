@@ -44,6 +44,9 @@ export class GroundPatchesAbility implements AbilityModule {
   private landed = false;
   private readonly landPoint = new THREE.Vector3();
   private landKnown = false;
+  /** How fast he came down onto the landing (m/s); 0 for a hop. */
+  private impact = 0;
+  private standLeft = 0;
   private readonly hit: HitSpec = { damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: 0 };
 
   get visual(): THREE.Object3D {
@@ -70,17 +73,17 @@ export class GroundPatchesAbility implements AbilityModule {
     this.waterView = new WaterView(this.patches, WATER_PATCH);
     this.root.add(this.view.root, this.waterView.root, this.splashView.root);
     this.offs.push(
-      ctx.events.on('movement:landed', () => {
+      ctx.events.on('movement:landed', ({ impactSpeed }) => {
         this.landed = true;
         this.landKnown = false;
+        this.impact = impactSpeed;
       }),
       ctx.events.on('ability:used', ({ ability, variant, x, y, z }) => {
         if (ability === 'george.hop' && variant === 'land' && x !== undefined) {
           this.landed = true;
           this.landKnown = true;
+          this.impact = 0;
           this.landPoint.set(x, y!, z!);
-        } else if (ability === MUD_ID && variant === 'splash' && x !== undefined) {
-          this.splashView.burst(x, y!, z!, this.tuning.splashRadius);
         }
       }),
     );
@@ -116,6 +119,7 @@ export class GroundPatchesAbility implements AbilityModule {
   fixedUpdate(ctx: AbilityContext, _button: Readonly<ButtonState>, dt: number): void {
     this.patches.tick(dt);
     this.tickBoost(ctx, dt);
+    this.tickStanding(ctx, dt);
     if (!this.landed) return;
     this.landed = false;
     if (!this.landKnown) this.landPoint.copy(ctx.motor.snapshot.position);
@@ -123,7 +127,32 @@ export class GroundPatchesAbility implements AbilityModule {
     const reach = ctx.def.body.radius * (body?.scale ?? 1) * 0.5;
     // One puddle per landing: the nearest, so overlapping puddles never double up.
     const puddle = this.patches.nearestFloor(this.landPoint, MUD_PUDDLE, ctx.def.id, reach, 0.6);
-    if (puddle) this.splash(puddle);
+    if (puddle) this.splash(puddle, this.impact);
+  }
+
+  /** Enemies standing in a mud puddle take a little damage every tick. */
+  private tickStanding(ctx: AbilityContext, dt: number): void {
+    const t = this.tuning;
+    this.standLeft -= dt;
+    if (this.standLeft > 0) return;
+    this.standLeft = t.puddleDamageInterval;
+    if (t.puddleDamage <= 0) return;
+    const { hit } = this;
+    hit.damage = t.puddleDamage;
+    hit.baseKnockback = 0;
+    hit.knockbackGrowth = 0;
+    hit.launchAngle = 0;
+    for (const p of this.patches.all) {
+      if (!p.alive || p.spent || !p.floor || p.kind.id !== MUD_PUDDLE || p.ownerId !== ctx.def.id) continue;
+      const radius = this.patches.radiusOf(p);
+      _centre.copy(p.position).y += 0.5;
+      ctx.combat.forEachInRadius(_centre, radius, ctx.def.id, (c: Combatant) => {
+        if (Math.abs(c.position.y - p.position.y) > 1.5) return; // standing in it, not flying over it
+        _dir.set(0, 0, 0);
+        chestOf(c, _chest);
+        ctx.combat.dealHit(c, hit, _dir, ctx.def.id, `${MUD_ID}.puddle`, _chest);
+      });
+    }
   }
 
   present(_ctx: PresentContext, frameDt: number): void {
@@ -146,16 +175,20 @@ export class GroundPatchesAbility implements AbilityModule {
   }
 
   /** Spends the puddle and hits everyone near it once. */
-  private splash(puddle: Patch): void {
+  private splash(puddle: Patch, impact: number): void {
     const { ctx, tuning: t, hit } = this;
     puddle.spent = true;
-    const radius = t.splashRadius * puddle.scale;
+    // The harder he comes down, the bigger and stronger it is.
+    const fall = Math.min(1, Math.max(0, (impact - t.splashFallMin) / Math.max(1, t.splashFallFull - t.splashFallMin)));
+    const boost = 1 + (t.splashFallMax - 1) * fall;
+    const radius = t.splashRadius * puddle.scale * boost;
+    this.splashView.burst(puddle.position.x, puddle.position.y, puddle.position.z, radius);
     _centre.copy(puddle.position).y += 0.4;
     ctx.combat.forEachInRadius(_centre, radius, ctx.def.id, (c: Combatant, distance) => {
       chestOf(c, _chest);
       _dir.copy(_chest).sub(puddle.position); // outward from the puddle
-      hit.damage = blastDamage(distance, radius, t.splashDamage, t.splashEdge);
-      hit.baseKnockback = t.splashBaseKnockback;
+      hit.damage = blastDamage(distance, radius, t.splashDamage * boost, t.splashEdge);
+      hit.baseKnockback = t.splashBaseKnockback * boost;
       hit.knockbackGrowth = t.splashKnockbackGrowth;
       hit.launchAngle = t.splashLaunchAngle;
       ctx.combat.dealHit(c, hit, _dir, ctx.def.id, MUD_ID, _chest);

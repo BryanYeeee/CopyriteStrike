@@ -92,6 +92,18 @@ const smash: PoseFn = (pose, { progress = 0, time }) => {
   pose.drop = 0.35 * c;
 };
 
+/** A stomping hop: a deep crouch at each landing, legs thrown out at the top, tail up. */
+const hop: PoseFn = (pose, { progress = 0 }) => {
+  const air = Math.sin(Math.PI * Math.min(1, progress));
+  const crouch = (1 - air) ** 3;
+  legs(pose, 0.9 * crouch + 0.6 * air, -1.4 * crouch - 0.9 * air, 0.9 * crouch + 0.6 * air, -1.4 * crouch - 0.9 * air, false, 0.06);
+  smallArms(pose);
+  setJoint(pose, 'spine', -0.2 + 0.25 * crouch);
+  setJoint(pose, 'head', 0.15 * air);
+  tail(pose, 0, 0.5 * air - 0.2 * crouch);
+  pose.drop = 0.2 * crouch;
+};
+
 export const GEORGE_DINO_POSES: Record<string, PoseFn> = {
-  ...POSES, idle, run, sprint, jump, doubleJump: jump, fall, 'george.dash': dash, 'george.smash': smash,
+  ...POSES, idle, run, sprint, jump, doubleJump: jump, fall, 'george.dash': dash, 'george.smash': smash, 'george.hop': hop,
 };
