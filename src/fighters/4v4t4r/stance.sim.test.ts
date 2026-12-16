@@ -147,3 +147,65 @@ describe('tide ring and smoke', () => {
     expect(smoke.smoke.hides(eye, eye.clone().add(new Vector3(1, 0, 0)))).toBe(false);
   });
 });
+
+describe('fire halo', () => {
+  function halo(switches: number) {
+    const kit = setup();
+    for (let i = 0; i < 3; i++) kit.tap('ability.d1');
+    kit.tap('ability.d3');
+    for (let i = 0; i < switches; i++) kit.tap('ability.d1');
+    const stance = kit.sim.fighter.abilityModules.find((m) => m.id === '4v4t4r.stance') as StanceAbility;
+    const press = (action: 'ability.primary' | 'ability.secondary', time = 0.1) => {
+      kit.sim.hold(action);
+      kit.run(time);
+      kit.sim.release(action);
+      kit.run(1);
+    };
+    const count = (ability: string) => kit.hits.filter((h) => h.ability === ability).length;
+    return { ...kit, stance, press, count };
+  }
+
+  it('throws charged fireballs as Fire', () => {
+    const kit = halo(0);
+    kit.press('ability.primary');
+    expect(kit.hits.some((h) => h.damage >= 10)).toBe(true);
+  });
+
+  it('pours a flamethrower as Air', () => {
+    const kit = halo(1);
+    kit.press('ability.primary', 1);
+    expect(kit.count('4v4t4r.flame')).toBeGreaterThan(3);
+  });
+
+  it('breathes a mouth fireball as Air, and the halo regrows', () => {
+    const kit = halo(1);
+    kit.sim.hold('ability.secondary');
+    kit.run(1.5);
+    kit.sim.release('ability.secondary');
+    kit.run(0.05);
+    expect(kit.stance.halo.up).toBe(false);
+    kit.run(1);
+    expect(kit.stance.halo.up).toBe(true);
+    expect(kit.count('4v4t4r.fireBlast')).toBe(1);
+  });
+
+  it('regrows after a ring', () => {
+    const kit = halo(0);
+    kit.sim.hold('ability.secondary');
+    kit.run(0.4);
+    expect(kit.stance.halo.up).toBe(false);
+    kit.run(1);
+    expect(kit.stance.halo.up).toBe(true);
+  });
+
+  it('steams as Water, and freeze does nothing', () => {
+    const kit = halo(2);
+    kit.press('ability.primary');
+    expect(kit.stance.smoke.clouds.some((c) => c.alive)).toBe(true);
+    kit.sim.hold('ability.primary');
+    kit.run(0.1);
+    kit.sim.release('ability.primary');
+    kit.press('ability.secondary');
+    expect(kit.sim.fighter.abilityStatus('secondary')!.label).toBe('Melted');
+  });
+});

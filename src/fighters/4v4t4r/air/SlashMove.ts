@@ -1,3 +1,6 @@
+import { yawFromDirection } from '../../../movement/states/common';
+import { selection } from '../ElementSelection';
+import { STANCE_ID, type StanceAbility } from '../stance/StanceAbility';
 import { Vector3 } from 'three';
 import type { Projectile, ProjectileKind } from '../../../combat/Projectiles';
 import { chestOf } from '../../../combat/hitTests';
@@ -67,6 +70,18 @@ export class SlashMove implements ElementMove {
 
   update(ctx: AbilityContext, _phase: GesturePhase, button: Readonly<ButtonState>): void {
     if (button.pressed) this.armed = true;
+    if (selection(ctx).stance === 'fire') {
+      this.shown.label = 'Flamethrower';
+      this.shown.active = button.held;
+      this.armed = false;
+      if ((button.pressed || button.held) && ctx.gate.allows('primary')) {
+        ctx.module<StanceAbility>(STANCE_ID)!.halo.flame(!button.pressed);
+        ctx.motor.face(yawFromDirection(ctx.aim.dir.x, ctx.aim.dir.z));
+        if (button.pressed) ctx.events.emit('ability:used', { ability: '4v4t4r.primary', variant: 'flame' });
+      }
+      return;
+    }
+    this.shown.label = 'Wind Slash';
     const pressed = button.pressed;
     if (!button.held) this.armed = false;
     this.shown.active = this.armed;

@@ -66,7 +66,7 @@ export class ClapMove implements ElementMove {
 
   update(ctx: AbilityContext, _phase: GesturePhase, button: Readonly<ButtonState>): void {
     const high = this.highEnough(ctx);
-    this.shown.label = high ? 'Fire Dive' : 'Fire Clap';
+    this.shown.label = selection(ctx).stance === 'fire' ? 'Halo Burst' : high ? 'Fire Dive' : 'Fire Clap';
     if (!button.pressed || this.windup !== null || !this.cooldown.ready) return;
     if (!ctx.gate.allows('secondary') || !ctx.gate.allows('clap') || !ctx.gate.allows('clap')) return;
     if (high) {
@@ -122,6 +122,10 @@ export class ClapMove implements ElementMove {
         ctx.module<StanceAbility>(STANCE_ID)!.smokeRing(ctx, at, chosen.fire.clapRadius);
       });
     } else this.ring.quenchAt(Infinity, null);
+    if (chosen.stance === 'fire') {
+      this.ring.launchFrom(chosen.stanceTuning.haloRadius, 1);
+      ctx.module<StanceAbility>(STANCE_ID)!.halo.spend();
+    } else this.ring.launchFrom(null);
     this.ring.start(ctx, chosen.fire, ctx.self.position);
   }
 }

@@ -8,6 +8,8 @@ import type { AbilityContext, AbilityModule, AbilityStatus, PresentContext } fro
 import { ELEMENT_TINT, selection } from '../ElementSelection';
 import { AVATAR_ICONS } from '../icons';
 import type { Element } from '../movementProfiles';
+import { waterField } from '../water/WaterField';
+import { Halo } from './Halo';
 import { Smoke } from './Smoke';
 import { Tide } from './Tide';
 
@@ -21,7 +23,7 @@ const STANCES = {
   fire: { label: 'Fire Halo', icon: AVATAR_ICONS.halo },
 };
 /** The stances built so far. */
-const READY: ReadonlySet<Element> = new Set(['air', 'water', 'earth']);
+const READY: ReadonlySet<Element> = new Set(['air', 'water', 'earth', 'fire']);
 
 const out = new Vector3();
 const chest = new Vector3();
@@ -41,6 +43,9 @@ export class StanceAbility implements AbilityModule {
   private off: () => void = () => {};
   readonly smoke = new Smoke();
   tide!: Tide;
+  halo!: Halo;
+  /** Where each steaming wave last left a cloud. */
+  private readonly steamed = new Map<number, Vector3>();
   readonly visual = new Group();
 
   init(ctx: AbilityContext): void {
@@ -48,7 +53,8 @@ export class StanceAbility implements AbilityModule {
     const t = selection(ctx).stanceTuning;
     this.smoke.init(t, ctx.combat, ctx.self.id);
     this.tide = new Tide(t, this.smoke);
-    this.visual.add(this.smoke.mesh, this.tide.visual);
+    this.halo = new Halo(t);
+    this.visual.add(this.smoke.mesh, this.tide.visual, this.halo.visual);
     this.off = ctx.events.on('movement:landed', ({ impactSpeed }) => this.impact(ctx, impactSpeed));
   }
 
@@ -61,12 +67,28 @@ export class StanceAbility implements AbilityModule {
     }
     this.smoke.tick(dt);
     this.tide.tick(ctx, chosen.stance === 'water', dt);
+    this.halo.tick(ctx, chosen.stance === 'fire', dt);
+    if (chosen.stance === 'fire') this.steam(ctx);
     if (!button.pressed || !this.cooldown.ready || !READY.has(chosen.element) || !ctx.gate.allows('stance')) return;
     if (chosen.stance) this.end(ctx);
     this.left = chosen.stanceTuning.stanceDuration;
     this.cooldown.start(chosen.stanceTuning.stanceCooldown);
     chosen.setStance(chosen.element);
     ctx.events.emit('ability:used', { ability: STANCE_ID, variant: chosen.element });
+  }
+
+  /** Waves cross the halo and boil: a trail of cloud behind each. */
+  private steam(ctx: AbilityContext): void {
+    const spacing = selection(ctx).stanceTuning.steamSpacing;
+    for (const wave of waterField(ctx).waves.all) {
+      if (wave.state !== 'moving') continue;
+      let last = this.steamed.get(wave.serial);
+      if (!last) this.steamed.set(wave.serial, last = new Vector3().copy(wave.position));
+      if (last.distanceTo(wave.position) < spacing) continue;
+      last.copy(wave.position);
+      puff.copy(wave.position).y += 1;
+      this.smoke.add(puff);
+    }
   }
 
   /** Stone armour: a hard enough landing shakes the ground. */
@@ -118,6 +140,7 @@ export class StanceAbility implements AbilityModule {
   present(ctx: PresentContext, frameDt: number): void {
     this.smoke.present(frameDt);
     this.tide.present(ctx.presenter.root.position, selection(this.context).stance === 'water', frameDt);
+    this.halo.present(ctx.presenter.root.position, selection(this.context).stance === 'fire', frameDt);
   }
 
   status(): Readonly<AbilityStatus> {
@@ -138,12 +161,15 @@ export class StanceAbility implements AbilityModule {
     this.cooldown.start(0);
     this.smoke.reset();
     this.tide.reset();
+    this.halo.reset();
+    this.steamed.clear();
   }
 
   dispose(): void {
     this.off();
     this.smoke.dispose();
     this.tide.dispose();
+    this.halo.dispose();
   }
 
   private end(ctx: AbilityContext): void {

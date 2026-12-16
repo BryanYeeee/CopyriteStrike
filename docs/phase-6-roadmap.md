@@ -289,7 +289,7 @@
 
 **Done when:** as Water with the stance, LMB rings out and RMB fires a shard storm. As Fire with the Water stance, punches and claps fill the arena with smoke, and the dummy shows filled red inside it.
 
-### [ ] T81 — Fire halo and its cross-element moves
+### [x] T81 — Fire halo and its cross-element moves
 **Read:** §10.4, §10.6, §15.2 (flamethrower, mouth fireball), §15.5 (big punch, halo).
 **Scope:**
 - The halo: following her, contact burn, and regrowing.

@@ -36,6 +36,7 @@ export class WaveMove implements ElementMove {
       this.sent = 0;
       this.held = 0;
     }
+    this.shown.label = selection(ctx).stance === 'fire' ? 'Steam Wave' : selection(ctx).stance === 'water' ? 'Ring Wave' : 'Wave';
     const pressed = button.pressed;
     if (!button.held) this.armed = false;
     this.shown.active = this.armed;

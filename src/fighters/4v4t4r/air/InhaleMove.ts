@@ -1,3 +1,4 @@
+import { STANCE_ID, type StanceAbility } from '../stance/StanceAbility';
 import { Vector3 } from 'three';
 import { areAllies } from '../../../combat/CombatWorld';
 import { chestOf } from '../../../combat/hitTests';
@@ -58,6 +59,8 @@ export class InhaleMove implements ElementMove {
   }
 
   update(ctx: AbilityContext, phase: GesturePhase, button: Readonly<ButtonState>, dt: number): void {
+    const halo = selection(ctx).stance === 'fire' ? ctx.module<StanceAbility>(STANCE_ID)!.halo : null;
+    this.shown.label = halo ? 'Swallow Fire' : 'Inhale';
     if (this.breath === null) {
       if (!ctx.gate.allows('secondary') || !ctx.gate.allows('inhale')) return;
       if (phase === 'tap') this.fire(ctx, 0);
@@ -78,12 +81,15 @@ export class InhaleMove implements ElementMove {
     this.shown.progress = this.charge!;
     selection(ctx).slow(this.tuning.inhaleMove);
     ctx.motor.face(yawFromDirection(ctx.aim.dir.x, ctx.aim.dir.z));
-    this.draw(ctx);
+    if (halo) halo.drawn = this.charge!;
+    else this.draw(ctx);
   }
 
   cancel(ctx: AbilityContext): void {
     if (this.breath === null) return;
     this.breath = null;
+    const halo = ctx.module<StanceAbility>(STANCE_ID)?.halo;
+    if (halo) halo.drawn = 0;
     this.shown.active = false;
     this.shown.progress = undefined;
     ctx.gate.end('inhale');
@@ -132,6 +138,12 @@ export class InhaleMove implements ElementMove {
 
   private fire(ctx: AbilityContext, charge: number): void {
     const t = this.tuning;
+    if (selection(ctx).stance === 'fire') {
+      ctx.motor.face(yawFromDirection(ctx.aim.dir.x, ctx.aim.dir.z));
+      ctx.module<StanceAbility>(STANCE_ID)!.halo.breathe(ctx, charge);
+      ctx.events.emit('ability:used', { ability: '4v4t4r.secondary', variant: 'steam', duration: BLOW_TIME });
+      return;
+    }
     const gust = this.gusts[this.next]!;
     this.next = (this.next + 1) % this.gusts.length;
     ctx.motor.face(yawFromDirection(ctx.aim.dir.x, ctx.aim.dir.z));

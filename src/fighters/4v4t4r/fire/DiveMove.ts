@@ -119,6 +119,10 @@ export class DiveMove implements DiveControl {
           Math.round(16 + 16 * power), 1.2 + 0.8 * power);
       });
     } else this.ring.quenchAt(Infinity, null);
+    if (chosen.stance === 'fire') {
+      this.ring.launchFrom(chosen.stanceTuning.haloRadius);
+      ctx.module<StanceAbility>(STANCE_ID)!.halo.spend();
+    } else this.ring.launchFrom(null);
     this.ring.start(ctx, t, at, this.popped, this.power, t.slamHighScale);
     this.pillar.reset();
     this.pillar.mesh.position.copy(at);

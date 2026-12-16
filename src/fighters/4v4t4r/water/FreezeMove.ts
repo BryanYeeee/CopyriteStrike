@@ -28,6 +28,11 @@ export class FreezeMove implements ElementMove {
       return;
     }
     this.shown.cooldown = 0;
+    // The halo boils off any frost.
+    if (selection(ctx).stance === 'fire') {
+      this.shown.label = 'Melted';
+      return;
+    }
     const field = waterField(ctx);
         let ice = false;
     for (const wave of field.waves.all) {

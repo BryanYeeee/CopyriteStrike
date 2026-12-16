@@ -42,6 +42,15 @@ export class FireRing {
   private limit = Infinity;
   private quenched: (() => void) | null = null;
 
+  private from: number | null = null;
+  private extra = 0;
+
+  /** Launched off the halo: it starts that wide and reaches further. Set before `start`. */
+  launchFrom(radius: number | null, extra = 0): void {
+    this.from = radius;
+    this.extra = extra;
+  }
+
   /** It stops at `radius` and calls `then`. Set before `start`. */
   quenchAt(radius: number, then: (() => void) | null): void {
     this.limit = radius;
@@ -95,8 +104,9 @@ export class FireRing {
 
   private radius(t: FireTuning): number {
     const share = Math.min(1, (this.age ?? 0) / this.shape.time(t));
-    const reach = this.shape.radius(t) * (1 + this.power * this.boost);
-    return t.clapStart + (reach - t.clapStart) * share;
+    const reach = this.shape.radius(t) * (1 + this.power * this.boost) + this.extra;
+    const start = this.from ?? t.clapStart;
+    return start + (reach - start) * share;
   }
 
   private sweep(ctx: AbilityContext, t: FireTuning): void {

@@ -1,3 +1,4 @@
+import { STANCE_ID, type StanceAbility } from '../stance/StanceAbility';
 import { Vector3 } from 'three';
 import type { ProjectileKind } from '../../../combat/Projectiles';
 import type { ButtonState } from '../../../input/actions';
@@ -27,6 +28,8 @@ export class PunchMove implements ElementMove {
   /** A press with this element is in progress, or waiting its turn. */
   private armed = false;
   private queued = false;
+  /** Seconds left growing the fireball in her fist, or null. */
+  private charging: number | null = null;
 
   constructor(ctx: AbilityContext) {
     const t = () => selection(ctx).fire;
@@ -51,12 +54,19 @@ export class PunchMove implements ElementMove {
   tick(_ctx: AbilityContext, dt: number): void {
     this.cooldown.tick(dt);
     this.idle += dt;
+    if (this.charging === null) return;
+    this.charging -= dt;
+    if (this.charging > 1e-9) return;
+    this.charging = null;
+    shotDirection(_ctx, from, dir, this.hand === 'L' ? 1 : -1);
+    _ctx.module<StanceAbility>(STANCE_ID)!.halo.fist(_ctx, from, dir);
   }
 
   update(ctx: AbilityContext, _phase: GesturePhase, button: Readonly<ButtonState>): void {
     if (button.pressed) this.armed = this.queued = true;
     if (!button.held) this.armed = false;
     this.shown.active = this.armed;
+    this.shown.label = selection(ctx).stance === 'fire' ? 'Fire Fist' : 'Fire Punch';
     // A tap while something blocks her is dropped, not saved for later.
     if (!ctx.gate.allows('primary')) {
       this.queued = false;
@@ -68,6 +78,7 @@ export class PunchMove implements ElementMove {
 
   cancel(): void {
     this.armed = this.queued = this.shown.active = false;
+    this.charging = null;
   }
 
   reset(): void {
@@ -84,6 +95,13 @@ export class PunchMove implements ElementMove {
     this.hand = hand === 'L' ? 'R' : 'L';
     this.idle = 0;
     this.queued = false;
+    if (selection(ctx).stance === 'fire') {
+      const big = selection(ctx).stanceTuning;
+      this.cooldown.start(big.bigInterval);
+      this.charging = big.chargeTime;
+      ctx.events.emit('ability:used', { ability: '4v4t4r.primary', variant: 'punch', hand });
+      return;
+    }
     this.cooldown.start(1 / t.punchRate);
     shotDirection(ctx, from, dir, hand === 'L' ? -1 : 1);
     ctx.projectiles.spawn(this.kind, from, dir.multiplyScalar(t.punchSpeed), ctx.self.id);
