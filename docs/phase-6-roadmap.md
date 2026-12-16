@@ -55,7 +55,8 @@
 
 **Done when:** a held jump flows into a controllable jet that runs out. Sprint-jumping sends the ball on to knock the dummy away. The jet reads as superman flight.
 
-### [ ] T65 — Fire movement: jumps and hover
+### [x] T65 — Fire movement: jumps and hover
+*Deviation:* `fireJump` and `fireAirJump` landed with T63's profiles; braking without input is its own `hoverBrake` tunable.
 **Read:** §5.1, §5.5, §15.5 (hover).
 **Scope:**
 - `fireJump` and `fireAirJump`, with the old rise-gravity overlay removed.

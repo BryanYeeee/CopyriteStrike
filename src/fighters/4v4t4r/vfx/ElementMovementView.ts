@@ -93,7 +93,22 @@ export class ElementMovementView {
         energyJet(this.jets, socket, back, reach, 0.18 * strength, this.time + i * 0.37, false);
       }
     }
+    if (snap.pose === '4v4t4r.hover') this.hoverFlames(snap, rig);
     this.jets.flush();
+  }
+
+  /** Flames under each sole, and small ones trailing the fists on the move. */
+  private hoverFlames(snap: MotorSnapshot, rig: ProceduralRig): void {
+    for (let i = 0; i < 2; i++) {
+      rig.root.worldToLocal(rig.jointPosition(i === 0 ? 'footL' : 'footR', socket));
+      energyJet(this.jets, socket, back.set(0, -1, 0), 0.8, 0.16, this.time + i * 0.37, false);
+    }
+    if (Math.hypot(snap.velocity.x, snap.velocity.z) < 2) return;
+    back.copy(snap.velocity).applyAxisAngle(Y, -rig.root.rotation.y).negate().normalize();
+    for (let i = 0; i < 2; i++) {
+      rig.root.worldToLocal(rig.socket(i === 0 ? 'handL' : 'handR', socket));
+      energyJet(this.jets, socket, back, 0.45, 0.09, this.time + i * 0.61, false);
+    }
   }
 
   private drawWind(snap: MotorSnapshot, element: Element, rig: ProceduralRig): void {

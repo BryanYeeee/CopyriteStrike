@@ -1,4 +1,4 @@
-// Movement the elements add on their own: Air's jetpack and scooter ball.
+// Movement the elements add on their own: Air's jetpack and scooter ball, Fire's hover.
 import { Group } from 'three';
 import type { ButtonState } from '../../input/actions';
 import { Cooldown } from '../Cooldown';
@@ -7,12 +7,16 @@ import { GLIDE_ID } from './air/GlideState';
 import { JET_ID, JetState, type JetFuel } from './air/JetState';
 import { ScooterBall } from './air/scooterBall';
 import { selection } from './ElementSelection';
+import { HOVER_ID, HoverState, type HoverFuel } from './fire/HoverState';
+import type { Element } from './movementProfiles';
 
 export class ElementMotion implements AbilityModule {
   readonly id = '4v4t4r.motion';
   readonly inputWhileControlled = false;
   readonly visual = new Group();
   private readonly fuel: JetFuel = { spent: 0 };
+  private readonly hover: HoverFuel = { spent: 0 };
+  private element: Element = 'air';
   private readonly ballCooldown = new Cooldown();
   private ball!: ScooterBall;
   private context!: AbilityContext;
@@ -27,7 +31,8 @@ export class ElementMotion implements AbilityModule {
 
   init(ctx: AbilityContext): void {
     this.context = ctx;
-    const { air } = selection(ctx);
+    const { air, fire } = selection(ctx);
+    ctx.motor.registerState(new HoverState(fire, this.hover));
     ctx.motor.registerState(new JetState(air, this.fuel));
     this.ball = new ScooterBall(ctx, air);
     this.visual.add(this.ball.visual);
@@ -48,18 +53,25 @@ export class ElementMotion implements AbilityModule {
     }
 
     if (snap.grounded) {
-      this.fuel.spent = 0;
+      this.fuel.spent = this.hover.spent = 0;
       this.offGround = 0;
       this.jumped = this.armed = false;
     } else {
       this.offGround += dt;
     }
+    // A switch drops whatever Space was doing for the old element.
+    const switched = selected.element !== this.element;
+    this.element = selected.element;
+    if (switched) {
+      this.armed = false;
+      this.jumpHeldFor = null;
+    }
+    // A press just off a ledge is still a coyote jump.
+    const coyote = !this.jumped && this.offGround <= motor.tuning.air.coyoteTime;
     if (!held) {
       this.armed = false;
       this.jumpHeldFor = null;
     } else if (!snap.grounded) {
-      // A press just off a ledge is still a coyote jump.
-      const coyote = !this.jumped && this.offGround <= motor.tuning.air.coyoteTime;
       if (pressed && !coyote) this.armed = true;
       if (this.jumpHeldFor !== null) {
         this.jumpHeldFor += dt;
@@ -70,10 +82,10 @@ export class ElementMotion implements AbilityModule {
       }
     }
 
-    if (selected.element !== 'air') {
-      if (snap.stateId === JET_ID) motor.requestState('air', { powered: true });
-      return;
-    }
+    if (selected.element !== 'air' && snap.stateId === JET_ID) motor.requestState('air', { powered: true });
+    if (selected.element !== 'fire' && snap.stateId === HOVER_ID) motor.requestState('air', { powered: true });
+    if (selected.element === 'fire') this.tryHover(ctx, pressed, coyote);
+    if (selected.element !== 'air') return;
     const free = snap.stateId === 'air' || snap.stateId === GLIDE_ID;
     if (!this.armed || !free || snap.grounded || this.fuel.spent >= selected.air.jetFuel) return;
     // Taken here, so the air state never sees it.
@@ -82,12 +94,26 @@ export class ElementMotion implements AbilityModule {
     motor.requestState(JET_ID);
   }
 
+  /** Space held at the top of a rise, or pressed with no air jump left. */
+  private tryHover(ctx: AbilityContext, pressed: boolean, coyote: boolean): void {
+    const { motor, intents } = ctx;
+    const snap = motor.snapshot;
+    const t = selection(ctx).fire;
+    if (!intents.jumpHeld || snap.grounded || snap.stateId !== 'air' || this.hover.spent >= t.hoverFuel) return;
+    // A fresh press belongs to the coyote or air jump, if there is one.
+    const atOnce = pressed && !coyote && snap.airJumpsLeft === 0;
+    if (!atOnce && (pressed || snap.velocity.y > t.hoverEntryVy)) return;
+    intents.consume('jump', motor.tuning.air.jumpBufferTime);
+    motor.requestState(HOVER_ID);
+  }
+
   present(ctx: PresentContext, frameDt: number): void {
     this.ball.present(this.context.projectiles, ctx.alpha, frameDt);
   }
 
   reset(): void {
-    this.fuel.spent = 0;
+    this.fuel.spent = this.hover.spent = 0;
+    this.element = 'air';
     this.wasHeld = this.armed = this.jumped = false;
     this.jumpHeldFor = null;
     this.offGround = Infinity;

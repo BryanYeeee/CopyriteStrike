@@ -8,11 +8,16 @@ import { animationSection } from '../../presentation/tuning';
 import type { CharacterPresenter, PresenterContext } from '../types';
 import type { Element } from './movementProfiles';
 import { ElementMovementView } from './vfx/ElementMovementView';
+import { cranePose } from './fire/poses';
 import { airSeat, ballPush, flightPitch, glidePose, jetLean, jetPose } from './air/poses';
 import { avatarParts, GOLD } from './look';
 
 const poseStep = Math.PI / 24;
 const axis = new Vector3(1, 0, 0);
+const lean = new Vector3();
+const up = new Vector3(0, 1, 0);
+/** How far the hover leans into its travel (rad). */
+const HOVER_LEAN = 0.44;
 
 export class FourAvatarPresenter implements CharacterPresenter {
   private readonly rig = new ProceduralRig(avatarParts(), GOLD);
@@ -72,10 +77,14 @@ export class FourAvatarPresenter implements CharacterPresenter {
       arms(this.pose, 0.48, -0.44, 0.8, 0.4);
     } else if (snap.pose === '4v4t4r.jet') {
       jetPose(this.pose, jetLean(snap.velocity));
+    } else if (snap.pose === '4v4t4r.hover') {
+      cranePose(this.pose);
+      this.root.position.y += 0.03 * Math.sin(motion.time * 4);
     } else if (snap.pose === '4v4t4r.glide') {
       glidePose(this.pose, motion.time, flightPitch(snap.velocity));
     }
     const rolling = snap.pose === 'roll' || snap.pose === 'airRoll' || snap.pose === 'doubleJump';
+    this.tilt(snap);
     this.rig.spin.setFromAxisAngle(axis, rolling ? -Math.PI * 2 * snap.stateProgress : 0);
     if (this.element === 'water' && snap.pose === 'jump') arms(this.pose, -0.32, -0.32, 1.15, 0.24);
     if (rolling || snap.pose === '4v4t4r.glide' || snap.pose === '4v4t4r.jet') this.actions.stop();
@@ -87,6 +96,18 @@ export class FourAvatarPresenter implements CharacterPresenter {
     this.rig.apply(this.pose, 1 - Math.exp(-this.anim.poseSharpness * dt), 1 - Math.exp(-22 * dt));
     if (snap.pose === 'roll') this.rig.settle();
     this.effects.update(snap, this.element, dt, this.rig);
+  }
+
+  /** The hover leans toward where it's going; everything else stands square. */
+  private tilt(snap: MotorSnapshot): void {
+    const speed = Math.hypot(snap.velocity.x, snap.velocity.z);
+    if (snap.pose !== '4v4t4r.hover' || speed < 0.01) {
+      this.rig.tilt.identity();
+      return;
+    }
+    // up × velocity, turned into the body's space.
+    lean.set(snap.velocity.z, 0, -snap.velocity.x).divideScalar(speed).applyAxisAngle(up, -snap.facingYaw);
+    this.rig.tilt.setFromAxisAngle(lean, HOVER_LEAN * Math.min(1, speed / 15));
   }
 
   getSocket(name: Socket, out: Vector3): Vector3 { return this.rig.socket(name, out); }
