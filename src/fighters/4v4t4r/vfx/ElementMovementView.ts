@@ -9,18 +9,23 @@ import { energyJet, JET_CAPACITY } from '../../../vfx/energyJet';
 import { blockRock } from '../../../vfx/faceted';
 import { wave } from '../../../vfx/water';
 import { windBall, windCoil } from '../../../vfx/wind';
-import { flightPitch } from '../air/poses';
+import { flightPitch, SCOOTER_RADIUS } from '../air/poses';
 import { Glider } from './Glider';
 import type { Element } from '../movementProfiles';
 
 const socket = new Vector3();
 const back = new Vector3();
-const seat = new Vector3(0, 0.475, 0);
-const knee = new Vector3();
-const axis = new Vector3();
+// The sprint seat was authored around a 0.475 ball; a bigger one lifts her by the difference.
+const seat = new Vector3();
+const down = new Vector3(0, -1, 0);
 const tilt = new Vector3(0.19, 1, 0.12).normalize();
 const trail = new Vector3(0, 0, 1);
 const Y = new Vector3(0, 1, 0);
+
+/** How far the scooter raises her above her usual seat (model m). */
+export function scooterLift(): number {
+  return (SCOOTER_RADIUS - 0.475) * 2;
+}
 
 export class ElementMovementView {
   readonly root = new Group();
@@ -116,8 +121,10 @@ export class ElementMovementView {
     const phase = this.time * 11;
     if (element === 'air' && snap.pose === 'sprint' && this.scooter) {
       const streak = 1.65 + Math.max(0, Math.hypot(snap.velocity.x, snap.velocity.z) - 20) * 0.2;
-      windBall(this.wind, seat, tilt, 0.475, phase);
-      windCoil(this.wind, seat, trail, phase, streak, 0.35, 0.16, 1.6, 0.07, 0.6);
+      // The root is already lifted, so the ball's centre is measured down from there.
+      seat.set(0, SCOOTER_RADIUS - scooterLift(), 0);
+      windBall(this.wind, seat, tilt, SCOOTER_RADIUS, phase);
+      windCoil(this.wind, seat, trail, phase, streak * 2, 0.7, 0.3, 1.6, 0.1, 0.6);
     }
     if (snap.pose === '4v4t4r.jet') this.soleJets(rig, phase);
     if (this.wing.mesh.visible) {
@@ -136,15 +143,10 @@ export class ElementMovementView {
     this.wind.flush();
   }
 
-  /** A blast under each sole, and a spiral winding up each leg. */
+  /** One blast, straight down from the straight leg's sole. The bent leg has none. */
   private soleJets(rig: ProceduralRig, phase: number): void {
-    for (const side of ['L', 'R'] as const) {
-      rig.root.worldToLocal(rig.jointPosition(`foot${side}`, socket));
-      rig.root.worldToLocal(rig.jointPosition(`shin${side}`, knee));
-      axis.copy(socket).sub(knee).normalize();
-      windCoil(this.wind, socket, axis, -phase * 1.6, 1.1, 0.04, 0.22, 2.4, 0.08, 0.9);
-      windCoil(this.wind, socket, axis.negate(), phase, 0.8, 0.12, 0.15, 1.8, 0.045, 0.65);
-    }
+    rig.root.worldToLocal(rig.jointPosition('footL', socket));
+    windCoil(this.wind, socket, down, -phase * 1.6, 1.4, 0.05, 0.28, 2.6, 0.09, 0.95);
   }
 
   dispose(): void {

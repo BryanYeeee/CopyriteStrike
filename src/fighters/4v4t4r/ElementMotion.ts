@@ -1,21 +1,24 @@
 // Movement the elements add on their own: Air's jetpack and scooter ball, Fire's hover.
-import { Group } from 'three';
+import { Group, Vector3 } from 'three';
 import type { ButtonState } from '../../input/actions';
+import { facingDirection } from '../../movement/states/common';
 import { Cooldown } from '../Cooldown';
 import type { AbilityContext, AbilityModule, PresentContext } from '../types';
+import { BACKFLIP_ID, BackflipState } from './air/BackflipState';
 import { GLIDE_ID } from './air/GlideState';
 import { JET_ID, JetState, type JetFuel } from './air/JetState';
 import { ScooterBall } from './air/scooterBall';
 import { selection } from './ElementSelection';
-import { HOVER_ID, HoverState, type HoverFuel } from './fire/HoverState';
+import { HOVER_ID, HoverState } from './fire/HoverState';
 import type { Element } from './movementProfiles';
+
+const recoil = new Vector3();
 
 export class ElementMotion implements AbilityModule {
   readonly id = '4v4t4r.motion';
   readonly inputWhileControlled = false;
   readonly visual = new Group();
   private readonly fuel: JetFuel = { spent: 0 };
-  private readonly hover: HoverFuel = { spent: 0 };
   private element: Element = 'air';
   private readonly ballCooldown = new Cooldown();
   private ball!: ScooterBall;
@@ -32,7 +35,8 @@ export class ElementMotion implements AbilityModule {
   init(ctx: AbilityContext): void {
     this.context = ctx;
     const { air, fire } = selection(ctx);
-    ctx.motor.registerState(new HoverState(fire, this.hover));
+    ctx.motor.registerState(new HoverState(fire));
+    ctx.motor.registerState(new BackflipState());
     ctx.motor.registerState(new JetState(air, this.fuel));
     this.ball = new ScooterBall(ctx, air);
     this.visual.add(this.ball.visual);
@@ -53,7 +57,7 @@ export class ElementMotion implements AbilityModule {
     }
 
     if (snap.grounded) {
-      this.fuel.spent = this.hover.spent = 0;
+      this.fuel.spent = 0;
       this.offGround = 0;
       this.jumped = this.armed = false;
     } else {
@@ -99,7 +103,7 @@ export class ElementMotion implements AbilityModule {
     const { motor, intents } = ctx;
     const snap = motor.snapshot;
     const t = selection(ctx).fire;
-    if (!intents.jumpHeld || snap.grounded || snap.stateId !== 'air' || this.hover.spent >= t.hoverFuel) return;
+    if (!intents.jumpHeld || snap.grounded || snap.stateId !== 'air') return;
     // A fresh press belongs to the coyote or air jump, if there is one.
     const atOnce = pressed && !coyote && snap.airJumpsLeft === 0;
     if (!atOnce && (pressed || snap.velocity.y > t.hoverEntryVy)) return;
@@ -112,7 +116,7 @@ export class ElementMotion implements AbilityModule {
   }
 
   reset(): void {
-    this.fuel.spent = this.hover.spent = 0;
+    this.fuel.spent = 0;
     this.element = 'air';
     this.wasHeld = this.armed = this.jumped = false;
     this.jumpHeldFor = null;
@@ -134,10 +138,24 @@ export class ElementMotion implements AbilityModule {
     const snap = this.context.motor.snapshot; // still last tick's: what she jumped from
     if (element !== 'air' || snap.pose !== 'sprint' || !this.ballCooldown.ready) return;
     this.ball.launch();
+    this.backflip();
     if (air.ballCooldown > 0) {
       this.ballCooldown.start(air.ballCooldown);
       this.say('scooterBall');
     }
+  }
+
+  /** The push that sends the ball on stops her dead and throws her back. */
+  private backflip(): void {
+    const { motor } = this.context;
+    const snap = motor.snapshot;
+    recoil.copy(snap.velocity).setY(0);
+    const speed = recoil.length();
+    if (speed < 0.01) facingDirection(snap.facingYaw, recoil);
+    else recoil.divideScalar(speed);
+    recoil.multiplyScalar(-(speed + selection(this.context).air.ballRecoil));
+    motor.addVelocity(recoil);
+    motor.requestState(BACKFLIP_ID);
   }
 
   private say(variant: 'scooterBall' | 'scooterReady'): void {

@@ -2,6 +2,9 @@ import type { ActionDef } from '../../../presentation/ActionLayer';
 import { clearPose, setJoint, type Pose } from '../../../presentation/pose';
 import { arms, legs, POSES, type PoseInput } from '../../../presentation/poses';
 
+/** The scooter's radius at model size; she sits on top of it. */
+export const SCOOTER_RADIUS = 1;
+
 /** Knees out, ankles folded across the front of the air ball. */
 export function airSeat(pose: Pose, time: number): void {
   clearPose(pose);

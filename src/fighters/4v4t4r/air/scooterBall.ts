@@ -9,8 +9,6 @@ import type { AbilityContext } from '../../types';
 import type { AirTuning } from './tuning';
 
 export const BALL_KIND = '4v4t4r.scooterBall';
-/** The ball's centre above her feet (m). */
-const SEAT_HEIGHT = 0.55;
 const PUFF_TIME = 0.25;
 
 const UP = new Vector3(0, 1, 0);
@@ -68,14 +66,14 @@ export class ScooterBall {
     else velocity.multiplyScalar(1 / speed);
     this.ctx.motor.face(yawFromDirection(velocity.x, velocity.z));
     velocity.multiplyScalar(Math.max(speed, this.tuning.ballSpeedMin));
-    origin.copy(snapshot.position).y += SEAT_HEIGHT;
+    origin.copy(snapshot.position).y += this.tuning.ballRadius; // resting on the ground
     this.ctx.projectiles.spawn(this.kind, origin, velocity, this.ctx.self.id);
   }
 
   present(projectiles: Projectiles, alpha: number, dt: number): void {
     this.time += dt;
     const phase = this.time * 11;
-    const radius = this.tuning.ballRadius * 0.95;
+    const radius = this.tuning.ballRadius;
     this.particles.clear();
     for (const p of projectiles.all) {
       if (!p.alive || p.kind !== this.kind) continue;

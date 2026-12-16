@@ -8,7 +8,7 @@ import { ActionLayer } from '../../presentation/ActionLayer';
 import { animationSection } from '../../presentation/tuning';
 import type { CharacterPresenter, PresenterContext } from '../types';
 import type { Element } from './movementProfiles';
-import { ElementMovementView } from './vfx/ElementMovementView';
+import { ElementMovementView, scooterLift } from './vfx/ElementMovementView';
 import { cranePose } from './fire/poses';
 import { ElementStance } from './elementStances';
 import { airSeat, ballPush, flightPitch, glidePose, jetLean, jetPose } from './air/poses';
@@ -78,6 +78,7 @@ export class FourAvatarPresenter implements CharacterPresenter {
     const sprinting = snap.pose === 'sprint';
     if (sprinting && this.element === 'air' && this.effects.scooter) {
       airSeat(this.pose, motion.time);
+      this.root.position.y += scooterLift() * this.root.scale.y;
     } else if (snap.pose === 'run' && this.element === 'air') {
       this.root.position.y += 0.15 * Math.abs(Math.sin(motion.phase));
     } else if (sprinting && this.element === 'water') {
@@ -87,6 +88,8 @@ export class FourAvatarPresenter implements CharacterPresenter {
       this.root.rotation.y += 0.75;
       legs(this.pose, 0.55, -1.1, 0.42, -0.86, true, 0.42);
       arms(this.pose, 0.48, -0.44, 0.8, 0.4);
+    } else if (snap.pose === '4v4t4r.backflip') {
+      POSES.doubleJump(this.pose, motion);
     } else if (snap.pose === '4v4t4r.jet') {
       jetPose(this.pose, jetLean(snap.velocity));
     } else if (snap.pose === '4v4t4r.hover') {
@@ -97,7 +100,9 @@ export class FourAvatarPresenter implements CharacterPresenter {
     }
     const rolling = snap.pose === 'roll' || snap.pose === 'airRoll' || snap.pose === 'doubleJump';
     this.tilt(snap);
-    this.rig.spin.setFromAxisAngle(axis, rolling ? -Math.PI * 2 * snap.stateProgress : 0);
+    // A backflip turns the other way.
+    const turns = snap.pose === '4v4t4r.backflip' ? 1 : rolling ? -1 : 0;
+    this.rig.spin.setFromAxisAngle(axis, turns * Math.PI * 2 * snap.stateProgress);
     if (this.element === 'water' && snap.pose === 'jump') arms(this.pose, -0.32, -0.32, 1.15, 0.24);
     if (rolling || snap.pose === '4v4t4r.glide' || snap.pose === '4v4t4r.jet') this.actions.stop();
     else this.actions.apply(this.pose, this.rig.spin, snap.facingYaw, dt);

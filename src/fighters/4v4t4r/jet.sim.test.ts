@@ -43,8 +43,8 @@ describe('jetpack', () => {
     const { sim } = setup();
     sim.hold('jump');
     let jetting = 0;
-    sim.run(2.2, () => { if (sim.motor.stateId === '4v4t4r.jet') jetting += SIM_DT; });
-    expect(jetting).toBeCloseTo(1.5, 1);
+    sim.run(3.2, () => { if (sim.motor.stateId === '4v4t4r.jet') jetting += SIM_DT; });
+    expect(jetting).toBeCloseTo(2.55, 1);
     expect(sim.motor.stateId).toBe('air');
     sim.release('jump');
     sim.step();
@@ -118,6 +118,22 @@ describe('scooter ball', () => {
     expect(dummy.percent).toBe(4);
     expect(launch).toBe(22);
     expect(balls()).toHaveLength(0);
+  });
+
+  it('stops her forward run and flips her backwards, whatever she is holding', () => {
+    const { sim, sprint } = setup();
+    sprint();
+    sim.hold('jump');
+    sim.step();
+    expect(sim.motor.velocity.z).toBeCloseTo(10, 0);
+    sim.release('jump');
+    const z = sim.motor.position.z;
+    sim.run(0.35, () => expect(sim.motor.stateId).toBe('4v4t4r.backflip'));
+    expect(sim.motor.position.z).toBeGreaterThan(z + 2.5);
+    expect(sim.motor.velocity.z).toBeGreaterThan(8);
+    expect(sim.motor.airJumpsLeft).toBe(1);
+    sim.run(0.2);
+    expect(sim.motor.stateId).toBe('air');
   });
 
   it('needs the scooter out, and can\'t re-form for its cooldown', () => {

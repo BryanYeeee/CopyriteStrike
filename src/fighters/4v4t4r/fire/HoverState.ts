@@ -5,9 +5,6 @@ import type { FireTuning } from './tuning';
 
 export const HOVER_ID = '4v4t4r.hover';
 
-/** Seconds of hover fuel burnt since she last stood on something. */
-export interface HoverFuel { spent: number }
-
 /** Fire's hover: the fall is caught, then the height locks while she strafes. */
 export class HoverState implements MovementState {
   readonly id = HOVER_ID;
@@ -16,13 +13,13 @@ export class HoverState implements MovementState {
   readonly hints = { sprintDodge: 'Air roll' };
   private readonly locomotion = createLocoParams();
 
-  constructor(private readonly tuning: FireTuning, private readonly fuel: HoverFuel) {}
+  constructor(private readonly tuning: FireTuning) {}
 
   profile() { return 'standing' as const; }
   pose(): typeof HOVER_ID { return HOVER_ID; }
 
   canEnter(ctx: MotorContext): boolean {
-    return !ctx.ground.grounded && !ctx.headBlocked && this.fuel.spent < this.tuning.hoverFuel;
+    return !ctx.ground.grounded && !ctx.headBlocked;
   }
 
   enter(): void {}
@@ -30,7 +27,7 @@ export class HoverState implements MovementState {
 
   update(ctx: MotorContext, dt: number): void {
     const t = this.tuning;
-    if (!ctx.intents.jumpHeld || this.fuel.spent >= t.hoverFuel - 1e-9) {
+    if (!ctx.intents.jumpHeld) {
       ctx.transition('air', { powered: true });
       return;
     }
@@ -38,8 +35,6 @@ export class HoverState implements MovementState {
       ctx.transition('airRoll');
       return;
     }
-    this.fuel.spent += dt;
-
     const { ground, air } = ctx.tuning;
     const v = ctx.velocity;
     const step = t.hoverCatch * dt;

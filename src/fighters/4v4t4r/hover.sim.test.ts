@@ -75,17 +75,36 @@ describe('hover', () => {
     expect(sim.motor.velocity.y).toBe(0);
   });
 
-  it('ends when the fuel does', () => {
-    const { sim, toFire, seconds } = setup();
+  it('lasts as long as Space is held', () => {
+    const { sim, toFire } = setup();
     toFire();
     sim.place(0, 60, 0);
     sim.motor.airJumpsLeft = 0;
     sim.hold('jump');
-    expect(seconds(HOVER, 3.5)).toBeCloseTo(2.5, 1);
-    expect(sim.motor.stateId).toBe('air');
+    sim.run(20);
+    expect(sim.motor.stateId).toBe(HOVER);
   });
 
-  it('is never refilled by a switch, and neither is the jet', () => {
+  it('goes ground jump, hover, air jump, hover, with no jump spent by holding', () => {
+    const { sim, toFire } = setup();
+    toFire();
+    let airJumps = 0;
+    sim.events.on('movement:airJumped', () => airJumps++);
+    sim.hold('jump');
+    sim.run(3);
+    expect(sim.motor.stateId).toBe(HOVER);
+    expect(airJumps).toBe(0);
+    const first = sim.motor.position.y;
+    sim.release('jump');
+    sim.step();
+    sim.hold('jump');
+    sim.run(1.5);
+    expect(airJumps).toBe(1);
+    expect(sim.motor.stateId).toBe(HOVER);
+    expect(sim.motor.position.y).toBeGreaterThan(first + 2);
+  });
+
+  it('leaves the jet its own fuel across switches', () => {
     const { sim, tap, toFire, seconds } = setup();
     sim.place(0, 200, 0);
     sim.hold('jump');
@@ -95,17 +114,12 @@ describe('hover', () => {
     toFire();
     sim.motor.airJumpsLeft = 0;
     sim.hold('jump');
-    const hoverFirst = seconds(HOVER, 1);
+    sim.run(1);
     sim.release('jump');
     sim.step();
     tap(); // Fire → Air
     sim.hold('jump');
-    expect(jetFirst + seconds('4v4t4r.jet', 2)).toBeCloseTo(1.5, 1);
-    sim.release('jump');
-    sim.step();
-    toFire();
-    sim.hold('jump');
-    expect(hoverFirst + seconds(HOVER, 3)).toBeCloseTo(2.5, 1);
+    expect(jetFirst + seconds('4v4t4r.jet', 3)).toBeCloseTo(2.55, 1);
   });
 
   it('takes over at the top of the rise the jet left her with', () => {

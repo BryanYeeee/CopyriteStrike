@@ -78,6 +78,8 @@
 
 **Done when:** each element is recognisable standing and running from the chase camera.
 
+*Checkpoint 1 changes:* the scooter jump backflips her away from the ball; bigger ball and scooter; one downward jet; jet fuel 2.55 s; hover is unlimited (so the hover-fuel items in T84 and the tests no longer apply).
+
 ⏸ **Checkpoint 1: movement and the feel of each element.** Try:
 - Cycle the elements both ways (1 and Ctrl+1) while standing, running and sliding.
 - Sprint-jump as Air into the dummy, then hold Space to jet and press 2 to glide.
