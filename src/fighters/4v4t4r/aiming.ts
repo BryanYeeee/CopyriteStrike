@@ -9,12 +9,13 @@ import type { AbilityContext } from '../types';
 const ray = new Vector3();
 const hit = createHit();
 
-export function shotDirection(ctx: AbilityContext, from: Vector3, out: Vector3): Vector3 {
+/** `side`: 1 from her right hand, -1 from her left. */
+export function shotDirection(ctx: AbilityContext, from: Vector3, out: Vector3, side: 1 | -1 = 1): Vector3 {
   const yaw = yawFromDirection(ctx.aim.dir.x, ctx.aim.dir.z);
   ctx.motor.face(yaw);
   from.copy(ctx.self.position);
   from.y += ctx.self.height * 0.76;
-  const handOffset = ctx.self.radius * 0.7;
+  const handOffset = side * ctx.self.radius * 0.7;
   from.x += Math.cos(yaw) * handOffset;
   from.z -= Math.sin(yaw) * handOffset;
   out.copy(ctx.aim.point).sub(from);

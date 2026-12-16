@@ -9,6 +9,7 @@ import { animationSection } from '../../presentation/tuning';
 import type { CharacterPresenter, PresenterContext } from '../types';
 import type { Element } from './movementProfiles';
 import { ElementMovementView, scooterLift } from './vfx/ElementMovementView';
+import { clap, CLAP_CONTACT, cross, jab, PUNCH_TIME } from './fire/actions';
 import { cranePose } from './fire/poses';
 import { ElementStance } from './elementStances';
 import { airSeat, ballPush, flightPitch, glidePose, jetLean, jetPose } from './air/poses';
@@ -50,10 +51,14 @@ export class FourAvatarPresenter implements CharacterPresenter {
     this.root.scale.setScalar(ctx.def.body.standingHeight / MODEL_HEIGHT);
     this.root.add(this.effects.root);
     this.off = [
-      ctx.events.on('ability:used', ({ ability, variant }) => {
+      ctx.events.on('ability:used', ({ ability, variant, hand, duration }) => {
         if (ability === '4v4t4r.element' && variant) {
           this.element = variant as Element;
           this.actions.stop();
+        } else if (variant === 'punch') {
+          this.actions.play(hand === 'L' ? jab : cross, PUNCH_TIME);
+        } else if (variant === 'clap') {
+          this.actions.play(clap, (duration ?? 0.18) / CLAP_CONTACT);
         } else if (ability === '4v4t4r.motion') {
           this.effects.scooter = variant === 'scooterReady';
           if (variant === 'scooterBall') this.actions.play(ballPush, 0.3);

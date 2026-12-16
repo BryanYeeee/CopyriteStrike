@@ -1,5 +1,6 @@
 import { createPortraitSubject } from '../../presentation/portraitSubject';
 import type { FighterDefinition } from '../types';
+import { FOUR_AVATAR_RULES } from './actionRules';
 import { AvatarStateAbility } from './avatar/AvatarStateAbility';
 import { ElementMotion } from './ElementMotion';
 import { ELEMENT_TINT, ElementSelection } from './ElementSelection';
@@ -39,6 +40,7 @@ export const fourAvatar: FighterDefinition = {
     secondary: () => new SecondaryAbility(),
     primary: () => new PrimaryAbility(),
   },
+  actions: { rules: FOUR_AVATAR_RULES, busy: ['4v4t4r.fireDive'] },
   passives: [() => new ElementMotion(), () => new SoulSight()],
   createPortraitSubject: (height) => createPortraitSubject(avatarParts(), GOLD, height),
   createPresenter: (ctx) => new FourAvatarPresenter(ctx),

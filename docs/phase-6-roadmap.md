@@ -87,7 +87,7 @@
 - Water slide, switch, then slide-jump as Fire or Air.
 - Watch Earth's run from the side.
 
-### [ ] T67 — Fire punches and clap ring
+### [x] T67 — Fire punches and clap ring
 **Read:** §9.1, §9.2, §14, §15.5 (idle, punch, clap).
 **Scope:**
 - `4v4t4r.fire` tuning (attack part).
@@ -99,6 +99,8 @@
 **Tests:** origins alternate L and R; 5 punches per second held; burn applied and refreshed; the ring hits a target at 6 m once and misses one at 8 m; the cooldown.
 
 **Done when:** held LMB is a fast jab-cross stream of fireballs. RMB claps out a fire ring that throws the dummy.
+
+*Deviation:* the clap cooldown starts when the ring leaves her hands, so a switch or hit during the windup spends nothing. The ring reuses `vfx/elementCurtain.ts`.
 
 ### [ ] T68 — Fire dive
 **Read:** §9.3, §14, §15.5 (fire dive).

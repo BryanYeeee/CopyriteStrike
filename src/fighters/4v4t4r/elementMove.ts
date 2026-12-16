@@ -1,4 +1,5 @@
 // One button, four elements: each slot routes to the current element's handler.
+import { Group, type Object3D } from 'three';
 import type { ButtonState } from '../../input/actions';
 import type { AbilityContext, AbilityModule, AbilityStatus, PresentContext } from '../types';
 import { ELEMENT_TINT, selection } from './ElementSelection';
@@ -7,6 +8,10 @@ import { ELEMENTS, type Element } from './movementProfiles';
 import { PressGesture, type GesturePhase } from './PressGesture';
 
 export interface ElementMove {
+  /** Every tick, whichever element is selected: cooldowns, and anything already thrown. */
+  tick?(ctx: AbilityContext, dt: number): void;
+  /** Added to the scene. */
+  readonly visual?: Object3D;
   update(ctx: AbilityContext, phase: GesturePhase, button: Readonly<ButtonState>, dt: number): void;
   /** Her element was switched away: drop whatever was being held or cast. */
   cancel?(ctx: AbilityContext): void;
@@ -28,6 +33,7 @@ export function inertMove(element: Element): ElementMove {
 
 export abstract class ElementDispatcher implements AbilityModule {
   abstract readonly id: string;
+  readonly visual = new Group();
   private readonly gesture = new PressGesture();
   private moves!: ElementMoves;
   private context!: AbilityContext;
@@ -38,6 +44,10 @@ export abstract class ElementDispatcher implements AbilityModule {
   init(ctx: AbilityContext): void {
     this.context = ctx;
     this.moves = this.createMoves(ctx);
+    for (const element of ELEMENTS) {
+      const { visual } = this.moves[element];
+      if (visual) this.visual.add(visual);
+    }
   }
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
@@ -46,6 +56,7 @@ export abstract class ElementDispatcher implements AbilityModule {
       this.moves[this.element].cancel?.(ctx);
       this.element = selected.element;
     }
+    for (const element of ELEMENTS) this.moves[element].tick?.(ctx, dt);
     const phase = this.gesture.update(button, selected.tuning.hold, selected.revision);
     this.moves[this.element].update(ctx, phase, button, dt);
   }
