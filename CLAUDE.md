@@ -2,9 +2,9 @@
 
 Browser-based 3D third-person arena fighter. Combat lineage: Pokkén Tournament, Super Smash Bros. Movement lineage: Warframe (momentum, flow), Hollow Knight: Silksong (responsiveness). Principle: **shared foundation, unique expression**: every fighter runs on the same motor, input, camera, collision and ability systems, and adds its own mechanics through extension points.
 
-**Current phase: 4, the second fighter, J Christ.** Phase 1 built the movement foundation: one fighter (Spidass), an urban sunset sandbox and a live tuning panel. Phase 2 added Spidass's full move set, percent-and-knockback damage, projectiles and a training dummy. Phase 3 rebuilt the in-play HUD with per-fighter themes. Phase 4 adds J Christ: a floaty, ability-driven fighter with a returning book, a holy water / wine flask, Ascend, Breakdance and a cross that becomes a surfboard. He needs a few shared extensions: an action gate, temporary movement profiles and props. Progress is tracked in `docs/phase-4-roadmap.md`: the first unchecked task is the next one. Phase 1's T15–T16 (atmosphere, performance) follow phase 4.
+**Current phase: 5, the third fighter, George Pig.** Phase 1 built the movement foundation: one fighter (Spidass), an urban sunset sandbox and a live tuning panel. Phase 2 added Spidass's full move set, percent-and-knockback damage, projectiles and a training dummy. Phase 3 rebuilt the in-play HUD with per-fighter themes. Phase 4 added J Christ, with an action gate, temporary movement profiles and props. Phase 5 adds George Pig: a bunny-hopping mud fighter with recoil oinks, a fart-jet dash, cookie meteors and a dinosaur transformation. He needs a few shared extensions: launched air entries, a surface-patch store, body resizing, camera scale, HUD forms and a push for winds. Progress is tracked in `docs/phase-5-roadmap.md`: the first unchecked task is the next one. Phase 4's T47 (J Christ feel gate) and phase 1's T15–T16 (atmosphere, performance) are still open.
 
-Out of scope until the roadmap says otherwise: fighters beyond J Christ, players taking damage, stocks/KOs/match flow, multiplayer, AI opponents (the dummy is passive), large maps, asset pipelines, animation libraries, audio, post-processing, menus and settings screens. Build the interfaces those will need, and nothing more.
+Out of scope until the roadmap says otherwise: fighters beyond George Pig, players taking damage, stocks/KOs/match flow, multiplayer, AI opponents (the dummy is passive), large maps, asset pipelines, animation libraries, audio, post-processing, menus and settings screens. Build the interfaces those will need, and nothing more.
 
 ## Stack and commands
 TypeScript (strict) · Vite · three.js (`WebGLRenderer`) · `@dimforge/rapier3d-compat` · Vitest. No UI framework, ECS library, GUI library or state-management library.
@@ -48,8 +48,10 @@ src/
 | `docs/combat.md` | hits, knockback, projectiles, aim, the training dummy, the game HUD, combat VFX |
 | `docs/spidass-kit.md` | any Spidass move: zip, wall crawl, enemy tether and kick, web shooter, abilities 1–4, damage values, animations |
 | `docs/j-christ-kit.md` | any J Christ move, his shared extensions (action gate, movement profiles, props), look, HUD theme |
+| `docs/characters/george-pig.md` | any George move: bunny hop, mud and puddles, Big Oink, Cry, dash, meteor, Dinosaur Mode; his shared extensions, look, HUD theme |
+| `docs/characters/README.md` | the roster summary and tiers |
 | `docs/gui.md` | the in-play HUD: layout, roster, fighter HUD themes, cards, meter, portraits, clock, crosshair, keyboard, mouse, ability tray, debug panel |
-| `docs/phase-4-roadmap.md` | choosing or finishing a task (`phase-1-roadmap.md` for T15–T16) |
+| `docs/phase-5-roadmap.md` | choosing or finishing a task (`phase-4-roadmap.md` for T47, `phase-1-roadmap.md` for T15–T16) |
 
 ## Architecture rules
 1. **Fixed-step simulation** at `SIM_HZ` (60) with render interpolation. Sim code never reads frame delta or wall-clock time. Render code never writes sim state.
@@ -76,6 +78,9 @@ WASD move (camera-relative) · Space jump / double jump / wall jump · Shift: ho
 
 ## Controls (J Christ)
 Movement keys as Spidass (second jump: cloud jump) · LMB throw the book (again while it's out: recall) · RMB throw flasks (several at once, no reload) · 1 Ascend (again: end the rise) · 2 Water to Wine (swap the flask's mode) · hold 3 Breakdance · 4 Surf Mode for 20 s (again: get off) · P and F1–F4 as Spidass.
+
+## Controls (George Pig)
+Movement keys as Spidass, but holding Shift bunny-hops instead of sprinting (second jump: belly-slap air jump) · LMB throw mud (hold while hopping: throw → hop → splash) · RMB Big Oink (shove and recoil, 3 charges) · 1 Cry (water patches speed him up) · 2 Backflip Dash · 3 Cookie Meteor · 4 Dinosaur Mode (as a dinosaur: LMB chomp and tail combo, hold RMB to roar, 4 again ends it) · P and F1–F4 as Spidass.
 
 ## Working rules for implementation sessions
 1. Read this file, then only the docs the task touches. Don't regenerate or restate the architecture.
