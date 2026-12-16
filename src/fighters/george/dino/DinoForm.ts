@@ -96,7 +96,7 @@ export class DinoForm {
         break;
       case 'grow':
         this.begin('growing', duration ?? 0.5);
-        this.burst.burst(feet, 3);
+        this.burst.burst(feet, this.dino.dinoScale * 1.2);
         this.props.toyHide();
         this.props.setCarried(false);
         break;
@@ -112,8 +112,12 @@ export class DinoForm {
         this.props.toyBack();
         this.props.setCarried(true);
         break;
-      case 'chomp': this.actions.play(GEORGE_DINO_ACTIONS.chomp, duration ?? 0.1); break;
-      case 'chompStart': break;
+      case 'chompStart': {
+        const a = this.attack;
+        this.actions.play(GEORGE_DINO_ACTIONS.chomp, a.chompStartup + a.chompActive + a.chompRecovery);
+        break;
+      }
+      case 'chomp': break;
       case 'tailLStart': case 'tailRStart':
         this.windup = variant === 'tailLStart' ? 'tailL' : 'tailR';
         break;
@@ -129,6 +133,13 @@ export class DinoForm {
       case 'roarOnset': this.roaring = true; break;
       case 'roarEnd': this.roaring = false; break;
     }
+  }
+
+  /** The smash jump's landing: a big burst, sized by the charge. */
+  onSmash(variant: string | undefined, charge: number, feet: THREE.Vector3): void {
+    if (variant !== 'slam') return;
+    const size = this.dino.dinoScale * (0.6 + 1.4 * charge);
+    this.burst.burst(feet, size);
   }
 
   update(snap: MotorSnapshot, frameDt: number, pigStanding: number): FormView {
@@ -238,7 +249,7 @@ export class DinoForm {
       _mouth.copy(snap.position).y += height * 0.62;
       this.wind.emit(frameDt, _mouth, _dir, (this.attack.roarHalfAngle * Math.PI) / 180, height * 0.1);
     }
-    this.wind.update(frameDt, height * 0.05);
+    this.wind.update(frameDt, height * 0.1);
     this.burst.update(frameDt);
   }
 }

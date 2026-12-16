@@ -9,6 +9,7 @@ import { GeorgePresenter } from './GeorgePresenter';
 import { BunnyHopAbility } from './hop/BunnyHopAbility';
 import { GroundPatchesAbility } from './mud/GroundPatchesAbility';
 import { MudAbility } from './mud/MudAbility';
+import { DinoSmashAbility } from './dino/smash/DinoSmashAbility';
 import { createDinoPortraitSubject } from './dino/dinoPortrait';
 import { GEORGE_DINO_UI, GEORGE_UI } from './hud';
 import { CryAbility } from './cry/CryAbility';
@@ -57,7 +58,7 @@ export const george: FighterDefinition = {
   },
   passives: [
     () => new GeorgeBody(), () => new GroundPatchesAbility(), () => new BunnyHopAbility(),
-    () => new DinoAttacksAbility(),
+    () => new DinoAttacksAbility(), () => new DinoSmashAbility(),
   ],
   createPortraitSubject: (height) => createPortraitSubject(
     georgeParts(), GEORGE_COLORS.yellow, height,

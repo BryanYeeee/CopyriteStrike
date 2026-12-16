@@ -15,6 +15,10 @@ beforeAll(async () => {
 
 function setup(dummyAt?: [number, number]) {
   const sim = createSim({ def: george });
+  sim.store.set('george.dino', 'dinoScale', 2.8); // these tests are written for the first size
+  sim.store.set('george.dino', 'dinoCameraScale', 2.1);
+  sim.store.set('george.dino', 'dinoCryScale', 2.2);
+  sim.store.set('george.dino', 'dinoMeteorSizeScale', 1.8);
   const body = sim.fighter.abilityModules.find((m) => m.id === 'george.body') as GeorgeBody;
   const patches = sim.fighter.abilityModules.find((m) => m.id === PATCHES_ID) as GroundPatchesAbility;
   const dummy = dummyAt

@@ -18,7 +18,7 @@ export const meteorSection = defineSection({
     meteorBaseKnockback: num('Knockback', 11, 0, 40, 0.5, 'm/s'),
     meteorKnockbackGrowth: num('Knockback growth', 1.1, 0, 3, 0.05, 'm/s per %'),
     meteorLaunchAngle: num('Launch angle', 60, 0, 85, 1, '°'),
-    meteorCooldown: num('Cooldown', 5, 0, 30, 0.5, 's'),
+    meteorCooldown: num('Cooldown', 0.5, 0, 30, 0.1, 's'),
     meteorFragments: int('Fragments', 10, 0, 24, undefined, { hint: 'Looks only' }),
   },
 });

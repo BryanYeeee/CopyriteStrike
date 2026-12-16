@@ -3,10 +3,10 @@
 import * as THREE from 'three';
 
 const BURSTS = 4;
-const BLOBS = 14;
-const LIFE = 0.7;
-const RING_TIME = 0.25;
-const GRAVITY = 14;
+const BLOBS = 26;
+const LIFE = 1.1;
+const RING_TIME = 0.3;
+const GRAVITY = 22;
 const _matrix = new THREE.Matrix4();
 const _pos = new THREE.Vector3();
 const _quat = new THREE.Quaternion();
@@ -69,19 +69,19 @@ export class MudSplash {
       const life = b.age / LIFE;
       for (let i = 0; i < BLOBS; i++) {
         const angle = (i / BLOBS) * Math.PI * 2 + hash(b.seed, i) * 0.5;
-        const out = b.radius * (0.3 + 0.7 * hash(i, 1)) * 1.2;
-        const up = 4 + 4 * hash(i, 2);
+        const out = b.radius * (0.3 + 0.7 * hash(i, 1)) * 1.6;
+        const up = 10 + 10 * hash(i, 2);
         const y = Math.max(0, up * b.age - 0.5 * GRAVITY * b.age * b.age);
         _pos.set(
-          b.origin.x + Math.cos(angle) * out * Math.min(1, b.age / 0.35),
+          b.origin.x + Math.cos(angle) * out * Math.min(1, b.age / 0.5),
           b.origin.y + 0.1 + y,
           b.origin.z + Math.sin(angle) * out * Math.min(1, b.age / 0.35),
         );
-        const size = 0.16 * (0.6 + 0.6 * hash(i, 3)) * (1 - life * life);
+        const size = 1.5 * (0.5 + 0.8 * hash(i, 3)) * (1 - life * life) * Math.min(2, 0.5 + b.radius / 7);
         _quat.identity();
         this.blobs.setMatrixAt(blobs++, _matrix.compose(_pos, _quat, _scale.setScalar(size)));
       }
-      const ring = b.radius * Math.min(1, b.age / RING_TIME) * (1 - life * 0.3);
+      const ring = b.radius * 1.5 * Math.min(1, b.age / RING_TIME) * (1 - life * 0.3);
       _pos.set(b.origin.x, b.origin.y + 0.05, b.origin.z);
       this.rings.setMatrixAt(rings++, _matrix.compose(_pos, FLAT, _scale.set(ring, ring, 1)));
     }

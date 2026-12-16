@@ -16,6 +16,8 @@ export interface GameEvents {
     ability: string; variant?: string; hand?: 'L' | 'R'; x?: number; y?: number; z?: number;
     /** Seconds the move's animation should last. */
     duration?: number;
+    /** A charge, 0..1 (the dinosaur's smash jump). */
+    charge?: number;
   };
   'ability:attached': { ability: string; anchorId?: string; speed: number };
   'ability:released': { ability: string; anchorId?: string; speed: number };

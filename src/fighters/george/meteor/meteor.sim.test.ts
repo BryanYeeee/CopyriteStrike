@@ -12,6 +12,7 @@ beforeAll(async () => {
 
 function setup(dummyAt?: [number, number]) {
   const sim = createSim({ def: george });
+  sim.store.set('george.meteor', 'meteorCooldown', 5); // the tests are written for the old cooldown
   const dummy = dummyAt
     ? new TrainingDummy(sim.physics, sim.motor.baseTuning.collision, sim.combatTuning, sim.events,
       { position: [dummyAt[0], 0, dummyAt[1]], yawDeg: 0 })

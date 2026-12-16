@@ -13,6 +13,7 @@ beforeAll(async () => {
 
 function setup(dummyAt?: [number, number], solids = [] as ReturnType<typeof box>[]) {
   const sim = createSim({ def: george, level: testLevel(solids) });
+  sim.store.set('george.dash', 'dashCooldown', 4);
   const dummy = dummyAt
     ? new TrainingDummy(sim.physics, sim.motor.baseTuning.collision, sim.combatTuning, sim.events,
       { position: [dummyAt[0], 0, dummyAt[1]], yawDeg: 0 })

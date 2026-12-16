@@ -12,6 +12,7 @@ export const ATTACK_ACTION = 'dinoAttack';
 export const DINO_ABILITY = 'george.dino';
 /** The hit distances are metres at this size. */
 export const REFERENCE_SCALE = 2.8;
+// Holding the button keeps the combo going; a press still queues the next step.
 const MAX_HITS = 8;
 const _facing = new THREE.Vector3();
 const _centre = new THREE.Vector3();
@@ -64,18 +65,18 @@ export class ComboAttack {
           this.window -= dt;
           if (this.window <= 0) this.step = 0; // no press in time: back to the chomp
         }
-        if (button.pressed && ctx.gate.allows(ATTACK_ACTION)) this.begin(ctx);
+        if ((button.pressed || button.held) && ctx.gate.allows(ATTACK_ACTION)) this.begin(ctx);
         break;
       case 'startup':
         if (this.time >= this.startup()) this.activate(ctx);
         break;
       case 'active':
-        if (button.pressed) this.queued = true;
+        if (button.pressed || button.held) this.queued = true;
         this.activeTick(ctx);
         if (this.time >= this.activeTime()) this.recover(ctx);
         break;
       default:
-        if (button.pressed) this.queued = true;
+        if (button.pressed || button.held) this.queued = true;
         if (this.time >= this.recovery()) this.finish(ctx);
     }
   }

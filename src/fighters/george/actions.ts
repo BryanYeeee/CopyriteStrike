@@ -98,10 +98,14 @@ export const GEORGE_DINO_ACTIONS = {
   chomp: {
     mask: 'upper', blendIn: 0.03, blendOut: 0.12,
     pose: (pose, t) => {
-      const k = Math.sin(Math.PI * Math.min(1, t));
-      setJoint(pose, 'neck', 0.55 * k);
-      setJoint(pose, 'head', 0.4 * k);
-      setJoint(pose, 'spine', 0.25 * k);
+      // The jaw gapes wide and the head rears back, then slams down and shuts.
+      const open = Math.min(1, t / 0.3) * (t < 0.55 ? 1 : 0);
+      const snap = t < 0.3 ? 0 : t < 0.55 ? Math.min(1, (t - 0.3) / 0.25) : Math.max(0, 1 - (t - 0.55) / 0.3);
+      const rear = t < 0.3 ? t / 0.3 : Math.max(0, 1 - (t - 0.3) / 0.25);
+      setJoint(pose, 'head', -1.0 * open * (1 - snap) + 0.6 * snap);
+      setJoint(pose, 'neck', -0.5 * rear + 0.9 * snap);
+      setJoint(pose, 'spine', -0.3 * rear + 0.5 * snap);
+      setJoint(pose, 'chest', 0, 0, 0);
     },
   },
   /** The wind-up of a roar: the head goes back on the inhale. */

@@ -21,11 +21,11 @@ export const mudSection = defineSection({
 export const puddleSection = defineSection({
   id: 'puddle', label: 'Puddles and splash', scope: 'fighter', order: 52, collapsed: true,
   params: {
-    puddleRadius: num('Puddle radius', 1.3, 0.3, 4, 0.05, 'm'),
+    puddleRadius: num('Puddle radius', 4, 0.3, 10, 0.05, 'm'),
     puddleLifetime: num('Puddle lifetime', 5, 0.5, 20, 0.5, 's'),
     puddleMax: num('Max puddles', 8, 1, 16, 1),
     puddleBubbleRate: num('Bubbling', 2.5, 0, 8, 0.1, 'Hz', { hint: 'Looks only' }),
-    splashRadius: num('Splash radius', 3, 0.5, 8, 0.1, 'm'),
+    splashRadius: num('Splash radius', 7, 0.5, 16, 0.1, 'm'),
     splashDamage: num('Splash damage', 7, 0, 40, 0.5, '%'),
     splashEdge: num('Splash edge', 0.5, 0, 1, 0.05, '×', { hint: 'Damage share at the rim' }),
     splashBaseKnockback: num('Splash knockback', 7, 0, 40, 0.5, 'm/s'),

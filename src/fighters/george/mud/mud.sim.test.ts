@@ -17,6 +17,7 @@ const WALL = new Vector3(1, 0, 0);
 /** George on the flat with a wall 12 m ahead; a dummy `dummyAt` metres from his feet if given. */
 function setup(dummyAt?: [number, number]) {
   const sim = createSim({ def: george, level: testLevel([box([0, 10, -12.5], [60, 20, 1])]) });
+  sim.store.set('george.puddle', 'splashRadius', 3);
   const patches = sim.fighter.abilityModules.find((m) => m.id === PATCHES_ID) as GroundPatchesAbility;
   const dummy = dummyAt
     ? new TrainingDummy(sim.physics, sim.motor.baseTuning.collision, sim.combatTuning, sim.events,

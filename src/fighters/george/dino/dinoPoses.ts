@@ -79,6 +79,19 @@ const dash: PoseFn = (pose, { progress = 0 }) => {
   }
 };
 
+/** Charging a smash jump: sinks into a deeper crouch, arms and tail back, shaking at the top. */
+const smash: PoseFn = (pose, { progress = 0, time }) => {
+  const c = Math.min(1, progress);
+  const shake = c > 0.7 ? Math.sin(time * 60) * 0.03 * (c - 0.7) / 0.3 : 0;
+  legs(pose, 1.1 * c, -1.5 * c, 1.1 * c, -1.5 * c, false, 0.05);
+  arms(pose, 0.9 * c, 0.9 * c, 0.2, 0.6);
+  setJoint(pose, 'spine', 0.35 * c + shake);
+  setJoint(pose, 'neck', -0.2 * c);
+  setJoint(pose, 'head', -0.2 * c);
+  tail(pose, shake * 4, 0.5 * c);
+  pose.drop = 0.35 * c;
+};
+
 export const GEORGE_DINO_POSES: Record<string, PoseFn> = {
-  ...POSES, idle, run, sprint, jump, doubleJump: jump, fall, 'george.dash': dash,
+  ...POSES, idle, run, sprint, jump, doubleJump: jump, fall, 'george.dash': dash, 'george.smash': smash,
 };

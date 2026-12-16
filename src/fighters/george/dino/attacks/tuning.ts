@@ -9,7 +9,7 @@ export const dinoAttackSection = defineSection({
     chompReach: num('Chomp reach', 2.6, 0.5, 8, 0.1, 'm', { hint: 'At the default size' }),
     chompHeight: num('Chomp height', 2.8, 0.2, 8, 0.1, 'm'),
     chompRadius: num('Chomp radius', 1.4, 0.3, 4, 0.1, 'm'),
-    chompLunge: num('Chomp lunge', 6, 0, 20, 0.5, 'm/s'),
+    chompLunge: num('Chomp lunge', 14, 0, 20, 0.5, 'm/s'),
     chompDamage: num('Chomp damage', 10, 0, 40, 0.5, '%'),
     chompBaseKnockback: num('Chomp knockback', 10, 0, 40, 0.5, 'm/s'),
     chompKnockbackGrowth: num('Chomp growth', 1, 0, 3, 0.05, 'm/s per %'),

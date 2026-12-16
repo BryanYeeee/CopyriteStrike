@@ -13,6 +13,7 @@ import { HOP_STATE } from './hop/HopState';
 import type { HopTuning } from './hop/tuning';
 import { GEORGE_COLORS, georgeParts } from './look';
 import { CRY_ID } from './cry/CryAbility';
+import { SMASH_ID } from './dino/smash/DinoSmashAbility';
 import { DinoForm } from './dino/DinoForm';
 import { GEORGE_DINO_POSES } from './dino/dinoPoses';
 import { DINO_ID } from './dino/DinoModeAbility';
@@ -85,7 +86,11 @@ export class GeorgePresenter implements CharacterPresenter {
         this.actions.stop();
       }),
       ctx.events.on('movement:rollStarted', () => this.actions.stop()),
-      ctx.events.on('ability:used', ({ ability, variant, duration }) => {
+      ctx.events.on('ability:used', ({ ability, variant, duration, charge }) => {
+        if (ability === SMASH_ID) {
+          this.dino.onSmash(variant, charge ?? 0, this.feet);
+          return;
+        }
         if (ability === DINO_ID) {
           this.dino.onEvent(variant, duration, this.feet);
           return;

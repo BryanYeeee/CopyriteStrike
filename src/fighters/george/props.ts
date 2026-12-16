@@ -17,14 +17,18 @@ export class GeorgeProps {
   /** The toy dinosaur: on his back, in his hand for the eating, then gone. */
   readonly toy = new Prop();
   private readonly source: SocketSource;
-  private readonly blob = mesh(new THREE.SphereGeometry(0.07, 8, 6), 0x5a3a20, [0, -0.36, -0.1]);
+  private readonly blob = mesh(new THREE.SphereGeometry(0.08, 8, 6), 0x5a3a20, [0, -0.47, -0.04]);
 
   constructor(source: SocketSource) {
     this.source = source;
     // A yellow handle with a red blade at its end.
     this.shovel.content.add(
-      mesh(new THREE.BoxGeometry(0.035, 0.5, 0.035), 0xffd23f, [0, -0.05, 0]),
-      mesh(new THREE.BoxGeometry(0.15, 0.03, 0.2), 0xe03a3a, [0, -0.32, -0.08]),
+      // Handle, a D-grip at the top, a flat blade in the handle's plane with a rolled rim.
+      mesh(new THREE.BoxGeometry(0.035, 0.55, 0.035), 0xffd23f, [0, -0.1, 0]),
+      mesh(new THREE.BoxGeometry(0.14, 0.035, 0.035), 0xffd23f, [0, 0.19, 0]),
+      mesh(new THREE.BoxGeometry(0.17, 0.2, 0.025), 0xe03a3a, [0, -0.47, 0]),
+      mesh(new THREE.BoxGeometry(0.17, 0.03, 0.05), 0xb82828, [0, -0.375, 0]),
+      mesh(new THREE.BoxGeometry(0.05, 0.08, 0.05), 0xb82828, [0, -0.35, 0]),
     );
     this.shovel.content.add(this.blob);
     this.blob.visible = false;

@@ -14,6 +14,10 @@ const PIG_HEIGHT = 1.45;
 
 function setup(solids = [] as ReturnType<typeof box>[]) {
   const sim = createSim({ def: george, level: testLevel(solids) });
+  sim.store.set('george.dino', 'dinoScale', 2.8); // these tests are written for the first size
+  sim.store.set('george.dino', 'dinoCameraScale', 2.1);
+  sim.store.set('george.dino', 'dinoCryScale', 2.2);
+  sim.store.set('george.dino', 'dinoMeteorSizeScale', 1.8);
   const body = sim.fighter.abilityModules.find((m) => m.id === 'george.body') as GeorgeBody;
   const dino = sim.fighter.abilityModules.find((m) => m.id === 'george.dino') as DinoModeAbility;
   sim.place(0, 0, 0);
@@ -41,7 +45,7 @@ describe('Dinosaur Mode: transformation', () => {
     c.sim.run(1.2);
     expect(c.body.form).toBe('dino');
     expect(c.sim.motor.body.standingHeight).toBeCloseTo(PIG_HEIGHT * 2.8);
-    expect(c.sim.motor.tuning.ground.runSpeed).toBe(9);
+    expect(c.sim.motor.tuning.ground.runSpeed).toBe(25);
     expect(c.sim.motor.tuning.air.maxAirJumps).toBe(0);
     expect(c.sim.motor.stateId).toBe('ground');
     expect(c.body.scale).toBeCloseTo(2.8);
