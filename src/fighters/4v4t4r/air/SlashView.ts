@@ -62,7 +62,10 @@ export class SlashView {
       lift.crossVectors(right, forward);
       // Tipped across the line of flight: side 1 runs high-right to low-left.
       axis.copy(right).addScaledVector(lift, p.power).normalize();
-      back.copy(forward).negate();
+      // The curve is tipped up out of the line of flight, or from behind it would be a thin line.
+      normal.crossVectors(forward, axis);
+      if (normal.y < 0) normal.negate();
+      back.copy(forward).multiplyScalar(-0.45).addScaledVector(normal, -0.9).normalize();
       normal.crossVectors(back, axis);
       // It opens out as it leaves the fan.
       matrix.makeBasis(axis, normal, back).scale(scale.setScalar(Math.min(1, 0.45 + p.age * 4)));
