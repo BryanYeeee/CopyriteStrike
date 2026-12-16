@@ -7,4 +7,5 @@ export const GEORGE_RULES: ActionRules = {
   oink: { blocks: ['mud', 'cry', 'meteor', 'dino'], cancels: ['mud'] }, // its recovery
   cry: { blocks: ['mud', 'oink', 'dash', 'meteor', 'dino'] }, // the cast
   dash: { blocks: '*', cancels: ['mud'] }, // flip or puff, and jet
+  meteor: { blocks: ['mud', 'oink', 'cry', 'dash', 'dino'] }, // the cast, to the slam
 };

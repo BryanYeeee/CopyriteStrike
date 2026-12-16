@@ -64,4 +64,15 @@ export const GEORGE_ACTIONS = {
       setJoint(pose, 'spine', 0.15 * k);
     },
   },
+  /** The meteor: both hands up, then slammed down. */
+  meteor: {
+    mask: 'upper', blendIn: 0.08, blendOut: 0.12,
+    pose: (pose, t) => {
+      const up = t < 0.6 ? t / 0.6 : 1 - Math.min(1, (t - 0.6) / 0.15);
+      setJoint(pose, 'upperArmL', -2.8 * up, 0, -0.3);
+      setJoint(pose, 'upperArmR', -2.8 * up, 0, 0.3);
+      setJoint(pose, 'spine', -0.3 * up);
+      setJoint(pose, 'head', -0.3 * up);
+    },
+  },
 } satisfies Record<string, ActionDef>;

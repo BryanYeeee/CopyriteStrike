@@ -11,6 +11,7 @@ import { GroundPatchesAbility } from './mud/GroundPatchesAbility';
 import { MudAbility } from './mud/MudAbility';
 import { CryAbility } from './cry/CryAbility';
 import { DashAbility } from './dash/DashAbility';
+import { MeteorAbility } from './meteor/MeteorAbility';
 import { OinkAbility } from './oink/OinkAbility';
 import { GEORGE_COLORS, georgeParts } from './look';
 
@@ -49,6 +50,7 @@ export const george: FighterDefinition = {
     secondary: () => new OinkAbility(),
     d1: () => new CryAbility(),
     d2: () => new DashAbility(),
+    d3: () => new MeteorAbility(),
   },
   passives: [
     () => new GeorgeBody(), () => new GroundPatchesAbility(), () => new BunnyHopAbility(),

@@ -119,7 +119,7 @@
 
 **Done when:** from the ground he flips, belly-bounces and rockets head first where he's looking; from the air he rockets at once; it hits the dummy once and lands into a belly slide.
 
-### [ ] T56 — Cookie Meteor (3)
+### [x] T56 — Cookie Meteor (3)
 **Read:** george-pig.md §10.
 **Scope:**
 - `MeteorAbility`: targeting, the cast, the forming view, the homing projectile with lock, the impact blast, `combat:explosion`.

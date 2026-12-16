@@ -13,6 +13,7 @@ import { HOP_STATE } from './hop/HopState';
 import type { HopTuning } from './hop/tuning';
 import { GEORGE_COLORS, georgeParts } from './look';
 import { CRY_ID } from './cry/CryAbility';
+import { METEOR_ID } from './meteor/MeteorAbility';
 import { OINK_ID } from './oink/OinkAbility';
 import { GeorgeProps } from './props';
 import { MUD_ID } from './mud/GroundPatchesAbility';
@@ -79,7 +80,11 @@ export class GeorgePresenter implements CharacterPresenter {
         this.actions.stop();
       }),
       ctx.events.on('movement:rollStarted', () => this.actions.stop()),
-      ctx.events.on('ability:used', ({ ability, variant }) => {
+      ctx.events.on('ability:used', ({ ability, variant, duration }) => {
+        if (ability === METEOR_ID && variant === 'cast') {
+          this.actions.play(GEORGE_ACTIONS.meteor, duration ?? 0.55);
+          return;
+        }
         if (ability === CRY_ID && variant === 'start') {
           this.actions.play(GEORGE_ACTIONS.cry, 0.8);
           return;
