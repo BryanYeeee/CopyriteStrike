@@ -1,0 +1,28 @@
+#ui > .lobby-status {
+  position: absolute;
+  z-index: 21;
+  bottom: 12px;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border: 1px solid #ffffff38;
+  border-radius: 4px;
+  background: #0b0d14e8;
+  color: #f5f5fa;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.lobby-status button {
+  pointer-events: auto;
+  color: inherit;
+  background: #303447;
+  border: 1px solid #ffffff55;
+  border-radius: 3px;
+  cursor: pointer;
+  font: inherit;
+}

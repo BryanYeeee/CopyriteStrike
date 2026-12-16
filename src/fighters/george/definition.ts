@@ -19,6 +19,10 @@ import { DinoModeAbility } from './dino/DinoModeAbility';
 import { MeteorAbility } from './meteor/MeteorAbility';
 import { OinkAbility } from './oink/OinkAbility';
 import { GEORGE_COLORS, georgeParts } from './look';
+import { hopSection } from './hop/tuning';
+import { mudSection } from './mud/tuning';
+import { dinoSection } from './dino/tuning';
+import { dinoAttackSection } from './dino/attacks/tuning';
 
 export const george: FighterDefinition = {
   id: 'george',
@@ -64,4 +68,5 @@ export const george: FighterDefinition = {
     georgeParts(), GEORGE_COLORS.yellow, height,
   ),
   createPresenter: (ctx) => new GeorgePresenter(ctx),
+  remotePresenterSections: [hopSection, mudSection, dinoSection, dinoAttackSection],
 };
