@@ -93,6 +93,12 @@ export class TrainingDummy implements Combatant {
     this.reel = null;
   }
 
+  push(dv: Vector3): void {
+    this.velocity.add(dv);
+    this.reel = null;
+    if (dv.y > 0) this.grounded = false;
+  }
+
   reset(): void {
     this.percent = 0;
     this.hitstun = this.hitstop = this.landedSpeed = 0;

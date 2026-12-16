@@ -9,6 +9,8 @@ import { createHit, type PhysicsQueries } from '../physics/PhysicsWorld';
 const MIN_DISTANCE = 0.6;
 const MAX_DIP = 0.35;
 const DIP_RECOVERY = 14;
+/** How fast the pull-back follows the fighter's wish (about 0.6 s to settle). */
+const SCALE_SHARPNESS = 5;
 /** Probe used to keep the look point out of geometry (m). */
 const PIVOT_RADIUS = 0.15;
 
@@ -25,6 +27,8 @@ export interface FollowContext {
   /** Live: how long the pivot takes to drop to its low height. */
   transitionTime(): number;
   height(profile: MotorSnapshot['profile']): number;
+  /** The fighter's pull-back: 1 normally; a big body asks for more. Damped here. */
+  scale(): number;
 }
 
 export class ThirdPersonCamera {
@@ -33,6 +37,8 @@ export class ThirdPersonCamera {
   private targetYaw = 0;
   private targetPitch = -0.15;
   private readonly pivot = new Vector3();
+  /** The damped pull-back, multiplying the pivot heights and distances. */
+  private scale = 1;
   private following = false;
   private distance = 0;
   private lowBlend = 0;
@@ -55,6 +61,7 @@ export class ThirdPersonCamera {
     this.following = false;
     this.dip = this.lowBlend = 0;
     this.shakeLeft = 0;
+    this.scale = this.follow.scale();
   }
 
   /** Runs every rendered frame, so look has the lowest possible latency. */
@@ -91,23 +98,26 @@ export class ThirdPersonCamera {
     const speed = Math.hypot(snap.velocity.x, snap.velocity.z);
     const excess = Math.max(0, speed - this.follow.runSpeed());
 
+    this.scale = damp(this.scale, this.follow.scale(), SCALE_SHARPNESS, frameDt);
     const low = snap.profile === 'low' ? 1 : 0;
     const blendTime = this.follow.transitionTime();
     this.lowBlend = blendTime > 0 ? damp(this.lowBlend, low, 4 / blendTime, frameDt) : low;
     _target.copy(snap.position);
-    _target.y += lerp(c.pivotHeight, c.lowPivotHeight, this.lowBlend);
+    _target.y += lerp(c.pivotHeight, c.lowPivotHeight, this.lowBlend) * this.scale;
     this.followTarget(_target, frameDt);
 
     const cos = Math.cos(this.pitch);
     _forward.set(-Math.sin(this.yaw) * cos, Math.sin(this.pitch), -Math.cos(this.yaw) * cos);
     _look.copy(this.pivot);
-    _look.x += Math.cos(this.yaw) * c.shoulderOffset;
-    _look.z -= Math.sin(this.yaw) * c.shoulderOffset;
+    _look.x += Math.cos(this.yaw) * c.shoulderOffset * this.scale;
+    _look.z -= Math.sin(this.yaw) * c.shoulderOffset * this.scale;
     _look.y -= this.dip;
     this.dip = damp(this.dip, 0, DIP_RECOVERY, frameDt);
     this.keepOutOfWalls(snap);
 
-    this.placeBehind(c.distance + Math.min(c.maxExtraDistance, c.speedDistanceGain * excess), frameDt);
+    this.placeBehind(
+      (c.distance + Math.min(c.maxExtraDistance, c.speedDistanceGain * excess)) * this.scale, frameDt,
+    );
     this.updateFov(excess, frameDt);
     this.applyShake(frameDt);
   }

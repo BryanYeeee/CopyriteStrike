@@ -47,3 +47,20 @@ it('uses explicit teams and lets a reel move the controlled fighter', () => {
   expect(fighter.reel).toBeNull();
   expect(fighter.position.z).toBeCloseTo(-3, 1);
 });
+
+it('adds a sustained push to the controlled fighter without starting a hit reaction', () => {
+  const sim = createSim();
+  const { fighter, motor } = sim;
+  sim.run(0.3);
+  fighter.push(new Vector3(2, 0, 0));
+  sim.step();
+  expect(motor.snapshot.grounded).toBe(true);
+  expect(fighter.velocity.x).toBeGreaterThan(0);
+
+  fighter.push(new Vector3(0, 5, 0));
+  sim.step();
+  expect(motor.stateId).toBe('air');
+  expect(fighter.position.y).toBeGreaterThan(0.05);
+  expect(fighter.hitstun).toBe(0);
+  expect(fighter.percent).toBe(0);
+});

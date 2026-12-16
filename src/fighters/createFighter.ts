@@ -32,7 +32,7 @@ import { ActionGate } from './ActionGate';
 import { ButtonClaims, IDLE_BUTTON } from './ButtonClaims';
 import { resolveHint } from './controlHint';
 import type {
-  AbilityContext, AbilityModule, AbilitySlot, AbilityStatus, FighterDefinition, HintAction, LiveHudTheme,
+  AbilityContext, AbilityModule, AbilitySlot, AbilityStatus, FighterDefinition, FighterUi, HintAction, LiveHudTheme,
 } from './types';
 
 export interface FighterServices {
@@ -150,7 +150,7 @@ export class Fighter implements Combatant {
   get position(): Vector3 { return this.motor.position; }
   get velocity(): Vector3 { return this.motor.velocity; }
   get displayName(): string { return this.def.displayName; }
-  get radius(): number { return this.def.body.radius; }
+  get radius(): number { return this.motor.body.radius; }
   get height(): number { return this.motor.character.height; }
   get facingYaw(): number { return this.motor.facingYaw; }
 
@@ -161,6 +161,14 @@ export class Fighter implements Combatant {
     this.reel = null;
     this.motor.requestForcedState(this.locked.id);
     this.gate.cancelAll();
+  }
+
+  push(dv: Vector3): void {
+    this.velocity.add(dv);
+    this.reel = null;
+    if (dv.y > 0 && this.motor.snapshot.grounded && this.hitstun === 0) {
+      this.motor.requestForcedState('air', { launched: true });
+    }
   }
 
   /** Scene objects the fighter's abilities draw into. */
@@ -183,6 +191,10 @@ export class Fighter implements Combatant {
 
   /** What the HUD shows for a slot; null while nothing fills it. Read it at once. */
   abilityStatus(slot: AbilitySlot): Readonly<AbilityStatus> | null {
+    for (const { module } of this.abilities) {
+      const taken = module.slotStatus?.(slot);
+      if (taken) return taken;
+    }
     const status = this.abilities.find((a) => a.slot === slot)?.module.status?.() ?? null;
     if (!status) return null;
     for (const { module } of this.abilities) {
@@ -193,6 +205,30 @@ export class Fighter implements Combatant {
       }
     }
     return status;
+  }
+
+  /** The HUD form: the first module with one, else null. */
+  form(): string | null {
+    for (const { module } of this.abilities) {
+      const form = module.hudForm?.();
+      if (form) return form;
+    }
+    return null;
+  }
+
+  /** The HUD's colours and decor for the current form. */
+  get ui(): FighterUi {
+    const form = this.form();
+    return (form && this.def.forms?.[form]?.ui) || this.def.ui;
+  }
+
+  /** The camera's pull-back: the first module with an opinion wins; 1 otherwise. */
+  cameraScale(): number {
+    for (const { module } of this.abilities) {
+      const scale = module.cameraScale?.();
+      if (scale !== null && scale !== undefined) return scale;
+    }
+    return 1;
   }
 
   abilityIcon(slot: AbilitySlot): string | null {
@@ -252,7 +288,8 @@ export class Fighter implements Combatant {
     }
     if (this.reel) this.motor.requestForcedState(this.locked.id);
     if (!this.def.capabilities.sprint) this.intents.sprintHeld = this.intents.sprintConfirmed = false;
-    _chest.copy(this.motor.position).y += this.def.body.tetherOrigin;
+    _chest.copy(this.motor.position).y +=
+      this.def.body.tetherOrigin * (this.motor.body.standingHeight / this.def.body.standingHeight);
     computeAim(
       frame.cameraPosition, this.intents.cameraForward, _chest,
       this.services.combatTuning.aimRange, this.id,

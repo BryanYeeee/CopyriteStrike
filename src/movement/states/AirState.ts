@@ -19,6 +19,18 @@ function flipName(dir: Vector3, facing: Vector3): 'front' | 'back' | 'left' | 'r
   return right > 0 ? 'right' : 'left';
 }
 
+/** What `transition('air', …)` may carry. */
+export interface AirEntry {
+  /** A ground jump already set the rise. Arms the jump cut. */
+  jumped?: boolean;
+  /** Pushed up or away by something else: no coyote, no jump cut. */
+  launched?: boolean;
+  /** An ability took over vertical movement and suppressed coyote time. */
+  powered?: boolean;
+  /** Arms coyote whatever state this came from (running off a ledge from a custom gait). */
+  coyote?: boolean;
+}
+
 export class AirState implements MovementState {
   readonly id = 'air';
   readonly snapToGround = false;
@@ -41,13 +53,17 @@ export class AirState implements MovementState {
   }
 
   enter(ctx: MotorContext, from: string, payload?: unknown): void {
-    const jumped = (payload as { jumped?: boolean } | undefined)?.jumped === true;
+    const p = payload as AirEntry | undefined;
+    const jumped = p?.jumped === true;
+    // A launch (recoil, a dash) moves on this tick like a jump, but earns no free jump after it
+    // and is never cut short by letting go of Space.
+    const launched = jumped || p?.launched === true;
     this.jumpCutEligible = jumped;
-    const powered = (payload as { powered?: boolean } | undefined)?.powered === true;
-    this.coyoteArmed = !jumped && !powered && (from === 'ground' || from === 'slide');
+    this.coyoteArmed = !jumped && !p?.powered &&
+      (p?.coyote === true || (!launched && (from === 'ground' || from === 'slide')));
     this.airJumpedAt = -Infinity;
-    // First half of the leapfrog for a jump that moves on this same tick.
-    if (jumped) this.halfGravity(ctx, SIM_DT / 2);
+    // First half of the leapfrog for a jump or launch that moves on this same tick.
+    if (launched) this.halfGravity(ctx, SIM_DT / 2);
   }
 
   update(ctx: MotorContext, dt: number): void {
