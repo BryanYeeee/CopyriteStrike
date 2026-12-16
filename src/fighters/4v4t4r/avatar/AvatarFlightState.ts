@@ -5,7 +5,7 @@ import type { AvatarTuning } from './tuning';
 
 export const FLIGHT_ID = '4v4t4r.avatarFlight';
 /** How fast a climb or dive settles with neither held (m/s²). */
-const LEVEL = 20;
+const LEVEL = 35;
 
 /** Seconds of the opening rise still to run. */
 export interface Rise { left: number }
