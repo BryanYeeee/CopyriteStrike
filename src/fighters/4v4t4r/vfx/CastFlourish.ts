@@ -6,8 +6,8 @@ import { EnergyParticles, noise } from '../../../vfx/EnergyParticles';
 import { windCoil } from '../../../vfx/wind';
 import type { Element } from '../movementProfiles';
 
-export type Flourish = Element | 'wave' | 'freeze' | 'thaw';
-const LIFE: Record<Flourish, number> = { air: 0.8, water: 0.9, earth: 0.8, fire: 0.8, wave: 0.35, freeze: 0.7, thaw: 0.6 };
+export type Flourish = Element | 'wave' | 'freeze';
+const LIFE: Record<Flourish, number> = { air: 0.8, water: 0.9, earth: 0.8, fire: 0.8, wave: 0.35, freeze: 0.7 };
 const TAU = Math.PI * 2;
 const UP = new Vector3(0, 1, 0);
 const point = new Vector3();
@@ -152,13 +152,6 @@ export class CastFlourish {
         const far = 0.5 + t * (2.5 + noise(i) * 2);
         this.particles.particle(at.x + Math.cos(angle) * far, at.y + 0.2 + noise(i + 4) * 1.5,
           at.z + Math.sin(angle) * far, 0.09, 'wind', 1, fade, Math.cos(angle), 0, Math.sin(angle));
-      }
-    } else if (kind === 'thaw') {
-      for (let i = 0; i < 50; i++) {
-        const angle = i * 2.4;
-        const far = 0.6 + noise(i) * 1.8;
-        this.particles.particle(at.x + Math.cos(angle) * far, at.y + t * (1 + noise(i + 2) * 2), at.z + Math.sin(angle) * far,
-          0.12, 'water', 1, fade, 0, 1, 0);
       }
     } else {
       // The push throws a fan of spray ahead of her palms.

@@ -3,7 +3,6 @@ import {
   DodecahedronGeometry, Euler, Group, InstancedMesh, Matrix4, MeshStandardMaterial,
   Quaternion, SphereGeometry, Vector3,
 } from 'three';
-import { energyJet, JET_CAPACITY } from '../../../vfx/energyJet';
 import { EnergyParticles, noise } from '../../../vfx/EnergyParticles';
 import { windBall } from '../../../vfx/wind';
 import type { AvatarRings } from './AvatarRings';
@@ -16,6 +15,8 @@ const TILT = new Vector3(0.19, 1, 0.12).normalize();
 const SLOTS = 24;
 const MOTES = 90;
 const END_TIME = 0.6;
+/** Particles in one flame cluster: a whole jet each would blow the budget. */
+const FLAME = 48;
 
 const place = new Vector3();
 const ahead = new Vector3();
@@ -33,7 +34,7 @@ export class AvatarView {
   private readonly water = new InstancedMesh(new SphereGeometry(0.5, 8, 6), new MeshStandardMaterial({
     color: 0x3fb4ff, emissive: 0x0a3a7a, transparent: true, opacity: 0.85, roughness: 0.2,
   }), SLOTS * 4 + MOTES);
-  private readonly flames = new EnergyParticles((SLOTS + 8) * JET_CAPACITY);
+  private readonly flames = new EnergyParticles(SLOTS * FLAME + MOTES);
   private time = 0;
   /** Seconds into the closing burst, or null. */
   private ending: number | null = null;
@@ -127,7 +128,20 @@ export class AvatarView {
       ringPoint(place, centre, yaw, radius, 2, i, full, swirl);
       ringPoint(ahead, centre, yaw, radius, 2, i + 0.4, full, swirl);
       back.subVectors(place, ahead).normalize();
-      energyJet(this.flames, place, back, size * 2.2, size * 0.55, this.time + i * 0.21, false);
+      this.flame(place, back, size, this.time + i * 0.21);
+    }
+  }
+
+  /** A hot heart with tongues licking back along the orbit. */
+  private flame(at: Vector3, back: Vector3, size: number, time: number): void {
+    for (let i = 0; i < FLAME; i++) {
+      const t = (i / FLAME + time * 2.4) % 1;
+      const spread = size * 0.55 * (0.3 + t);
+      this.flames.particle(
+        at.x + back.x * size * 2.2 * t + (noise(i) - 0.5) * spread,
+        at.y + back.y * size * 2.2 * t + (noise(i + 19) - 0.5) * spread + size * 0.4 * t,
+        at.z + back.z * size * 2.2 * t + (noise(i + 37) - 0.5) * spread,
+        size * 0.5 * (1 - t * 0.8), 'fire', 1 - t, 1 - t * t, back.x, back.y, back.z);
     }
   }
 
@@ -144,7 +158,7 @@ export class AvatarView {
         this.rocks.setMatrixAt(this.rocks.count++, matrix.compose(place, turn.identity(), scale.setScalar(0.25)));
       } else if (i % 3 === 1) {
         this.water.setMatrixAt(this.water.count++, matrix.compose(place, turn.identity(), scale.setScalar(0.22)));
-      } else if (i < 24) energyJet(this.flames, place, back, 0.9, 0.2, this.time + i, false);
+      } else this.flames.particle(place.x, place.y, place.z, 0.25, 'fire', 0.8, 0.9, back.x, back.y, back.z);
     }
   }
 }

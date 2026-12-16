@@ -15,7 +15,7 @@ export const fireSection = {
     burnDamage: num('Burn damage', 0.75, 0, 5, 0.05, '%'),
     burnInterval: num('Burn interval', 0.5, 0.1, 2, 0.05, 's'),
     burnDuration: num('Burn duration', 3, 0, 10, 0.25, 's'),
-    clapWindup: num('Clap windup', 0.07, 0, 1, 0.01, 's'),
+    clapWindup: num('Clap windup', 0.24, 0, 1, 0.01, 's'),
     clapStart: num('Clap ring start radius', 0.5, 0, 3, 0.1, 'm'),
     clapRadius: num('Clap ring radius', 7, 2, 20, 0.25, 'm'),
     clapTime: num('Clap ring travel time', 0.45, 0.1, 2, 0.05, 's'),

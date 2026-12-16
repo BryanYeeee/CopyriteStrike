@@ -10,7 +10,10 @@ import { animationSection } from '../../presentation/tuning';
 import type { CharacterPresenter, PresenterContext } from '../types';
 import type { Element } from './movementProfiles';
 import { ElementMovementView, scooterLift } from './vfx/ElementMovementView';
-import { clap, CLAP_CONTACT, cross, jab, BOLT_CONTACT, boltLunge, boltThrow, PUNCH_TIME } from './fire/actions';
+import {
+  clap, CLAP_CONTACT, cross, crossPlanted, jab, jabPlanted, bigCross, bigJab, BIG_CONTACT, BOLT_CONTACT, boltLunge,
+  boltThrow, PUNCH_TIME,
+} from './fire/actions';
 import { cranePose, skatePose, divePose } from './fire/poses';
 import { ElementStance } from './elementStances';
 import { bloodLift, bloodReach, bloodSlam, cloudLeft, cloudRight, freezeWard, freezeWardAir, thawRise, cloudLeftMoving, cloudRightMoving, wavePush, wavePushAir } from './water/actions';
@@ -120,7 +123,11 @@ export class FourAvatarPresenter implements CharacterPresenter {
           this.actions.stop();
         } else if (variant === 'punch') {
           // The left hand may be holding a wall.
-          this.actions.play(hand === 'L' && !this.hauling ? jab : cross, PUNCH_TIME);
+          const left = hand === 'L' && !this.hauling;
+          // Standing, the whole body sinks into the stance; on the move it is all arms.
+          const planted = this.grounded && this.speed < 1.5 && !this.hauling;
+          if (duration) this.actions.play(left ? bigJab : bigCross, duration / BIG_CONTACT);
+          else this.actions.play(left ? (planted ? jabPlanted : jab) : planted ? crossPlanted : cross, PUNCH_TIME);
         } else if (variant === 'clap') {
           this.actions.play(clap, (duration ?? 0.07) / CLAP_CONTACT);
         } else if (variant === 'slashDown' || variant === 'slashUp') {
@@ -153,7 +160,7 @@ export class FourAvatarPresenter implements CharacterPresenter {
           this.flourish.cast('wave', this.root.position, this.root.rotation.y);
           this.actions.play(this.cloud++ % 2 === 0 ? left : right, duration ?? 0.35);
         } else if (variant === 'freeze' || variant === 'thaw') {
-          this.flourish.cast(variant, this.root.position, this.root.rotation.y);
+          if (variant === 'freeze') this.flourish.cast('freeze', this.root.position, this.root.rotation.y);
           if (variant === 'thaw') this.actions.play(thawRise, 0.55);
           else this.actions.play(this.grounded ? freezeWard : freezeWardAir, 0.55);
         } else if (variant === 'bloodCast') {

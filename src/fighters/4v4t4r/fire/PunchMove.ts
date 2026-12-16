@@ -103,7 +103,7 @@ export class PunchMove implements ElementMove {
       const big = selection(ctx).stanceTuning;
       this.cooldown.start(big.bigInterval);
       this.charging = big.chargeTime;
-      ctx.events.emit('ability:used', { ability: '4v4t4r.primary', variant: 'punch', hand });
+      ctx.events.emit('ability:used', { ability: '4v4t4r.primary', variant: 'punch', hand, duration: big.chargeTime });
       return;
     }
     this.cooldown.start(1 / t.punchRate);

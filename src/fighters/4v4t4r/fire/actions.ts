@@ -2,58 +2,99 @@ import type { ActionDef } from '../../../presentation/ActionLayer';
 import { setJoint, type Pose } from '../../../presentation/pose';
 import { arms, legs } from '../../../presentation/poses';
 
-export const PUNCH_TIME = 0.2;
-/** Share of the clap animation at which the hands meet. */
-export const CLAP_CONTACT = 0.28;
+export const PUNCH_TIME = 0.28;
+/** Share of the clap animation at which the fist strikes the floor. */
+export const CLAP_CONTACT = 0.4;
+/** Share of the big punch at which the fist is fully out. */
+export const BIG_CONTACT = 0.6;
 
-/** 0 in the guard, 1 at full extension (reached a fifth of the way in). */
+const ease = (t: number): number => {
+  const k = Math.max(0, Math.min(1, t));
+  return k * k * (3 - 2 * k);
+};
+
+/** 0 chambered, 1 at full extension; out fast and held there a moment. */
 function thrust(t: number): number {
-  return t < 0.2 ? t / 0.2 : Math.max(0, 1 - (t - 0.35) / 0.65);
+  return t < 0.14 ? t / 0.14 : 1 - ease((t - 0.55) / 0.45);
 }
 
-/** The lead fist snaps straight out from the guard. */
-export const jab: ActionDef = {
-  mask: 'upper', blendIn: 0.02, blendOut: 0.06,
+/** *Chong quan*: one fist drills straight out as the other is torn back to the hip. */
+function chongQuan(pose: Pose, side: 'L' | 'R', k: number): void {
+  const other = side === 'L' ? 'R' : 'L';
+  const turn = side === 'L' ? -1 : 1;
+  setJoint(pose, 'spine', -0.1 - 0.06 * k, turn * 0.45 * k);
+  setJoint(pose, 'head', 0.03, -turn * 0.45 * k);
+  setJoint(pose, `upperArm${side}`, -0.35 + 1.92 * k, 0, turn * 0.12);
+  setJoint(pose, `foreArm${side}`, 2.1 * (1 - k));
+  setJoint(pose, `upperArm${other}`, -0.55, 0, -turn * 0.2);
+  setJoint(pose, `foreArm${other}`, 2.25);
+}
+
+/** A wide horse stance that tips into a bow behind the striking fist. */
+function horse(pose: Pose, side: 'L' | 'R', k: number): void {
+  const left = side === 'L' ? k : -k;
+  pose.drop = 0.22 + 0.04 * k;
+  legs(pose, 0.75 + 0.22 * left, -1.35 + 0.2 * left, 0.75 - 0.22 * left, -1.35 - 0.2 * left, true, 0.45);
+}
+
+const punch = (side: 'L' | 'R', planted: boolean): ActionDef => ({
+  mask: planted ? 'full' : 'upper', blendIn: 0.02, blendOut: 0.16,
   pose(pose, t) {
     const k = thrust(Math.min(t, 1));
-    setJoint(pose, 'spine', -0.14, -0.32 - 0.18 * k);
-    setJoint(pose, 'head', 0.02, 0.32 + 0.18 * k);
-    arms(pose, 0.75, 0.6, 0.06, 2.3);
-    setJoint(pose, 'upperArmL', 0.75 + 0.85 * k, 0, -0.06 + 0.3 * k);
-    setJoint(pose, 'foreArmL', 2.3 * (1 - k));
+    chongQuan(pose, side, k);
+    if (planted) horse(pose, side, k);
   },
-};
+});
 
-/** The rear fist drives through with the waist. */
-export const cross: ActionDef = {
-  mask: 'upper', blendIn: 0.02, blendOut: 0.06,
+export const jab = punch('L', false);
+export const cross = punch('R', false);
+export const jabPlanted = punch('L', true);
+export const crossPlanted = punch('R', true);
+
+/** The fist sits chambered while the fireball grows, then the whole body goes behind it. */
+const bigPunch = (side: 'L' | 'R'): ActionDef => ({
+  mask: 'full', blendIn: 0.06, blendOut: 0.2,
   pose(pose, t) {
-    const k = thrust(Math.min(t, 1));
-    setJoint(pose, 'spine', -0.16, -0.32 + 0.82 * k);
-    setJoint(pose, 'head', 0.02, 0.32 - 0.82 * k);
-    arms(pose, 0.75, 0.6, 0.06, 2.3);
-    setJoint(pose, 'upperArmR', 0.6 + 1.0 * k, 0, 0.06 - 0.35 * k);
-    setJoint(pose, 'foreArmR', 2.3 * (1 - k));
+    const k = ease((t - BIG_CONTACT + 0.1) / 0.1);
+    chongQuan(pose, side, k);
+    horse(pose, side, k);
+    if (k === 0) pose.drop = 0.22 + 0.06 * ease(t / 0.4);
   },
-};
+});
 
-/** Horse stance, the right fist driven into the left palm, then both arms flung wide. */
+export const bigJab = bigPunch('L');
+export const bigCross = bigPunch('R');
+
+/**
+ * Horse stance, the right fist smacked into the left palm, the fist raised, then driven into
+ * the floor as she drops to one knee. The ring leaves as it lands.
+ */
 export const clap: ActionDef = {
-  mask: 'full', blendIn: 0.02, blendOut: 0.08,
+  mask: 'full', blendIn: 0.02, blendOut: 0.2,
   pose(pose, t) {
-    pose.drop = 0.17;
-    legs(pose, 0.55, -1.05, 0.55, -1.05, true, 0.42);
-    const gather = Math.min(1, t / CLAP_CONTACT);
-    if (t <= CLAP_CONTACT) {
-      const snap = gather * gather * gather;
-      arms(pose, 0.9 + 0.3 * snap, 0.9 + 0.3 * snap, 1.0 * (1 - snap) - 0.12 * snap, 1.5);
-      setJoint(pose, 'spine', -0.05);
+    const meet = ease(t / 0.12);
+    const raise = ease((t - 0.15) / 0.13);
+    const slam = ease((t - 0.3) / (CLAP_CONTACT - 0.3));
+    if (slam === 0) {
+      pose.drop = 0.18;
+      legs(pose, 0.6, -1.15, 0.6, -1.15, true, 0.42);
+      arms(pose, 0.9 + 0.3 * meet, 0.9 + 0.3 * meet, 1.1 * (1 - meet) - 0.14 * meet, 1.5);
+      if (raise > 0) {
+        setJoint(pose, 'upperArmR', 1.2 + 1.7 * raise, 0, 0.3 * raise);
+        setJoint(pose, 'foreArmR', 1.5 - 0.6 * raise);
+        setJoint(pose, 'spine', 0.2 * raise);
+      } else setJoint(pose, 'spine', -0.08 * meet);
       return;
     }
-    const fling = Math.min(1, (t - CLAP_CONTACT) / 0.25);
-    arms(pose, 1.2 - 0.3 * fling, 1.2 - 0.3 * fling, -0.12 + 1.45 * fling, 1.5 - 1.4 * fling);
-    setJoint(pose, 'spine', -0.2 * fling);
-    setJoint(pose, 'head', 0.1 * fling);
+    // Right knee to the ground, left foot planted, the right fist between them.
+    pose.drop = 0.18 + 0.3 * slam;
+    legs(pose, 0.6 + 0.95 * slam, -1.15 - 0.5 * slam, 0.6 - 0.75 * slam, -1.15 - 0.65 * slam, false, 0.42 - 0.3 * slam);
+    setJoint(pose, 'upperArmR', 2.9 - 2.2 * slam, 0, 0.3 - 0.35 * slam);
+    setJoint(pose, 'foreArmR', 0.9 - 0.85 * slam);
+    setJoint(pose, 'upperArmL', 1.2 - 1.8 * slam, 0, -0.5 * slam);
+    setJoint(pose, 'foreArmL', 1.5 - 0.9 * slam);
+    setJoint(pose, 'spine', 0.2 - 0.85 * slam, -0.2 * slam);
+    setJoint(pose, 'head', 0.4 * slam);
   },
 };
 
