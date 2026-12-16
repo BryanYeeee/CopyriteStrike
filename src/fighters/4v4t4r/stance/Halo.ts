@@ -8,7 +8,7 @@ import type { Combatant } from '../../../combat/types';
 import { SOLIDS } from '../../../physics/collisionGroups';
 import { createHit } from '../../../physics/PhysicsWorld';
 import { energyJet, JET_CAPACITY } from '../../../vfx/energyJet';
-import { EnergyParticles } from '../../../vfx/EnergyParticles';
+import { EnergyParticles, noise } from '../../../vfx/EnergyParticles';
 import type { AbilityContext } from '../../types';
 import { visible } from '../aiming';
 import { selection } from '../ElementSelection';
@@ -27,6 +27,12 @@ const TONGUES = 14;
 const BURST_TIME = 0.55;
 /** Streams of the ring being swallowed. */
 const STREAMS = 5;
+/** Flecks in the flamethrower's spray. */
+const FLECKS = 700;
+const X = new Vector3(1, 0, 0);
+const Y = new Vector3(0, 1, 0);
+const side = new Vector3();
+const lift = new Vector3();
 const chest = new Vector3();
 const away = new Vector3();
 const mouth = new Vector3();
@@ -125,30 +131,44 @@ export class Halo {
     // It reignites from nothing: wider and taller as it comes back.
     const grown = t.haloRegrow > 0 ? 1 - this.gone / t.haloRegrow : 1;
     const eased = grown * grown * (3 - 2 * grown);
-    this.curtain.mesh.visible = on && eased > 0.02;
+    this.curtain.mesh.visible = on && eased > 0.02 && this.drawn < 0.98;
     if (this.curtain.mesh.visible) {
       this.curtain.mesh.position.copy(at);
       this.curtain.mesh.position.y += WAIST * (this.context?.self.height ?? 2);
-      this.curtain.update(dt, 1, t.haloRadius * (0.45 + 0.55 * eased), 0.25 * eased,
-        0.55 * eased * (1 - 0.75 * this.drawn), false, 0.3 + 0.4 * eased);
+      // It thins and fades away as she swallows it.
+      const left = 1 - this.drawn;
+      this.curtain.update(dt, 0.22 * left, t.haloRadius * (0.45 + 0.55 * eased), 0.25 * eased,
+        0.55 * eased * (0.3 + 0.7 * left), false, (0.3 + 0.4 * eased) * (0.25 + 0.75 * left));
     }
     this.jets.clear(this.time);
     if (on && this.context) {
       if (this.drawn > 0) this.swallow(at);
-      if (this.flameLeft > 0) {
-        this.lips(this.context);
-        back.copy(this.context.aim.dir).negate();
-        for (let i = 0; i < 3; i++) {
-          // A jet is drawn from its head backward, so the head goes at the far end.
-          const length = t.flameRange * (1 - i * 0.18);
-          tip.copy(mouth).addScaledVector(this.context.aim.dir, length);
-          energyJet(this.jets, tip, back, length, 0.3 + i * 0.3, this.time + i * 0.37, false);
-        }
-      }
+      if (this.flameLeft > 0) this.spray();
     }
     this.tails();
     this.explosions(dt);
     this.jets.flush();
+  }
+
+  /** A wide, airy spray: loose flecks racing out, spreading and thinning as they go. */
+  private spray(): void {
+    const ctx = this.context;
+    const t = this.tuning;
+    this.lips(ctx);
+    back.copy(ctx.aim.dir);
+    side.crossVectors(back, Math.abs(back.y) > 0.95 ? X : Y).normalize();
+    lift.crossVectors(side, back);
+    const spread = Math.tan((t.flameCone * Math.PI) / 180);
+    for (let i = 0; i < FLECKS; i++) {
+      const age = (noise(i) + this.time * (1.9 + noise(i + 31) * 0.8)) % 1;
+      const far = age * t.flameRange;
+      const angle = noise(i + 7) * Math.PI * 2 + age * 2;
+      const out = Math.sqrt(noise(i + 13)) * spread * far * 0.8 + 0.08;
+      tip.copy(mouth).addScaledVector(back, far)
+        .addScaledVector(side, Math.cos(angle) * out).addScaledVector(lift, Math.sin(angle) * out);
+      this.jets.particle(tip.x, tip.y, tip.z, 0.05 + age * 0.3 * (0.4 + noise(i + 19)), 'fire',
+        0.95 - age * 0.9, Math.min(1, age * 12) * (1 - age) * 0.85, back.x, 1, back.y);
+    }
   }
 
   /** Ribbons from the front of the ring up into her mouth, never through her head. */
