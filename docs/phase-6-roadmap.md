@@ -354,7 +354,8 @@
 
 ⏸ **Checkpoint 8: full kit review.**
 
-### [ ] T87 — Feel gate
+### [x] T87 — Feel gate
+*Signed off by the user. No F1 export to bake: the defaults stand, and the §19 items are kept as built.*
 **Scope:** the user plays every §13 chain and tunes with F1. Bake the exported JSON as CLAUDE.md describes. Settle or keep each §19 item.
 
 **Done when:** the user signs off the rework.
