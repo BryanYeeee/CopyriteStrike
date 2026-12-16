@@ -30,15 +30,16 @@
   - `AvatarStateAbility` (d4) and `StanceAbility` (d3): inert placeholders that only report their tray status.
   - `ElementMotion`: an empty passive for now.
   - `SoulSight`: a passive whose `revealsCombatants()` is always true.
-- `ElementSelection` on d1: the Air → Water → Earth → Fire order, no variants, the live `castSpeed` factor read by the profile getters (§4), and the cancel and keep rules that already apply.
+- `ElementSelection` on d1: the Air → Water → Earth → Fire order, the backward step while the slide action is held (Ctrl+1, C+1), no variants, the live `castSpeed` factor read by the profile getters (§4), and the cancel and keep rules that already apply.
+- Check in Chrome and Firefox that Ctrl+1 never switches browser tabs (§4).
 - `PrimaryAbility`, `SecondaryAbility` and `TechniqueAbility` become dispatchers over the `ElementMove` interface. Every handler is inert ("—") except Air's glide on 2.
 - Move `GlideState` to `air/`, with the faster §5.2 defaults. Create the §1 folder layout.
 - Delete everything §2 marks deleted, with its tests and its tuning sections. Register `4v4t4r.elementMovement` (updated §5.1 keys) and `4v4t4r.air` (glide keys only so far).
 - HUD: remove the metal theme and edge art. The tray shows the four new slots.
 
-**Tests:** the cycle order; the profile changes on the press tick; a switch in the air leaves `airJumpsLeft` unchanged; 2 glides only in Air and a switch ends the glide; `revealsCombatants()` is true from spawn; removed section ids aren't registered.
+**Tests:** the cycle order both ways (slide held steps backward, from the ground and in the air); the profile changes on the press tick; a switch in the air leaves `airJumpsLeft` unchanged; 2 glides only in Air and a switch ends the glide; `revealsCombatants()` is true from spawn; removed section ids aren't registered.
 
-**Done when:** she spawns in Air. 1 cycles the four elements with their run and sprint speeds. 2 glides faster than before. Soul outlines are always on. LMB and RMB do nothing yet. The other fighters play as before.
+**Done when:** she spawns in Air. 1 cycles the four elements with their run and sprint speeds, and Ctrl+1 cycles them backward. 2 glides faster than before. Soul outlines are always on. LMB and RMB do nothing yet. The other fighters play as before.
 
 ### [ ] T64 — Air movement: jetpack, scooter ball, faster scooter
 **Read:** §5.1, §5.2, §15.2 (jet, scooter, scooter ball launch).
@@ -61,7 +62,7 @@
 
 **Tests:** hover holds Y to within 1 mm for 2 s; hovering at a jump's apex while Space stays held; a press with no air jump left hovers at once; fuel ends it; switching never refills either fuel; jetting as Air, then switching to Fire with Space still held, hovers at the top of the rise the jet left her with.
 
-**Done when:** jet up as Air, press 1 three times, hold Space as Fire, and she hovers there and strafes fast.
+**Done when:** jet up as Air, press Ctrl+1, hold Space as Fire, and she hovers there and strafes fast.
 
 ### [ ] T66 — Martial-arts idle and run
 **Read:** §5.2–5.5 (run notes), §15.1–15.5 (idle and run entries).
@@ -75,7 +76,7 @@
 **Done when:** each element is recognisable standing and running from the chase camera.
 
 ⏸ **Checkpoint 1: movement and the feel of each element.** Try:
-- Cycle the elements while standing and running.
+- Cycle the elements both ways (1 and Ctrl+1) while standing, running and sliding.
 - Sprint-jump as Air into the dummy, then hold Space to jet and press 2 to glide.
 - Jet high, switch to Fire, hover and strafe.
 - Water slide, switch, then slide-jump as Fire or Air.
@@ -322,6 +323,7 @@
 **Read:** CLAUDE.md; input-and-controls.md, combat.md and gui.md (their 4V4T4R sections); characters/README.md.
 **Scope:**
 - Rewrite those sections for the built kit. Remove "target" wording from CLAUDE.md's 4V4T4R controls.
+- Add Ctrl+1 (the reverse cycle) to input-and-controls.md's browser quirks, with what T63 found.
 - Record deviations as one-liners in the spec.
 - Tell the user to press *Reset all* for 4V4T4R once.
 

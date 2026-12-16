@@ -85,7 +85,7 @@ Movement keys as Spidass, but holding Shift bunny-hops instead of sprinting (sec
 
 ## Controls (4V4T4R)
 The phase 6 target. Until T86 lands, the build may still have parts of the first kit (`docs/input-and-controls.md#4v4t4r`); the roadmap says what's built.
-Movement keys as Spidass. LMB = LMB or Q, RMB = RMB or E · 1 cycle Air → Water → Earth → Fire → Air · 2 technique · 3 stance for the current element (lasts across switches) · 4 Avatar State · soul sight is always on · P and F1–F4 as Spidass. Full map: `docs/characters/4v4t4r.md` §1.
+Movement keys as Spidass. LMB = LMB or Q, RMB = RMB or E · 1 cycle Air → Water → Earth → Fire → Air (hold Ctrl or C to cycle backward) · 2 technique · 3 stance for the current element (lasts across switches) · 4 Avatar State · soul sight is always on · P and F1–F4 as Spidass. Full map: `docs/characters/4v4t4r.md` §1.
 - **Air:** hold Space in the air to jetpack (no air jump) · sprint is the air scooter; Space from it sends the ball on as a projectile · LMB alternating diagonal wind slashes · RMB tap windbox, hold to inhale and release a charged one · 2 glide (Shift dives).
 - **Water:** LMB wave ramp (hold: a stream) · RMB freeze waves into ice ramps, again to thaw · 2 Bloodbend: lift and pin an enemy, or slam an airborne one.
 - **Earth:** LMB stomp up a wall (up to 4) · RMB tap launch the aimed wall, hold to pull it overhead and release to throw · 2 empty.
