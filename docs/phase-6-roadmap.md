@@ -67,7 +67,7 @@
 
 **Done when:** jet up as Air, press Ctrl+1, hold Space as Fire, and she hovers there and strafes fast.
 
-### [ ] T66 — Martial-arts idle and run
+### [x] T66 — Martial-arts idle and run
 **Read:** §5.2–5.5 (run notes), §15.1–15.5 (idle and run entries).
 **Scope:**
 - Idle stances for all four elements (bagua guard, wuji, horse stance, boxer's guard), blending over 0.25 s on a switch.

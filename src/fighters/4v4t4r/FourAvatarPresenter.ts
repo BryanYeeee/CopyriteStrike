@@ -1,5 +1,6 @@
 import { Vector3, type Quaternion } from 'three';
 import type { CorePoseId, MotorSnapshot } from '../../movement/types';
+import { angleDelta } from '../../core/math';
 import { ProceduralRig, MODEL_HEIGHT, type Socket } from '../../presentation/ProceduralRig';
 import { clearPose, createPose } from '../../presentation/pose';
 import { arms, legs, POSES, streamMantle } from '../../presentation/poses';
@@ -9,6 +10,7 @@ import type { CharacterPresenter, PresenterContext } from '../types';
 import type { Element } from './movementProfiles';
 import { ElementMovementView } from './vfx/ElementMovementView';
 import { cranePose } from './fire/poses';
+import { ElementStance } from './elementStances';
 import { airSeat, ballPush, flightPitch, glidePose, jetLean, jetPose } from './air/poses';
 import { avatarParts, GOLD } from './look';
 
@@ -26,6 +28,9 @@ export class FourAvatarPresenter implements CharacterPresenter {
   private readonly pose = createPose();
   private readonly effects = new ElementMovementView();
   private readonly actions = new ActionLayer();
+  private readonly stance = new ElementStance();
+  private yaw = 0;
+  private bank = 0;
   private readonly off: (() => void)[];
   element: Element = 'air';
   private readonly motion = { phase: 0, speed: 0, time: 0, progress: 0 };
@@ -63,6 +68,13 @@ export class FourAvatarPresenter implements CharacterPresenter {
     motion.progress = snap.stateProgress;
     clearPose(this.pose);
     (POSES[snap.pose as CorePoseId] ?? POSES.fall)(this.pose, motion);
+    // How hard she is turning, smoothed, for the lean into a curve.
+    const turn = dt > 0 ? angleDelta(this.yaw, snap.facingYaw) / dt : 0;
+    this.yaw = snap.facingYaw;
+    this.bank += (Math.max(-0.25, Math.min(0.25, turn * 0.07)) - this.bank) * (1 - Math.exp(-8 * dt));
+    if (snap.pose === 'idle' || snap.pose === 'run') {
+      this.stance.apply(this.pose, this.element, snap.pose, motion, this.bank, dt);
+    }
     const sprinting = snap.pose === 'sprint';
     if (sprinting && this.element === 'air' && this.effects.scooter) {
       airSeat(this.pose, motion.time);
