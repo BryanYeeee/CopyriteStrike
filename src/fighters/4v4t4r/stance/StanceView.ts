@@ -139,18 +139,19 @@ export class StanceView {
           Math.sin(bend) * far).add(this.crack);
         turn.setFromEuler(spin.set(0, -bend, 0));
         this.stones.setMatrixAt(this.stones.count++, matrix.compose(place, turn,
-          scale.set(reach / PIECES * 1.15, 0.16 * (1 - k * k), 0.45 * (1 - j / PIECES) * (1 - k * k) + 0.04)));
+          scale.set(reach / PIECES * 1.15, 0.16 * (1 - k * k), 0.45 * Math.max(1, this.radius / 4) * (1 - j / PIECES) * (1 - k * k) + 0.04)));
       }
     }
     const t = this.crackAge;
+    const grand = Math.max(1, this.radius / 4);
     for (let i = 0; i < CHUNKS; i++) {
       const angle = i * 2.4;
       const far = this.radius * (0.3 + 0.6 * noise(i)) * Math.min(1, 0.4 + t * 2);
-      const up = Math.max(0.1, (4 + 5 * noise(i + 3)) * t - 14 * t * t);
+      const up = Math.max(0.1, (4 + 5 * noise(i + 3)) * grand * t - 14 * t * t);
       place.set(Math.cos(angle) * far, up, Math.sin(angle) * far).add(this.crack);
       turn.setFromEuler(spin.set(angle + Math.min(t, 0.6) * 6, angle, 0.5));
       this.stones.setMatrixAt(this.stones.count++,
-        matrix.compose(place, turn, scale.setScalar((0.2 + 0.3 * noise(i + 11)) * (1 - k * k))));
+        matrix.compose(place, turn, scale.setScalar((0.2 + 0.3 * noise(i + 11)) * grand * (1 - k * k))));
     }
     const puff = Math.min(1, t / 0.6);
     if (puff >= 1) return;
@@ -159,7 +160,7 @@ export class StanceView {
       const far = this.radius * (0.3 + puff);
       place.set(Math.cos(angle) * far, 0.3 + puff * 0.8 * noise(i), Math.sin(angle) * far).add(this.crack);
       this.dust.setMatrixAt(this.dust.count++,
-        matrix.compose(place, turn.identity(), scale.setScalar((0.4 + noise(i + 5) * 0.5) * (1 - puff))));
+        matrix.compose(place, turn.identity(), scale.setScalar((0.4 + noise(i + 5) * 0.5) * grand * (1 - puff))));
     }
   }
 }

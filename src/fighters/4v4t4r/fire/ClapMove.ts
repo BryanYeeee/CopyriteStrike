@@ -115,8 +115,13 @@ export class ClapMove implements ElementMove {
     this.windup = null;
     this.cooldown.start(selection(ctx).fire.ringCooldown);
     ctx.gate.end('clap');
-    if (selection(ctx).stance === 'water') {
-      ctx.module<StanceAbility>(STANCE_ID)!.smokeRing(ctx, ctx.self.position, selection(ctx).fire.clapRadius);
-    } else this.ring.start(ctx, selection(ctx).fire, ctx.self.position);
+    const chosen = selection(ctx);
+    if (chosen.stance === 'water') {
+      const at = ctx.self.position.clone();
+      this.ring.quenchAt(chosen.stanceTuning.tideRadius, () => {
+        ctx.module<StanceAbility>(STANCE_ID)!.smokeRing(ctx, at, chosen.fire.clapRadius);
+      });
+    } else this.ring.quenchAt(Infinity, null);
+    this.ring.start(ctx, chosen.fire, ctx.self.position);
   }
 }

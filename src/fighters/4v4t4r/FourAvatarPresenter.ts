@@ -30,6 +30,9 @@ const MOUNT_TIME = 0.28;
 const DISMOUNT_TIME = 0.12;
 /** The extra hop at the middle of the climb (model m). */
 const MOUNT_HOP = 0.35;
+/** Reach of the broken ground under a Bloodbend slam (m). */
+const BLOOD_CRACK = 4;
+const slammed = new Vector3();
 
 export class FourAvatarPresenter implements CharacterPresenter {
   private readonly rig = new ProceduralRig(avatarParts(), GOLD);
@@ -64,6 +67,7 @@ export class FourAvatarPresenter implements CharacterPresenter {
     this.aura = new StanceView(this.rig);
     this.effects.root.add(this.aura.root);
     this.off = [
+      ctx.events.on('combat:slammed', ({ x, y, z }) => this.aura.slam(slammed.set(x, y, z), BLOOD_CRACK)),
       ctx.events.on('ability:used', ({ ability, variant, hand, duration }) => {
         if (ability === '4v4t4r.stance') {
           if (variant === 'impact') this.slam = duration ?? 0;
@@ -201,7 +205,7 @@ export class FourAvatarPresenter implements CharacterPresenter {
     if (snap.pose === 'roll') this.rig.settle();
     if (this.slam > 0) this.aura.slam(snap.position, this.slam);
     this.slam = 0;
-    this.aura.update(this.root, snap.position, motion.speed, dt);
+    this.aura.update(this.root, this.root.position, motion.speed, dt);
     this.effects.update(snap, this.element, dt, this.rig, rise, scooterLift() * rise + hop);
   }
 

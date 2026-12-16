@@ -6,7 +6,7 @@ import type { CombatWorld } from '../../../combat/CombatWorld';
 import { noise } from '../../../vfx/EnergyParticles';
 import type { StanceTuning } from './tuning';
 
-export const CLOUDS = 16;
+export const CLOUDS = 40;
 const PUFFS = 46;
 const GROW = 0.3;
 const THIN = 0.8;
@@ -20,7 +20,7 @@ const gap = new Vector3();
 const way = new Vector3();
 
 export class Smoke {
-  readonly clouds = Array.from({ length: CLOUDS }, () => ({ position: new Vector3(), age: 0, alive: false }));
+  readonly clouds = Array.from({ length: CLOUDS }, () => ({ position: new Vector3(), age: 0, size: 1, alive: false }));
   readonly mesh = new InstancedMesh(new BoxGeometry(1, 1, 1),
     new MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false }), CLOUDS * PUFFS);
   private tuning!: StanceTuning;
@@ -43,11 +43,12 @@ export class Smoke {
     this.off = combat.addSightBlocker((origin, dir, max) => this.blocked(origin, dir, max), ownerId);
   }
 
-  add(at: Vector3): void {
+  add(at: Vector3, size = 1): void {
     const cloud = this.clouds[this.next]!;
     this.next = (this.next + 1) % CLOUDS;
     cloud.position.copy(at);
     cloud.age = 0;
+    cloud.size = size;
     cloud.alive = true;
   }
 
@@ -62,9 +63,9 @@ export class Smoke {
   /** Where the line first meets a cloud, or `max`. */
   blocked(origin: Vector3, dir: Vector3, max: number): number {
     let nearest = max;
-    const r = this.tuning.smokeRadius;
     for (const cloud of this.clouds) {
       if (!cloud.alive) continue;
+      const r = this.tuning.smokeRadius * cloud.size;
       gap.subVectors(cloud.position, origin);
       const along = gap.dot(dir);
       const off = gap.lengthSq() - along * along;
@@ -90,7 +91,7 @@ export class Smoke {
     let i = 0;
     for (const cloud of this.clouds) {
       if (!cloud.alive) continue;
-      const size = t.smokeRadius * Math.min(1, 0.3 + cloud.age / GROW)
+      const size = t.smokeRadius * cloud.size * Math.min(1, 0.3 + cloud.age / GROW)
         * Math.min(1, (t.smokeLife - cloud.age) / THIN);
       for (let j = 0; j < PUFFS; j++, i++) {
         const angle = j * 2.4 + this.time * 0.3;

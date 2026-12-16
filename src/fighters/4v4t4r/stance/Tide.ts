@@ -2,6 +2,7 @@
 import { BoxGeometry, Group, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Euler, Vector3 } from 'three';
 import { areAllies } from '../../../combat/CombatWorld';
 import { chestOf } from '../../../combat/hitTests';
+import { PUNCH_KIND } from '../fire/PunchMove';
 import type { ProjectileKind } from '../../../combat/Projectiles';
 import { noise } from '../../../vfx/EnergyParticles';
 import type { AbilityContext } from '../../types';
@@ -121,6 +122,7 @@ export class Tide {
       }
       if (wave.age >= t.ringWaveTime - 1e-9) wave.age = null;
     }
+    if (ringOn) this.douse(ctx);
     if (!ringOn) {
       this.tickIn = 0;
       return;
@@ -135,6 +137,17 @@ export class Tide {
       if (Math.abs(c.position.y - at.y) > 2) continue;
       ctx.combat.damagePercent(c, t.tideDamage, ctx.self.id, '4v4t4r.tide');
       ctx.combat.applyEffect(c.id, ctx.self.id, { kind: 'slow', magnitude: t.tideSlow, duration: 0.5 });
+    }
+  }
+
+  /** Her fire punches turn to smoke as they cross the ring. */
+  private douse(ctx: AbilityContext): void {
+    const at = ctx.self.position;
+    for (const p of ctx.projectiles.all) {
+      if (!p.alive || p.kind.id !== PUNCH_KIND || p.ownerId !== ctx.self.id) continue;
+      if (Math.hypot(p.position.x - at.x, p.position.z - at.z) < this.tuning.tideRadius) continue;
+      p.kind = this.smokeShot;
+      p.age = 0;
     }
   }
 

@@ -39,6 +39,15 @@ export class FireRing {
 
   get travelling(): boolean { return this.age !== null; }
 
+  private limit = Infinity;
+  private quenched: (() => void) | null = null;
+
+  /** It stops at `radius` and calls `then`. Set before `start`. */
+  quenchAt(radius: number, then: (() => void) | null): void {
+    this.limit = radius;
+    this.quenched = then;
+  }
+
   /** `already` are ids this ring must pass by. */
   start(ctx: AbilityContext, t: FireTuning, center: Vector3, already?: ReadonlySet<string>,
     power = 0, boost = 0): void {
@@ -56,7 +65,10 @@ export class FireRing {
     if (this.age === null) return;
     this.age += dt;
     this.sweep(ctx, t);
-    if (this.age >= this.shape.time(t) - 1e-9) this.age = null;
+    if (this.radius(t) >= this.limit) {
+      this.age = null;
+      this.quenched?.();
+    } else if (this.age >= this.shape.time(t) - 1e-9) this.age = null;
   }
 
   reset(): void {

@@ -13,7 +13,7 @@ import { Tide } from './Tide';
 
 export const STANCE_ID = '4v4t4r.stance';
 /** The landing speed that gives the biggest impact (m/s). */
-const FULL_IMPACT = 30;
+const FULL_IMPACT = 45;
 const STANCES = {
   air: { label: 'Tailwind', icon: AVATAR_ICONS.tailwind },
   water: { label: 'Tide Ring', icon: AVATAR_ICONS.tide },
@@ -92,7 +92,7 @@ export class StanceAbility implements AbilityModule {
   }
 
   /** Fire with the Water stance: no flames, only a push and a donut of smoke. */
-  smokeRing(ctx: AbilityContext, at: Vector3, radius: number): void {
+  smokeRing(ctx: AbilityContext, at: Vector3, radius: number, count = RING_CLOUDS, size = 1): void {
     for (const c of ctx.combat.all) {
       if (c.id === ctx.self.id || areAllies(ctx.self, c)) continue;
       out.set(c.position.x - at.x, 0, c.position.z - at.z);
@@ -100,11 +100,13 @@ export class StanceAbility implements AbilityModule {
       if (out.lengthSq() < 1e-6) out.set(0, 0, -1);
       ctx.combat.push(c, out.normalize(), RING_PUSH);
     }
-    for (let i = 0; i < RING_CLOUDS; i++) {
-      const angle = (i / RING_CLOUDS) * Math.PI * 2;
-      puff.set(Math.cos(angle), 0, Math.sin(angle)).multiplyScalar(radius * RING_AT).add(at);
-      puff.y += 1;
-      this.smoke.add(puff);
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2;
+      // A big ring is two deep.
+      const depth = count > RING_CLOUDS && i % 2 ? 0.55 : 1;
+      puff.set(Math.cos(angle), 0, Math.sin(angle)).multiplyScalar(radius * RING_AT * depth).add(at);
+      puff.y += size;
+      this.smoke.add(puff, size);
     }
   }
 
