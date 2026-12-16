@@ -314,7 +314,7 @@
 
 **Done when:** 4 lifts her into 20 s of free flight; LMB empties the rings in about 4 s; holding LMB rebuilds them.
 
-### [ ] T83 — Avatar State presentation
+### [x] T83 — Avatar State presentation
 **Read:** §15.6.
 **Scope:** the eyes, the rise, the air ball, the X rings and the fire ring with segment gaps, the flight pose, the volley and rebuild animations, and the end.
 
@@ -338,7 +338,7 @@
 **Read:** §15 (all); visual-direction.md (performance budget).
 **Scope:**
 - Audit every move against §15: contact frames match windups, the martial-arts shapes read, the palette, and blocky stepping.
-- Particle caps, and the frame rate with Avatar State, four walls, six waves and smoke at once.
+- Particle caps, and the frame rate with Avatar State, four walls, waves and smoke at once.
 
 **Done when:** every §15 entry matches in play, at about 60 FPS in that worst case.
 

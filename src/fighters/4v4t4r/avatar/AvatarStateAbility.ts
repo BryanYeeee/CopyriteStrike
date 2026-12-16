@@ -47,6 +47,7 @@ export class AvatarStateAbility implements AbilityModule {
   private context!: AbilityContext;
   /** Seconds of the state left, or null. */
   private left: number | null = null;
+  private grown = false;
   private time = 0;
 
   get active(): boolean { return this.left !== null; }
@@ -80,6 +81,8 @@ export class AvatarStateAbility implements AbilityModule {
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
     this.cooldown.tick(dt);
     if (this.left === null) {
+      // Shrinks back as soon as there is room.
+      if (this.grown && ctx.motor.resizeBody(null)) this.grown = false;
       if (button.pressed && this.cooldown.ready && ctx.motor.snapshot.stateId !== DIVE_ID) this.start(ctx);
       return;
     }
@@ -98,8 +101,12 @@ export class AvatarStateAbility implements AbilityModule {
     const state = ctx.motor.snapshot.stateId;
     if (state !== FLIGHT_ID && !state.startsWith('combat.')) ctx.motor.requestState(FLIGHT_ID);
     if (this.rise.left > 0 || state !== FLIGHT_ID) return;
+    const before = this.rings.rebuilding;
     const volley = this.rings.tick(primary.held || primary.pressed, secondary.held, dt, (ring, segment) => this.shoot(ctx, ring, segment));
     if (volley) ctx.events.emit('ability:used', { ability: AVATAR_ID, variant: 'volley' });
+    if (this.rings.rebuilding !== before) {
+      ctx.events.emit('ability:used', { ability: AVATAR_ID, variant: before ? 'rebuildEnd' : 'rebuild' });
+    }
   }
 
   slotStatus(slot: AbilitySlot): Readonly<AbilityStatus> | null {
@@ -126,15 +133,17 @@ export class AvatarStateAbility implements AbilityModule {
     return this.shown;
   }
 
-  present(ctx: PresentContext): void {
-    this.view.root.visible = this.left !== null;
-    if (this.left === null) return;
+  present(ctx: PresentContext, frameDt: number): void {
+    const t = this.tuning;
     from.copy(ctx.presenter.root.position).y += this.context.self.height / 2;
-    this.view.update(this.rings, this.tuning, from, ctx.presenter.root.rotation.y, this.time);
+    const risen = this.left === null ? null : t.riseTime > 0 ? 1 - this.rise.left / t.riseTime : 1;
+    this.view.update(this.rings, t, from, ctx.presenter.root.rotation.y, this.time, risen, frameDt);
   }
 
   reset(): void {
     if (this.left !== null) this.leave(this.context);
+    this.grown = false;
+    this.view.reset();
     this.cooldown.start(0);
   }
 
@@ -151,8 +160,13 @@ export class AvatarStateAbility implements AbilityModule {
     ctx.gate.begin('avatar');
     selection(ctx).suspended = true;
     for (const slot of TAKEN) ctx.buttons.claim(slot);
+    const { body } = ctx.def;
+    this.grown = ctx.motor.resizeBody({
+      radius: body.radius * t.avatarGrow, standingHeight: body.standingHeight * t.avatarGrow,
+      lowHeight: body.lowHeight * t.avatarGrow,
+    });
     ctx.motor.requestState(FLIGHT_ID);
-    ctx.events.emit('ability:used', { ability: AVATAR_ID, variant: 'start' });
+    ctx.events.emit('ability:used', { ability: AVATAR_ID, variant: 'start', duration: this.grown ? t.avatarGrow : 1 });
   }
 
   /** The ball bursts, shoving those near without hurting them. */
@@ -175,6 +189,7 @@ export class AvatarStateAbility implements AbilityModule {
     this.left = null;
     this.rise.left = 0;
     ctx.gate.end('avatar');
+    if (this.grown && ctx.motor.resizeBody(null)) this.grown = false;
     selection(ctx).suspended = false;
     ctx.events.emit('ability:used', { ability: AVATAR_ID, variant: 'end' });
   }

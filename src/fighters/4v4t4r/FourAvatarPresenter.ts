@@ -17,6 +17,9 @@ import { bloodLift, bloodReach, bloodSlam, cloudLeft, cloudRight, freezeWard, wa
 import { carryArms, carryOneArm, pullArms, raiseStomp, wallKick, wallPunch, wallThrow } from './earth/actions';
 import { exhale, inhalePose, slashDown, slashUp } from './air/actions';
 import { airSeat, ballPush, flightPitch, glidePose, jetLean, jetPose } from './air/poses';
+import { AvatarEyes } from './avatar/eyes';
+import { FLIGHT_ID } from './avatar/AvatarFlightState';
+import { floatPose, pushLeft, pushRight, sweepArms } from './avatar/poses';
 import { StanceView } from './stance/StanceView';
 import { avatarParts, GOLD } from './look';
 
@@ -46,6 +49,14 @@ export class FourAvatarPresenter implements CharacterPresenter {
   private readonly aura: StanceView;
   /** Metres of a landing impact waiting to be drawn. */
   private slam = 0;
+  private readonly eyes: AvatarEyes;
+  /** How large the Avatar State makes her. */
+  private giant = 1;
+  private readonly baseScale: number;
+  /** How large she is drawn now, easing to the Avatar's size. */
+  private grown = 1;
+  private leftPalm = false;
+  private rebuilding = false;
   private flat = false;
   private yaw = 0;
   private bank = 0;
@@ -64,14 +75,27 @@ export class FourAvatarPresenter implements CharacterPresenter {
     this.anim = ctx.store.register({
       ...animationSection, params: { poseSharpness, scarfLift, scarfFullSpeed },
     }, { owner: ctx.def.id });
-    this.root.scale.setScalar(ctx.def.body.standingHeight / MODEL_HEIGHT);
+    this.baseScale = ctx.def.body.standingHeight / MODEL_HEIGHT;
+    this.root.scale.setScalar(this.baseScale);
+    this.eyes = new AvatarEyes(this.rig);
     this.root.add(this.effects.root);
     this.aura = new StanceView(this.rig);
     this.effects.root.add(this.aura.root);
     this.off = [
       ctx.events.on('combat:slammed', ({ x, y, z }) => this.aura.slam(slammed.set(x, y, z), BLOOD_CRACK)),
       ctx.events.on('ability:used', ({ ability, variant, hand, duration }) => {
-        if (ability === '4v4t4r.stance') {
+        if (ability === '4v4t4r.avatar') {
+          if (variant === 'start') {
+            this.eyes.lit = true;
+            this.giant = duration ?? 1;
+          }
+          else if (variant === 'end') this.eyes.lit = this.rebuilding = false;
+          else if (variant === 'rebuild' || variant === 'rebuildEnd') this.rebuilding = variant === 'rebuild';
+          else if (variant === 'volley') {
+            this.leftPalm = !this.leftPalm;
+            this.actions.play(this.leftPalm ? pushLeft : pushRight, 0.3);
+          }
+        } else if (ability === '4v4t4r.stance') {
           if (variant === 'impact' || variant === 'impactFlat') {
             this.slam = duration ?? 0;
             this.flat = variant === 'impactFlat';
@@ -136,6 +160,10 @@ export class FourAvatarPresenter implements CharacterPresenter {
   update(snap: MotorSnapshot, dt: number): void {
     this.grounded = snap.grounded;
     this.root.position.copy(snap.position);
+    const size = this.eyes.lit ? this.giant : 1;
+    this.grown += (size - this.grown) * (1 - Math.exp(-7 * dt));
+    this.root.scale.setScalar(this.baseScale * this.grown);
+    this.eyes.update(dt);
     this.root.rotation.y = snap.facingYaw;
     const motion = this.motion;
     motion.speed = Math.hypot(snap.velocity.x, snap.velocity.z);
@@ -175,6 +203,10 @@ export class FourAvatarPresenter implements CharacterPresenter {
       arms(this.pose, 0.48, -0.44, 0.8, 0.4);
     } else if (snap.pose === '4v4t4r.backflip') {
       POSES.doubleJump(this.pose, motion);
+    } else if (snap.pose === FLIGHT_ID) {
+      const lean = Math.min(0.52, Math.hypot(snap.velocity.x, snap.velocity.z) * 0.04);
+      floatPose(this.pose, motion.time, lean, Math.max(-0.35, Math.min(0.35, snap.velocity.y * 0.04)));
+      if (this.rebuilding) sweepArms(this.pose, motion.time);
     } else if (snap.pose === '4v4t4r.jet') {
       jetPose(this.pose, jetLean(snap.velocity));
     } else if (snap.pose === '4v4t4r.hover') {
@@ -244,6 +276,7 @@ export class FourAvatarPresenter implements CharacterPresenter {
     for (const off of this.off) off();
     this.effects.dispose();
     this.aura.dispose();
+    this.eyes.dispose();
     this.rig.dispose();
   }
 }
