@@ -26,6 +26,10 @@ export class ButtonClaims implements AbilityButtons {
     return this.frame.button(action(slot));
   }
 
+  raw(slot: AbilitySlot): Readonly<ButtonState> {
+    return this.frame ? this.frame.button(action(slot)) : IDLE_BUTTON;
+  }
+
   claim(slot: AbilitySlot): void {
     this.claimed.add(slot);
   }

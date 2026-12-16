@@ -5,6 +5,9 @@ import type { Reel } from './types';
 interface LaunchTarget {
   reel: Reel | null;
   hitstun: number;
+  /** Coming down from a slam. */
+  stick: boolean;
+  readonly id: string;
 }
 
 export class CombatLaunchState implements MovementState {
@@ -21,8 +24,22 @@ export class CombatLaunchState implements MovementState {
   exit(): void {}
   canBeInterrupted(): boolean { return false; }
 
+  private release(ctx: MotorContext, reel: Reel): void {
+    reel.pinned = false;
+    this.target.reel = null;
+    this.target.hitstun = reel.stun;
+    ctx.velocity.set(0, reel.popUp, 0);
+  }
+
   update(ctx: MotorContext, dt: number): void {
     const reel = this.target.reel;
+    if (reel?.pinned) {
+      this.target.hitstun = Math.max(0, this.target.hitstun - dt);
+      ctx.velocity.set(0, 0, 0);
+      reel.hold! -= dt;
+      if (reel.hold! <= 0) this.release(ctx, reel);
+      return;
+    }
     if (reel) {
       reel.timeLeft -= dt;
       ctx.velocity.copy(reel.point).sub(ctx.position);
@@ -41,11 +58,17 @@ export class CombatLaunchState implements MovementState {
   postMove(ctx: MotorContext): void {
     const reel = this.target.reel;
     if (reel) {
+      if (reel.pinned) return;
       if (ctx.position.distanceToSquared(reel.point) > 0.04 ** 2 && reel.timeLeft > 0) return;
-      this.target.reel = null;
-      this.target.hitstun = reel.stun;
-      ctx.velocity.set(0, reel.popUp, 0);
+      if ((reel.hold ?? 0) > 0) reel.pinned = true;
+      else this.release(ctx, reel);
       return;
+    }
+    if (this.target.stick && ctx.ground.grounded) {
+      this.target.stick = false;
+      ctx.velocity.set(0, 0, 0);
+      const { x, y, z } = ctx.position;
+      ctx.emit('combat:slammed', { target: this.target.id, x, y, z });
     }
     if (this.target.hitstun === 0) ctx.transition(ctx.ground.grounded ? 'ground' : 'air');
   }

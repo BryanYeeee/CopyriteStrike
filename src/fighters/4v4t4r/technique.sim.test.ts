@@ -5,40 +5,45 @@ import { fourAvatar } from './definition';
 
 beforeAll(async () => { await RAPIER.init(); });
 
-it('deploys Glide and hands its buffered double jump back to the motor', () => {
+it('deploys Glide and lights the jet on Space, spending no air jump', () => {
   const sim = createSim({ def: fourAvatar });
-  sim.place(0, 8, 0);
-  sim.hold('ability.d1');
+  sim.place(0, 30, 0);
+  sim.hold('ability.d2');
   sim.step();
   expect(sim.motor.stateId).toBe('4v4t4r.glide');
-  sim.release('ability.d1');
+  sim.release('ability.d2');
   sim.hold('jump');
-  sim.run(0.05);
-  expect(sim.motor.stateId).toBe('air');
-  expect(sim.motor.airJumpsLeft).toBe(0);
+  sim.run(0.3);
+  expect(sim.motor.stateId).toBe('4v4t4r.jet');
+  expect(sim.motor.airJumpsLeft).toBe(1);
   expect(sim.motor.velocity.y).toBeGreaterThan(0);
 });
 
-it('fires lightning after toggling technique in Fire', () => {
+it('glides only in Air, and a switch folds the wing', () => {
   const sim = createSim({ def: fourAvatar });
-  sim.hold('ability.d4');
-  sim.step();
-  sim.release('ability.d4');
-  sim.hold('ability.d1', 'ability.primary');
-  sim.step();
-  sim.release('ability.d1', 'ability.primary');
-  sim.step();
-  expect(sim.projectiles.all.find((p) => p.alive)?.kind.id).toBe('4v4t4r.lightning');
+  sim.place(0, 60, 0);
+  const tap = (action: 'ability.d1' | 'ability.d2') => {
+    sim.hold(action);
+    sim.step();
+    sim.release(action);
+    sim.step();
+  };
+  tap('ability.d2');
+  expect(sim.motor.stateId).toBe('4v4t4r.glide');
+  tap('ability.d1');
+  expect(sim.motor.stateId).toBe('air');
+  tap('ability.d2');
+  expect(sim.motor.stateId).toBe('air');
 });
 
 it('steers the glider and rider with movement input and camera turns while coasting', () => {
   const sim = createSim({ def: fourAvatar });
   sim.place(0, 30, 0);
-  sim.hold('ability.d1', 'move.forward');
+  sim.hold('ability.d2', 'move.forward');
   sim.run(0.6);
   sim.releaseAll();
   sim.hold('move.right');
-  sim.run(0.5);
+  sim.run(0.8);
   expect(sim.motor.velocity.x).toBeGreaterThan(10);
   expect(sim.motor.facingYaw).toBeCloseTo(-Math.PI / 2);
   sim.releaseAll();
@@ -52,7 +57,7 @@ it('steers the glider and rider with movement input and camera turns while coast
 it('keeps the wing open, builds speed during a dive and carries it through release', () => {
   const sim = createSim({ def: fourAvatar });
   sim.place(0, 80, 0);
-  sim.hold('ability.d1', 'move.right');
+  sim.hold('ability.d2', 'move.right');
   sim.run(1);
   const cruise = sim.motor.velocity.x;
   sim.hold('sprintDodge');
@@ -78,7 +83,7 @@ it('ignores inherited sprint, consumes short Shift taps and steers during dives'
   sim.place(0, 60, 0);
   sim.hold('sprintDodge');
   sim.run(0.3);
-  sim.hold('ability.d1');
+  sim.hold('ability.d2');
   sim.run(0.5);
   expect(sim.motor.velocity.y).toBeCloseTo(-3);
   sim.releaseAll();
@@ -92,7 +97,7 @@ it('ignores inherited sprint, consumes short Shift taps and steers during dives'
   sim.hold('sprintDodge', 'move.right');
   sim.run(0.7);
   expect(sim.motor.velocity.x).toBeGreaterThan(10);
-  sim.hold('ability.d1');
+  sim.hold('ability.d2');
   sim.step();
   expect(sim.motor.stateId).toBe('air');
 });

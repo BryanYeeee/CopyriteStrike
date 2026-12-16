@@ -143,6 +143,15 @@ export class ProceduralRig {
   }
 
   /** Eases every joint toward the pose by `alpha`; sinking uses its own rate. */
+  /** Hangs something on a joint; it moves with it. */
+  mount(joint: Parameters<ProceduralRig['boneOf']>[0], object: THREE.Object3D): void {
+    this.boneOf(joint).add(object);
+  }
+
+  private boneOf(joint: keyof typeof SKELETON): THREE.Object3D {
+    return this.bones[joint];
+  }
+
   apply(pose: Pose, alpha: number, dropAlpha: number): void {
     JOINTS.forEach((joint, i) => {
       const a = pose.angles;

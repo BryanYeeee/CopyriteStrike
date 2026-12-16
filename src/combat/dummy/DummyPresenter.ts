@@ -107,7 +107,9 @@ export class DummyPresenter {
     this.material.emissive.setHex(white || !zapped ? 0xffffff : PALETTE.electric);
     this.material.emissiveIntensity = white ? 1 : zapped ? 0.2 + 0.6 * Math.random() : 0;
     this.arcs.visible = zapped;
-    const shake = zapped ? this.tuning.stunJitter : 0;
+    // It shivers while something holds it in the air, too.
+    const held = !!this.dummy.reel?.hold;
+    const shake = zapped || held ? this.tuning.stunJitter : 0;
     this.mesh.position.set(
       (Math.random() * 2 - 1) * shake, -PIVOT, (Math.random() * 2 - 1) * shake,
     );

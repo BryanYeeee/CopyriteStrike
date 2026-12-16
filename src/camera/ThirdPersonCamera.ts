@@ -29,9 +29,17 @@ export interface FollowContext {
   height(profile: MotorSnapshot['profile']): number;
   /** The fighter's pull-back: 1 normally; a big body asks for more. Damped here. */
   scale(): number;
+  /** Extra shoulder offset and lift in metres, before scale. Damped here. */
+  shift?(): Readonly<CameraShift> | null;
+}
+
+export interface CameraShift {
+  shoulder: number;
+  up: number;
 }
 
 export class ThirdPersonCamera {
+  private readonly shift: CameraShift = { shoulder: 0, up: 0 };
   yaw = 0;
   pitch = -0.15;
   private targetYaw = 0;
@@ -62,6 +70,7 @@ export class ThirdPersonCamera {
     this.dip = this.lowBlend = 0;
     this.shakeLeft = 0;
     this.scale = this.follow.scale();
+    this.shift.shoulder = this.shift.up = 0;
   }
 
   /** Runs every rendered frame, so look has the lowest possible latency. */
@@ -99,6 +108,9 @@ export class ThirdPersonCamera {
     const excess = Math.max(0, speed - this.follow.runSpeed());
 
     this.scale = damp(this.scale, this.follow.scale(), SCALE_SHARPNESS, frameDt);
+    const wanted = this.follow.shift?.();
+    this.shift.shoulder = damp(this.shift.shoulder, wanted?.shoulder ?? 0, SCALE_SHARPNESS, frameDt);
+    this.shift.up = damp(this.shift.up, wanted?.up ?? 0, SCALE_SHARPNESS, frameDt);
     const low = snap.profile === 'low' ? 1 : 0;
     const blendTime = this.follow.transitionTime();
     this.lowBlend = blendTime > 0 ? damp(this.lowBlend, low, 4 / blendTime, frameDt) : low;
@@ -109,8 +121,10 @@ export class ThirdPersonCamera {
     const cos = Math.cos(this.pitch);
     _forward.set(-Math.sin(this.yaw) * cos, Math.sin(this.pitch), -Math.cos(this.yaw) * cos);
     _look.copy(this.pivot);
-    _look.x += Math.cos(this.yaw) * c.shoulderOffset * this.scale;
-    _look.z -= Math.sin(this.yaw) * c.shoulderOffset * this.scale;
+    const shoulder = (c.shoulderOffset + this.shift.shoulder) * this.scale;
+    _look.x += Math.cos(this.yaw) * shoulder;
+    _look.z -= Math.sin(this.yaw) * shoulder;
+    _look.y += this.shift.up * this.scale;
     _look.y -= this.dip;
     this.dip = damp(this.dip, 0, DIP_RECOVERY, frameDt);
     this.keepOutOfWalls(snap);

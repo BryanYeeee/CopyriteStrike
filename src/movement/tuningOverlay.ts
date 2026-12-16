@@ -12,6 +12,7 @@ export interface OverlayLayer {
   air?: Getters<AirTuning>;
   slide?: Getters<SlideTuning>;
   roll?: Getters<RollTuning>;
+  holdAirJumps?: boolean;
 }
 
 function layered<T extends object>(base: T, getters: Getters<T> | undefined): T {
@@ -32,5 +33,6 @@ export function overlayTuning(base: MovementTuningSet, layer: OverlayLayer): Mov
     roll: layered(base.roll, layer.roll),
     collision: base.collision,
     input: base.input,
+    holdAirJumps: layer.holdAirJumps,
   };
 }

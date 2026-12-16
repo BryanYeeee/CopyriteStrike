@@ -23,7 +23,7 @@ export class ElementCurtain {
     this.particles.clear();
   }
 
-  update(dt: number, remaining: number, radius: number, width: number, height: number, electric: boolean): void {
+  update(dt: number, remaining: number, radius: number, width: number, height: number, electric: boolean, grain = 1): void {
     this.time += dt;
     const time = this.time;
     const fade = Math.min(1, remaining / 0.22, 0.55 + time * 6);
@@ -35,7 +35,7 @@ export class ElementCurtain {
       const r = radius + seed.depth * width + Math.sin(angle * 7 - time * 5) * age * 0.12;
       const ember = seed.size < 0.21;
       const y = height * age * (ember || electric ? 1 : 0.72 + wave);
-      const size = ember ? 0.066 : (0.055 + seed.size * 0.18) * (1 - age * 0.55);
+      const size = (ember ? 0.066 : (0.055 + seed.size * 0.18) * (1 - age * 0.55)) * grain;
       const opacity = fade * Math.min(1, (1 - age) * 4) * (electric && !ember ? 0.5 : 0.9);
       const x = Math.cos(angle);
       const z = Math.sin(angle);

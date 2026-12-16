@@ -174,6 +174,11 @@ Add to `camera`: `hitShakePerDamage` (m per %, 0.02, 0–0.1) and `hitShakeMax` 
 
 ## 4V4T4R interactions
 
-- Air tap deals increased damage to a burning opponent. Sustained Air applies a shove and player thrust without damage. Water Ball still slows a burning opponent while adding zero percent.
-- The Fire or shock ring obscures ordinary aim raycasts. It damages enemy capsules touching the visible shell. Fire applies burn. The Earth or Metal wall is solid to players and projectiles and shares a transform with its mesh.
-- Damage boost applies before an incoming damage buffer. Healing and regen reduce accumulated percent toward zero. Periodic burn and Blood channel ticks do not launch or freeze targets. On reset or removal, combat clears status contributions owned by and applied to the actor.
+The moves and their values are in `characters/4v4t4r.md`; live defaults are in each element's `tuning.ts`.
+
+- Burn and slow come from her fire and water moves. Bloodbend roots and lifts its target, then can slam an airborne one.
+- Walls are solid to players and projectiles, have health, and are breakable. Fire shots and lightning detonate them into flaming rocks.
+- Waves and ice are surfaces as much as hits: ice is a ramp with low friction.
+- Smoke is a sight blocker (`CombatWorld.addSightBlocker`) that never blocks its owner; she still sees enemies in it.
+- Armour landings and the fire dive hit in a radius that grows with the fall.
+- The Avatar State's three streams use the shared projectile pool. Its closing burst pushes without damage.

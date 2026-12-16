@@ -2,7 +2,7 @@
 
 Browser-based 3D third-person arena fighter. Combat lineage: Pokkén Tournament, Super Smash Bros. Movement lineage: Warframe (momentum, flow), Hollow Knight: Silksong (responsiveness). Principle: **shared foundation, unique expression**: every fighter runs on the same motor, input, camera, collision and ability systems, and adds its own mechanics through extension points.
 
-**Current roster: Spidass, J Christ, George Pig and 4V4T4R.** Phase 1 built the movement foundation: one fighter (Spidass), an urban sunset sandbox and a live tuning panel. Phase 2 added Spidass's full move set, percent-and-knockback damage, projectiles and a training dummy. Phase 3 rebuilt the in-play HUD with per-fighter themes. Phase 4 added J Christ, with an action gate, temporary movement profiles and props. Phase 5 adds George Pig: a bunny-hopping mud fighter with recoil oinks, a fart-jet dash, cookie meteors and a dinosaur transformation. He needs a few shared extensions: launched air entries, a surface-patch store, body resizing, camera scale, HUD forms and a push for winds. Progress is tracked in `docs/phase-5-roadmap.md`: the first unchecked task is the next one. 4V4T4R adds elemental combat and team support. The local arena registers the controlled fighter as a combatant and can load a passive ally to test support. Phase 4's T47 (J Christ feel gate) and phase 1's T15–T16 (atmosphere, performance) are still open.
+**Current roster: Spidass, J Christ, George Pig and 4V4T4R.** Phase 1 built the movement foundation: one fighter (Spidass), an urban sunset sandbox and a live tuning panel. Phase 2 added Spidass's full move set, percent-and-knockback damage, projectiles and a training dummy. Phase 3 rebuilt the in-play HUD with per-fighter themes. Phase 4 added J Christ, with an action gate, temporary movement profiles and props. Phase 5 adds George Pig: a bunny-hopping mud fighter with recoil oinks, a fart-jet dash, cookie meteors and a dinosaur transformation. He needs a few shared extensions: launched air entries, a surface-patch store, body resizing, camera scale, HUD forms and a push for winds. 4V4T4R added elemental combat. The local arena registers the controlled fighter as a combatant and can load a passive ally. **Phase 6 reworked 4V4T4R** into fewer moves that chain into each other (`docs/characters/4v4t4r.md`). Progress is tracked in `docs/phase-6-roadmap.md`: the first unchecked task is the next one. Phase 5's T62 (George feel gate), phase 4's T47 (J Christ feel gate) and phase 1's T15–T16 (atmosphere, performance) are still open.
 
 Out of scope until the roadmap says otherwise: fighters beyond the current roster, stocks, KOs, match flow, multiplayer, AI opponents, large maps, asset pipelines, animation libraries, audio and settings screens. Build the interfaces those will need, and nothing more.
 
@@ -49,9 +49,10 @@ src/
 | `docs/spidass-kit.md` | any Spidass move: zip, wall crawl, enemy tether and kick, web shooter, abilities 1–4, damage values, animations |
 | `docs/j-christ-kit.md` | any J Christ move, his shared extensions (action gate, movement profiles, props), look, HUD theme |
 | `docs/characters/george-pig.md` | any George move: bunny hop, mud and puddles, Big Oink, Cry, dash, meteor, Dinosaur Mode; his shared extensions, look, HUD theme |
+| `docs/characters/4v4t4r.md` | any 4V4T4R move: elements and switching, jet and hover, waves and ice, Bloodbend, walls, fire moves, lightning, stances, smoke, Avatar State, soul sight; her shared extensions, animation, HUD |
 | `docs/characters/README.md` | the roster summary and tiers |
 | `docs/gui.md` | the in-play HUD: layout, roster, fighter HUD themes, cards, meter, portraits, clock, crosshair, keyboard, mouse, ability tray, debug panel |
-| `docs/phase-5-roadmap.md` | choosing or finishing a task (`phase-4-roadmap.md` for T47, `phase-1-roadmap.md` for T15–T16) |
+| `docs/phase-6-roadmap.md` | choosing or finishing a task (`phase-5-roadmap.md` for T62, `phase-4-roadmap.md` for T47, `phase-1-roadmap.md` for T15–T16) |
 
 ## Architecture rules
 1. **Fixed-step simulation** at `SIM_HZ` (60) with render interpolation. Sim code never reads frame delta or wall-clock time. Render code never writes sim state.
@@ -83,8 +84,12 @@ Movement keys as Spidass (second jump: cloud jump) · LMB throw the book (again 
 Movement keys as Spidass, but holding Shift bunny-hops instead of sprinting (second jump: belly-slap air jump) · LMB throw mud (hold while hopping: throw → hop → splash) · RMB Big Oink (shove and recoil, 3 charges) · 1 Cry (water patches speed him up) · 2 Backflip Dash · 3 Cookie Meteor · 4 Dinosaur Mode (as a dinosaur: hold LMB to chomp and tail-combo, hold RMB to roar, hold Space to charge a smash jump and release to leap, hold Shift to stomp-hop with a slam each landing, 4 again ends it) · P and F1–F4 as Spidass.
 
 ## Controls (4V4T4R)
-
-WASD, Space, Shift and Ctrl use the shared movement controls. LMB or Q attacks, and RMB or E defends. Hold changes the action for LMB and for Water healing. Keys 1–4 select the current technique, activate soul vision, cast G44NG, and cycle Air → Fire → Water → Earth. The F1 Combat section can enable and injure an ally or apply a test hit to the player. See [4V4T4R controls](docs/input-and-controls.md#4v4t4r) for the elemental actions.
+Movement keys as Spidass. LMB = LMB or Q, RMB = RMB or E · 1 cycles Air → Water → Earth → Fire → Air (hold Ctrl or C to cycle backward) · 2 technique · 3 stance for the current element (lasts across switches) · 4 Avatar State · soul sight is always on · P and F1–F4 as Spidass. Full map: `docs/characters/4v4t4r.md` §1.
+- **Air:** hold Space in the air to jetpack (no air jump) · sprint is the air scooter; Space from it sends the ball on as a projectile · LMB alternating diagonal wind slashes · RMB tap windbox, hold to inhale and release a charged one · 2 glide (Shift dives).
+- **Water:** LMB wave ramp (hold: a stream) · RMB freeze waves into ice ramps, again to thaw · 2 Bloodbend: lift and pin an enemy, or slam an airborne one.
+- **Earth:** LMB stomp up a wall (up to 4) · RMB tap launch the aimed wall, hold to pull it overhead and release to throw · 2 empty.
+- **Fire:** hold Space in the air to hover · LMB alternating fire punches · RMB fire clap ring, or in the air a fire dive slam · 2 lightning strike · fire and lightning detonate walls.
+- **Avatar State:** WASD fly, Space up, Ctrl down · hold LMB to stream all three elements · hold RMB to rebuild the rings · 1–3 off · 4 again ends it.
 
 ## Working rules for implementation sessions
 1. Read this file, then only the docs the task touches. Don't regenerate or restate the architecture.
@@ -94,6 +99,7 @@ WASD, Space, Shift and Ctrl use the shared movement controls. LMB or Q attacks, 
 5. Tunables go through `TuningStore` schemas (and so into the panel), never into scattered constants.
 6. Run `npm run check`. For feel or visual work, also run the dev server and check in the browser: clean console, about 60 FPS, sane HUD values.
 7. Update docs only when the architecture, controls or status change. Tick the roadmap checkbox once a task's "Done when" is met.
-8. End with a short summary: files changed, key decisions, open issues or tuning notes. Don't paste whole files.
+8. **Commit progress continuously.** Work on the phase's feature branch, never `master`; the roadmap names it. Commit when each roadmap task's "Done when" holds and `npm run check` passes, and again after fixes the user asks for at a checkpoint. Commit under the repo's configured git identity (the user's), with no `Co-Authored-By` line or other Claude attribution. Messages: `T<n>: <task title>`, or `Checkpoint <n>: <what changed>`. Don't push unless the user asks.
+9. End with a short summary: files changed, key decisions, open issues or tuning notes. Don't paste whole files.
 
 **Baking tuned values:** when the user pastes JSON exported from the F1 panel, write fighter-scoped values into that fighter's `definition.ts` tuning overrides and common values into the section schema defaults. Then tell the user to press *Reset all*, so their stored overrides don't hide the new defaults.

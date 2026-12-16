@@ -113,6 +113,7 @@ export class Game {
         return profile === 'low' ? body.lowHeight : body.standingHeight;
       },
       scale: () => fighter.cameraScale(),
+      shift: () => fighter.cameraShift(),
     });
     camera.reset(spawnYaw);
     events.on('movement:landed', ({ impactSpeed }) => camera.land(impactSpeed));
@@ -249,6 +250,7 @@ export class Game {
         held: (action) => input.isHeld(action),
         hint: (action) => fighter.controlHint(action),
         pips: () => fighter.jumpPips(),
+        meter: () => fighter.jumpMeter(),
       },
       simTime: () => fighter.motor.simTime,
       onTarget: () => fighter.aim.target !== null,
@@ -477,10 +479,10 @@ export class Game {
           outline.track(runnerPresenter.root);
           outline.classify(runnerPresenter.root, 'enemy');
           outline.track(dummyPresenter.root);
-          outline.classify(dummyPresenter.root, areAllies(fighter, dummy) ? 'ally' : 'enemy');
+          outline.classify(dummyPresenter.root, areAllies(fighter, dummy) ? 'ally' : 'enemy', fighter.revealFill(dummy));
           if (allyEnabled) {
             outline.track(allyPresenter.root);
-            outline.classify(allyPresenter.root, areAllies(fighter, ally) ? 'ally' : 'enemy');
+            outline.classify(allyPresenter.root, areAllies(fighter, ally) ? 'ally' : 'enemy', fighter.revealFill(ally));
           }
           outline.render(renderer.webgl, renderer.camera);
         }

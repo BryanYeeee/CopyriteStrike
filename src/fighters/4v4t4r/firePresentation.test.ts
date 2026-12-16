@@ -1,14 +1,9 @@
-import RAPIER from '@dimforge/rapier3d-compat';
 import { Vector3 } from 'three';
-import { beforeAll, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { SIM_DT } from '../../core/constants';
-import { createSim } from '../../movement/testHarness';
 import { EnergyParticles } from '../../vfx/EnergyParticles';
 import { energyJet, JET_CAPACITY } from '../../vfx/energyJet';
-import { fourAvatar } from './definition';
 import { ElementCurtain } from './vfx/elementCurtain';
-
-beforeAll(async () => { await RAPIER.init(); });
 
 it('draws simultaneous fire and lightning in one particle pool without moving the source', () => {
   const particles = new EnergyParticles(2 * JET_CAPACITY);
@@ -49,42 +44,4 @@ it.each([false, true])('keeps ring particles in the damage shell and clears on r
   expect(ring.mesh.visible).toBe(false);
   expect(ring.mesh.geometry.instanceCount).toBe(0);
   ring.dispose();
-});
-
-it('cancels the hand effect on technique switch, then releases a charged lightning shot', () => {
-  const sim = createSim({ def: fourAvatar });
-  const presenter = fourAvatar.createPresenter({
-    def: fourAvatar, events: sim.events, store: sim.store, tuning: sim.motor.baseTuning,
-  });
-  const primary = sim.fighter.abilityModules.find(m => m.id === '4v4t4r.primary')!;
-  const frame = () => {
-    const snapshot = sim.motor.interpolate(1);
-    presenter.update(snapshot, SIM_DT);
-    primary.present!({ presenter, snapshot, alpha: 1 }, SIM_DT);
-  };
-  sim.hold('ability.d4');
-  sim.step();
-  sim.release('ability.d4');
-  sim.hold('ability.primary');
-  sim.run(0.5);
-  frame();
-  expect(primary.visual!.visible).toBe(true);
-  sim.hold('ability.d1');
-  sim.step();
-  frame();
-  expect(primary.visual!.visible).toBe(false);
-  sim.releaseAll();
-  sim.step();
-  expect(sim.projectiles.all.some(p => p.alive)).toBe(false);
-  sim.hold('ability.primary');
-  sim.run(1.25);
-  sim.releaseAll();
-  sim.step();
-  frame();
-  expect(sim.projectiles.all.find(p => p.alive)?.kind.look).toBe('bolt');
-  expect(primary.visual!.visible).toBe(true);
-  sim.fighter.respawn();
-  expect(primary.visual!.visible).toBe(false);
-  presenter.dispose();
-  sim.fighter.dispose();
 });

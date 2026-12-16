@@ -9,6 +9,7 @@ Copyrite Strike's fighters. **Shared foundation, unique expression:** every figh
 | 01 | Spidass | Alpha *(proposed)* | — | `docs/spidass-kit.md` |
 | 02 | J Christ | Alpha *(proposed)* | — | `docs/j-christ-kit.md` |
 | 03 | George Pig | Alpha *(provisional)*; Unfair in Dinosaur Mode | SMALL PIG. MASSIVE PROBLEMS. | `docs/characters/george-pig.md` |
+| 04 | 4V4T4R | Unfair | FOUR ELEMENTS. ONE FAN. YOUR TURN IS OVER. | `docs/characters/4v4t4r.md` |
 
 ## 01 Spidass
 A web-slinging momentum fighter. **Movement:** fast sprint, web swing and zip, wall crawl and wall jump, flip double jump. **LMB** web shooter (spread during a flip) · **RMB** web swing, or tether an enemy and yank it · **1** electric web · **2** concussive 360 · **3** spider drone · **4** web bomb. **Identity:** flow through the city on webs and pull enemies into kicks.
@@ -18,3 +19,6 @@ A floaty, ability-driven fighter. **Movement:** slow on the ground, floaty in th
 
 ## 03 George Pig
 A bouncy, chaotic mud-and-recoil fighter. **Movement:** an ordinary walk, a very fast continuous bunny-hop run, belly-slap jumps with a tiny fart puff, fast slides and rolls. **LMB** mud ball that leaves a puddle; holding it while hopping chains throw → hop → splash · **RMB** Big Oink, a shove whose recoil launches him · **1** Cry, a tear fountain whose water patches speed him up · **2** Backflip Dash, a fart-jet flying tackle · **3** Cookie Meteor · **4** Dinosaur Mode: a giant dinosaur with a chomp and tail combo, a sustained roar and bigger versions of 1–3. **Identity:** he makes his own landing targets and his own propulsion.
+
+## 04 4V4T4R
+An elemental fighter whose moves chain into each other. **Movement:** 1 cycles Air → Water → Earth → Fire, and each element has its own run, sprint and jumps. Air has a jetpack and a scooter whose ball becomes a projectile, Fire hovers, and Water slides further. Ctrl+1 cycles backward. **Air** wind slashes, inhale and windbox, glide · **Water** wave ramps, freezing them into ice ramps, Bloodbend lift or slam · **Earth** up to four raised walls, launched, or carried and thrown · **Fire** alternating fire punches, a clap ring or a fire dive slam, a lightning strike; fire and lightning detonate walls · **3** a stance for the current element that lasts across switches and changes the other elements' moves · **4** Avatar State: a giant in free flight, streaming rock, water and fire · soul sight always on. **Identity:** switch elements mid-combo to cash in one element's setup with another.
