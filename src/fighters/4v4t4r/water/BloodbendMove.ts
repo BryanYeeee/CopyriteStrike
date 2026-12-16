@@ -36,6 +36,9 @@ export class BloodbendMove implements ElementMove {
   private windup: number | null = null;
   private target: Combatant | null = null;
   private held: Combatant | null = null;
+  /** The one just thrown down stays red a moment. */
+  private thrown: Combatant | null = null;
+  private redFor = 0;
 
   constructor(context: AbilityContext) {
     context.events.on('combat:slammed', ({ target }) => {
@@ -51,6 +54,8 @@ export class BloodbendMove implements ElementMove {
 
   tick(ctx: AbilityContext, dt: number): void {
     this.cooldown.tick(dt);
+    this.redFor = Math.max(0, this.redFor - dt);
+    if (this.redFor === 0) this.thrown = null;
     const t = waterField(ctx).tuning;
     if (this.windup !== null) {
       this.windup += dt;
@@ -100,11 +105,13 @@ export class BloodbendMove implements ElementMove {
     if (this.held?.reel === this.reel) this.held.reel = null;
     this.held = null;
     this.slamming.clear();
+    this.thrown = null;
+    this.redFor = 0;
     this.view.reset();
   }
 
   present(_ctx: PresentContext, frameDt: number): void {
-    this.view.update(frameDt, this.held ?? this.target);
+    this.view.update(frameDt, this.held ?? this.target ?? this.thrown);
   }
 
   status(): Readonly<AbilityStatus> { return this.shown; }
@@ -153,6 +160,8 @@ export class BloodbendMove implements ElementMove {
     this.held = null;
     this.cooldown.start(t.bloodCooldown);
     this.slamming.add(target.id);
+    this.thrown = target;
+    this.redFor = t.downTime;
     const hit: HitSpec = {
       damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: -90, fixedLaunch: t.slamSpeed,
       stun: ctx.combat.stunFor(t.downTime, t.slamSpeed), landing: 'stick',

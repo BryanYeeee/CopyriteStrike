@@ -15,6 +15,8 @@ import type { AirTuning } from './tuning';
 export const SLASH_KIND = '4v4t4r.slash';
 /** After this long without a slash the diagonals start over (s). */
 const RESET_AFTER = 1;
+/** How far off her aim the second blade will bend to a target (rad). */
+const FOLLOW = 0.7;
 const UP = new Vector3(0, 1, 0);
 const from = new Vector3();
 const dir = new Vector3();
@@ -75,6 +77,7 @@ export class SlashMove implements ElementMove {
     this.idle = 0;
     this.wait = 1 / this.tuning.slashRate;
     shotDirection(ctx, from, dir, side);
+    this.follow(ctx, side);
     const blade = ctx.projectiles.spawn(this.kind, from, dir.multiplyScalar(this.tuning.slashSpeed), ctx.self.id);
     // Which diagonal it is.
     blade.power = side;
@@ -99,6 +102,16 @@ export class SlashMove implements ElementMove {
   }
 
   status(): Readonly<AbilityStatus> { return this.shown; }
+
+  private follow(ctx: AbilityContext, side: 1 | -1): void {
+    for (const [id, times] of this.struck) {
+      if (this.time - times[side > 0 ? 1 : 0] > this.tuning.xWindow) continue;
+      const target = ctx.combat.get(id);
+      if (!target) continue;
+      chestOf(target, chest).addScaledVector(target.velocity, chest.distanceTo(from) / this.tuning.slashSpeed).sub(from);
+      if (chest.angleTo(dir) < FOLLOW) dir.copy(chest).normalize();
+    }
+  }
 
   private cut(p: Projectile, target: Combatant): void {
     const ctx = this.context;

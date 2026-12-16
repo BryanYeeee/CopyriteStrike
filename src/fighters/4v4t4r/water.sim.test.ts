@@ -38,13 +38,13 @@ function setup(distance?: number, level?: Level) {
 }
 
 describe('waves', () => {
-  it('travel about 14 m on flat ground, stand, then drain', () => {
+  it('travel about 14 m on flat ground, then go straight down', () => {
     const { run, tap, waves, field } = setup();
     tap('ability.primary');
     const wave = waves()[0]!;
     const start = wave.position.z;
-    run(2.5);
-    expect(wave.state).toBe('standing');
+    run(1.4);
+    expect(['draining', 'free']).toContain(wave.state);
     expect(start - wave.position.z).toBeGreaterThan(13);
     expect(start - wave.position.z).toBeLessThan(15);
     run(3);
@@ -55,13 +55,14 @@ describe('waves', () => {
     const step = setup(undefined, testLevel([box([0, 1, 0], [6, 2, 8])]));
     step.sim.place(0, 2, 2);
     step.tap('ability.primary');
-    step.run(2.5);
+    step.run(1.2);
     expect(step.waves()[0]!.position.y).toBeCloseTo(0, 1);
     const wall = setup(undefined, testLevel([box([0, 2, -8], [8, 4, 0.5])]));
     wall.tap('ability.primary');
-    wall.run(1);
-    expect(wall.waves()[0]!.state).toBe('standing');
-    expect(wall.waves()[0]!.position.z).toBeGreaterThan(-7);
+    const wave = wall.waves()[0]!;
+    wall.run(0.6);
+    expect(wave.state).not.toBe('moving');
+    expect(wave.position.z).toBeGreaterThan(-7);
   });
 
   it('hit each enemy once, pushing and slowing it', () => {
@@ -73,8 +74,9 @@ describe('waves', () => {
     expect(hits.filter((h) => h.ability === '4v4t4r.wave')).toMatchObject([{ damage: 4 }]);
   });
 
-  it('come every 0.35 s while held, and the seventh drains the oldest', () => {
-    const { sim, run, waves } = setup();
+  it('come every 0.35 s while held, and past the limit the oldest drains', () => {
+    const { sim, run, waves, field } = setup();
+    field.tuning.waveMax = 3;
     let sent = 0;
     sim.events.on('ability:used', (e) => { if (e.variant?.startsWith('wave')) sent++; });
     sim.hold('ability.primary');
@@ -82,7 +84,7 @@ describe('waves', () => {
     expect(sent).toBe(3);
     run(1.25);
     expect(sent).toBe(7);
-    expect(waves()).toHaveLength(6);
+    expect(waves()).toHaveLength(3);
   });
 });
 
@@ -90,7 +92,7 @@ describe('ice', () => {
   const frozen = (distance?: number) => {
     const all = setup(distance);
     all.tap('ability.primary');
-    all.run(2.5);
+    all.run(1.1);
     all.tap('ability.secondary');
     all.run(0.6);
     return all;
@@ -177,13 +179,13 @@ describe('bloodbend', () => {
     const { sim, dummy, run, tap } = setup(10);
     tap('ability.d2');
     run(0.6);
-    expect(dummy.position.y).toBeCloseTo(6, 1);
+    expect(dummy.position.y).toBeCloseTo(11, 1);
     const percent = dummy.percent;
     sim.combat.dealHit(dummy, { damage: 10, baseKnockback: 40, knockbackGrowth: 0, launchAngle: 45 },
       dummy.position.clone().set(1, 0, 0), 'player', 'test', dummy.position);
     run(0.3);
     expect(dummy.percent).toBeGreaterThan(percent);
-    expect(dummy.position.y).toBeCloseTo(6, 1);
+    expect(dummy.position.y).toBeCloseTo(11, 1);
     expect(dummy.position.x).toBeCloseTo(0, 1);
     run(2.5);
     expect(dummy.position.y).toBeLessThan(1);

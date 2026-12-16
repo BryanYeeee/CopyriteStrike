@@ -17,7 +17,7 @@ export class FreezeMove implements ElementMove {
     let water = false;
     let ice = false;
     for (const wave of field.waves.all) {
-      if (wave.state === 'moving' || wave.state === 'standing') water = true;
+      if (wave.state !== 'free' && wave.state !== 'ice') water = true;
       if (wave.state === 'ice') ice = true;
     }
     this.shown.label = !water && ice ? 'Thaw' : 'Freeze';

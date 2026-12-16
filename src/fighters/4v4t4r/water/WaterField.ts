@@ -102,7 +102,7 @@ export class WaterField implements AbilityModule {
   freeze(ctx: AbilityContext): boolean {
     let any = false;
     for (const wave of this.waves.all) {
-      if (wave.state !== 'moving' && wave.state !== 'standing') continue;
+      if (wave.state === 'free' || wave.state === 'ice') continue;
       wave.freezeIn = wave.position.distanceTo(ctx.self.position) / this.tuning.freezeSpread;
       any = true;
     }
@@ -146,7 +146,7 @@ export class WaterField implements AbilityModule {
       if (wave.freezeIn === null) continue;
       wave.freezeIn -= dt;
       if (wave.freezeIn > 0) continue;
-      if (wave.state !== 'moving' && wave.state !== 'standing') wave.freezeIn = null;
+      if (wave.state === 'free' || wave.state === 'ice') wave.freezeIn = null;
       else if (this.waves.freeze(i)) this.encase(ctx, wave);
     }
   }

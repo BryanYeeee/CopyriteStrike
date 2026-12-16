@@ -29,6 +29,8 @@ export interface Wave {
 /** Gap between her feet and a new wave's near edge (m). */
 const SPAWN_GAP = 1.2;
 const MAX_DROP = 6;
+/** It has reached its end once it slows to this share of its launch speed. */
+const SPENT = 0.5;
 /** A rise this tall is a wall (m). */
 const MAX_STEP_UP = 0.6;
 /** How fast the water pours down a drop (m/s). */
@@ -143,7 +145,6 @@ export class Waves {
     this.hulls[i]!.remove();
     wave.state = 'draining';
     wave.age = 0;
-    wave.freezeIn = null;
   }
 
   private travel(wave: Wave, dt: number): void {
@@ -168,7 +169,7 @@ export class Waves {
     }
     wave.position.set(next.x, Math.max(floor, wave.position.y - POUR * dt), next.z);
     wave.speed = Math.max(0, wave.speed - this.tuning.waveDecel * dt);
-    if (wave.speed === 0) this.stop(wave);
+    if (wave.speed <= this.tuning.waveSpeed * SPENT) this.stop(wave);
   }
 
   private stop(wave: Wave): void {

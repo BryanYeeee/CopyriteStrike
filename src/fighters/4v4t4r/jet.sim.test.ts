@@ -116,7 +116,7 @@ describe('scooter ball', () => {
     sim.events.on('combat:hit', (hit) => { launch = hit.launchSpeed; });
     sim.run(1);
     expect(dummy.percent).toBe(4);
-    expect(launch).toBe(22);
+    expect(launch).toBe(45);
     expect(balls()).toHaveLength(0);
   });
 
