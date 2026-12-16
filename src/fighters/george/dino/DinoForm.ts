@@ -98,6 +98,7 @@ export class DinoForm {
         this.begin('growing', duration ?? 0.5);
         this.burst.burst(feet, 3);
         this.props.toyHide();
+        this.props.setCarried(false);
         break;
       case 'shrink':
         this.begin('shrinking', duration ?? 0.45);
@@ -109,6 +110,7 @@ export class DinoForm {
         this.roaring = false;
         this.tailStep = this.windup = null;
         this.props.toyBack();
+        this.props.setCarried(true);
         break;
       case 'chomp': this.actions.play(GEORGE_DINO_ACTIONS.chomp, duration ?? 0.1); break;
       case 'chompStart': break;
@@ -189,6 +191,7 @@ export class DinoForm {
     else if (this.state === 'shrinking' && this.time >= this.duration) {
       this.state = 'pig';
       this.props.toyBack();
+      this.props.setCarried(true);
     } else if (this.state === 'shrinking' && this.time >= this.duration * SWAP_SHRINK &&
       this.dazeLeft <= 0 && this.time - frameDt < this.duration * SWAP_SHRINK) {
       this.burst.burst(feet, 1.2); // the pig pops out, dazed

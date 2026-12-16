@@ -179,7 +179,7 @@
 - Transforming swaps the portrait, colours and decor to the dinosaur's, and back.
 - The 4 tile counts down while transformed, and RMB shows the oink charges.
 
-### [ ] T61 — Look and animation polish
+### [x] T61 — Look and animation polish
 **Read:** george-pig.md §4, §14.
 **Scope:** the final pig look; shovel, bucket and toy props; idle, hop, scoop, throw, oink, cry, backflip and meteor-cast animations; VFX polish within the §14 budget.
 

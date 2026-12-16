@@ -55,6 +55,14 @@ export class GeorgeProps {
     this.blob.visible = on;
   }
 
+  /** The shovel and bucket scale out as he grows, and come back when he shrinks. */
+  setCarried(on: boolean): void {
+    for (const prop of [this.shovel, this.bucket]) {
+      if (on) prop.show(0.2);
+      else prop.hide(0.15);
+    }
+  }
+
   toyTo(socket: 'handR' | 'back', blend: number): void {
     this.toy.held(this.source, socket, { offset: socket === 'back' ? [0, 0.04, 0.1] : [0, -0.08, -0.04], blendTime: blend });
     this.toy.show(0.05);
