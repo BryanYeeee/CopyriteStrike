@@ -157,7 +157,7 @@
 
 ⏸ **Checkpoint 4:** the user plays Dino Mode.
 
-### [ ] T59 — Dinosaur presentation
+### [x] T59 — Dinosaur presentation
 **Read:** george-pig.md §2 (rig skeleton), §11, §14.
 **Scope:**
 - Shared: the `ProceduralRig` skeleton override.

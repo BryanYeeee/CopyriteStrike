@@ -52,7 +52,7 @@ describe('Dinosaur combo', () => {
       c.run(0.1 + 0.3);
     }
     c.run(0.8);
-    const moves = c.variants.filter((v) => /chomp|tail/.test(v)).map((v) => v.split(':')[1]);
+    const moves = c.variants.filter((v) => /^george.dino:(chomp|tailL|tailR)$/.test(v)).map((v) => v.split(':')[1]);
     expect(moves).toEqual(['chomp', 'tailL', 'tailR', 'chomp']);
   });
 

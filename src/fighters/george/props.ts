@@ -14,9 +14,13 @@ const mesh = (geometry: THREE.BufferGeometry, color: number, at: [number, number
 export class GeorgeProps {
   readonly shovel = new Prop();
   readonly bucket = new Prop();
+  /** The toy dinosaur: on his back, in his hand for the eating, then gone. */
+  readonly toy = new Prop();
+  private readonly source: SocketSource;
   private readonly blob = mesh(new THREE.SphereGeometry(0.07, 8, 6), 0x5a3a20, [0, -0.36, -0.1]);
 
   constructor(source: SocketSource) {
+    this.source = source;
     // A yellow handle with a red blade at its end.
     this.shovel.content.add(
       mesh(new THREE.BoxGeometry(0.035, 0.5, 0.035), 0xffd23f, [0, -0.05, 0]),
@@ -30,6 +34,14 @@ export class GeorgeProps {
       mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.01, 10), 0x5a3a20, [0, -0.04, 0]),
       mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01), 0x3f8efc, [0, 0, 0]),
     );
+    // A little green dinosaur with orange plates.
+    this.toy.content.add(
+      mesh(new THREE.BoxGeometry(0.1, 0.1, 0.18), 0x4cc46a, [0, 0, 0]),
+      mesh(new THREE.BoxGeometry(0.07, 0.07, 0.08), 0x4cc46a, [0, 0.07, -0.1]),
+      mesh(new THREE.BoxGeometry(0.05, 0.05, 0.14), 0x4cc46a, [0, -0.01, 0.14]),
+      mesh(new THREE.BoxGeometry(0.03, 0.05, 0.12), 0xff6a3d, [0, 0.07, 0.02]),
+    );
+    this.toy.held(source, 'back', { offset: [0, 0.04, 0.1] });
     this.shovel.held(source, 'handR', { offset: [0, -0.1, -0.02], rotation: [-0.9, 0, 0] });
     this.bucket.held(source, 'handL', { offset: [0, -0.12, 0] });
   }
@@ -43,15 +55,28 @@ export class GeorgeProps {
     this.blob.visible = on;
   }
 
+  toyTo(socket: 'handR' | 'back', blend: number): void {
+    this.toy.held(this.source, socket, { offset: socket === 'back' ? [0, 0.04, 0.1] : [0, -0.08, -0.04], blendTime: blend });
+    this.toy.show(0.05);
+  }
+
+  toyHide(): void {
+    this.toy.hide(0.1);
+  }
+
+  toyBack(): void {
+    this.toyTo('back', 0);
+  }
+
   update(frameDt: number, scene: THREE.Object3D | null): void {
-    for (const prop of [this.shovel, this.bucket]) {
+    for (const prop of [this.shovel, this.bucket, this.toy]) {
       if (scene && prop.root.parent !== scene) scene.add(prop.root);
       prop.update(frameDt);
     }
   }
 
   dispose(): void {
-    for (const prop of [this.shovel, this.bucket]) {
+    for (const prop of [this.shovel, this.bucket, this.toy]) {
       prop.content.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;
         o.geometry.dispose();

@@ -13,6 +13,8 @@ import { HOP_STATE } from './hop/HopState';
 import type { HopTuning } from './hop/tuning';
 import { GEORGE_COLORS, georgeParts } from './look';
 import { CRY_ID } from './cry/CryAbility';
+import { DinoForm } from './dino/DinoForm';
+import { GEORGE_DINO_POSES } from './dino/dinoPoses';
 import { DINO_ID } from './dino/DinoModeAbility';
 import { METEOR_ID } from './meteor/MeteorAbility';
 import { OINK_ID } from './oink/OinkAbility';
@@ -55,10 +57,7 @@ export class GeorgePresenter implements CharacterPresenter {
   private hopPhase = 0;
   private hopWeight = 0;
   private wasHopping = false;
-  /** The dinosaur's size against the pig's: drawn, smoothed toward `formTarget`. */
-  private formScale = 1;
-  private formTarget = 1;
-  private readonly dinoTuning: { dinoScale: number };
+  private readonly dino: DinoForm;
 
   constructor(private readonly ctx: PresenterContext) {
     const owner = ctx.def.id;
@@ -66,9 +65,8 @@ export class GeorgePresenter implements CharacterPresenter {
     this.puff = new PuffEffect(ctx.store.register(puffSection, { owner }));
     this.hop = ctx.store.sections({ owner }).find((s) => s.key === `${owner}.hop`)!
       .values as unknown as HopTuning;
-    this.dinoTuning = ctx.store.sections({ owner }).find((s) => s.key === `${owner}.dino`)!
-      .values as unknown as { dinoScale: number };
     this.props = new GeorgeProps(this);
+    this.dino = new DinoForm(ctx, this.actions, this.props);
     this.mud = ctx.store.sections({ owner }).find((s) => s.key === `${owner}.mud`)!
       .values as unknown as MudTuning;
     const jumpFx = (): void => {
@@ -89,7 +87,7 @@ export class GeorgePresenter implements CharacterPresenter {
       ctx.events.on('movement:rollStarted', () => this.actions.stop()),
       ctx.events.on('ability:used', ({ ability, variant, duration }) => {
         if (ability === DINO_ID) {
-          this.formTarget = variant === 'grow' ? this.dinoTuning.dinoScale : variant === 'eat' ? this.formTarget : 1;
+          this.dino.onEvent(variant, duration, this.feet);
           return;
         }
         if (ability === METEOR_ID && variant === 'cast') {
@@ -132,21 +130,28 @@ export class GeorgePresenter implements CharacterPresenter {
   }
 
   update(snap: MotorSnapshot, frameDt: number): void {
-    const { anim, rig, pose, input } = this;
+    const { anim, pose, input } = this;
     const speed = Math.hypot(snap.velocity.x, snap.velocity.z);
-    this.formScale += (this.formTarget - this.formScale) * (1 - Math.exp(-8 * frameDt));
-    const size = (this.ctx.def.body.standingHeight / MODEL_HEIGHT) * this.formScale;
+    const view = this.dino.update(snap, frameDt, this.ctx.def.body.standingHeight);
+    const dino = view.dinoVisible;
+    const rig = dino ? this.dino.rig : this.rig;
+    this.rig.root.visible = view.pigVisible;
+    this.dino.rig.root.visible = dino;
+    const size = (this.ctx.def.body.standingHeight / MODEL_HEIGHT) * view.pigScale;
     this.feet.copy(snap.position);
 
     // The puff lives in the world, not on his body: next to him in the scene.
     const scene = rig.root.parent;
     if (scene && this.puff.root.parent !== scene) scene.add(this.puff.root);
     this.puff.update(frameDt);
+    for (const extra of [this.dino.rig.root, this.dino.burst.root, this.dino.wind.root]) {
+      if (scene && extra.parent !== scene) scene.add(extra);
+    }
 
     const arc = this.updateHop(snap, frameDt);
     rig.root.position.copy(snap.position);
-    rig.root.position.y += arc.lift;
-    rig.root.rotation.y = snap.facingYaw;
+    rig.root.position.y += dino ? 0 : arc.lift;
+    rig.root.rotation.y = snap.facingYaw + (dino ? view.yawOffset : 0);
 
     input.speed = speed;
     input.progress = snap.stateId === HOP_STATE ? this.hopPhase : snap.stateProgress;
@@ -155,9 +160,11 @@ export class GeorgePresenter implements CharacterPresenter {
     const backing = snap.velocity.x * ahead.x + snap.velocity.z * ahead.z < -1;
     input.phase += ((speed * frameDt) / anim.strideLength) * Math.PI * (backing ? -2 : 2);
     clearPose(pose);
-    ((GEORGE_POSES as Record<string, PoseFn | undefined>)[snap.pose] ?? GEORGE_POSES.idle!)(pose, input);
+    const table = (dino ? GEORGE_DINO_POSES : GEORGE_POSES) as Record<string, PoseFn | undefined>;
+    (table[snap.pose] ?? table.idle!)(pose, input);
     this.landingBend(frameDt);
-    this.spinBody(snap, frameDt);
+    this.spinBody(snap, frameDt, rig);
+    if (view.dazed > 0) addJoint(pose, 'head', 0.35 * view.dazed * Math.sin(view.dazed * 14));
 
     const alpha = 1 - Math.exp(-anim.poseSharpness * frameDt);
     const blend = this.ctx.tuning.slide.slideTransitionTime;
@@ -167,8 +174,10 @@ export class GeorgePresenter implements CharacterPresenter {
     // Squash and stretch: the landing bend, the belly slap and the hop's contact and takeoff.
     this.slap = Math.min(SLAP_TIME, this.slap + frameDt);
     const bump = Math.sin((Math.PI * this.slap) / SLAP_TIME) * (this.slap < SLAP_TIME ? 1 : 0);
-    const k = arc.stretch - this.squash - 0.06 * bump;
-    rig.root.scale.set(size * (1 - 0.5 * k), size * (1 + k), size * (1 - 0.5 * k));
+    const k = (dino ? 0 : arc.stretch) - this.squash - 0.06 * bump + 0.05 * view.wobble;
+    const full = dino ? this.dino.fullScale(this.ctx.def.body.standingHeight) * view.dinoScale : size;
+    const w = dino ? 1 : 1 - 0.5 * k;
+    rig.root.scale.set(full * (dino ? 1 : w), full * (dino ? 1 : 1 + k), full * (dino ? 1 : w));
     if (snap.pose === 'roll') rig.settle();
     this.props.update(frameDt, scene); // after the pose, so they ride it
   }
@@ -185,6 +194,7 @@ export class GeorgePresenter implements CharacterPresenter {
   dispose(): void {
     for (const off of this.unsubscribe) off();
     this.props.dispose();
+    this.dino.dispose();
     this.puff.dispose();
     this.rig.dispose();
   }
@@ -226,12 +236,12 @@ export class GeorgePresenter implements CharacterPresenter {
   }
 
   /** Tumbles and one-shots; a turn that is cut short eases back instead of snapping upright. */
-  private spinBody(snap: MotorSnapshot, frameDt: number): void {
+  private spinBody(snap: MotorSnapshot, frameDt: number, rig: ProceduralRig): void {
     const turning = this.actions.spinning || snap.pose === 'roll';
     _spin.identity();
     if (snap.pose === 'roll') _spin.setFromAxisAngle(TUMBLE_AXIS, Math.PI * 2 * snap.stateProgress);
     this.actions.apply(this.pose, _spin, snap.facingYaw, frameDt);
-    if (turning) this.rig.spin.copy(_spin);
-    else this.rig.spin.slerp(IDENTITY, 1 - Math.exp(-this.anim.poseSharpness * frameDt));
+    if (turning) rig.spin.copy(_spin);
+    else rig.spin.slerp(IDENTITY, 1 - Math.exp(-this.anim.poseSharpness * frameDt));
   }
 }

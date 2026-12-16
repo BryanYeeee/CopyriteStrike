@@ -33,6 +33,9 @@ const SKELETON: Record<JointName, [JointName | null, number, number, number]> = 
   scarf3: ['scarf2', 0, -0.25, 0],
 };
 
+/** Joints whose parent or rest offset differ from the standard figure (a different body plan). */
+export type SkeletonOverride = Partial<Record<JointName, [JointName | null, number, number, number]>>;
+
 export interface RigPart {
   joint: JointName;
   size: [number, number, number];
@@ -99,7 +102,7 @@ export class ProceduralRig {
   private drop = 0;
   private pitch = 0;
 
-  constructor(parts: RigPart[], glowColor: number) {
+  constructor(parts: RigPart[], glowColor: number, layout: SkeletonOverride = {}) {
     const body = new THREE.Group();
     this.pivot.position.y = PIVOT;
     body.position.y = -PIVOT;
@@ -107,7 +110,7 @@ export class ProceduralRig {
     this.root.add(this.pivot);
 
     for (const joint of JOINTS) {
-      const [parent, x, y, z] = SKELETON[joint];
+      const [parent, x, y, z] = layout[joint] ?? SKELETON[joint];
       const bone = (this.bones[joint] = new THREE.Bone());
       bone.position.set(x, y, z);
       (parent ? this.bones[parent] : body).add(bone);

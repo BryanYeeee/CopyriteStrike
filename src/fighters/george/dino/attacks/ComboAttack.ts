@@ -107,6 +107,7 @@ export class ComboAttack {
     this.time = 0;
     this.queued = false;
     this.hits.length = 0;
+    ctx.events.emit('ability:used', { ability: DINO_ABILITY, variant: `${this.name}Start`, duration: this.startup() });
     ctx.gate.begin(ATTACK_ACTION);
     this.body().actionScale = this.t.attackMoveScale;
   }
@@ -120,7 +121,7 @@ export class ComboAttack {
       _facing.set(-Math.sin(yaw), 0, -Math.cos(yaw));
       ctx.motor.addVelocity(_dir.copy(_facing).multiplyScalar(this.t.chompLunge));
     }
-    ctx.events.emit('ability:used', { ability: DINO_ABILITY, variant: this.name });
+    ctx.events.emit('ability:used', { ability: DINO_ABILITY, variant: this.name, duration: this.activeTime() });
   }
 
   private recover(ctx: AbilityContext): void {

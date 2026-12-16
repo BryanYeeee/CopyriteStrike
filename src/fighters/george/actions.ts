@@ -76,3 +76,41 @@ export const GEORGE_ACTIONS = {
     },
   },
 } satisfies Record<string, ActionDef>;
+
+/** The dinosaur's moves and the pig's eating, over the legs (docs/characters/george-pig.md §11, §14). */
+export const GEORGE_DINO_ACTIONS = {
+  /** Pulls the toy off his back, holds it up, gulps it and rubs his belly. */
+  eat: {
+    mask: 'upper', blendIn: 0.1, blendOut: 0.15,
+    pose: (pose, t) => {
+      const reach = t < 0.25 ? t / 0.25 : 1;
+      const raise = t < 0.25 ? 0 : t < 0.5 ? (t - 0.25) / 0.25 : 1;
+      const gulp = t < 0.5 ? 0 : t < 0.75 ? (t - 0.5) / 0.25 : 1;
+      const belly = t < 0.75 ? 0 : (t - 0.75) / 0.25;
+      setJoint(pose, 'upperArmR', (-2.4 * raise) + (0.6 * (1 - raise) * reach) + 0.9 * gulp, 0, 0.5);
+      setJoint(pose, 'foreArmR', -0.3 * raise + 1.0 * gulp);
+      setJoint(pose, 'upperArmL', 0.5 * belly, 0, -0.3);
+      setJoint(pose, 'head', -0.3 * gulp);
+      setJoint(pose, 'spine', 0.1 * Math.sin(belly * 18));
+    },
+  },
+  /** The chomp: the head lunges and snaps. */
+  chomp: {
+    mask: 'upper', blendIn: 0.03, blendOut: 0.12,
+    pose: (pose, t) => {
+      const k = Math.sin(Math.PI * Math.min(1, t));
+      setJoint(pose, 'neck', 0.55 * k);
+      setJoint(pose, 'head', 0.4 * k);
+      setJoint(pose, 'spine', 0.25 * k);
+    },
+  },
+  /** The wind-up of a roar: the head goes back on the inhale. */
+  inhale: {
+    mask: 'upper', blendIn: 0.05, blendOut: 0.05,
+    pose: (pose, t) => {
+      setJoint(pose, 'neck', -0.6 * t);
+      setJoint(pose, 'head', -0.5 * t);
+      setJoint(pose, 'spine', -0.2 * t);
+    },
+  },
+} satisfies Record<string, ActionDef>;
