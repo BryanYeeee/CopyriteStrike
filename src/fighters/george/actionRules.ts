@@ -1,0 +1,5 @@
+// Which of George's hand and mouth moves block which (docs/characters/george-pig.md §12).
+// Entries arrive with each move; ActionGate reads this table and nothing else decides it.
+import type { ActionRules } from '../ActionGate';
+
+export const GEORGE_RULES: ActionRules = {};

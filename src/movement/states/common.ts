@@ -53,8 +53,11 @@ export function trySlide(ctx: MotorContext): boolean {
   return true;
 }
 
-/** Leaving the ground without a jump: keep the climb of a ramp as upward speed. */
-export function leaveGround(ctx: MotorContext): void {
+/**
+ * Leaving the ground without a jump: keep the climb of a ramp as upward speed. The payload goes
+ * to the air state (a gait that isn't `ground` passes `{ coyote: true }` to keep coyote time).
+ */
+export function leaveGround(ctx: MotorContext, payload?: unknown): void {
   ctx.velocity.y = Math.max(0, ctx.measuredVy);
-  ctx.transition('air');
+  ctx.transition('air', payload);
 }

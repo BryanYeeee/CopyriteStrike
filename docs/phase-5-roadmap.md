@@ -16,7 +16,7 @@
 
 ---
 
-### [ ] T48 — Shared plumbing for launches and patches
+### [x] T48 — Shared plumbing for launches and patches
 **Read:** george-pig.md §2 (the T48 rows), §13 (the store); movement-system.md §8.
 **Scope:**
 - `AirState.enter` payload: `launched` (no coyote, no jump cut; the half-gravity leapfrog as for `jumped`) and `coyote` (arms coyote whatever the previous state).
@@ -27,7 +27,7 @@
 
 **Done when:** all tests pass and Spidass and J Christ play as before.
 
-### [ ] T49 — George on the motor
+### [x] T49 — George on the motor
 **Read:** george-pig.md §1, §3, §4.1, §4.3–4.6, §14 (look only).
 **Scope:**
 - `fighters/george/definition.ts` with the §4.6 movement profile, and the registry line. Only the modules this task needs: `GeorgeBody` (pig form only: `scale`, `chestHeight`, `handPoint`, and `pigSet` with `speedFactor()` = 1, re-installed each tick when `motor.tuning` differs).
@@ -37,12 +37,14 @@
 
 **Tests:** his jump peaks lower and lands sooner than J Christ's; loading him leaves Spidass's and J Christ's sections untouched; `pigSet` is active after spawn and after respawn.
 
+*Deviation:* `MotorApi` gains read-only `tuning` and `body` (the motor already had both), so `GeorgeBody` can read the active profile and its size through the ability context.
+
 **Done when:**
 - Choosing George spawns him; he walks at an ordinary pace, jumps briskly, slides and rolls fast.
 - Both jumps play the belly slap and a tiny puff, and never flip.
 - His F1 sections are separate, and switching fighters keeps everyone's saved values.
 
-### [ ] T50 — Bunny-hop run
+### [x] T50 — Bunny-hop run
 **Read:** george-pig.md §4.2, §12 (hop rows); movement-system.md §6–7.
 **Scope:**
 - The `george.hop` state (grounded gait, sim hop clock, landing event, `coyote` payload off ledges) and `BunnyHopAbility` (passive; requests the state on `sprintConfirmed` with input).
@@ -51,6 +53,8 @@
 - A `HopTargets` constructor parameter on the state that returns nothing yet (T52 fills it).
 
 **Tests:** a Shift tap rolls and never hops; hopping is faster than walking; landings arrive at the hop rate; hops never change `airJumpsLeft`; Space from a hop is a ground jump with the air jump still available; roll, slide and a ledge (with coyote) work from a hop; releasing Shift returns to `ground` at once.
+
+*Deviation:* `common.leaveGround` takes an optional payload for the air state, so the hop can pass `{ coyote: true }`.
 
 **Done when:** holding Shift turns the walk into one continuous, fast, bouncy hop gait that turns responsively, and every jump, slide and roll still works out of it.
 

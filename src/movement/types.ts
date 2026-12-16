@@ -107,6 +107,10 @@ export interface MotorSnapshot {
 }
 
 export interface MotorApi {
+  /** The active movement values: the base set or a temporary profile. Read it at use time. */
+  readonly tuning: MovementTuningSet;
+  /** The body's current dimensions. */
+  readonly body: Readonly<BodyDimensions>;
   readonly snapshot: Readonly<MotorSnapshot>;
   registerState(state: MovementState): void;
   /** Resolved at the start of this tick's motor.tick. */
