@@ -57,3 +57,8 @@
 .av-is-earth { fill: #a98a62; }
 .av-is-fire { fill: #ff5145; }
 .av-is-fire .av-core { fill: #ffc23d; }
+/* The edge pictures reach past the corner's own fade. */
+[data-live-theme^="avatar-"] .gh-decor-corner {
+  mask-image: none;
+  opacity: 1;
+}

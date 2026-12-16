@@ -23,8 +23,9 @@ function art(solo: readonly Place[], all: readonly Place[]): string {
     + elements.map((element, i) => put('av-art-state', element, all[i]!)).join('');
 }
 
+// Down the screen edge, past the name plate, keys and tray that fill the corners themselves.
 export const CORNER_ART = art(
-  [[12, 16, 1.7], [96, 10, 1], [10, 96, 1.1], [62, 68, 0.7]],
-  [[12, 14, 1.4], [86, 12, 1.1], [10, 88, 1.1], [62, 60, 1.1]],
+  [[4, 228, 1.5], [34, 292, 0.8], [2, 334, 1.15], [30, 396, 0.6]],
+  [[4, 224, 1.2], [20, 278, 1.2], [4, 332, 1.2], [20, 386, 1.2]],
 );
 export const PANEL_ART = art([[2, 2, 1]], [[0, 0, 0.55], [27, 0, 0.55], [54, 0, 0.55], [0, 26, 0.55]]);
