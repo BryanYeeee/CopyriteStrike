@@ -40,7 +40,7 @@ function setup(solids: Solid[] = [], level: LevelData = testLevel(solids)) {
   };
   /** A test hit from the +X side, so it flies toward −X. */
   const hit = () => testHit(combat, dummy, new Vector3(3, 0, 0), tuning);
-  return { events, dummy, combat, tuning, run, hit };
+  return { physics, events, dummy, combat, tuning, run, hit };
 }
 
 /** How far a single test hit carries it from a given percent. */
@@ -124,4 +124,28 @@ describe('training dummy', () => {
     expect(dummy.velocity.length()).toBe(0);
     expect(resets).toBe(1);
   });
+});
+
+it('circles beside the stationary target, pauses for roots, resumes and resets', () => {
+  const level = urbanSandbox();
+  const { physics, events, tuning, dummy } = setup([], level);
+  const spawn = level.circlingDummy!;
+  const runner = new TrainingDummy(physics, collision, tuning, events, spawn, { id: 'runner' });
+  const start = runner.position.clone();
+  const lap = Math.round(2 * Math.PI * spawn.circleRadius / tuning.dummyCircleSpeed / SIM_DT);
+  for (let i = 0; i < lap; i++) {
+    runner.tick(SIM_DT);
+    if (i === Math.floor(lap / 2)) {
+      expect(runner.position.distanceTo(start)).toBeCloseTo(6, 1);
+      const paused = runner.position.clone();
+      for (let j = 0; j < 60; j++) runner.tick(SIM_DT, true);
+      expect(runner.position.equals(paused)).toBe(true);
+    }
+  }
+  expect(runner.position.distanceTo(start)).toBeLessThan(0.1);
+  expect(runner.position.distanceTo(dummy.position)).toBeGreaterThan(2);
+  runner.tick(SIM_DT, false, 0.5);
+  expect(runner.velocity.length()).toBeCloseTo(2, 1);
+  runner.reset();
+  expect(runner.position.equals(start)).toBe(true);
 });

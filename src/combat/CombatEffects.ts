@@ -48,6 +48,8 @@ export class CombatEffects {
       this.actors.set(target, bucket);
     }
     const previous = bucket.contributions.find((entry) => entry.kind === effect.kind && entry.source === source);
+    // A one-tick channel refresh must not cut short an existing timed root.
+    if (previous && effect.kind === 'root' && previous.duration > effect.duration) return;
     if (previous) Object.assign(previous, effect);
     else bucket.contributions.push({ ...effect, source });
     if (effect.kind === 'burn' || effect.kind === 'regen') {

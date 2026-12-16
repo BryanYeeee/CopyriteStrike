@@ -112,6 +112,12 @@ export class Game {
     );
     combat.add(dummy);
     const dummyPresenter = new DummyPresenter(dummy, tuning.vfx, events);
+    const runner = new TrainingDummy(
+      physics, fighter.motor.baseTuning.collision, tuning.combat, events, level.circlingDummy!,
+      { id: 'circling-dummy', teamId: dummy.teamId, displayName: 'Moving dummy' },
+    );
+    combat.add(runner);
+    const runnerPresenter = new DummyPresenter(runner, tuning.vfx, events, 0xffad83);
     const ally = new TrainingDummy(
       physics, fighter.motor.baseTuning.collision, tuning.combat, events,
       { position: [89, 0, 3], yawDeg: -90 },
@@ -125,10 +131,11 @@ export class Game {
     const shots = new ProjectileView(projectiles, tuning.vfx);
     const splats = new WebSplats(tuning.vfx, events, (kind) => projectiles.splats(kind));
     const blasts = new ExplosionFlash(tuning.vfx, events);
-    scene.add(dummyPresenter.root, sparks.mesh, shots.root, splats.mesh, blasts.mesh);
+    scene.add(dummyPresenter.root, runnerPresenter.root, sparks.mesh, shots.root, splats.mesh, blasts.mesh);
     events.on('combat:hit', ({ damage }) => camera.hitShake(damage));
     events.on('training:resetDummy', () => {
       dummy.reset();
+      runner.reset();
       if (allyEnabled) ally.reset();
     });
 
@@ -175,6 +182,12 @@ export class Game {
         portrait: dummyPortrait,
         percent: () => dummy.percent,
         status: (out) => dummy.statusTags(out),
+      });
+      roster.add({
+        id: runner.id, name: runner.displayName, local: false, tag: 'MOVING', ui: DUMMY_UI,
+        portrait: dummyPortrait,
+        percent: () => runner.percent,
+        status: (out) => runner.statusTags(out),
       });
       if (allyEnabled) roster.add({
         id: ally.id, name: ally.displayName, local: false, tag: 'ALLY', ui: DUMMY_UI,
@@ -289,7 +302,7 @@ export class Game {
             label: () => 'Hit player',
             run: () => testHit(combat, fighter, dummy.position, tuning.combat),
           },
-          { label: () => 'Reset dummy (P)', run: () => events.emit('training:resetDummy') },
+          { label: () => 'Reset dummies (P)', run: () => events.emit('training:resetDummy') },
         ],
         debug: [
           { label: () => (loop.paused ? 'Resume' : 'Pause'), run: () => loop.togglePause() },
@@ -346,6 +359,7 @@ export class Game {
       input.resetForFighterSwitch();
       projectiles.clear();
       dummy.reset();
+      runner.reset();
       if (allyEnabled) ally.reset();
       telemetry.reset();
 
@@ -385,8 +399,10 @@ export class Game {
         physics.flushEdits();
         combat.tickEffects(dt);
         fighter.fixedUpdate(frame, dt);
-        dummy.tick(dt);
-        if (allyEnabled) ally.tick(dt);
+        dummy.tick(dt, combat.effectsFor(dummy.id).root > 0);
+        const runnerEffects = combat.effectsFor(runner.id);
+        runner.tick(dt, runnerEffects.root > 0, runnerEffects.slow);
+        if (allyEnabled) ally.tick(dt, combat.effectsFor(ally.id).root > 0);
         projectiles.tick(dt);
         telemetry.sample(fighter.motor.snapshot, fighter.motor.simTime);
       },
@@ -400,6 +416,7 @@ export class Game {
           module.present?.({ snapshot: snap, presenter, alpha }, frameDt);
         }
         dummyPresenter.update(alpha, frameDt, snap.position);
+        runnerPresenter.update(alpha, frameDt, snap.position);
         if (allyEnabled) allyPresenter.update(alpha, frameDt, snap.position);
         sparks.update(frameDt);
         shots.update(alpha);
@@ -415,6 +432,8 @@ export class Game {
         renderer.render(scene);
         if (fighter.revealsCombatants) {
           outline ??= new SoulOutlinePass();
+          outline.track(runnerPresenter.root);
+          outline.classify(runnerPresenter.root, 'enemy');
           outline.track(dummyPresenter.root);
           outline.classify(dummyPresenter.root, areAllies(fighter, dummy) ? 'ally' : 'enemy');
           if (allyEnabled) {

@@ -10,6 +10,7 @@ export class WaterCast {
   readonly mesh = this.particles.mesh;
   private readonly splashes = Array.from({ length: 4 }, () => ({ point: new Vector3(), life: 0 }));
   private next = 0;
+  channel: Combatant | null = null;
   private bound: Combatant | null = null;
   private remaining = 0;
   private time = 0;
@@ -38,15 +39,17 @@ export class WaterCast {
     }
     this.remaining -= dt;
     if (this.remaining <= 0) this.bound = null;
-    if (this.bound) {
-      center.copy(this.bound.position).y += this.bound.height * 0.5;
-      tendrils(this.particles, center, this.time * 7, this.bound.radius * 1.6,
-        this.bound.height, Math.min(1, this.remaining * 8));
+    const target = this.channel ?? this.bound;
+    if (target) {
+      center.copy(target.position).y += target.height * 0.5;
+      tendrils(this.particles, center, this.time * 7, target.radius * 1.6,
+        target.height, this.channel ? 1 : Math.min(1, this.remaining * 8));
     }
     this.particles.flush();
   }
 
   reset(): void {
+    this.channel = null;
     this.bound = null;
     for (const hit of this.splashes) hit.life = 0;
     this.particles.clear();

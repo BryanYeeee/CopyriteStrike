@@ -242,9 +242,6 @@ export class Fighter implements Combatant {
     if (rooted) {
       this.intents.wishMag = 0;
       this.intents.slideHeld = this.intents.sprintHeld = this.intents.sprintConfirmed = false;
-      if (!locked && ['ground', 'air', 'slide'].includes(this.motor.stateId)) {
-        this.velocity.x = this.velocity.z = 0;
-      }
     }
     if (this.hitstop > 0) {
       this.hitstop = Math.max(0, this.hitstop - dt);
@@ -268,7 +265,7 @@ export class Fighter implements Combatant {
       module.fixedUpdate(this.context, input, dt);
     }
     this.stepDt = dt;
-    this.motor.tick(this.intents, dt, this.tether ? this.constrainTether : undefined);
+    this.motor.tick(this.intents, dt, this.tether ? this.constrainTether : undefined, rooted);
     if (this.motor.position.y < KILL_HEIGHT) this.respawn();
   }
 

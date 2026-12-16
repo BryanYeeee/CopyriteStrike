@@ -11,6 +11,7 @@ export const combatSection = defineSection({
     launchDrag: num('Launch drag', 0.8, 0, 5, 0.05, '1/s'),
     aimRange: num('Aim range', 150, 20, 400, 5, 'm'),
     dummyWeight: num('Dummy weight', 100, 50, 200, 5),
+    dummyCircleSpeed: num('Circling dummy speed', 4, 0.5, 12, 0.5, 'm/s'),
     dummyGravity: num('Dummy gravity', 30, 5, 80, 1, 'm/s²'),
     dummyGroundFriction: num('Dummy friction', 25, 0, 100, 1, 'm/s²'),
     dummyBounce: num('Dummy bounce', 0.35, 0, 1, 0.05),

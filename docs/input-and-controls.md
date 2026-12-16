@@ -100,7 +100,7 @@ Hold Windburst to charge, then release to push visible enemies in an 80° cone u
 
 While gliding, steer with WASD or turn the camera to change course while coasting. Hold Shift to dive with the glider open and build speed. Release Shift to level out, or look up as you pull out to trade speed for altitude. Press 1 to fold the glider.
 
-Blood Control locks the caster in place from the moment you press **LMB / Q**, even in the air. You can still aim. Release the button or switch techniques or elements to move again.
+Holding Blood Control immobilizes the targeted enemy between damage pulses until you release or aim away. Blood Control locks the caster in place from the moment you press **LMB / Q**, even in the air. You can still aim. Release the button or switch techniques or elements to move again.
 
 In Earth or Metal, press **RMB / E** to place one 6 m wide, 4.5 m tall wall at the crosshair. In open air it appears 3.4 m ahead. A successful cast replaces your previous wall immediately. Holding the button does not repeat the cast. There is no cooldown.
 
@@ -108,4 +108,4 @@ Aim at the wall and hold **LMB / Q** to push it at 10 m/s. Release to stop. Tapp
 
 Key 2 activates through-cover soul vision for six seconds. White outlines identify allies and red outlines identify opponents. Key 3 applies the current element’s G44NG effect to self and allies. Air increases movement speed, Water restores damage percent, Fire boosts outgoing damage, and Earth adds a temporary damage buffer. Key 4 cycles Air → Fire → Water → Earth. A cycle cancels a held mouse action. A fresh press uses the newly selected element.
 
-Use **F1 → Combat → Enable training ally** and **Injure training ally** to practice healing or regen. **Hit player** exercises incoming damage and the Earth buffer. P resets enabled dummies.
+Use **F1 → Combat → Enable training ally** and **Injure training ally** to practice healing or regen. **Hit player** exercises incoming damage and the Earth buffer. The moving enemy circles beside the stationary dummy. Adjust its speed under **F1 → Combat → Circling dummy speed**. P resets all enabled dummies.

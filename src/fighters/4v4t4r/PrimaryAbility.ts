@@ -65,6 +65,7 @@ export class PrimaryAbility implements AbilityModule {
     const charging = holding && (element === 'air' || element === 'fire');
     this.shown.progress = charging ? power : undefined;
     this.shown.active = holding;
+    this.water.channel = null;
     const channeling = charging || (holding && selected.variant === 'blood');
     if (channeling !== this.channeling) {
       this.channeling = channeling;
@@ -115,8 +116,11 @@ export class PrimaryAbility implements AbilityModule {
     if (phase === 'holdStart') this.repeat = 0;
     if (phase !== 'holdStart' && phase !== 'held') return;
     this.repeat -= dt;
-    if (enemy && this.repeat <= 1e-8) {
-      this.water.bind(enemy, t.bloodInterval + 0.1);
+    if (!enemy) return;
+    // Refresh every simulation step, independently of the damage pulse interval.
+    this.water.channel = enemy;
+    ctx.combat.applyEffect(enemy.id, ctx.self.id, { kind: 'root', magnitude: 1, duration: dt });
+    if (this.repeat <= 1e-8) {
       ctx.combat.damagePercent(enemy, t.bloodDamage, ctx.self.id, this.id);
       this.repeat = t.bloodInterval;
     }

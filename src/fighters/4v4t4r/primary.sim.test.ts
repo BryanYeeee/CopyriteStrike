@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { beforeAll, expect, it } from 'vitest';
+import { SIM_DT } from '../../core/constants';
 import { TrainingDummy } from '../../combat/dummy/TrainingDummy';
 import type { ActionId } from '../../input/actions';
 import { box, createSim, testLevel } from '../../movement/testHarness';
@@ -182,4 +183,30 @@ it('locks midair during Blood Control and resumes falling when the element chang
   sim.run(0.2);
   expect(sim.motor.position.y).toBeLessThan(start.y);
   expect(sim.motor.velocity.x).toBeGreaterThan(0);
+});
+
+it('immobilizes the enemy between blood pulses and releases on aim loss or button release', () => {
+  const { sim, target, tap, cycle } = arena();
+  cycle(2);
+  tap('ability.d1');
+  const rooted = () => sim.combat.effectsFor(target.id).root > 0;
+  sim.hold('ability.primary');
+  sim.run(0.25);
+  const start = target.position.clone();
+  target.velocity.set(3, 5, 0);
+  sim.run(1, () => {
+    expect(rooted()).toBe(true);
+    target.tick(SIM_DT, rooted());
+  });
+  expect(target.position.distanceTo(start)).toBeCloseTo(0);
+  expect(target.percent).toBeGreaterThan(1);
+  sim.look.yaw = Math.PI;
+  sim.step();
+  expect(rooted()).toBe(false);
+  sim.look.yaw = 0;
+  sim.step();
+  expect(rooted()).toBe(true);
+  sim.releaseAll();
+  sim.step();
+  expect(rooted()).toBe(false);
 });

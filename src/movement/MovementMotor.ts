@@ -153,15 +153,22 @@ export class MovementMotor implements MotorApi, MotorContext {
     this.teleport(position);
   }
 
-  tick(intents: MovementIntents, dt: number, constrain?: () => void): void {
+  tick(intents: MovementIntents, dt: number, constrain?: () => void, rooted = false): void {
     this.intents = intents;
 
     if (this.request) this.resolveRequest();
     this.current.update(this, dt);
     this.applyTransition();
     this.applyProfile();
-    this.move(dt);
-    constrain?.();
+    if (rooted) {
+      // Stop gravity, rolls and state-specific displacement as well as locomotion.
+      this.velocity.set(0, 0, 0);
+      this.hasDesired = false;
+      this.measuredVy = 0;
+    } else {
+      this.move(dt);
+      constrain?.();
+    }
     this.probeGround(dt);
     this.current.postMove(this, dt);
     this.applyTransition();
