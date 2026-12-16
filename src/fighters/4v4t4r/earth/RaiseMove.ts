@@ -117,6 +117,12 @@ export class RaiseMove implements ElementMove {
     this.windup = null;
     this.wait = t.raiseInterval;
     field.stomped(ctx.self.position);
+    // Held while standing on one of hers: that one grows instead.
+    const beneath = under && ctx.motor.snapshot.grounded ? walls.at(ctx.motor.snapshot.groundCollider) : null;
+    if (beneath) {
+      if (walls.grow(beneath)) this.elevator = beneath;
+      return;
+    }
     if (!(under ? this.ownGround(ctx) : this.aimGround(ctx, t.wallReach))) return;
     const wall = walls.raise(point, facing);
     if (!wall) return;
@@ -154,15 +160,18 @@ export class RaiseMove implements ElementMove {
   private ride(ctx: AbilityContext): void {
     const wall = this.elevator;
     if (!wall) return;
-    const t = earthField(ctx).walls.tuning;
+    const { walls } = earthField(ctx);
+    const t = walls.tuning;
     if (wall.phase === 'rising') {
-      lifted.copy(ctx.self.position).y = wall.position.y + t.wallHeight / 2 + 0.05;
+      // Kept over the middle of the top, so she comes down on it again.
+      lifted.copy(wall.position).y += walls.height(wall) / 2 + 0.05;
       ctx.motor.teleport(lifted);
       return;
     }
     this.elevator = null;
     if (wall.phase !== 'standing') return;
-    lifted.copy(ctx.self.position).y = wall.position.y + t.wallHeight / 2 + 0.05;
+    // Kept over the middle of the top, so she comes down on it again.
+      lifted.copy(wall.position).y += walls.height(wall) / 2 + 0.05;
     ctx.motor.teleport(lifted);
     ctx.motor.addVelocity(out.set(0, t.selfLift, 0));
     ctx.motor.requestState('air', { launched: true, powered: true });

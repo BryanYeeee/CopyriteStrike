@@ -149,7 +149,48 @@ describe('launch, carry and throw', () => {
   });
 });
 
+describe('stacking', () => {
+  it('grows the wall she stands on by one, and a twice-grown wall stays down', () => {
+    const { sim, field, run, walls } = setup();
+    const stack = () => {
+      sim.hold('ability.primary');
+      run(1);
+      sim.release('ability.primary');
+      run(3);
+    };
+    sim.look.pitch = 0;
+    stack();
+    const wall = walls()[0]!;
+    expect(sim.motor.position.y).toBeCloseTo(9, 0);
+    stack();
+    expect(walls()).toHaveLength(1);
+    expect(wall.stories).toBe(2);
+    stack();
+    expect(field.walls.height(wall)).toBe(27);
+    sim.place(0, 0, 8);
+    sim.look.pitch = 0;
+    sim.hold('ability.secondary');
+    run(0.8);
+    expect(wall.phase).toBe('standing');
+  });
+});
+
 describe('detonation', () => {
+  it('goes up harder on the move, set off by a fireball fired after the launch', () => {
+    const { sim, raise, tap, run, walls } = setup();
+    raise();
+    sim.look.pitch = 0;
+    let radius = 0;
+    sim.events.on('combat:explosion', (e) => { radius = Math.max(radius, e.radius); });
+    tap('ability.secondary');
+    tap('ability.d1');
+    run(0.4);
+    tap('ability.primary');
+    run(0.8);
+    expect(walls()).toHaveLength(0);
+    expect(radius).toBeCloseTo(7 * 1.8 * 0.75);
+  });
+
   it('bursts into rocks when she punches it with fire, sparing her', () => {
     const { sim, raise, tap, run, walls } = setup();
     raise();

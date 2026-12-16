@@ -11,7 +11,7 @@ import type { GesturePhase } from '../PressGesture';
 import { earthField } from './EarthField';
 import type { Wall } from './Walls';
 
-const AIM_RANGE = 40;
+const AIM_RANGE = 60;
 const eye = new Vector3();
 const toWall = new Vector3();
 const hit = createHit();
@@ -61,6 +61,8 @@ export class LaunchMove implements ElementMove {
     if (!wall) return;
     ctx.motor.face(yawFromDirection(wall.position.x - ctx.self.position.x, wall.position.z - ctx.self.position.z));
     if (phase === 'holdStart') {
+      // Built up more than once, it is too big to lift.
+      if (wall.stories > 2) return;
       this.hauled = wall;
       motion.pull(wall);
       ctx.gate.begin('wallCarry', () => this.drop(ctx));
@@ -73,15 +75,10 @@ export class LaunchMove implements ElementMove {
     ctx.events.emit('ability:used', { ability: '4v4t4r.secondary', variant: this.kick ? 'wallKick' : 'wallPunch' });
   }
 
-  /** A switch loses a windup, never the wall in her hands. */
-  cancel(): void {
+  /** Knocked loose: the kick is lost and a carried wall breaks where it is. A switch loses neither. */
+  private drop(ctx: AbilityContext): void {
     this.windup = null;
     this.target = null;
-  }
-
-  /** Knocked loose: a carried wall breaks where it is. */
-  private drop(ctx: AbilityContext): void {
-    this.cancel();
     if (!this.hauled) return;
     const wall = this.hauled;
     if (wall.phase === 'pulling' || wall.phase === 'carried') earthField(ctx).walls.crumble(wall);
@@ -115,7 +112,7 @@ export class LaunchMove implements ElementMove {
       if (wall.phase !== 'standing' && wall.phase !== 'rising') continue;
       // Judged at her eye height, not the slab's middle.
       toWall.copy(wall.position);
-      toWall.y = Math.min(eye.y, wall.position.y + walls.tuning.wallHeight / 2);
+      toWall.y = Math.min(eye.y, wall.position.y + walls.height(wall) / 2);
       const distance = toWall.sub(eye).length();
       if (distance > AIM_RANGE) continue;
       toWall.divideScalar(distance);

@@ -10,6 +10,7 @@ const SLOTS = 10;
 /** An old wall goes back into the ground over this (s). */
 const SINK_TIME = 0.25;
 const UP = new Vector3(0, 1, 0);
+const probe = new Vector3();
 
 export type WallPhase =
   'free' | 'rising' | 'standing' | 'sinking' | 'lifting' | 'flying' | 'pulling' | 'carried' | 'thrown';
@@ -25,6 +26,10 @@ export interface Wall {
   readonly velocity: Vector3;
   /** Height of the floor it rose from. */
   ground: number;
+  /** How many walls high it is. */
+  stories: number;
+  /** Height of its top above the floor as this rise began. */
+  from: number;
   health: number;
   age: number;
   serial: number;
@@ -47,8 +52,29 @@ export class Walls {
     this.all = Array.from({ length: SLOTS }, () => ({
       phase: 'free' as WallPhase, box: new TemporaryBox(physics), position: new Vector3(),
       rotation: new Quaternion(), facing: new Vector3(0, 0, -1), velocity: new Vector3(),
-      ground: 0, health: 0, age: 0, serial: 0, off: null,
+      ground: 0, stories: 1, from: 0, health: 0, age: 0, serial: 0, off: null,
     }));
+  }
+
+  height(wall: Wall): number {
+    return this.tuning.wallHeight * wall.stories;
+  }
+
+  /** One wall taller, rising from where its top is now. False if it can't. */
+  grow(wall: Wall): boolean {
+    const t = this.tuning;
+    if (wall.phase !== 'standing' || wall.stories >= t.wallStories) return false;
+    const top = this.height(wall);
+    this.size.set(t.wallWidth, t.wallHeight, t.wallThickness);
+    probe.copy(wall.position).y = wall.ground + top + t.wallHeight / 2 + 0.05;
+    if (!wall.box.fits(probe, this.size, wall.rotation, true)) return false;
+    wall.stories++;
+    wall.from = top;
+    wall.health = t.wallHealth;
+    this.enter(wall, 'rising');
+    wall.position.y = wall.ground + top - this.height(wall) / 2;
+    this.solidify(wall);
+    return true;
   }
 
   /** Walls that count against the limit. */
@@ -72,6 +98,8 @@ export class Walls {
     wall.facing.copy(facing);
     wall.velocity.set(0, 0, 0);
     wall.ground = base.y;
+    wall.stories = 1;
+    wall.from = 0;
     wall.health = t.wallHealth;
     wall.serial = ++this.serial;
     this.enter(wall, 'rising');
@@ -88,11 +116,12 @@ export class Walls {
       wall.age += dt;
       if (wall.phase === 'rising') {
         const k = Math.min(1, wall.age / t.raiseTime);
-        wall.position.y = wall.ground + t.wallHeight * (1 - (1 - k) ** 2 - 0.5);
+        const top = wall.from + (this.height(wall) - wall.from) * (1 - (1 - k) ** 2);
+        wall.position.y = wall.ground + top - this.height(wall) / 2;
         wall.box.move(wall.position);
         if (k >= 1) this.enter(wall, 'standing');
       } else if (wall.phase === 'sinking') {
-        wall.position.y -= (t.wallHeight / SINK_TIME) * dt;
+        wall.position.y -= (this.height(wall) / SINK_TIME) * dt;
         wall.box.move(wall.position);
         if (wall.age >= SINK_TIME) this.free(wall);
       }
@@ -107,7 +136,7 @@ export class Walls {
   /** Gives it its collider where it is, and lets shots chip it. */
   solidify(wall: Wall): void {
     this.soften(wall);
-    this.size.set(this.tuning.wallWidth, this.tuning.wallHeight, this.tuning.wallThickness);
+    this.size.set(this.tuning.wallWidth, this.height(wall), this.tuning.wallThickness);
     wall.box.spawn(wall.position, this.size, wall.rotation);
     wall.off = this.combat.registerBreakable(wall.box.handle!, (damage, info) => this.chip(wall, damage, info));
   }

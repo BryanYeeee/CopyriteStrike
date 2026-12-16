@@ -262,6 +262,8 @@
 
 **Done when:** holding RMB draws wind (and the dummy) in, and release fires a cube that scales with the charge.
 
+*Checkpoint 5 changes:* the wall kick is a jumping wheel kick; holding LMB on a wall stacks it; launched and thrown walls burst harder; wind blades are boomerangs; the windbox is a cone of steam instead of a projectile.
+
 ⏸ **Checkpoint 5: the base kit in every element.** Try §13 chains 3 (jet → lift → slam → dive), 7 (X-cut → slam) and 8 (ice ramp → jet or glide), then free play between all four elements.
 
 ### [ ] T79 — Stances, the Air aura and Earth armour

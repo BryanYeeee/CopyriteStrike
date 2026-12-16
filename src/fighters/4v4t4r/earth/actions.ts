@@ -1,3 +1,4 @@
+import { Quaternion, Vector3 } from 'three';
 import type { ActionDef } from '../../../presentation/ActionLayer';
 import { setJoint, type Pose } from '../../../presentation/pose';
 import { arms, legs } from '../../../presentation/poses';
@@ -24,21 +25,33 @@ export const raiseStomp: ActionDef = {
   },
 };
 
-/** A flying hook kick: the body lies over and the leg sweeps round level with the hips. */
+const spinTurn = new Quaternion();
+const spinLean = new Quaternion();
+const Y = new Vector3(0, 1, 0);
+const Z = new Vector3(0, 0, 1);
+
+/**
+ * A jumping back swing wheel kick: a full turn over the right shoulder in the air, the right
+ * leg out level the whole way round. It passes forward as the wall leaves.
+ */
 export const wallKick: ActionDef = {
-  mask: 'full', blendIn: 0.03, blendOut: 0.1,
+  mask: 'full', blendIn: 0.04, blendOut: 0.12,
   pose(pose, t) {
-    const out = ease(t / 0.22) * (1 - ease((t - 0.72) / 0.2));
-    // Fast into the contact, slow through it so the leg can be seen, then round.
-    const turn = 2.5 * ease(t / 0.3) + 0.6 * ease((t - 0.3) / 0.4) + (Math.PI * 2 - 3.1) * ease((t - 0.7) / 0.28);
-    setJoint(pose, 'hips', 0, turn, 0.8 * out);
-    pose.drop = -0.4 * out;
-    setJoint(pose, 'thighR', 0.1 * out, 0, 0.8 * out);
+    const out = ease((t - 0.08) / 0.2) * (1 - ease((t - 0.74) / 0.18));
+    pose.drop = -0.75 * Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 0.04) / 0.88))) + 0.2 * ease((t - 0.92) / 0.08);
+    setJoint(pose, 'thighR', 0.05, 0, 0.95 * out);
     setJoint(pose, 'shinR', -0.05);
-    setJoint(pose, 'thighL', 0.7 * out, 0, -0.5 * out);
-    setJoint(pose, 'shinL', -1.9 * out);
-    arms(pose, -0.5 * out, 0.3 * out, 1.3 * out, 0.4);
-    setJoint(pose, 'spine', 0, 0, 0.15 * out);
+    setJoint(pose, 'thighL', 0.9 * out, 0, -0.35 * out);
+    setJoint(pose, 'shinL', -2.0 * out);
+    arms(pose, -0.3 * out, 0.5 * out, 1.2 * out, 0.5);
+    setJoint(pose, 'head', 0, -0.6 * out * (1 - ease((t - 0.3) / 0.2)));
+  },
+  // The turn is on the whole figure, so it stays crisp.
+  spin(out, t) {
+    // Three quarters of the way round at contact, the rest as she comes down.
+    const k = t < 0.5 ? 0.75 * (Math.max(0, t - 0.08) / 0.42) ** 1.4 : 0.75 + 0.25 * ease((t - 0.5) / 0.38);
+    const lean = 0.75 * ease((t - 0.08) / 0.2) * (1 - ease((t - 0.74) / 0.18));
+    out.copy(spinTurn.setFromAxisAngle(Y, -Math.PI * 2 * k)).multiply(spinLean.setFromAxisAngle(Z, lean));
   },
 };
 

@@ -14,7 +14,7 @@ import { cranePose, divePose } from './fire/poses';
 import { ElementStance } from './elementStances';
 import { bloodLift, bloodReach, bloodSlam, cloudLeft, cloudRight, freezeWard, wavePush, wavePushAir } from './water/actions';
 import { carryArms, carryOneArm, pullArms, raiseStomp, wallKick, wallPunch, wallThrow } from './earth/actions';
-import { inhalePose, palmPush, slashDown, slashUp } from './air/actions';
+import { exhale, inhalePose, slashDown, slashUp } from './air/actions';
 import { airSeat, ballPush, flightPitch, glidePose, jetLean, jetPose } from './air/poses';
 import { avatarParts, GOLD } from './look';
 
@@ -73,14 +73,14 @@ export class FourAvatarPresenter implements CharacterPresenter {
           this.inhaling = true;
         } else if (variant === 'inhaleEnd') {
           this.inhaling = false;
-        } else if (variant === 'windbox') {
-          this.actions.play(palmPush, 0.3);
+        } else if (variant === 'steam') {
+          this.actions.play(exhale, duration ?? 0.4);
         } else if (variant === 'raise') {
           this.actions.play(raiseStomp, (duration ?? 0.2) / 0.34);
         } else if (variant === 'wallKick' || variant === 'wallPunch') {
           // In the air there is nothing to sink into: always the kick.
           const kick = variant === 'wallKick' || !this.grounded;
-          this.actions.play(kick ? wallKick : wallPunch, kick ? 0.6 : 0.45);
+          this.actions.play(kick ? wallKick : wallPunch, kick ? 0.72 : 0.45);
         } else if (variant === 'wallPull' || variant === 'wallCarry') {
           this.hauling = variant;
         } else if (variant === 'wallDrop' || variant === 'wallThrow') {

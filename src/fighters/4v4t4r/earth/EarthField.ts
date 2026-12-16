@@ -1,9 +1,9 @@
 // Her walls on the field: ticked every tick whatever element she holds, and drawn.
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import type { AbilityContext, AbilityModule, PresentContext } from '../../types';
 import { selection } from '../ElementSelection';
 import type { Projectiles } from '../../../combat/Projectiles';
-import { detonateWall, rockKind } from './detonation';
+import { detonateWall, isMoving, rockKind } from './detonation';
 import { EarthView } from './EarthView';
 import { Walls } from './Walls';
 import { WallMotion } from './wallMotion';
@@ -27,6 +27,9 @@ export class EarthField implements AbilityModule {
     this.walls.onBurn = (wall, dir) => {
       // It comes apart as it goes up.
       this.view.crumble(wall, this.walls.tuning);
+      const t = this.walls.tuning;
+      const boost = isMoving(wall) ? t.movingBlast : 1;
+      this.view.explode(wall.position, t.blastRadius * boost, boost);
       detonateWall(ctx, this.walls, wall, dir, rock);
     };
     this.walls.onCrumble = (wall) => this.view.crumble(wall, this.walls.tuning);
@@ -36,6 +39,28 @@ export class EarthField implements AbilityModule {
   fixedUpdate(ctx: AbilityContext, _button: unknown, dt: number): void {
     this.walls.tick(dt);
     this.motion.tick(ctx, dt);
+    this.catchFire(ctx);
+  }
+
+  /** A wall on the move is easy to set off: a fire shot only has to come close. */
+  private catchFire(ctx: AbilityContext): void {
+    const t = this.walls.tuning;
+    for (const p of ctx.projectiles.all) {
+      if (!p.alive || p.ownerId !== ctx.self.id || !FIRE_KINDS.has(p.kind.id)) continue;
+      for (const wall of this.walls.all) {
+        if (!isMoving(wall)) continue;
+        inverse.copy(wall.rotation).invert();
+        local.copy(p.position).sub(wall.position).applyQuaternion(inverse);
+        const x = Math.max(0, Math.abs(local.x) - t.wallWidth / 2);
+        const y = Math.max(0, Math.abs(local.y) - this.walls.height(wall) / 2);
+        const z = Math.max(0, Math.abs(local.z) - t.wallThickness / 2);
+        if (Math.hypot(x, y, z) > NEAR_MISS) continue;
+        p.alive = false;
+        toWall.copy(p.velocity).normalize();
+        this.walls.onBurn(wall, toWall);
+        break;
+      }
+    }
   }
 
   stomped(at: Vector3): void {
@@ -56,7 +81,8 @@ export class EarthField implements AbilityModule {
     if (!t.ringsDetonate) return;
     for (const wall of this.walls.all) {
       if (wall.phase !== 'rising' && wall.phase !== 'standing' && wall.phase !== 'flying') continue;
-      if (wall.position.y - t.wallHeight / 2 > center.y + height || wall.position.y + t.wallHeight / 2 < center.y) continue;
+      if (wall.position.y - this.walls.height(wall) / 2 > center.y + height
+        || wall.position.y + this.walls.height(wall) / 2 < center.y) continue;
       // The nearest point of the wall's footprint.
       const ax = -wall.facing.z;
       const az = wall.facing.x;
@@ -88,6 +114,10 @@ export class EarthField implements AbilityModule {
 }
 
 const toWall = new Vector3();
+const local = new Vector3();
+const inverse = new Quaternion();
+/** How close a fire shot must pass a moving wall (m). */
+const NEAR_MISS = 1.5;
 
 export function earthField(ctx: AbilityContext): EarthField {
   return ctx.module<EarthField>(EARTH_ID)!;

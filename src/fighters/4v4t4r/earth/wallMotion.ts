@@ -151,7 +151,7 @@ export class WallMotion {
       local.y += c.radius + ((c.height - 2 * c.radius) * i) / 2;
       local.applyQuaternion(inverse);
       const x = Math.max(0, Math.abs(local.x) - t.wallWidth / 2);
-      const y = Math.max(0, Math.abs(local.y) - t.wallHeight / 2);
+      const y = Math.max(0, Math.abs(local.y) - this.walls.height(wall) / 2);
       const z = Math.max(0, Math.abs(local.z) - t.wallThickness / 2);
       if (Math.hypot(x, y, z) <= c.radius + 0.1) return true;
     }

@@ -1,6 +1,7 @@
 // The walls themselves, the dust they shake off and the blocks they break into. Render only.
 import {
-  BoxGeometry, DodecahedronGeometry, Euler, Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial,
+  BoxGeometry, DodecahedronGeometry, Euler, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh,
+  MeshBasicMaterial, MeshStandardMaterial, TorusGeometry,
   Quaternion, Vector3,
 } from 'three';
 import type { Projectiles } from '../../../combat/Projectiles';
@@ -10,11 +11,11 @@ import { ROCK_KIND } from './detonation';
 import type { EarthTuning } from './tuning';
 import type { Wall, Walls } from './Walls';
 
-const CHUNKS = 160;
-const DUST = 120;
+const CHUNKS = 220;
+const DUST = 220;
 const CHUNKS_PER_WALL = 28;
-const ROCKS = 48;
-const FLAMES = 360;
+const ROCKS = 96;
+const FLAMES = 900;
 
 interface Bit {
   readonly position: Vector3;
@@ -49,12 +50,24 @@ export class EarthView {
     new MeshBasicMaterial({ color: 0xff8a1f, transparent: true, opacity: 0.85 }), FLAMES);
   private nextFlame = 0;
   private trailIn = 0;
+  private readonly flashMesh = new Mesh(new IcosahedronGeometry(1, 1),
+    new MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.8, depthWrite: false }));
+  private readonly wave = new Mesh(new TorusGeometry(1, 0.08, 6, 40),
+    new MeshBasicMaterial({ color: 0xffa63a, transparent: true, opacity: 0.9, depthWrite: false }));
+  private flashSize = 0;
+  private flashAge = 1;
   private nextChunk = 0;
   private nextDust = 0;
   private time = 0;
   private puffIn = 0;
 
   constructor() {
+    this.wave.rotation.x = Math.PI / 2;
+    for (const mesh of [this.flashMesh, this.wave]) {
+      mesh.visible = false;
+      mesh.userData.skipSoulMask = true;
+      this.root.add(mesh);
+    }
     for (const mesh of [this.chunkMesh, this.dustMesh, this.rockMesh, this.flameMesh]) {
       mesh.frustumCulled = false;
       mesh.count = 0;
@@ -68,7 +81,7 @@ export class EarthView {
       const bit = this.chunks[this.nextChunk]!;
       this.nextChunk = (this.nextChunk + 1) % CHUNKS;
       bit.position.set(
-        (noise(i + 3) - 0.5) * t.wallWidth, (noise(i + 17) - 0.5) * t.wallHeight, (noise(i + 29) - 0.5) * t.wallThickness,
+        (noise(i + 3) - 0.5) * t.wallWidth, (noise(i + 17) - 0.5) * t.wallHeight * wall.stories, (noise(i + 29) - 0.5) * t.wallThickness,
       ).applyQuaternion(wall.rotation).add(wall.position);
       bit.velocity.set((noise(i + 41) - 0.5) * 7, noise(i + 53) * 5, (noise(i + 67) - 0.5) * 7)
         .addScaledVector(wall.velocity, 0.2);
@@ -76,6 +89,29 @@ export class EarthView {
       bit.life = 1.2;
       bit.size = 0.35 + 0.75 * noise(i + 71);
       if (i % 2 === 0) this.puff(bit.position, 1.4, 0.8);
+    }
+  }
+
+  /** A white-hot flash, a ring of fire along the ground, then rolling flame and smoke. */
+  explode(at: Vector3, radius: number, boost: number): void {
+    this.flashMesh.position.copy(at);
+    this.wave.position.copy(at);
+    this.wave.position.y = Math.max(0.3, at.y - 4);
+    this.flashSize = radius;
+    this.flashAge = 0;
+    for (let i = 0; i < Math.round(90 * boost); i++) {
+      const bit = this.flames[this.nextFlame]!;
+      this.nextFlame = (this.nextFlame + 1) % FLAMES;
+      place.set(noise(i + 101) - 0.5, noise(i + 211) - 0.35, noise(i + 307) - 0.5).normalize();
+      bit.position.copy(at).addScaledVector(place, noise(i) * 2);
+      bit.velocity.copy(place).multiplyScalar(radius * (1.2 + 2.4 * noise(i + 401)));
+      bit.age = 0;
+      bit.life = 0.35 + 0.45 * noise(i + 503);
+      bit.size = (0.6 + 1.2 * noise(i + 601)) * boost;
+    }
+    for (let i = 0; i < 40; i++) {
+      place.set((noise(i + 7) - 0.5) * radius, (noise(i + 19) - 0.3) * radius * 0.8, (noise(i + 37) - 0.5) * radius).add(at);
+      this.puff(place, (1.6 + 2 * noise(i + 61)) * boost, 1 + noise(i + 83));
     }
   }
 
@@ -121,6 +157,13 @@ export class EarthView {
   }
 
   update(walls: Walls, dt: number): void {
+    this.flashAge = Math.min(1, this.flashAge + dt / 0.28);
+    const k = this.flashAge;
+    this.flashMesh.visible = this.wave.visible = k < 1;
+    this.flashMesh.scale.setScalar(Math.max(0.01, this.flashSize * 0.55 * Math.sin(Math.PI * Math.min(1, 0.2 + k))));
+    this.flashMesh.material.opacity = 0.8 * (1 - k);
+    this.wave.scale.setScalar(Math.max(0.01, this.flashSize * 1.3 * (1 - (1 - k) ** 2)));
+    this.wave.material.opacity = 0.9 * (1 - k);
     this.time += dt;
     this.puffIn -= dt;
     const puffing = this.puffIn <= 0;
@@ -140,11 +183,11 @@ export class EarthView {
       place.copy(wall.position);
       // It shakes while it works loose.
       if (wall.phase === 'pulling' && wall.age < t.pullWiggle) place.x += 0.08 * Math.sin(this.time * 70);
-      mesh.sync(place, wall.rotation, scale.set(t.wallWidth, t.wallHeight, t.wallThickness), wall.health / t.wallHealth);
+      mesh.sync(place, wall.rotation, scale.set(t.wallWidth, walls.height(wall), t.wallThickness), wall.health / t.wallHealth);
       if (!puffing || wall.phase === 'standing' || wall.phase === 'carried') return;
       // Dust from its base as it moves.
       const n = Math.floor(this.time * 97 + i * 13);
-      place.set((noise(n) - 0.5) * t.wallWidth, -t.wallHeight / 2, (noise(n + 5) - 0.5) * 1.2)
+      place.set((noise(n) - 0.5) * t.wallWidth, -walls.height(wall) / 2, (noise(n + 5) - 0.5) * 1.2)
         .applyQuaternion(wall.rotation).add(wall.position);
       if (wall.phase === 'rising' || wall.phase === 'sinking') place.y = wall.ground + 0.2;
       this.puff(place, 1.1, 0.6);
@@ -157,10 +200,16 @@ export class EarthView {
     for (const mesh of this.meshes) if (mesh) mesh.visible = false;
     for (const bit of [...this.chunks, ...this.dust, ...this.flames]) bit.age = bit.life;
     this.chunkMesh.count = this.dustMesh.count = this.rockMesh.count = this.flameMesh.count = 0;
+    this.flashAge = 1;
+    this.flashMesh.visible = this.wave.visible = false;
   }
 
   dispose(): void {
     for (const mesh of this.meshes) mesh?.dispose();
+    for (const mesh of [this.flashMesh, this.wave]) {
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    }
     for (const mesh of [this.chunkMesh, this.dustMesh, this.rockMesh, this.flameMesh]) {
       mesh.geometry.dispose();
       (mesh.material as MeshStandardMaterial).dispose();

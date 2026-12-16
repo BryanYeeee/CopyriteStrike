@@ -10,7 +10,7 @@ export const fireSection = {
     punchRate: num('Punches held', 5, 1, 12, 0.5, '/s'),
     punchReset: num('Punch order resets after', 0.6, 0.1, 3, 0.05, 's'),
     punchSpeed: num('Punch fireball speed', 62, 10, 120, 1, 'm/s'),
-    punchLife: num('Punch fireball life', 0.45, 0.1, 2, 0.05, 's'),
+    punchLife: num('Punch fireball life', 0.8, 0.1, 2, 0.05, 's'),
     punchRadius: num('Punch fireball radius', 0.32, 0.05, 1, 0.01, 'm'),
     burnDamage: num('Burn damage', 0.75, 0, 5, 0.05, '%'),
     burnInterval: num('Burn interval', 0.5, 0.1, 2, 0.05, 's'),

@@ -28,16 +28,14 @@ function palmChange(side: 1 | -1): ActionDef {
 export const slashDown = palmChange(1);
 export const slashUp = palmChange(-1);
 
-/** *Shuang zhuang zhang*: both palms strike forward as she breathes out. */
-export const palmPush: ActionDef = {
-  mask: 'upper', blendIn: 0.02, blendOut: 0.12,
+/** Blowing it all out: the chest drives forward, the head thrusts, the arms sweep back. */
+export const exhale: ActionDef = {
+  mask: 'upper', blendIn: 0.04, blendOut: 0.12,
   pose(pose, t) {
-    const out = ease(t / 0.3);
-    arms(pose, 0.3 + 1.3 * out, 0.3 + 1.3 * out, 0.12, 1.8 - 1.75 * out);
-    setJoint(pose, 'handL', -0.9 * out);
-    setJoint(pose, 'handR', -0.9 * out);
-    setJoint(pose, 'spine', -0.2 * out);
-    setJoint(pose, 'head', -0.2 * out);
+    const out = ease(t / 0.2);
+    arms(pose, 0.4 - 1.1 * out, 0.4 - 1.1 * out, 0.35 + 0.35 * out, 0.6);
+    setJoint(pose, 'spine', 0.2 - 0.55 * out);
+    setJoint(pose, 'head', 0.3 - 0.15 * out + 0.04 * Math.sin(t * 60));
   },
 };
 

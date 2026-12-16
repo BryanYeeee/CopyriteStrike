@@ -56,17 +56,17 @@ describe('wind slash', () => {
 });
 
 describe('inhale and windbox', () => {
-  it('fires the smallest box on a tap and the biggest when full', () => {
-    const small = setup();
+  it('blows a short puff on a tap and a long blast when full', () => {
+    const small = setup(6);
     small.tap('ability.secondary');
     small.run(0.6);
-    expect(small.hits).toMatchObject([{ ability: '4v4t4r.windbox', damage: 2 }]);
-    const big = setup(20);
+    expect(small.hits).toMatchObject([{ ability: '4v4t4r.steam', damage: 2 }]);
+    const big = setup(13);
     big.sim.hold('ability.secondary');
     big.run(1.6);
     big.sim.release('ability.secondary');
     big.run(1.2);
-    expect(big.hits).toMatchObject([{ ability: '4v4t4r.windbox', damage: 6 }]);
+    expect(big.hits).toMatchObject([{ ability: '4v4t4r.steam', damage: 6 }]);
   });
 
   it('draws an enemy in, no faster than the pull, and stops on a switch', () => {
