@@ -87,7 +87,7 @@ export class ElementMovementView {
     this.drawWind(snap, element, rig, mount, lift);
     this.jets.clear(this.time);
     const lifting = jump && this.jumpElement === 'fire';
-    if ((element === 'fire' && sprinting) || lifting) {
+    if ((element === 'fire' && (sprinting || snap.pose === 'run')) || lifting) {
       const strength = lifting ? this.jumpTime / 0.45 : 1;
       back.copy(snap.velocity).applyAxisAngle(Y, -rig.root.rotation.y).negate();
       back.y = lifting ? -18 : 2;

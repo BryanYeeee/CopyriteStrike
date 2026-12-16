@@ -10,7 +10,7 @@ import type { CharacterPresenter, PresenterContext } from '../types';
 import type { Element } from './movementProfiles';
 import { ElementMovementView, scooterLift } from './vfx/ElementMovementView';
 import { clap, CLAP_CONTACT, cross, jab, BOLT_CONTACT, boltLunge, boltThrow, PUNCH_TIME } from './fire/actions';
-import { cranePose, divePose } from './fire/poses';
+import { cranePose, skatePose, divePose } from './fire/poses';
 import { ElementStance } from './elementStances';
 import { bloodLift, bloodReach, bloodSlam, cloudLeft, cloudRight, freezeWard, wavePush, wavePushAir } from './water/actions';
 import { carryArms, carryOneArm, pullArms, raiseStomp, wallKick, wallPunch, wallThrow } from './earth/actions';
@@ -160,6 +160,9 @@ export class FourAvatarPresenter implements CharacterPresenter {
     this.root.position.y += (scooterLift() * rise + hop) * this.root.scale.y;
     if (riding) {
       airSeat(this.pose, motion.time);
+    } else if ((sprinting || snap.pose === 'run') && this.element === 'fire') {
+      skatePose(this.pose, motion.time);
+      this.root.position.y += (0.14 + 0.03 * Math.sin(motion.time * 7)) * this.root.scale.y;
     } else if (sprinting && this.element === 'water') {
       legs(this.pose, 0.46, -0.74, 0.74, -1.08, true, 0.12);
       arms(this.pose, 0.25, -0.28, 0.45, 0.5);
@@ -205,8 +208,10 @@ export class FourAvatarPresenter implements CharacterPresenter {
     for (let i = 0; i < angles.length; i++) angles[i] = Math.round(angles[i]! / poseStep) * poseStep;
     this.rig.apply(this.pose, 1 - Math.exp(-this.anim.poseSharpness * dt), 1 - Math.exp(-22 * dt));
     if (snap.pose === 'roll') this.rig.settle();
-    if (this.slam > 0) this.aura.slam(snap.position, this.slam, this.flat);
-    this.slam = 0;
+    if (this.slam > 0 && (!this.flat || snap.grounded)) {
+      this.aura.slam(snap.position, this.slam, this.flat);
+      this.slam = 0;
+    }
     this.aura.update(this.root, this.root.position, motion.speed, dt);
     this.effects.update(snap, this.element, dt, this.rig, rise, scooterLift() * rise + hop);
   }

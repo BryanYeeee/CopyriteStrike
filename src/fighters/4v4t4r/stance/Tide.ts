@@ -100,11 +100,14 @@ export class Tide {
       const share = count === 1 ? 0.5 : i / (count - 1);
       dir.copy(ctx.aim.point).sub(ctx.self.position).setY(0);
       if (dir.lengthSq() < 1e-6) dir.copy(ctx.aim.dir).setY(0);
+      const reach = Math.max(1, dir.length());
       dir.normalize();
       from.copy(ctx.self.position).addScaledVector(dir.applyAxisAngle(UP, (share - 0.5) * cone), t.tideRadius * 0.4);
       from.y += 0.9;
       // Lifted or dipped with the aim, spread by a fixed pattern.
-      dir.y = ctx.aim.dir.y + ((i % 3) - 1) * 0.02;
+      const rise = (ctx.aim.point.y - from.y) / reach;
+      // Level, not into the floor, when aiming at the ground from standing on it.
+      dir.y = (ctx.motor.snapshot.grounded ? Math.max(0, rise) : rise) + (i % 3) * 0.015;
       const lead = 1 - 0.7 * Math.abs(share - 0.5);
       ctx.projectiles.spawn(this.shard, from, dir.normalize().multiplyScalar(t.shardSpeed * lead), ctx.self.id);
     }
