@@ -75,7 +75,7 @@
 - LMB throws a visible mud ball that leaves a bubbling puddle for about 5 s, on whatever it hits.
 - Jumping into his own puddle splashes the dummy.
 
-### [ ] T52 — Mud-hop (signature)
+### [x] T52 — Mud-hop (signature)
 **Read:** george-pig.md §6.
 **Scope:**
 - Lead throws while hopping (target, ballistic solve, `mudHopEvery` cadence at takeoffs, `throwScheduled`, the hop-target tag).

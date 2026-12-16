@@ -90,6 +90,13 @@ export class GeorgePresenter implements CharacterPresenter {
     ];
   }
 
+  /** The scoop for a throw that leaves at the next hop takeoff. */
+  beginScoop(): void {
+    if (this.props.hasBlob) return;
+    this.actions.play(GEORGE_ACTIONS.scoopMud, 0.3);
+    this.props.setBlob(true);
+  }
+
   get root(): THREE.Object3D {
     return this.rig.root;
   }

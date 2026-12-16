@@ -1,4 +1,4 @@
-import { defineSection, num, type SectionValues } from '../../../config/params';
+import { defineSection, int, num, type SectionValues } from '../../../config/params';
 
 export const mudSection = defineSection({
   id: 'mud', label: 'Mud ball (LMB)', scope: 'fighter', order: 51, collapsed: true,
@@ -36,3 +36,21 @@ export const puddleSection = defineSection({
 
 export type MudTuning = SectionValues<typeof mudSection>;
 export type PuddleTuning = SectionValues<typeof puddleSection>;
+
+export const mudHopSection = defineSection({
+  id: 'mudHop', label: 'Mud-hop', scope: 'fighter', order: 53, collapsed: true,
+  params: {
+    mudHopEvery: int('Throw every', 2, 1, 4, 'hops', { hint: 'Hops between lead throws' }),
+    mudLeadAim: num('Lead aim', 30, 0, 90, 1, 'deg', { hint: 'How far the crosshair bends the lead' }),
+    mudLeadFlight: num('Lead flight', 0.7, 0.3, 0.95, 0.01, '×', { hint: 'Share of the lead time in the air' }),
+    mudHopRecent: num('Target age', 2.5, 0.5, 6, 0.1, 's', { hint: 'Newest puddles only' }),
+    mudHopMaxDistance: num('Target distance', 14, 2, 30, 0.5, 'm'),
+    mudHopAngle: num('Target angle', 40, 5, 90, 1, 'deg', { hint: 'Off his heading' }),
+    mudHopAcquire: num('Acquire window', 0.6, 0, 1, 0.05, '×', { hint: 'Share of a hop' }),
+    mudHopFlex: num('Hop time flex', 0.4, 0, 0.8, 0.01, '×', { hint: 'How much a hop may stretch or shrink' }),
+    mudHopAssist: num('Steering assist', 45, 0, 150, 1, 'm/s²'),
+    mudHopBreakAngle: num('Break angle', 70, 10, 180, 1, 'deg', { hint: 'Steering this far away drops it' }),
+  },
+});
+
+export type MudHopTuning = SectionValues<typeof mudHopSection>;

@@ -35,6 +35,10 @@ export class GeorgeProps {
   }
 
   /** The mud on the blade: from the scoop to the throw. */
+  get hasBlob(): boolean {
+    return this.blob.visible;
+  }
+
   setBlob(on: boolean): void {
     this.blob.visible = on;
   }
