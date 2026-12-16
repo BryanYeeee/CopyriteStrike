@@ -77,7 +77,7 @@ export class MudSplash {
           b.origin.y + 0.1 + y,
           b.origin.z + Math.sin(angle) * out * Math.min(1, b.age / 0.35),
         );
-        const size = 1.5 * (0.5 + 0.8 * hash(i, 3)) * (1 - life * life) * Math.min(2, 0.5 + b.radius / 7);
+        const size = 0.5 * (0.5 + 0.8 * hash(i, 3)) * (1 - life * life) * Math.min(1.5, 0.4 + b.radius / 10);
         _quat.identity();
         this.blobs.setMatrixAt(blobs++, _matrix.compose(_pos, _quat, _scale.setScalar(size)));
       }

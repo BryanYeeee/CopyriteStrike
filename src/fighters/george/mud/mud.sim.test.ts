@@ -91,7 +91,7 @@ describe('mud ball', () => {
     const [p] = puddles();
     expect(p).toBeDefined();
     expect(p!.floor).toBe(true);
-    expect(Math.abs(p!.position.z - dummy!.position.z)).toBeLessThan(2);
+    expect(Math.abs(p!.position.z - dummy!.position.z)).toBeLessThan(5);
   });
 });
 

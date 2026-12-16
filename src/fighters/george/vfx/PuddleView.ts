@@ -28,14 +28,14 @@ export class PuddleView {
   private readonly discs = new THREE.InstancedMesh(
     new THREE.CircleGeometry(1, 11),
     new THREE.MeshStandardMaterial({
-      color: 0x4a2f1a, roughness: 0.25, polygonOffset: true, polygonOffsetFactor: -2,
+      color: 0x9b6b3d, roughness: 0.25, polygonOffset: true, polygonOffsetFactor: -2,
       polygonOffsetUnits: -2, side: THREE.DoubleSide,
     }),
     PATCH_POOL,
   );
   private readonly bubbles = new THREE.InstancedMesh(
     new THREE.SphereGeometry(1, 8, 6),
-    new THREE.MeshStandardMaterial({ color: 0x7a5230, roughness: 0.2 }),
+    new THREE.MeshStandardMaterial({ color: 0xb88455, roughness: 0.2 }),
     PATCH_POOL * BUBBLES,
   );
 
