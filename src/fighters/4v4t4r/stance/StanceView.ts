@@ -1,4 +1,4 @@
-// The tailwind strands, the stone plates with their pebbles, and the armour's landing crack. Render only.
+// The stone plates with their pebbles, and the armour's landing crack. Render only.
 import {
   BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion,
   Euler, Vector3, type Object3D,
@@ -6,7 +6,6 @@ import {
 import type { ProceduralRig } from '../../../presentation/ProceduralRig';
 import { noise } from '../../../vfx/EnergyParticles';
 
-const STRANDS = 56;
 const PEBBLES = 30;
 const CRACKS = 18;
 const CHUNKS = 24;
@@ -34,8 +33,6 @@ export class StanceView {
   readonly root = new Group();
   stance: 'air' | 'earth' | null = null;
   private readonly plates: Mesh[] = [];
-  private readonly strands = new InstancedMesh(new BoxGeometry(1, 1, 1),
-    new MeshBasicMaterial({ color: 0xe8f8ff, transparent: true, opacity: 0.65, depthWrite: false }), STRANDS);
   private readonly stones = new InstancedMesh(new BoxGeometry(1, 1, 1),
     new MeshStandardMaterial({ color: 0x4a3a28, roughness: 1, flatShading: true }), PEBBLES + CRACKS * PIECES + CHUNKS);
   private readonly dust = new InstancedMesh(new BoxGeometry(1, 1, 1),
@@ -64,7 +61,7 @@ export class StanceView {
       this.plates.push(mesh);
       rig.mount(joint, mesh);
     });
-    for (const mesh of [this.strands, this.stones, this.dust]) {
+    for (const mesh of [this.stones, this.dust]) {
       mesh.frustumCulled = false;
       mesh.count = 0;
       mesh.userData.skipSoulMask = true;
@@ -87,16 +84,6 @@ export class StanceView {
     this.root.matrixWorldNeedsUpdate = true;
     this.time += dt;
     for (const plate of this.plates) plate.visible = this.stance === 'earth';
-    this.strands.count = 0;
-    if (this.stance === 'air') {
-      for (let i = 0; i < STRANDS; i++) {
-        const angle = this.time * (3 + 2 * noise(i)) + i * 2.4;
-        const out = 0.8 + 0.5 * noise(i + 9);
-        place.set(Math.cos(angle) * out, 0.2 + 2 * ((noise(i + 21) + this.time * 0.25) % 1), Math.sin(angle) * out).add(at);
-        turn.setFromEuler(spin.set(0, -angle, 0.2));
-        this.strands.setMatrixAt(this.strands.count++, matrix.compose(place, turn, scale.set(0.045, 0.045, 0.65)));
-      }
-    }
     this.shed -= dt;
     if (this.stance === 'earth' && speed > 1 && this.shed <= 0) {
       this.shed = 0.07;
@@ -116,11 +103,11 @@ export class StanceView {
         matrix.compose(pebble.position, turn.identity(), scale.setScalar(0.11 * (1 - pebble.age / 0.5))));
     }
     this.drawCrack(dt);
-    this.dust.instanceMatrix.needsUpdate = this.strands.instanceMatrix.needsUpdate = this.stones.instanceMatrix.needsUpdate = true;
+    this.dust.instanceMatrix.needsUpdate = this.stones.instanceMatrix.needsUpdate = true;
   }
 
   dispose(): void {
-    for (const mesh of [...this.plates.flatMap((p) => [p, ...p.children as Mesh[]]), this.strands, this.stones, this.dust]) {
+    for (const mesh of [...this.plates.flatMap((p) => [p, ...p.children as Mesh[]]), this.stones, this.dust]) {
       mesh.geometry.dispose();
       (mesh.material as MeshStandardMaterial).dispose();
     }

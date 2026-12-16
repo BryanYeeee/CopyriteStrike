@@ -13,7 +13,7 @@ import { ElementMovementView, scooterLift } from './vfx/ElementMovementView';
 import { clap, CLAP_CONTACT, cross, jab, BOLT_CONTACT, boltLunge, boltThrow, PUNCH_TIME } from './fire/actions';
 import { cranePose, skatePose, divePose } from './fire/poses';
 import { ElementStance } from './elementStances';
-import { bloodLift, bloodReach, bloodSlam, cloudLeft, cloudRight, freezeWard, wavePush, wavePushAir } from './water/actions';
+import { bloodLift, bloodReach, bloodSlam, cloudLeft, cloudRight, freezeWard, freezeWardAir, thawRise, cloudLeftMoving, cloudRightMoving, wavePush, wavePushAir } from './water/actions';
 import { carryArms, carryOneArm, pullArms, raiseStomp, wallKick, wallPunch, wallThrow } from './earth/actions';
 import { exhale, inhalePose, slashDown, slashUp } from './air/actions';
 import { airSeat, ballPush, flightPitch, glidePose, jetLean, jetPose } from './air/poses';
@@ -21,6 +21,8 @@ import { AvatarEyes } from './avatar/eyes';
 import { FLIGHT_ID } from './avatar/AvatarFlightState';
 import { floatPose, pushLeft, pushRight, sweepArms } from './avatar/poses';
 import { StanceView } from './stance/StanceView';
+import { STANCE_ACTIONS, STANCE_TIME } from './stance/actions';
+import { CastFlourish } from './vfx/CastFlourish';
 import { avatarParts, GOLD } from './look';
 
 const poseStep = Math.PI / 24;
@@ -47,6 +49,10 @@ export class FourAvatarPresenter implements CharacterPresenter {
   private readonly actions = new ActionLayer();
   private readonly stance = new ElementStance();
   private readonly aura: StanceView;
+  private readonly flourish = new CastFlourish();
+  /** The stance whose tailwind to draw, and her speed, from the last frame. */
+  private windy = false;
+  private speed = 0;
   /** Metres of a landing impact waiting to be drawn. */
   private slam = 0;
   private readonly eyes: AvatarEyes;
@@ -81,6 +87,7 @@ export class FourAvatarPresenter implements CharacterPresenter {
     this.root.add(this.effects.root);
     this.aura = new StanceView(this.rig);
     this.effects.root.add(this.aura.root);
+    this.aura.root.add(this.flourish.root);
     this.off = [
       ctx.events.on('combat:slammed', ({ x, y, z }) => this.aura.slam(slammed.set(x, y, z), BLOOD_CRACK)),
       ctx.events.on('ability:used', ({ ability, variant, hand, duration }) => {
@@ -100,7 +107,14 @@ export class FourAvatarPresenter implements CharacterPresenter {
             this.slam = duration ?? 0;
             this.flat = variant === 'impactFlat';
           }
-          else this.aura.stance = variant === 'air' || variant === 'earth' ? variant : null;
+          else {
+            this.aura.stance = variant === 'air' || variant === 'earth' ? variant : null;
+            this.windy = variant === 'air';
+            if (variant && variant in STANCE_ACTIONS) {
+              this.flourish.cast(variant as Element, this.root.position, this.root.rotation.y);
+              this.actions.play(STANCE_ACTIONS[variant as Element], STANCE_TIME);
+            }
+          }
         } else if (ability === '4v4t4r.element' && variant) {
           this.element = variant as Element;
           this.actions.stop();
@@ -128,14 +142,20 @@ export class FourAvatarPresenter implements CharacterPresenter {
         } else if (variant === 'wallDrop' || variant === 'wallThrow') {
           this.hauling = null;
           if (variant === 'wallThrow') this.actions.play(wallThrow, 0.35);
-        } else if (variant === 'wave') {
+        } else if (variant === 'wave' || variant === 'waterBall') {
           this.cloud = 0;
-          this.actions.play(this.grounded ? wavePush : wavePushAir, 0.35);
+          this.flourish.cast('wave', this.root.position, this.root.rotation.y);
+          this.actions.play(this.grounded ? wavePush : wavePushAir, 0.45);
         } else if (variant === 'waveHold') {
           this.actions.stop();
-          this.actions.play(this.cloud++ % 2 === 0 ? cloudLeft : cloudRight, duration ?? 0.35);
+          const still = this.grounded && this.speed < 1.5;
+          const [left, right] = still ? [cloudLeft, cloudRight] : [cloudLeftMoving, cloudRightMoving];
+          this.flourish.cast('wave', this.root.position, this.root.rotation.y);
+          this.actions.play(this.cloud++ % 2 === 0 ? left : right, duration ?? 0.35);
         } else if (variant === 'freeze' || variant === 'thaw') {
-          this.actions.play(freezeWard, 0.4);
+          this.flourish.cast(variant, this.root.position, this.root.rotation.y);
+          if (variant === 'thaw') this.actions.play(thawRise, 0.55);
+          else this.actions.play(this.grounded ? freezeWard : freezeWardAir, 0.55);
         } else if (variant === 'bloodCast') {
           this.actions.play(bloodReach, (duration ?? 0.2) + 0.15);
         } else if (variant === 'bloodLift') {
@@ -248,6 +268,9 @@ export class FourAvatarPresenter implements CharacterPresenter {
       this.slam = 0;
     }
     this.aura.update(this.root, this.root.position, motion.speed, dt);
+    this.speed = motion.speed;
+    // The Avatar State sets the stance aside.
+    this.flourish.update(this.root.position, motion.speed, this.windy && !this.eyes.lit, dt);
     this.effects.update(snap, this.element, dt, this.rig, rise, scooterLift() * rise + hop);
   }
 
@@ -276,6 +299,7 @@ export class FourAvatarPresenter implements CharacterPresenter {
     for (const off of this.off) off();
     this.effects.dispose();
     this.aura.dispose();
+    this.flourish.dispose();
     this.eyes.dispose();
     this.rig.dispose();
   }

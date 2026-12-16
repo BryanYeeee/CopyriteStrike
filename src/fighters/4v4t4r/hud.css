@@ -62,3 +62,10 @@
   mask-image: none;
   opacity: 1;
 }
+
+/* Avatar State: one tile for each element instead of a row of gold. */
+[data-live-theme="avatar-state"] .gh-ability:nth-of-type(1) .gh-slot { background: var(--halftone), #e8a13c; }
+[data-live-theme="avatar-state"] .gh-ability:nth-of-type(2) .gh-slot { background: var(--halftone), #2f8fe0; }
+[data-live-theme="avatar-state"] .gh-ability:nth-of-type(3) .gh-slot { background: var(--halftone), #4f9a47; }
+[data-live-theme="avatar-state"] .gh-ability:nth-of-type(4) .gh-slot { background: var(--halftone), #e0392f; }
+[data-live-theme="avatar-state"] .gh-ability .gh-icon svg { stroke: #fff; }
