@@ -33,7 +33,7 @@ export class ElementMovementView {
     color: 0x73624b, roughness: 0.95,
   }));
   private readonly water = new EnergyParticles(1700);
-  private readonly wind = new EnergyParticles(1600);
+  private readonly wind = new EnergyParticles(2000);
   private readonly jets = new EnergyParticles(4 * JET_CAPACITY);
   private readonly wing = new Glider();
   /** False while the scooter ball is away. */
@@ -57,7 +57,9 @@ export class ElementMovementView {
     if (element === 'water') this.waveTime = 0.38;
   }
 
-  update(snap: MotorSnapshot, element: Element, dt: number, rig: ProceduralRig): void {
+  update(
+    snap: MotorSnapshot, element: Element, dt: number, rig: ProceduralRig, mount = 1, lift = scooterLift(),
+  ): void {
     this.time += dt;
     this.jumpTime = Math.max(0, this.jumpTime - dt);
     this.waveTime = Math.max(0, this.waveTime - dt);
@@ -82,7 +84,7 @@ export class ElementMovementView {
       }
     }
     this.water.flush();
-    this.drawWind(snap, element, rig);
+    this.drawWind(snap, element, rig, mount, lift);
     this.jets.clear(this.time);
     const lifting = jump && this.jumpElement === 'fire';
     if ((element === 'fire' && sprinting) || lifting) {
@@ -116,17 +118,23 @@ export class ElementMovementView {
     }
   }
 
-  private drawWind(snap: MotorSnapshot, element: Element, rig: ProceduralRig): void {
+  private drawWind(
+    snap: MotorSnapshot, element: Element, rig: ProceduralRig, mount: number, lift: number,
+  ): void {
     this.wind.clear();
     const phase = this.time * 11;
     if (element === 'air' && snap.pose === 'sprint' && this.scooter) {
+      const radius = SCOOTER_RADIUS * Math.max(0.2, mount); // swells under her as she climbs on
       const streak = 1.65 + Math.max(0, Math.hypot(snap.velocity.x, snap.velocity.z) - 20) * 0.2;
       // The root is already lifted, so the ball's centre is measured down from there.
-      seat.set(0, SCOOTER_RADIUS - scooterLift(), 0);
-      windBall(this.wind, seat, tilt, SCOOTER_RADIUS, phase);
-      windCoil(this.wind, seat, trail, phase, streak * 2, 0.7, 0.3, 1.6, 0.1, 0.6);
+      seat.set(0, radius - lift, 0);
+      windBall(this.wind, seat, tilt, radius, phase);
+      windCoil(this.wind, seat, trail, phase, streak * 2, radius * 0.7, radius * 0.3, 1.6, 0.1, 0.6);
     }
-    if (snap.pose === '4v4t4r.jet') this.soleJets(rig, phase);
+    if (snap.pose === '4v4t4r.jet') {
+      this.soleJets(rig, phase);
+      this.tornado(rig, phase);
+    }
     if (this.wing.mesh.visible) {
       const speed = Math.hypot(snap.velocity.x, snap.velocity.z);
       back.set(0, 0, 1).applyQuaternion(this.wing.mesh.quaternion);
@@ -147,6 +155,14 @@ export class ElementMovementView {
   private soleJets(rig: ProceduralRig, phase: number): void {
     rig.root.worldToLocal(rig.jointPosition('footL', socket));
     windCoil(this.wind, socket, down, -phase * 1.6, 1.4, 0.05, 0.28, 2.6, 0.09, 0.95);
+  }
+
+  /** A small twister from her waist down, narrow at the top. */
+  private tornado(rig: ProceduralRig, phase: number): void {
+    rig.root.worldToLocal(rig.jointPosition('hips', socket));
+    for (let i = 0; i < 3; i++) {
+      windCoil(this.wind, socket, down, -phase * 1.3 + (i * Math.PI * 2) / 3, 1.5, 0.18, 0.7, 2.2, 0.085, 0.75);
+    }
   }
 
   dispose(): void {

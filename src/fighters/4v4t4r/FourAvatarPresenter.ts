@@ -20,6 +20,11 @@ const lean = new Vector3();
 const up = new Vector3(0, 1, 0);
 /** How far the hover leans into its travel (rad). */
 const HOVER_LEAN = 0.44;
+/** Climbing onto the scooter, and getting off it (s). */
+const MOUNT_TIME = 0.28;
+const DISMOUNT_TIME = 0.12;
+/** The extra hop at the middle of the climb (model m). */
+const MOUNT_HOP = 0.35;
 
 export class FourAvatarPresenter implements CharacterPresenter {
   private readonly rig = new ProceduralRig(avatarParts(), GOLD);
@@ -31,6 +36,8 @@ export class FourAvatarPresenter implements CharacterPresenter {
   private readonly stance = new ElementStance();
   private yaw = 0;
   private bank = 0;
+  /** 0 on foot, 1 seated on the scooter. */
+  private mount = 0;
   private readonly off: (() => void)[];
   element: Element = 'air';
   private readonly motion = { phase: 0, speed: 0, time: 0, progress: 0 };
@@ -76,9 +83,15 @@ export class FourAvatarPresenter implements CharacterPresenter {
       this.stance.apply(this.pose, this.element, snap.pose, motion, this.bank, dt);
     }
     const sprinting = snap.pose === 'sprint';
-    if (sprinting && this.element === 'air' && this.effects.scooter) {
+    const riding = sprinting && this.element === 'air' && this.effects.scooter;
+    this.mount = riding
+      ? Math.min(1, this.mount + dt / MOUNT_TIME)
+      : Math.max(0, this.mount - dt / DISMOUNT_TIME);
+    const rise = this.mount * this.mount * (3 - 2 * this.mount);
+    const hop = riding ? MOUNT_HOP * Math.sin(Math.PI * this.mount) : 0;
+    this.root.position.y += (scooterLift() * rise + hop) * this.root.scale.y;
+    if (riding) {
       airSeat(this.pose, motion.time);
-      this.root.position.y += scooterLift() * this.root.scale.y;
     } else if (snap.pose === 'run' && this.element === 'air') {
       this.root.position.y += 0.15 * Math.abs(Math.sin(motion.phase));
     } else if (sprinting && this.element === 'water') {
@@ -112,7 +125,7 @@ export class FourAvatarPresenter implements CharacterPresenter {
     for (let i = 0; i < angles.length; i++) angles[i] = Math.round(angles[i]! / poseStep) * poseStep;
     this.rig.apply(this.pose, 1 - Math.exp(-this.anim.poseSharpness * dt), 1 - Math.exp(-22 * dt));
     if (snap.pose === 'roll') this.rig.settle();
-    this.effects.update(snap, this.element, dt, this.rig);
+    this.effects.update(snap, this.element, dt, this.rig, rise, scooterLift() * rise + hop);
   }
 
   /** The hover leans toward where it's going; everything else stands square. */

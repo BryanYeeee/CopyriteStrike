@@ -16,6 +16,7 @@ export const airSection = {
     ballAngle: num('Scooter ball launch angle', 30, 0, 80, 1, '°'),
     ballStun: num('Scooter ball hitstun', 0.4, 0, 1.5, 0.05, 's'),
     ballRecoil: num('Backflip speed off the ball', 10, 0, 30, 0.5, 'm/s'),
+    scooterCamera: num('Camera pull-back on the scooter', 1.55, 1, 2.5, 0.05, '×'),
     ballCooldown: num('Scooter ball cooldown', 0.8, 0, 3, 0.05, 's'),
     glideSpeed: num('Glide travelling speed', 18, 4, 40, 0.5, 'm/s'),
     glideFallSpeed: num('Glide descent speed', 3, 1, 10, 0.25, 'm/s'),
