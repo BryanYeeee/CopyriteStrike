@@ -1,3 +1,4 @@
+import { octCos, octSin } from '../../../vfx/faceted';
 import { Vector3 } from 'three';
 import { EnergyParticles, PARTICLES_PER_STROKE } from '../../../vfx/EnergyParticles';
 import { energyJet } from '../../../vfx/energyJet';
@@ -52,7 +53,7 @@ export class FireCast {
           const angle = this.time * 10 + i * Math.PI + t * 4;
           const r = radius * (1.6 - 0.8 * t);
           const flicker = lightning ? Math.sin(Math.floor(this.time * 24) + j * 12.1) * 0.28 : 0;
-          b.set(Math.cos(angle), Math.sin(angle) * 0.75 + flicker, Math.sin(angle + i)).multiplyScalar(r).add(hand);
+          b.set(octCos(angle), octSin(angle) * 0.75 + flicker, octSin(angle + i)).multiplyScalar(r).add(hand);
           if (j) this.trails.stroke(a, b, radius * t * 0.28, radius * t * 0.33, lightning);
           a.copy(b);
         }

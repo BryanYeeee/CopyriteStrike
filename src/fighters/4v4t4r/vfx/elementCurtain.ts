@@ -2,6 +2,8 @@ import { Vector3 } from 'three';
 import { EnergyParticles, noise, PARTICLES_PER_STROKE } from '../../../vfx/EnergyParticles';
 
 const TAU = Math.PI * 2;
+// Align rising blocks into columns without moving them off the circular hit area.
+const column = TAU / 96;
 const a = new Vector3();
 const b = new Vector3();
 
@@ -28,7 +30,7 @@ export class ElementCurtain {
     this.particles.clear(time);
     for (const seed of seeds) {
       const age = (seed.offset + time * seed.speed) % 1;
-      const angle = seed.angle + age * age * 0.45 + time * 0.33;
+      const angle = Math.round((seed.angle + age * age * 0.45 + time * 0.33) / column) * column;
       const wave = Math.sin(seed.angle * 14 + time * 3) * 0.19 + Math.cos(seed.angle * 29 - time * 4) * 0.08;
       const r = radius + seed.depth * width + Math.sin(angle * 7 - time * 5) * age * 0.12;
       const ember = seed.size < 0.21;
@@ -37,7 +39,7 @@ export class ElementCurtain {
       const opacity = fade * Math.min(1, (1 - age) * 4) * (electric && !ember ? 0.5 : 0.9);
       const x = Math.cos(angle);
       const z = Math.sin(angle);
-      this.particles.particle(x * r, y, z * r, size, electric,
+      this.particles.particle(x * r, y, z * r, size, electric ? 'lightning' : 'fire',
         ember ? 1 : 0.79 - age * 0.88 + seed.depth * 0.4, opacity, -z * age, 1, x * age);
     }
 

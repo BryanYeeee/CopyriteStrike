@@ -31,7 +31,7 @@ export class TechniqueAbility implements AbilityModule {
     }
     if (button.pressed && selected.element !== 'air') {
       selected.toggle(variant[selected.element]);
-      if (selected.element === 'fire') {
+      if (selected.element === 'fire' || selected.element === 'water') {
         ctx.events.emit('ability:used', { ability: this.id, variant: selected.variant });
       }
     }

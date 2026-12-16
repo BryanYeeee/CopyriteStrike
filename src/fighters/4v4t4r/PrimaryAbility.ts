@@ -1,40 +1,46 @@
 import { AVATAR_ICONS } from './icons';
-import { Vector3 } from 'three';
+import { Group, Vector3 } from 'three';
 import { areAllies } from '../../combat/CombatWorld';
 import type { ButtonState } from '../../input/actions';
 import type { AbilityContext, AbilityModule, AbilityStatus, PresentContext } from '../types';
-import { shotDirection, visible } from './aiming';
+import { angleToPoint } from '../../combat/hitTests';
+import { aimingAtGround, shotDirection, visible } from './aiming';
 import { elementProjectiles, SHOT_SPEED, type ElementShot } from './elementProjectiles';
 import { ELEMENT_TINT, selection } from './ElementSelection';
 import type { SecondaryAbility } from './SecondaryAbility';
 import { TECHNIQUE_ID, type TechniqueAbility } from './TechniqueAbility';
+import { WaterCast } from './vfx/WaterCast';
+import { WindCast } from './vfx/WindCast';
 import { FireCast } from './vfx/FireCast';
+import { BLOOD_CONTROL, BloodControlState } from './BloodControlState';
 import { PressGesture } from './PressGesture';
 import { attackSection, type AttackTuning } from './tuning';
 
 const from = new Vector3();
 const velocity = new Vector3();
-const direction = new Vector3();
+const center = new Vector3();
 
 export class PrimaryAbility implements AbilityModule {
   readonly id = '4v4t4r.primary';
   private readonly cast = new FireCast();
-  readonly visual = this.cast.mesh;
+  private readonly water = new WaterCast();
+  private readonly gust = new WindCast();
+  private windCharge: number | undefined;
+  readonly visual = new Group();
   private lightning = false;
+  private channeling = false;
   private charge = 0;
   private readonly gesture = new PressGesture();
   private readonly shown: AbilityStatus = { label: 'Windburst', active: false, cooldown: 0 };
   private tuning!: AttackTuning;
   private kinds!: ReturnType<typeof elementProjectiles>;
-  private wind = 1;
-  private rest = 0;
-  private pulse = 0;
   private repeat = 0;
-  private exhausted = false;
 
   init(ctx: AbilityContext): void {
+    ctx.motor.registerState(new BloodControlState());
+    this.visual.add(this.cast.mesh, this.gust.mesh, this.water.mesh);
     this.tuning = ctx.tuning.register(attackSection, { owner: ctx.def.id });
-    this.kinds = elementProjectiles(ctx, this.tuning, this.cast.impact);
+    this.kinds = elementProjectiles(ctx, this.tuning, this.cast.impact, this.water.splash, this.gust.impact);
   }
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
@@ -42,39 +48,48 @@ export class PrimaryAbility implements AbilityModule {
     const t = this.tuning;
     const phase = this.gesture.update(button, t.hold, selected.revision);
     const holding = phase === 'holdStart' || phase === 'held';
+    const snapshot = ctx.motor.snapshot;
+    if (selected.variant === 'blood' && button.pressed && button.held) {
+      ctx.motor.requestState(BLOOD_CONTROL);
+    } else if (snapshot.stateId === BLOOD_CONTROL && (!button.held || selected.variant !== 'blood' || phase === 'cancel')) {
+      ctx.motor.requestState(snapshot.grounded ? 'ground' : 'air', { powered: true });
+    }
     const element = selected.element;
     const name = selected.variant === 'base' || selected.variant === 'blood' ? element : selected.variant;
-    if (!button.held) this.exhausted = false;
-    this.rest = Math.max(0, this.rest - dt);
-    if (element !== 'air' || !holding || this.exhausted) {
-      if (this.rest === 0) this.wind = Math.min(1, this.wind + dt / t.windRefill);
-    }
     this.shown.label = { air: 'Windburst', water: 'Water Ball', fire: 'Fireball', earth: 'Boulder',
       lightning: 'Lightning', metal: 'Metal Ball' }[name];
     this.shown.tint = ELEMENT_TINT[element];
     this.shown.icon = AVATAR_ICONS[selected.variant === 'blood' ? 'blood' : name];
-    this.shown.progress = element === 'air' ? this.wind
-      : element === 'fire' && holding ? Math.min(1, Math.max(0, (button.heldTime - t.hold) / t.fullCharge)) : undefined;
+    const duration = element === 'air' ? t.windCharge : t.fullCharge;
+    const power = Math.min(1, Math.max(0, (button.heldTime - t.hold) / duration));
+    const charging = holding && (element === 'air' || element === 'fire');
+    this.shown.progress = charging ? power : undefined;
     this.shown.active = holding;
-    const charging = element === 'fire' && holding;
-    if (charging !== (this.charge > 0)) {
-      ctx.events.emit('ability:charging', { ability: this.id, active: charging });
+    const channeling = charging || (holding && selected.variant === 'blood');
+    if (channeling !== this.channeling) {
+      this.channeling = channeling;
+      ctx.events.emit('ability:charging', { ability: this.id, active: channeling });
     }
-    this.charge = charging ? 0.09 + 0.32 * (this.shown.progress ?? 0) : 0;
+    this.windCharge = charging && element === 'air' ? power : undefined;
+    this.charge = charging && element === 'fire' ? 0.09 + 0.32 * power : 0;
     this.lightning = name === 'lightning';
-    this.shown.cooldown = element === 'air' && this.rest > 0 ? 1 - this.wind : 0;
 
+    const wall = ctx.module<SecondaryAbility>('4v4t4r.secondary')?.wall;
+    if (wall?.control(button, phase, dt)) return;
     if (selected.variant === 'blood') {
       this.blood(ctx, phase, dt);
       return;
     }
-    if (phase === 'tap' && !(name === 'air' && this.shoveWall(ctx))) this.shoot(ctx, name);
+    if (phase === 'tap') {
+      if (name === 'air') this.gust.launch(1.4, 1, ctx.aim.dir);
+      if (name !== 'air' || !this.shoveWall(ctx)) this.shoot(ctx, name);
+    }
     if (phase === 'holdRelease' && element === 'fire') {
       this.shoot(ctx, name === 'lightning' ? 'chargedLightning' : 'chargedFire',
-        Math.min(1, Math.max(0, (button.heldTime - t.hold) / t.fullCharge)));
+        power);
     }
+    if (phase === 'holdRelease' && element === 'air') this.windburst(ctx, power);
     if (!holding) return;
-    if (element === 'air') this.thrust(ctx, dt, phase === 'holdStart');
     if (element === 'water' || element === 'earth') {
       this.repeat -= dt;
       if (phase === 'holdStart' || this.repeat <= 1e-8) {
@@ -90,13 +105,18 @@ export class PrimaryAbility implements AbilityModule {
     const t = ctx.module<TechniqueAbility>(TECHNIQUE_ID)!.tuning;
     const target = ctx.aim.target;
     const enemy = target && !areAllies(ctx.self, target) ? target : null;
+    if (phase === 'tap') {
+      ctx.events.emit('ability:used', { ability: this.id, variant: 'blood' });
+    }
     if (phase === 'tap' && enemy) {
+      this.water.bind(enemy, t.rootDuration);
       ctx.combat.applyEffect(enemy.id, ctx.self.id, { kind: 'root', magnitude: 1, duration: t.rootDuration });
     }
     if (phase === 'holdStart') this.repeat = 0;
     if (phase !== 'holdStart' && phase !== 'held') return;
     this.repeat -= dt;
     if (enemy && this.repeat <= 1e-8) {
+      this.water.bind(enemy, t.bloodInterval + 0.1);
       ctx.combat.damagePercent(enemy, t.bloodDamage, ctx.self.id, this.id);
       this.repeat = t.bloodInterval;
     }
@@ -110,45 +130,61 @@ export class PrimaryAbility implements AbilityModule {
     ctx.events.emit('ability:used', { ability: this.id, variant: name, hand: 'R' });
   }
 
-  private shoveWall(ctx: AbilityContext): boolean {
-    return ctx.module<SecondaryAbility>('4v4t4r.secondary')?.wall.airShove() ?? false;
+  private shoveWall(ctx: AbilityContext, power = 0): boolean {
+    return ctx.module<SecondaryAbility>('4v4t4r.secondary')?.wall.airShove(power) ?? false;
   }
 
-  private thrust(ctx: AbilityContext, dt: number, start: boolean): void {
+  private windburst(ctx: AbilityContext, power: number): void {
     const t = this.tuning;
-    if (this.exhausted || this.wind <= 0) { this.exhausted = true; return; }
-    this.wind = Math.max(0, this.wind - dt / t.windDuration);
-    this.rest = t.windRest;
-    direction.copy(ctx.aim.dir).negate();
-    const along = ctx.self.velocity.dot(direction);
-    const delta = Math.min(t.windAccel * dt, Math.max(0, t.windSpeed - along));
-    ctx.motor.addVelocity(velocity.copy(direction).multiplyScalar(delta));
-    if (ctx.motor.snapshot.grounded && direction.y > 0.2) ctx.motor.requestState('air', { powered: true });
-    this.pulse -= dt;
-    if (!start && this.pulse > 1e-8) return;
-    this.pulse = t.windPulse;
-    if (this.shoveWall(ctx)) return;
-    const target = ctx.combat.findInCone(ctx.aim.origin, ctx.aim.dir, 18, t.windRange, ctx.self.id,
-      (enemy) => !areAllies(ctx.self, enemy) && visible(ctx, ctx.aim.origin, enemy));
-    if (target) ctx.combat.push(target, ctx.aim.dir, t.windPush);
+    const { origin, dir, distance } = ctx.aim;
+    const lift = aimingAtGround(ctx);
+    const strength = 0.35 + 0.65 * power;
+    const halfAngle = t.windCone * Math.PI / 360;
+    const reach = Math.min(distance, t.windRange);
+    this.gust.launch(reach, strength, dir, lift ? 0 : halfAngle);
+    ctx.events.emit('ability:used', { ability: this.id, variant: 'air', hand: 'R' });
+    if (lift) {
+      const boost = Math.max(0, t.windSpeed * strength - ctx.self.velocity.y);
+      ctx.motor.addVelocity(velocity.set(0, boost, 0));
+      if (ctx.motor.snapshot.grounded) ctx.motor.requestState('air', { powered: true });
+      this.gust.impact(ctx.aim.point, dir);
+      return;
+    }
+    if (this.shoveWall(ctx, power)) return;
+    for (const enemy of ctx.combat.all) {
+      if (enemy.id === ctx.self.id || areAllies(ctx.self, enemy)) continue;
+      center.copy(enemy.position).y += enemy.height / 2;
+      if (center.distanceTo(origin) > t.windRange || angleToPoint(origin, dir, center) > halfAngle) continue;
+      if (!visible(ctx, origin, enemy)) continue;
+      ctx.combat.push(enemy, dir, t.windPush * strength);
+      this.gust.impact(center, dir);
+    }
   }
 
   status(): Readonly<AbilityStatus> { return this.shown; }
 
   present(ctx: PresentContext, dt: number): void {
     this.cast.update(ctx, dt, this.charge, this.lightning);
+    this.gust.update(ctx, dt, this.windCharge);
+    this.water.update(dt);
+    this.visual.visible = this.cast.mesh.visible || this.gust.mesh.visible || this.water.mesh.visible;
   }
 
   reset(): void {
+    this.channeling = false;
     this.charge = 0;
     this.cast.reset();
+    this.gust.reset();
+    this.water.reset();
+    this.windCharge = undefined;
+    this.visual.visible = false;
     this.gesture.reset();
-    this.wind = 1;
-    this.rest = this.pulse = this.repeat = 0;
-    this.exhausted = false;
+    this.repeat = 0;
   }
 
   dispose(): void {
     this.cast.dispose();
+    this.gust.dispose();
+    this.water.dispose();
   }
 }

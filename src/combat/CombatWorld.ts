@@ -29,8 +29,21 @@ export function areAllies(a: CombatIdentity, b: CombatIdentity): boolean {
 }
 
 export class CombatWorld {
+  get aimRange(): number { return this.tuning.aimRange; }
+
   private readonly list: Combatant[] = [];
   private readonly effects = new CombatEffects();
+  private readonly breakables = new Map<number, (damage: number) => void>();
+
+  registerBreakable(handle: number, hit: (damage: number) => void): () => void {
+    this.breakables.set(handle, hit);
+    return () => this.breakables.delete(handle);
+  }
+
+  damageCover(handle: number, damage: number): void {
+    if (damage > 0) this.breakables.get(handle)?.(damage);
+  }
+
   private readonly sightBlockers = new Set<(origin: Vector3, dir: Vector3, max: number) => number>();
 
   addSightBlocker(blocker: (origin: Vector3, dir: Vector3, max: number) => number): () => void {

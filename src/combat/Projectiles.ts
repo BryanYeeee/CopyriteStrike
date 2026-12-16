@@ -27,13 +27,15 @@ export interface ProjectileKind {
    * How it is drawn: 'sheet' is a flat spinning page, 'hidden' is not drawn at all (a prop
    * flies in its place). Default: a ball, or a strand.
    */
-  readonly look?: 'sheet' | 'hidden' | 'burst' | 'rock' | 'flame' | 'bolt';
+  readonly look?: 'sheet' | 'hidden' | 'burst' | 'water' | 'rock' | 'flame' | 'bolt';
   /** Colour of its mesh (0xRRGGBB). */
   readonly tint?: number;
   /** Carries a blinking light. */
   readonly blink?: boolean;
   /** Combatants it flies straight through. */
   spares?(target: Combatant): boolean;
+  /** Direct impact damage for kinds that resolve their own hits. */
+  coverDamage?(p: Projectile): number;
   onImpact?(p: Projectile, point: Vector3, normal: Vector3 | null, target: Combatant | null): void;
   onExpire?(p: Projectile): void;
 }
@@ -156,6 +158,9 @@ export class Projectiles {
       this.events.emit('combat:impact', {
         kind: kind.id, x: _point.x, y: _point.y, z: _point.z, nx: n.x, ny: n.y, nz: n.z,
       });
+      if (this.world.collider !== null) {
+        this.combat.damageCover(this.world.collider, kind.coverDamage?.(p) ?? kind.hit?.damage ?? 0);
+      }
       this.impact(p, n, null);
     } else {
       p.position.copy(_next);

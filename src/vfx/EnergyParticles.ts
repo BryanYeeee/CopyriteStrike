@@ -1,7 +1,7 @@
-// A pool of soft, camera-facing sparks. Each instance is independent, with no faces
-// joining neighbouring particles, even along a bolt or around a defensive ring.
+// One instanced batch of independent blocks per emitter. Faces use fixed shades
+// so silhouettes and depth stay readable under the game's uniform lighting.
 import {
-  DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry,
+  BoxGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry,
   Mesh, ShaderMaterial, Vector3,
 } from 'three';
 
@@ -9,40 +9,39 @@ const vertexShader = `
 attribute vec4 centerSize;
 attribute vec3 style;
 attribute vec3 drift;
-varying vec2 disc;
-varying vec3 ink;
+varying vec4 colorBlock;
 void main() {
-  vec4 center = modelViewMatrix * vec4(centerSize.xyz,1.);
-  vec3 axis = mat3(modelViewMatrix)*drift;
-  float reach = length(axis.xy);
-  vec2 along = reach > .0001 ? axis.xy/reach : vec2(1.,0.);
-  vec2 across = vec2(-along.y,along.x);
-  float tilt = min(1.,reach/max(length(axis),.0001));
-  vec2 aspect = mix(vec2(1.),vec2(1.95,.73),tilt);
-  vec2 p = position.xy * aspect;
-  center.xy += (along*p.x + across*p.y) * centerSize.w * length(modelViewMatrix[0].xyz);
-  gl_Position = projectionMatrix * center;
-  disc = position.xy;
-  ink = style;
+  // Stretch along local grid axes. A diagonal stream becomes a staircase
+  // of overlapping blocks, never a camera-facing ribbon.
+  vec3 axis = abs(drift) / max(length(drift), .0001);
+  vec3 extent = vec3(.83) + axis * axis * (style.x > 1.5 ? 1.65 : .84);
+  vec3 p = centerSize.xyz + position * extent * centerSize.w;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.);
+
+  float band = floor(clamp(style.y,0.,1.) * 3. + .5) / 3.;
+  vec3 pigment;
+  if (style.x < .5) {
+    pigment = mix(vec3(.96,.11,.015), vec3(1.,.82,.07), band);
+    if (band > .9) pigment = vec3(1.,.98,.72);
+  } else if (style.x < 1.5) {
+    pigment = mix(vec3(.06,.36,1.), vec3(.84,1.,1.), band);
+  } else if (style.x < 2.5) {
+    pigment = mix(vec3(.32,.79,1.), vec3(.98,1.,1.), band);
+  } else if (style.x < 3.5) {
+    pigment = mix(vec3(.035,.27,.65),vec3(.14,.94,1.),band);
+    if (band > .9) pigment = vec3(.94,.99,1.);
+  } else {
+    pigment = mix(vec3(.29,.005,.065),vec3(1.,.045,.15),band);
+  }
+  float shade = .83 + .17 * normal.y - .11 * abs(normal.x);
+  float alpha = clamp(style.z,0.,1.) * (style.x == 2. ? .48 : .76);
+  colorBlock = vec4(pigment * shade * alpha, alpha);
 }`;
 
 const fragmentShader = `
-varying vec2 disc;
-varying vec3 ink;
+varying vec4 colorBlock;
 void main() {
-  float d = dot(disc,disc);
-  if (d >= 1.) discard;
-  float heat = ink.y + .19*exp(-18.*d);
-  vec3 cool = mix(vec3(1.,.14,.018),vec3(.08,.32,1.),ink.x);
-  vec3 warm = mix(vec3(1.,.69,.04),vec3(.09,.84,1.),ink.x);
-  vec3 hot = mix(vec3(1.,1.,.75),vec3(.89,1.,1.),ink.x);
-  vec3 glow = mix(cool,warm,smoothstep(.12,.62,heat));
-  glow = mix(glow,hot,smoothstep(.6,1.,heat));
-  float core = exp(-13.*d);
-  float halo = max(0.,1.-sqrt(d));
-  float alpha = (.62*core+.66*halo)*ink.z;
-  // A little additive light near the edge, stronger colour in the centre.
-  gl_FragColor = vec4(glow*alpha,alpha*(.76-.35*d));
+  gl_FragColor = colorBlock;
 }`;
 
 function attribute(capacity: number, size: number): InstancedBufferAttribute {
@@ -59,6 +58,7 @@ export function noise(i: number): number {
   return scatterTable[i % scatterTable.length];
 }
 
+const palettes = { fire: 0, lightning: 1, wind: 2, water: 3, blood: 4 } as const;
 export const PARTICLES_PER_STROKE = 16;
 
 export class EnergyParticles {
@@ -77,10 +77,10 @@ export class EnergyParticles {
     this.drift = attribute(capacity, 3);
     this.centers = attribute(capacity, 4);
     this.style = attribute(capacity, 3);
-    this.geometry.setAttribute('position', new Float32BufferAttribute(
-      [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3,
-    ));
-    this.geometry.setIndex([0, 1, 2, 0, 2, 3]);
+    const block = new BoxGeometry();
+    this.geometry.setAttribute('position', block.getAttribute('position'));
+    this.geometry.setAttribute('normal', block.getAttribute('normal'));
+    this.geometry.setIndex(block.index);
     this.geometry.setAttribute('drift', this.drift);
     this.geometry.setAttribute('centerSize', this.centers);
     this.geometry.setAttribute('style', this.style);
@@ -102,14 +102,14 @@ export class EnergyParticles {
   }
 
   particle(
-    x: number, y: number, z: number, size: number, electric: boolean, heat: number, opacity: number,
+    x: number, y: number, z: number, size: number, kind: keyof typeof palettes, heat: number, opacity: number,
     dx: number, dy: number, dz: number,
   ): void {
     const i = this.geometry.instanceCount;
     if (i >= this.centers.count || size <= 0 || opacity <= 0) return;
     this.centers.setXYZW(i, x, y, z, size);
     this.drift.setXYZ(i, dx, dy, dz);
-    this.style.setXYZ(i, electric ? 1 : 0, heat, opacity);
+    this.style.setXYZ(i, palettes[kind], heat, opacity);
     this.geometry.instanceCount++;
   }
 
@@ -131,7 +131,7 @@ export class EnergyParticles {
         a.x + (b.x - a.x) * t + spread * Math.cos(angle),
         a.y + (b.y - a.y) * t + spread * Math.sin(angle),
         a.z + (b.z - a.z) * t + spread * (noise(n + 67) * 2 - 1),
-        size, electric, heat, opacity * Math.sin(Math.PI * life),
+        size, electric ? 'lightning' : 'fire', heat, opacity * Math.sin(Math.PI * life),
         b.x - a.x, b.y - a.y, b.z - a.z,
       );
     }

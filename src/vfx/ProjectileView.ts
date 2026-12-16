@@ -4,6 +4,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { POOL_SIZE, type ProjectileKind, type Projectiles } from '../combat/Projectiles';
 import { SIM_DT } from '../core/constants';
 import { EnergyParticles } from './EnergyParticles';
+import { blockRock } from './faceted';
+import { waterShot } from './water';
+import { windBall, windCoil } from './wind';
 import { energyJet, JET_CAPACITY } from './energyJet';
 import { PALETTE } from '../render/atmosphere';
 import type { VfxTuning } from './tuning';
@@ -47,8 +50,7 @@ export class ProjectileView {
   private readonly meshes = new Map<string, THREE.InstancedMesh>();
   private readonly ball = new THREE.SphereGeometry(1, 8, 6);
   private readonly strand = strandGeometry();
-  private readonly rock = new THREE.IcosahedronGeometry(1, 0);
-  private readonly burst = new THREE.TorusGeometry(0.72, 0.13, 6, 15);
+  private readonly rock = blockRock();
   private energy?: EnergyParticles;
   private readonly lights = new THREE.InstancedMesh(
     new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: PALETTE.accent }), 8,
@@ -69,16 +71,27 @@ export class ProjectileView {
       if (!p.alive || p.kind.look === 'hidden') continue;
       _position.lerpVectors(p.previous, p.position, alpha);
       const speed = p.velocity.length();
-      if (p.kind.look === 'bolt' || p.kind.look === 'flame') {
+      if (p.kind.look === 'bolt' || p.kind.look === 'flame' || p.kind.look === 'burst' || p.kind.look === 'water') {
         if (!this.energy) {
           this.energy = new EnergyParticles(POOL_SIZE * JET_CAPACITY);
           this.root.add(this.energy.mesh);
         }
         const electric = p.kind.look === 'bolt';
         const age = Math.max(0, p.age - (1 - alpha) * SIM_DT);
+        _dir.copy(p.velocity).normalize().negate();
+        if (p.kind.look === 'water') {
+          waterShot(this.energy, _position, _dir, Math.min(speed * age, 2.6), age);
+          continue;
+        }
+        if (p.kind.look === 'burst') {
+          const phase = age * 21;
+          windBall(this.energy, _position, Y_AXIS, p.kind.radius * 1.75, phase);
+          windCoil(this.energy, _position, _dir, phase, Math.min(speed * age, 2.4), 0.18, 0.55, 2.1, 0.11, 0.95);
+          continue;
+        }
         const length = Math.min(speed * age, (electric ? 8 : 3.4) * (1 + p.power * 0.6));
         const radius = p.kind.radius * 1.8 * (1 + 0.35 * p.power);
-        energyJet(this.energy, _position, _dir.copy(p.velocity).normalize().negate(),
+        energyJet(this.energy, _position, _dir,
           length, radius, age + p.serial, electric);
         continue;
       }
@@ -89,7 +102,6 @@ export class ProjectileView {
         // Never longer than it has flown, so it starts at the hand.
         _scale.set(width, width, Math.min(this.tuning.webStrandLength, speed * p.age));
       } else _scale.setScalar(p.kind.radius);
-      if (p.kind.look === 'burst') _scale.multiplyScalar(1.7 + p.age);
       if (p.kind.look === 'rock') _quat.multiply(_spin.setFromAxisAngle(Y_AXIS, p.age * 7));
       if (p.kind.look === 'sheet') {
         // Spins flat, like a thrown card.
@@ -110,6 +122,9 @@ export class ProjectileView {
   }
 
   private materialFor(kind: ProjectileKind): THREE.Material {
+    if (kind.look === 'rock') {
+      return new THREE.MeshStandardMaterial({ color: kind.tint, roughness: 0.85 });
+    }
     if (kind.tint === undefined && kind.look !== 'sheet') return this.material;
     const color = kind.tint ?? PALETTE.web;
     const key = kind.look === 'sheet' ? -1 - color : color;
@@ -125,7 +140,7 @@ export class ProjectileView {
     let mesh = this.meshes.get(kind.id);
     if (mesh) return mesh;
     const geometry = kind.look === 'rock' ? this.rock
-      : kind.look === 'burst' ? this.burst : kind.strand ? this.strand
+      : kind.strand ? this.strand
       : kind.look === 'sheet' ? this.sheet : this.ball;
     mesh = new THREE.InstancedMesh(geometry, this.materialFor(kind), POOL_SIZE);
     mesh.count = 0;

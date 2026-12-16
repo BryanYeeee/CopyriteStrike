@@ -26,6 +26,7 @@ export const attackSection = {
   params: {
     hold: seconds('Hold threshold', 0.18),
     airDamage: damage('Windburst damage', 4),
+    windKnockback: num('Windburst base knockback', 20, 0, 50, 0.5, 'm/s'),
     waterDamage: damage('Water ball damage', 7),
     earthDamage: damage('Boulder damage', 10),
     fireDamage: damage('Fireball damage', 13),
@@ -42,14 +43,11 @@ export const attackSection = {
     chargeDamageMax: damage('Full charge damage', 24),
     chargeRadiusMin: meters('Charged fire radius', 2),
     chargeRadiusMax: meters('Full charge radius', 4),
-    windDuration: seconds('Wind capacity', 1.8),
-    windRest: seconds('Wind recovery delay', 0.75),
-    windRefill: seconds('Wind refill time', 0.9),
-    windAccel: num('Wind acceleration', 38, 10, 90, 1, 'm/s²'),
-    windSpeed: num('Wind speed cap', 19, 5, 40, 0.5, 'm/s'),
-    windRange: meters('Sustained wind range', 12),
-    windPulse: seconds('Wind pulse interval', 0.2),
-    windPush: num('Wind shove', 6, 0, 20, 0.5, 'm/s'),
+    windCharge: seconds('Windburst charge time', 1),
+    windSpeed: num('Full upward launch', 26, 5, 40, 0.5, 'm/s'),
+    windRange: meters('Windburst shove range', 18),
+    windCone: num('Windburst cone width', 80, 10, 150, 1, '°'),
+    windPush: num('Full Windburst shove', 36, 0, 60, 0.5, 'm/s'),
   },
 } as const;
 export type AttackTuning = SectionValues<typeof attackSection>;
@@ -58,7 +56,8 @@ export const defenseSection = {
   id: 'defense', label: 'Element defense', scope: 'fighter', order: 38, collapsed: true,
   params: {
     dodgeCooldown: seconds('Air dodge cooldown', 0.9),
-    dodgeSpeed: num('Air dodge speed', 16, 1, 40, 0.5, 'm/s'),
+    dodgeSpeed: num('Air dodge speed', 32, 1, 40, 0.5, 'm/s'),
+    dodgeLift: num('Air dodge upward speed', 10, 1, 25, 0.5, 'm/s'),
     allyHeal: damage('Ally tap heal', 5),
     selfHeal: damage('Self tap heal', 3),
     channelHeal: damage('Ally heal per second', 8),
@@ -77,10 +76,12 @@ export type DefenseTuning = SectionValues<typeof defenseSection>;
 export const wallSection = {
   id: 'wall', label: 'Earth wall', scope: 'fighter', order: 39, collapsed: true,
   params: {
-    width: meters('Width', 3.5), height: meters('Height', 2.6), thickness: meters('Thickness', 0.65),
-    offset: meters('Placement reach', 3.4), duration: seconds('Earth lifetime', 6),
-    cooldown: seconds('Wall cooldown', 4),
-    earthShove: meters('Earth shove distance', 4), airShove: meters('Air shove distance', 1.5),
+    width: meters('Width', 6), height: meters('Height', 4.5), thickness: meters('Thickness', 0.65),
+    offset: meters('Open-air placement reach', 3.4), health: num('Segment health', 50, 1, 500, 1, 'HP'),
+    speed: num('Wall travel speed', 10, 1, 20, 0.5, 'm/s'),
+    movingLifetime: seconds('Full-health movement lifetime', 10),
+    earthShove: meters('Earth shove distance', 4), airShove: meters('Air tap shove distance', 1.5),
+    windBonus: num('Full charge extra travel', 2, 0, 20, 0.1, 'm'),
   },
 } as const;
 export type WallTuning = SectionValues<typeof wallSection>;
@@ -88,6 +89,7 @@ export type WallTuning = SectionValues<typeof wallSection>;
 export const techniqueSection = {
   id: 'technique', label: 'Element techniques', scope: 'fighter', order: 40, collapsed: true,
   params: {
+    diveSpeed: num('Glider dive speed limit', 34, 10, 60, 1, 'm/s'),
     glideFallSpeed: num('Glide descent speed', 3, 1, 10, 0.25, 'm/s'),
     glideSpeed: num('Glide travelling speed', 12, 4, 25, 0.5, 'm/s'),
     rootDuration: seconds('Blood root duration', 0.65),

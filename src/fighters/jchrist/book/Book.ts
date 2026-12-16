@@ -114,6 +114,7 @@ export class Book {
     _dir.copy(this.velocity).normalize();
     const radius = t.bookRadius * this.scale;
     if (this.physics.castSphere(this.position, radius, _dir, length, SOLIDS, this.world)) {
+      if (this.world.collider !== null) this.combat.damageCover(this.world.collider, t.bookDamage);
       this.position.addScaledVector(_dir, Math.max(0, this.world.distance));
       this.endOut();
     } else {

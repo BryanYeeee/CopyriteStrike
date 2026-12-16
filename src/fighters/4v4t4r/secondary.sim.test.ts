@@ -79,3 +79,31 @@ it('does not grant extra heal pulses from repeatedly reacquiring an ally while h
   }
   expect(ally.percent).toBe(48);
 });
+
+it('launches up and away from the horizontal aim on the ground without spending an air jump', () => {
+  const sim = createSim({ def: fourAvatar });
+  sim.run(0.2);
+  expect(sim.motor.stateId).toBe('ground');
+  sim.look.yaw = Math.PI / 2;
+  sim.look.pitch = -1;
+  const jumps = sim.motor.airJumpsLeft;
+  tap(sim, 'ability.secondary');
+  expect(sim.motor.stateId).toBe('air');
+  expect(sim.motor.velocity.x).toBeGreaterThan(30);
+  expect(sim.motor.velocity.y).toBeGreaterThan(9);
+  expect(sim.motor.airJumpsLeft).toBe(jumps);
+});
+
+it('reverses a fast fall on Air dodge and respects cooldown', () => {
+  const sim = createSim({ def: fourAvatar });
+  sim.place(0, 10, 0);
+  sim.motor.velocity.y = -18;
+  tap(sim, 'ability.secondary');
+  const lift = sim.motor.velocity.y;
+  expect(lift).toBeGreaterThan(9);
+  expect(sim.motor.velocity.z).toBeGreaterThan(30);
+  expect(sim.motor.velocity.z).toBeLessThanOrEqual(32);
+  tap(sim, 'ability.secondary');
+  expect(sim.motor.velocity.y).toBeLessThan(lift);
+  expect(sim.motor.velocity.z).toBeLessThanOrEqual(32);
+});

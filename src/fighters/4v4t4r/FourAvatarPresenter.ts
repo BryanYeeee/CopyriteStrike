@@ -8,9 +8,12 @@ import { animationSection } from '../../presentation/tuning';
 import type { CharacterPresenter, PresenterContext } from '../types';
 import type { Element } from './movementProfiles';
 import { ElementMovementView } from './vfx/ElementMovementView';
+import { airSeat, flightPitch, glidePose, windPalm, windStrike } from './airPoses';
+import { bloodGrip, waterSweep } from './waterActions';
 import { fireActions, gather } from './fireActions';
 import { avatarParts, GOLD } from './look';
 
+const poseStep = Math.PI / 24;
 const axis = new Vector3(1, 0, 0);
 
 export class FourAvatarPresenter implements CharacterPresenter {
@@ -35,18 +38,28 @@ export class FourAvatarPresenter implements CharacterPresenter {
     this.off = [
       ctx.events.on('ability:used', ({ ability, variant }) => {
         if (ability === '4v4t4r.element' && variant) {
+          this.effects.clearCast();
           this.element = variant as Element;
           this.effects.electric = false;
           this.charging = false;
           this.actions.stop();
         } else if (ability === '4v4t4r.technique') {
+          this.effects.clearCast();
           this.effects.electric = variant === 'lightning';
         } else if (ability === '4v4t4r.primary') {
-          if (variant === 'fire' || variant === 'chargedFire') {
+          if (variant === 'water' || variant === 'blood') this.effects.cast(variant);
+          else if (variant === 'air') this.actions.play(windStrike, 0.28);
+          else if (variant === 'fire' || variant === 'chargedFire') {
             this.actions.play(fireActions.strike, variant === 'fire' ? 0.29 : 0.42);
           } else if (variant === 'lightning' || variant === 'chargedLightning') {
             this.actions.play(fireActions.discharge, variant === 'lightning' ? 0.32 : 0.46);
           }
+        } else if (ability === '4v4t4r.secondary' && variant === 'heal') {
+          this.effects.cast('water');
+        } else if (ability === '4v4t4r.secondary' && variant === 'airDodge') {
+          this.effects.dodge();
+        } else if (ability === '4v4t4r.gang' && variant === 'air') {
+          this.effects.gust();
         } else if (ability === '4v4t4r.secondary' && (variant === 'fireRing' || variant === 'shockRing')) {
           this.actions.play(fireActions.sweep, 0.55);
         }
@@ -70,28 +83,38 @@ export class FourAvatarPresenter implements CharacterPresenter {
     motion.progress = snap.stateProgress;
     clearPose(this.pose);
     (POSES[snap.pose as CorePoseId] ?? POSES.fall)(this.pose, motion);
-    const running = snap.pose === 'run' || snap.pose === 'sprint';
-    if (running && this.element === 'air') {
+    const sprinting = snap.pose === 'sprint';
+    if (sprinting && this.element === 'air') {
+      airSeat(this.pose, motion.time);
+    } else if (snap.pose === 'run' && this.element === 'air') {
       this.root.position.y += 0.15 * Math.abs(Math.sin(motion.phase));
-    } else if (running && this.element === 'water') {
+    } else if (sprinting && this.element === 'water') {
       legs(this.pose, 0.46, -0.74, 0.74, -1.08, true, 0.12);
       arms(this.pose, 0.25, -0.28, 0.45, 0.5);
-    } else if (running && this.element === 'earth') {
+    } else if (sprinting && this.element === 'earth') {
       this.root.rotation.y += 0.75;
       legs(this.pose, 0.55, -1.1, 0.42, -0.86, true, 0.42);
       arms(this.pose, 0.48, -0.44, 0.8, 0.4);
     } else if (snap.pose === '4v4t4r.glide') {
-      arms(this.pose, 2.1, 2.1, 0.35, 0.6);
-      legs(this.pose, 0.48, -0.86, 0.4, -0.72, false, 0.12);
+      glidePose(this.pose, motion.time, flightPitch(snap.velocity));
     }
     const rolling = snap.pose === 'roll' || snap.pose === 'airRoll' || snap.pose === 'doubleJump';
     this.rig.spin.setFromAxisAngle(axis, rolling ? -Math.PI * 2 * snap.stateProgress : 0);
     if (rolling || snap.pose === '4v4t4r.glide') this.actions.stop();
     else {
-      if (this.charging) gather(this.pose, motion.time);
+      if (this.charging && this.element === 'water') this.effects.cast('blood');
+      if (this.effects.casting === 'blood') bloodGrip(this.pose, motion.time);
+      else if (this.effects.casting === 'water') waterSweep(this.pose, this.effects.castPhase);
+      else if (this.element === 'water' && snap.pose === 'jump') {
+        arms(this.pose, -0.32, -0.32, 1.15, 0.24);
+      } else if (this.charging && this.element === 'air') windPalm(this.pose);
+      else if (this.charging && this.element === 'fire') gather(this.pose, motion.time);
       this.actions.apply(this.pose, this.rig.spin, snap.facingYaw, dt);
     }
     streamMantle(this.pose, motion, snap.velocity.y, this.anim);
+    // Snap the authored joint targets, leaving root motion, aim and the wing pitch continuous.
+    const angles = this.pose.angles;
+    for (let i = 0; i < angles.length; i++) angles[i] = Math.round(angles[i]! / poseStep) * poseStep;
     this.rig.apply(this.pose, 1 - Math.exp(-this.anim.poseSharpness * dt), 1 - Math.exp(-22 * dt));
     if (snap.pose === 'roll') this.rig.settle();
     this.effects.update(snap, this.element, dt, this.rig);

@@ -49,6 +49,7 @@ export class WebBombAbility implements AbilityModule {
     const small: HitSpec = { damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: 0 };
     const burst = (p: Projectile) => this.explode(p.position);
     this.bomb = {
+      coverDamage: () => t.blastDamage,
       id: 'webBomb', straightTime: 0, hit: null, splat: false, blink: true,
       get radius() { return t.bombRadius; },
       get gravity() { return t.bombGravity; },

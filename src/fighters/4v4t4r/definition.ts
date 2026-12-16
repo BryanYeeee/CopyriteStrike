@@ -10,12 +10,18 @@ import { PrimaryAbility } from './PrimaryAbility';
 import { AVATAR_DECOR } from './hud';
 import { avatarParts, GOLD } from './look';
 
+// The rig scales uniformly from standingHeight. Keep the capsule and portrait in step.
+const SCALE = 1.2;
+
 export const fourAvatar: FighterDefinition = {
   id: '4v4t4r',
   displayName: '4V4T4R',
   tier: 'Unfair Level',
-  ui: { accent: ELEMENT_TINT.air, accent2: '#fff3df', decor: AVATAR_DECOR, portrait: { height: 1.85, distance: 1.55 } },
-  body: { radius: 0.4, standingHeight: 2, lowHeight: 1, tetherOrigin: 1.5 },
+  ui: {
+    accent: ELEMENT_TINT.air, accent2: '#fff3df', decor: AVATAR_DECOR,
+    portrait: { height: 1.85 * SCALE, distance: 1.55 * SCALE },
+  },
+  body: { radius: 0.4 * SCALE, standingHeight: 2 * SCALE, lowHeight: 1 * SCALE, tetherOrigin: 1.5 * SCALE },
   capabilities: { sprint: true, slide: true, roll: true, airRoll: true },
   tuning: {
     ground: { runSpeed: 8, sprintSpeed: 16, groundAccel: 55, sprintAccel: 22, groundTurnGrip: 72 },
