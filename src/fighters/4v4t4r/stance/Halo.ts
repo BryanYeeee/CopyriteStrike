@@ -19,8 +19,8 @@ import type { StanceTuning } from './tuning';
 /** A tapped flamethrower (s). */
 const BURST = 0.3;
 const up = new Vector3(0, 1, 0);
-/** Height of the ring above her feet: her waist (m). */
-const WAIST = 1.1;
+/** Height of the ring up her body: her waist. */
+const WAIST = 0.62;
 /** Fire explosions alive at once, and the tongues each throws out. */
 const BURSTS = 4;
 const TONGUES = 14;
@@ -43,7 +43,6 @@ export class Halo {
   private readonly breath: ProjectileKind;
   private context!: AbilityContext;
   private time = 0;
-  private yaw = 0;
   private readonly bursts = Array.from({ length: BURSTS }, () => ({ at: new Vector3(), radius: 0, age: BURST_TIME }));
   private nextBurst = 0;
   /** Seconds until the ring is whole again. */
@@ -129,7 +128,7 @@ export class Halo {
     this.curtain.mesh.visible = on && eased > 0.02;
     if (this.curtain.mesh.visible) {
       this.curtain.mesh.position.copy(at);
-      this.curtain.mesh.position.y += WAIST;
+      this.curtain.mesh.position.y += WAIST * (this.context?.self.height ?? 2);
       this.curtain.update(dt, 1, t.haloRadius * (0.45 + 0.55 * eased), 0.25 * eased,
         0.55 * eased * (1 - 0.75 * this.drawn), false, 0.3 + 0.4 * eased);
     }
@@ -159,7 +158,7 @@ export class Halo {
     const yaw = ctx.self.facingYaw;
     for (let i = 0; i < STREAMS; i++) {
       const angle = yaw + (i / (STREAMS - 1) - 0.5) * 1.9;
-      tip.set(at.x - Math.sin(angle) * this.tuning.haloRadius, at.y + WAIST, at.z - Math.cos(angle) * this.tuning.haloRadius);
+      tip.set(at.x - Math.sin(angle) * this.tuning.haloRadius, at.y + WAIST * ctx.self.height, at.z - Math.cos(angle) * this.tuning.haloRadius);
       back.subVectors(tip, mouth);
       const whole = back.length();
       back.divideScalar(whole);
