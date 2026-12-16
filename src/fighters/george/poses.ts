@@ -40,6 +40,27 @@ const hop: PoseFn = (pose, { progress = 0 }) => {
   pose.drop = 0.12 * (1 - air);
 };
 
+/** The dash: a backflip, a belly squash, a head-first tackle, then arms out. */
+const dash: PoseFn = (pose, { progress = 0 }) => {
+  if (progress < 0.3) {
+    const k = progress / 0.3;
+    const curl = Math.sin(Math.PI * Math.min(1, k * 1.25));
+    legs(pose, 1.2 * curl, -1.4 * curl, 1.2 * curl, -1.4 * curl, false, 0.02);
+    arms(pose, 1.8 * curl, 1.8 * curl, 0.3, 0.8);
+    setJoint(pose, 'spine', 0.4 * curl);
+    setJoint(pose, 'hips', -k * Math.PI * 2, 0, 0);
+    pose.drop = 0.15 * Math.max(0, (k - 0.75) * 4);
+  } else if (progress < 0.8) {
+    legs(pose, -0.3, -0.1, -0.3, -0.1, false, 0.01);
+    arms(pose, 3.0, 3.0, 0.1, 0.1);
+    setJoint(pose, 'spine', 1.2);
+    setJoint(pose, 'head', -0.5);
+  } else {
+    arms(pose, 0.3, 0.3, 1.0, 1.0);
+    legs(pose, 0.3, -0.5, 0.3, -0.5, false, 0.1);
+  }
+};
+
 export const GEORGE_POSES: Record<string, PoseFn> = {
-  ...POSES, run, jump, doubleJump: jump, fall, 'george.hop': hop,
+  ...POSES, run, jump, doubleJump: jump, fall, 'george.hop': hop, 'george.dash': dash,
 };

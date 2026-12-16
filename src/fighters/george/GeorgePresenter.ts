@@ -84,6 +84,10 @@ export class GeorgePresenter implements CharacterPresenter {
           this.actions.play(GEORGE_ACTIONS.cry, 0.8);
           return;
         }
+        if (ability === 'george.dash' && variant === 'jet') {
+          this.puff.spawn(this.feet);
+          return;
+        }
         if (ability === OINK_ID) {
           this.actions.play(GEORGE_ACTIONS.oink, 0.25);
           return;

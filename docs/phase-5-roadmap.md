@@ -109,7 +109,7 @@
 
 **Done when:** 1 makes a tear fountain that leaves water patches, and running or hopping through them is noticeably faster for a moment.
 
-### [ ] T55 — Backflip Dash (2)
+### [x] T55 — Backflip Dash (2)
 **Read:** george-pig.md §9, §12.
 **Scope:**
 - The `george.dash` state (flip, puff, jet, recovery; contact, wall bonk, belly-slide handoff with refill) and `DashAbility`.
