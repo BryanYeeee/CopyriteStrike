@@ -1,3 +1,4 @@
+import { earthField } from '../earth/EarthField';
 import { Group, Vector3 } from 'three';
 import { areAllies, createCombatHit } from '../../../combat/CombatWorld';
 import type { Combatant, HitSpec } from '../../../combat/types';
@@ -110,8 +111,9 @@ export class LightningMove implements ElementMove {
     this.dir.normalize();
     const blocked = ctx.physics.raycast(this.from, this.dir, t.strikeRange, SOLIDS, world);
     this.to.copy(this.from).addScaledVector(this.dir, blocked ? world.distance : t.strikeRange);
-    // Where walls detonate, once they can (§8.5).
-    if (blocked && world.collider !== null) ctx.combat.damageCover(world.collider, t.strikeDamage);
+    if (blocked && world.collider !== null && !earthField(ctx).detonate(ctx, world.collider, this.dir)) {
+      ctx.combat.damageCover(world.collider, t.strikeDamage);
+    }
     this.struck.clear();
     this.linger = t.strikeLinger;
     this.cooldown.start(t.strikeCooldown);

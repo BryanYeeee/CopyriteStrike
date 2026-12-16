@@ -13,6 +13,7 @@ import { clap, CLAP_CONTACT, cross, jab, BOLT_CONTACT, boltLunge, boltThrow, PUN
 import { cranePose, divePose } from './fire/poses';
 import { ElementStance } from './elementStances';
 import { bloodLift, bloodReach, bloodSlam, cloudLeft, cloudRight, freezeWard, wavePush, wavePushAir } from './water/actions';
+import { carryArms, pullArms, raiseStomp, wallKick, wallPunch, wallThrow } from './earth/actions';
 import { airSeat, ballPush, flightPitch, glidePose, jetLean, jetPose } from './air/poses';
 import { avatarParts, GOLD } from './look';
 
@@ -40,6 +41,7 @@ export class FourAvatarPresenter implements CharacterPresenter {
   private bank = 0;
   private grounded = true;
   private cloud = 0;
+  private hauling: 'wallPull' | 'wallCarry' | null = null;
   /** 0 on foot, 1 seated on the scooter. */
   private mount = 0;
   private readonly off: (() => void)[];
@@ -62,6 +64,17 @@ export class FourAvatarPresenter implements CharacterPresenter {
           this.actions.play(hand === 'L' ? jab : cross, PUNCH_TIME);
         } else if (variant === 'clap') {
           this.actions.play(clap, (duration ?? 0.07) / CLAP_CONTACT);
+        } else if (variant === 'raise') {
+          this.actions.play(raiseStomp, (duration ?? 0.2) / 0.45);
+        } else if (variant === 'wallKick' || variant === 'wallPunch') {
+          // In the air there is nothing to sink into: always the kick.
+          const kick = variant === 'wallKick' || !this.grounded;
+          this.actions.play(kick ? wallKick : wallPunch, kick ? 0.5 : 0.45);
+        } else if (variant === 'wallPull' || variant === 'wallCarry') {
+          this.hauling = variant;
+        } else if (variant === 'wallDrop' || variant === 'wallThrow') {
+          this.hauling = null;
+          if (variant === 'wallThrow') this.actions.play(wallThrow, 0.35);
         } else if (variant === 'wave') {
           this.cloud = 0;
           this.actions.play(this.grounded ? wavePush : wavePushAir, 0.35);
@@ -139,6 +152,15 @@ export class FourAvatarPresenter implements CharacterPresenter {
       divePose(this.pose, snap.stateProgress);
     } else if (snap.pose === '4v4t4r.glide') {
       glidePose(this.pose, motion.time, flightPitch(snap.velocity));
+    }
+    if (this.hauling) {
+      // No surfing under a wall.
+      if (sprinting) {
+        this.root.rotation.y = snap.facingYaw;
+        clearPose(this.pose);
+        POSES.run!(this.pose, motion);
+      }
+      (this.hauling === 'wallCarry' ? carryArms : pullArms)(this.pose, motion.time);
     }
     const rolling = snap.pose === 'roll' || snap.pose === 'airRoll' || snap.pose === 'doubleJump';
     this.tilt(snap);

@@ -20,6 +20,13 @@ export interface HitSpec {
   effect?: 'electric';
 }
 
+/** What struck a piece of cover, for the ones that care. Read it at once: it is reused. */
+export interface CoverHit {
+  kind: string;
+  readonly point: Vector3;
+  readonly dir: Vector3;
+}
+
 export interface Tethered {
   point: Vector3;
   length: number;

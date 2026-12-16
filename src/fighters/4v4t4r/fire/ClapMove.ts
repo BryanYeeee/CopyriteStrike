@@ -67,7 +67,7 @@ export class ClapMove implements ElementMove {
     const high = this.highEnough(ctx);
     this.shown.label = high ? 'Fire Dive' : 'Fire Clap';
     if (!button.pressed || this.windup !== null || !this.cooldown.ready) return;
-    if (!ctx.gate.allows('secondary') || !ctx.gate.allows('clap')) return;
+    if (!ctx.gate.allows('secondary') || !ctx.gate.allows('clap') || !ctx.gate.allows('clap')) return;
     if (high) {
       this.dive.start(ctx);
       return;

@@ -4,6 +4,7 @@ import { chestOf } from '../../../combat/hitTests';
 import type { Combatant, HitSpec } from '../../../combat/types';
 import { facingDirection } from '../../../movement/states/common';
 import type { AbilityContext } from '../../types';
+import { earthField } from '../earth/EarthField';
 import { ElementCurtain } from '../vfx/elementCurtain';
 import { applyBurn } from './burn';
 import type { FireTuning } from './tuning';
@@ -88,6 +89,7 @@ export class FireRing {
 
   private sweep(ctx: AbilityContext, t: FireTuning): void {
     const radius = this.radius(t);
+    earthField(ctx).ringSweep(ctx, this.center, radius, this.height(t));
     for (const c of ctx.combat.all) {
       if (c.id === ctx.self.id || areAllies(ctx.self, c) || this.struck.has(c.id)) continue;
       if (this.inBand(c, radius, t)) this.strike(ctx, t, c);

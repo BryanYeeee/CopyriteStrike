@@ -180,7 +180,7 @@
 - §13 chain 1: lift → switch twice → lightning on the pinned dummy.
 - §13 chain 2: slam → switch → jump → fire dive.
 
-### [ ] T73 — The wall store and raising walls
+### [x] T73 — The wall store and raising walls
 **Read:** §8.1, §8.2, §3 (`TemporaryBox` changes), §15.4 (idle, raise).
 **Scope:**
 - `4v4t4r.earth` tuning and the shared `TemporaryBox` changes.
@@ -191,9 +191,11 @@
 
 **Tests:** placement on the ground under the aim, including when aiming at a building face; the 5th sinks the oldest; a rise launches a dummy standing there; overlap with the world refuses with no slot used; a wall under her feet lifts her; respawn clears the walls.
 
+*Deviation:* wall edits happen at once rather than through `queueEdit`; an enemy in the footprint is nudged out to the nearer face; she rides the top of a wall raised under her; no ground crack or camera shake yet.
+
 **Done when:** LMB stomps up tall walls where she aims, up to four. Raising one under the dummy pops it up.
 
-### [ ] T74 — Wall launch
+### [x] T74 — Wall launch
 **Read:** §8.3, §15.4 (wall launch).
 **Scope:**
 - The Earth RMB tap: the target with assist, windup, lift, swept flight along the spawn facing, contact damage once, and crumbling.
@@ -203,7 +205,7 @@
 
 **Done when:** tapping RMB at a wall kicks or punches it into flight; it lifts first, never slides, and crumbles on the dummy.
 
-### [ ] T75 — Pull, carry and throw
+### [x] T75 — Pull, carry and throw
 **Read:** §8.4, §4 (switch drops), §14, §15.4 (pull, carry, throw).
 **Scope:**
 - Hold RMB: the wiggle, the non-solid pull path, the flat carry, `castSpeed`, the throw with late gravity, releasing mid-pull, and the drop on switch.
@@ -214,7 +216,7 @@
 
 **Done when:** she pulls a wall overhead with both hands, walks with it, and throws it.
 
-### [ ] T76 — Detonation
+### [x] T76 — Detonation
 **Read:** §8.5, §3 (`damageCover` hit info), §15.4 (detonation).
 **Scope:**
 - The shared `damageCover` hit info.
@@ -222,6 +224,8 @@
 - The blast, the fixed-pattern flaming rocks, and the VFX.
 
 **Tests:** a fire punch on a standing, flying or thrown wall detonates it; a non-fire shot only chips it; rocks spare her; the blast is line-tested; lightning detonates; `ringsDetonate` off leaves walls standing.
+
+*Deviation:* only punch fireballs exist among the fire shot kinds so far; flaming rocks do not set off other walls; no orange pre-burst glow.
 
 **Done when:** punching or striking a wall makes it burst into flaming rocks.
 

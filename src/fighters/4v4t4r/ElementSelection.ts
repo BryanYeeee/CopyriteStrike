@@ -3,6 +3,7 @@ import type { AbilityContext, AbilityModule, AbilityStatus } from '../types';
 import { airSection, type AirTuning } from './air/tuning';
 import { DIVE_ID } from './fire/DiveState';
 import { fireSection, type FireTuning } from './fire/tuning';
+import { earthSection, type EarthTuning } from './earth/tuning';
 import { AVATAR_ICONS } from './icons';
 import { createElementProfiles, ELEMENTS, type Element } from './movementProfiles';
 import { elementMovementSection, type ElementMovementTuning } from './tuning';
@@ -30,6 +31,7 @@ export class ElementSelection implements AbilityModule {
   /** The Air section, shared by every Air move. */
   air!: AirTuning;
   fire!: FireTuning;
+  earth!: EarthTuning;
   private profiles!: ReturnType<typeof createElementProfiles>;
   private applied = false;
 
@@ -37,6 +39,7 @@ export class ElementSelection implements AbilityModule {
     this.tuning = ctx.tuning.register(elementMovementSection, { owner: ctx.def.id });
     this.air = ctx.tuning.register(airSection, { owner: ctx.def.id });
     this.fire = ctx.tuning.register(fireSection, { owner: ctx.def.id });
+    this.earth = ctx.tuning.register(earthSection, { owner: ctx.def.id });
     this.profiles = createElementProfiles(ctx.movement, this.tuning, () => this.castSpeed, () => this.grip);
     this.show('air');
   }

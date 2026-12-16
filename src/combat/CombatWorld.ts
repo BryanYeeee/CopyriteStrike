@@ -6,7 +6,7 @@ import { CombatEffects, type CombatEffectsView, type TimedEffect } from './Comba
 import { angleToPoint, pointCapsuleDistance, rayCapsule } from './hitTests';
 import { hitstop, hitstun, launchSpeed, launchVelocity, MAX_PERCENT } from './knockback';
 import type { CombatTuning } from './tuning';
-import type { Combatant, CombatHit, CombatIdentity, HitSpec } from './types';
+import type { Combatant, CombatHit, CombatIdentity, HitSpec, CoverHit } from './types';
 
 const _a = new Vector3();
 const _b = new Vector3();
@@ -33,15 +33,15 @@ export class CombatWorld {
 
   private readonly list: Combatant[] = [];
   private readonly effects = new CombatEffects();
-  private readonly breakables = new Map<number, (damage: number) => void>();
+  private readonly breakables = new Map<number, (damage: number, hit?: CoverHit) => void>();
 
-  registerBreakable(handle: number, hit: (damage: number) => void): () => void {
+  registerBreakable(handle: number, hit: (damage: number, info?: CoverHit) => void): () => void {
     this.breakables.set(handle, hit);
     return () => this.breakables.delete(handle);
   }
 
-  damageCover(handle: number, damage: number): void {
-    if (damage > 0) this.breakables.get(handle)?.(damage);
+  damageCover(handle: number, damage: number, info?: CoverHit): void {
+    if (damage > 0) this.breakables.get(handle)?.(damage, info);
   }
 
   private readonly sightBlockers = new Set<(origin: Vector3, dir: Vector3, max: number) => number>();
