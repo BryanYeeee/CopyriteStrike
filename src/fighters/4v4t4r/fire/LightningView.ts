@@ -2,13 +2,13 @@ import { Group, Vector3 } from 'three';
 import type { CharacterPresenter } from '../../types';
 import { boltMesh, setBolt } from '../../../vfx/bolt';
 
-const SEGMENTS = 28;
+const SEGMENTS = 44;
 /** Jagged side branches thrown off the trunk. */
-const FORKS = 10;
+const FORKS = 16;
 const FORK_SEGMENTS = 4;
 const ARCS = 8;
 /** How often the beam re-branches, and how long it takes to fade from the base (s). */
-const REBRANCH = 0.05;
+const REBRANCH = 0.035;
 const FADE = 0.15;
 
 const left = new Vector3();
@@ -23,19 +23,21 @@ export class LightningView {
   readonly root = new Group();
   private readonly core = boltMesh(SEGMENTS, 0xffffff);
   private readonly glow = boltMesh(SEGMENTS, 0x8fd8ff);
+  private readonly stray = boltMesh(SEGMENTS, 0x5fb4ff);
   private readonly arcs = boltMesh(ARCS * 2, 0x8fd8ff);
   private readonly forks = boltMesh(FORKS * FORK_SEGMENTS, 0x8fd8ff);
   private clock = 0;
   private fade = 0;
 
   constructor() {
-    this.root.add(this.core, this.glow, this.arcs, this.forks);
+    this.root.add(this.core, this.glow, this.stray, this.arcs, this.forks);
     this.reset();
   }
 
   reset(): void {
     this.fade = 0;
-    this.core.visible = this.glow.visible = this.arcs.visible = this.forks.visible = false;
+    this.core.visible = this.glow.visible = this.stray.visible = false;
+    this.arcs.visible = this.forks.visible = false;
   }
 
   update(
@@ -49,24 +51,26 @@ export class LightningView {
       presenter.getSocket('handL', left);
       presenter.getSocket('handR', right);
       presenter.getSocket('chest', chest);
-      const width = 0.03 + 0.09 * charge;
+      const width = 0.015 + 0.035 * charge;
       setBolt(this.arcs, 0, ARCS, right, chest, 0.16, width);
       setBolt(this.arcs, ARCS, ARCS, chest, left, 0.16, width);
       this.arcs.instanceMatrix.needsUpdate = true;
     }
     const lit = this.fade > 0;
     this.fade = firing ? FADE : Math.max(0, this.fade - dt);
-    this.core.visible = this.glow.visible = this.forks.visible = this.fade > 0;
+    this.core.visible = this.glow.visible = this.stray.visible = this.forks.visible = this.fade > 0;
     if (this.fade <= 0 || (!redraw && lit)) return;
     start.lerpVectors(from, to, 1 - this.fade / FADE);
-    setBolt(this.core, 0, SEGMENTS, start, to, 0.22, 0.32);
-    setBolt(this.glow, 0, SEGMENTS, start, to, 0.6, 0.6);
+    // Three thin strands that wander apart and cross.
+    setBolt(this.core, 0, SEGMENTS, start, to, 0.3, 0.085);
+    setBolt(this.glow, 0, SEGMENTS, start, to, 0.65, 0.045);
+    setBolt(this.stray, 0, SEGMENTS, start, to, 1.05, 0.025);
     for (let i = 0; i < FORKS; i++) {
       root.lerpVectors(start, to, (i + Math.random()) / FORKS);
-      tip.set(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).multiplyScalar(2.6).add(root);
-      setBolt(this.forks, i * FORK_SEGMENTS, FORK_SEGMENTS, root, tip, 0.35, 0.1);
+      tip.set(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).multiplyScalar(3.4).add(root);
+      setBolt(this.forks, i * FORK_SEGMENTS, FORK_SEGMENTS, root, tip, 0.5, 0.025);
     }
     this.core.instanceMatrix.needsUpdate = this.glow.instanceMatrix.needsUpdate = true;
-    this.forks.instanceMatrix.needsUpdate = true;
+    this.forks.instanceMatrix.needsUpdate = this.stray.instanceMatrix.needsUpdate = true;
   }
 }

@@ -150,11 +150,33 @@ describe('ice', () => {
   });
 });
 
+describe('growing waves and water balls', () => {
+  it('get bigger the longer LMB is held', () => {
+    const { sim, run, waves } = setup();
+    sim.hold('ability.primary');
+    run(2.2);
+    const sizes = waves().sort((a, b) => a.serial - b.serial).map((w) => w.size);
+    expect(sizes.at(-1)).toBeCloseTo(2);
+    expect(sizes.at(-1)!).toBeGreaterThan(sizes[0]!);
+  });
+
+  it('are balls in the air, bursting over everything near', () => {
+    const { sim, run, tap, waves, hits } = setup(8);
+    sim.motor.teleport(sim.motor.position.clone().setY(4));
+    run(0.1);
+    sim.look.pitch = -0.45;
+    tap('ability.primary');
+    run(1);
+    expect(waves()).toHaveLength(0);
+    expect(hits.filter((h) => h.ability === '4v4t4r.splash')).toMatchObject([{ damage: 7 }]);
+  });
+});
+
 describe('bloodbend', () => {
   it('pins 6 m up: hits add percent without moving it, then it drops', () => {
     const { sim, dummy, run, tap } = setup(10);
     tap('ability.d2');
-    run(1);
+    run(0.6);
     expect(dummy.position.y).toBeCloseTo(6, 1);
     const percent = dummy.percent;
     sim.combat.dealHit(dummy, { damage: 10, baseKnockback: 40, knockbackGrowth: 0, launchAngle: 45 },

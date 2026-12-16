@@ -103,8 +103,8 @@ export class BloodbendMove implements ElementMove {
     this.view.reset();
   }
 
-  present({ presenter }: PresentContext, frameDt: number): void {
-    this.view.update(presenter, frameDt, this.held ?? this.target);
+  present(_ctx: PresentContext, frameDt: number): void {
+    this.view.update(frameDt, this.held ?? this.target);
   }
 
   status(): Readonly<AbilityStatus> { return this.shown; }

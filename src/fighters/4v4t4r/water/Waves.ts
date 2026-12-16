@@ -19,6 +19,8 @@ export interface Wave {
   /** How long it stands before draining. */
   stand: number;
   serial: number;
+  /** Times the tuned width, length and height. */
+  size: number;
   /** Seconds until the frost reaches it, or null. */
   freezeIn: number | null;
   readonly struck: Set<string>;
@@ -44,7 +46,7 @@ const points = new Float32Array(18);
 export class Waves {
   readonly all: Wave[] = Array.from({ length: WAVE_SLOTS }, () => ({
     state: 'free', position: new Vector3(), dir: new Vector3(0, 0, -1), speed: 0, age: 0, stand: 0,
-    serial: 0, freezeIn: null, struck: new Set<string>(),
+    serial: 0, size: 1, freezeIn: null, struck: new Set<string>(),
   }));
   private readonly hulls: TemporaryHull[];
   private serial = 0;
@@ -54,10 +56,10 @@ export class Waves {
   }
 
   /** A new wave ahead of `feet`; null if there is no floor or room for it. */
-  spawn(feet: Vector3, dir: Vector3): Wave | null {
+  spawn(feet: Vector3, dir: Vector3, size = 1): Wave | null {
     const t = this.tuning;
     from.copy(feet).y += 0.6;
-    const reach = SPAWN_GAP + t.waveLength / 2;
+    const reach = SPAWN_GAP + t.waveLength * size / 2;
     if (this.physics.raycast(from, dir, reach, SOLIDS, hit)) return null;
     next.copy(from).addScaledVector(dir, reach);
     if (!this.physics.raycast(next, DOWN, 0.6 + MAX_DROP, SOLIDS, hit)) return null;
@@ -70,6 +72,7 @@ export class Waves {
     wave.stand = t.waveStand;
     wave.serial = ++this.serial;
     wave.freezeIn = null;
+    wave.size = size;
     wave.struck.clear();
     return wave;
   }
@@ -94,10 +97,11 @@ export class Waves {
   freeze(i: number): boolean {
     const wave = this.all[i]!;
     const t = this.tuning;
-    const w = t.waveWidth / 2;
-    const l = t.waveLength / 2;
+    const w = t.waveWidth * wave.size / 2;
+    const l = t.waveLength * wave.size / 2;
+    const lip = t.waveLip * wave.size;
     // Local -Z is its travel: nothing at her side, the lip at the far end.
-    points.set([-w, -0.05, l, w, -0.05, l, -w, -0.05, -l, w, -0.05, -l, -w, t.waveLip, -l, w, t.waveLip, -l]);
+    points.set([-w, -0.05, l, w, -0.05, l, -w, -0.05, -l, w, -0.05, -l, -w, lip, -l, w, lip, -l]);
     turn.setFromAxisAngle(UP, Math.atan2(-wave.dir.x, -wave.dir.z));
     wave.freezeIn = null;
     if (!this.hulls[i]!.place(points, wave.position, turn)) return false;
@@ -144,7 +148,7 @@ export class Waves {
 
   private travel(wave: Wave, dt: number): void {
     const step = wave.speed * dt;
-    const front = this.tuning.waveLength / 2;
+    const front = this.tuning.waveLength * wave.size / 2;
     from.copy(wave.position).y += 0.5;
     if (this.physics.raycast(from, wave.dir, front + step, SOLIDS, hit) && hit.normal.y < WALKABLE) {
       this.stop(wave);

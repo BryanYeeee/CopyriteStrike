@@ -14,7 +14,7 @@ import { ElementCurtain } from '../vfx/elementCurtain';
 const up = new Vector3(0, 1, 0);
 const chest = new Vector3();
 /** How long the pillar of fire stands over the crater (s). */
-const PILLAR_TIME = 0.55;
+const PILLAR_TIME = 0.3;
 
 /** The airborne RMB: the dive itself, then a core pop and a big ring where she lands. */
 export class DiveMove implements DiveControl {
@@ -84,8 +84,9 @@ export class DiveMove implements DiveControl {
     this.pillar.mesh.visible = this.pillarLeft > 0;
     if (this.pillarLeft <= 0) return;
     const spread = 1 - this.pillarLeft / PILLAR_TIME;
-    this.pillar.update(frameDt, this.pillarLeft, t.slamCoreRadius * (0.5 + spread), 1.2,
-      4 + 10 * this.power, false, 2 + this.power);
+    // A thin wall racing outward, so the landing itself stays in view.
+    this.pillar.update(frameDt, this.pillarLeft, t.slamCoreRadius * (1.6 + 2 * spread), 0.3,
+      3 + 4 * this.power, false, 1.2);
   }
 
   impact(at: Vector3, drop: number): void {
@@ -110,14 +111,16 @@ export class DiveMove implements DiveControl {
     this.pillar.reset();
     this.pillar.mesh.position.copy(at);
     this.pillarLeft = PILLAR_TIME;
-    const blast = t.slamCoreRadius * (1.6 + 2.4 * this.power);
+    const blast = t.slamCoreRadius * 1.6;
     ctx.events.emit('combat:explosion', { x: at.x, y: at.y + 0.3, z: at.z, radius: blast });
     // A long fall throws up a crown of blasts around the crater.
     const crown = Math.round(6 * this.power);
     for (let i = 0; i < crown; i++) {
       const angle = (i / crown) * Math.PI * 2;
+      // The crown lands far out, clear of her.
+      const out = t.slamRadius * (0.55 + 0.35 * this.power);
       ctx.events.emit('combat:explosion', {
-        x: at.x + Math.cos(angle) * blast, y: at.y + 0.2, z: at.z + Math.sin(angle) * blast, radius: blast * 0.6,
+        x: at.x + Math.cos(angle) * out, y: at.y + 0.2, z: at.z + Math.sin(angle) * out, radius: blast * 0.45,
       });
     }
     ctx.events.emit('ability:used', { ability: '4v4t4r.secondary', variant: 'fireSlam' });

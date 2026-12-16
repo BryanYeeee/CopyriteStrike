@@ -1,5 +1,6 @@
 // Everything of hers that is water on the ground: hits, the frost front, thaw and ice underfoot.
-import { Vector3 } from 'three';
+import { Group, Vector3 } from 'three';
+import type { Projectile, ProjectileKind } from '../../../combat/Projectiles';
 import { areAllies } from '../../../combat/CombatWorld';
 import { chestOf } from '../../../combat/hitTests';
 import type { Combatant, HitSpec } from '../../../combat/types';
@@ -7,6 +8,7 @@ import type { AbilityContext, AbilityModule, PresentContext } from '../../types'
 import { selection } from '../ElementSelection';
 import { waterSection, type WaterTuning } from './tuning';
 import { Waves, type Wave } from './Waves';
+import { SplashView } from './SplashView';
 import { WaveView } from './WaveView';
 
 export const FIELD_ID = '4v4t4r.field';
@@ -14,11 +16,17 @@ export const FIELD_ID = '4v4t4r.field';
 const LIP_MARGIN = 0.7;
 
 const chest = new Vector3();
+const away = new Vector3();
+const velocity = new Vector3();
+export const BALL_KIND = '4v4t4r.waterBall';
 
 export class WaterField implements AbilityModule {
   readonly id = FIELD_ID;
   private readonly view = new WaveView();
-  readonly visual = this.view.root;
+  private readonly splashes = new SplashView();
+  readonly visual = new Group().add(this.view.root, this.splashes.root);
+  private ball!: ProjectileKind;
+  private splashHit!: HitSpec;
   tuning!: WaterTuning;
   waves!: Waves;
   private context!: AbilityContext;
@@ -40,6 +48,27 @@ export class WaterField implements AbilityModule {
       get launchAngle() { return t.waveAngle; },
       get fixedLaunch() { return t.wavePush; },
     };
+    this.splashHit = {
+      get damage() { return t.splashDamage; },
+      baseKnockback: 0,
+      knockbackGrowth: 0,
+      get launchAngle() { return t.splashAngle; },
+      get fixedLaunch() { return t.splashPush; },
+    };
+    const burst = (p: Projectile): void => this.splash(ctx, p.position);
+    this.ball = {
+      id: BALL_KIND,
+      get radius() { return t.ballRadius; },
+      straightTime: 0,
+      get gravity() { return t.ballGravity; },
+      lifetime: 3,
+      hit: null,
+      splat: false,
+      look: 'water',
+      tint: 0x2f8be0,
+      onImpact: burst,
+      onExpire: burst,
+    };
     this.off = ctx.events.on('movement:jumped', () => { this.jumped = true; });
   }
 
@@ -48,6 +77,25 @@ export class WaterField implements AbilityModule {
     this.spreadFrost(ctx, dt);
     this.strike(ctx);
     this.skate(ctx);
+  }
+
+  /** Throws a water ball. */
+  lob(ctx: AbilityContext, from: Vector3, dir: Vector3): void {
+    ctx.projectiles.spawn(this.ball, from, velocity.copy(dir).multiplyScalar(this.tuning.ballSpeed), ctx.self.id);
+  }
+
+  private splash(ctx: AbilityContext, at: Vector3): void {
+    const t = this.tuning;
+    this.splashes.burst(at, t.splashRadius);
+    for (const c of ctx.combat.all) {
+      if (c.id === ctx.self.id || areAllies(ctx.self, c)) continue;
+      chestOf(c, chest);
+      if (chest.distanceTo(at) > t.splashRadius + c.radius) continue;
+      away.copy(chest).sub(at).setY(0);
+      if (away.lengthSq() < 1e-6) away.set(0, 0, -1);
+      ctx.combat.dealHit(c, this.splashHit, away.normalize(), ctx.self.id, '4v4t4r.splash', chest);
+      ctx.combat.applyEffect(c.id, ctx.self.id, { kind: 'slow', magnitude: t.waveSlow, duration: t.waveSlowTime });
+    }
   }
 
   /** Starts the frost running to every wave that is still water. False if there is none. */
@@ -74,10 +122,12 @@ export class WaterField implements AbilityModule {
 
   present(_ctx: PresentContext, frameDt: number): void {
     this.view.update(this.waves, this.tuning, frameDt);
+    this.splashes.update(frameDt);
   }
 
   reset(): void {
     this.waves.clear();
+    this.splashes.reset();
     this.underfoot = null;
     this.jumped = false;
     selection(this.context).grip = 1;
@@ -87,6 +137,7 @@ export class WaterField implements AbilityModule {
     this.off();
     this.waves.clear();
     this.view.dispose();
+    this.splashes.dispose();
   }
 
   private spreadFrost(ctx: AbilityContext, dt: number): void {
@@ -130,8 +181,9 @@ export class WaterField implements AbilityModule {
     const dz = c.position.z - wave.position.z;
     const along = dx * wave.dir.x + dz * wave.dir.z;
     const across = dz * wave.dir.x - dx * wave.dir.z;
-    return Math.abs(along) <= t.waveLength / 2 + c.radius && Math.abs(across) <= t.waveWidth / 2 + c.radius
-      && c.position.y <= wave.position.y + t.waveLip && c.position.y + c.height >= wave.position.y;
+    return Math.abs(along) <= t.waveLength * wave.size / 2 + c.radius
+      && Math.abs(across) <= t.waveWidth * wave.size / 2 + c.radius
+      && c.position.y <= wave.position.y + t.waveLip * wave.size && c.position.y + c.height >= wave.position.y;
   }
 
   /** Low friction on ice, and the throw off its lip. */
@@ -148,9 +200,13 @@ export class WaterField implements AbilityModule {
     if (!left || on || snap.grounded || jumped) return;
     const v = snap.velocity;
     const along = (snap.position.x - left.position.x) * left.dir.x + (snap.position.z - left.position.z) * left.dir.z;
-    if (v.x * left.dir.x + v.z * left.dir.z <= 0 || along < t.waveLength / 2 - LIP_MARGIN) return;
-    const keep = t.iceLaunchKeep - 1;
-    ctx.motor.addVelocity(chest.set(v.x * keep, Math.max(0, v.y) + t.iceLaunchUp - v.y, v.z * keep));
+    if (v.x * left.dir.x + v.z * left.dir.z <= 0 || along < t.waveLength * left.size / 2 - LIP_MARGIN) return;
+    // A bigger ramp throws harder.
+    const keep = (t.iceLaunchKeep - 1) * left.size;
+    const up = t.iceLaunchUp * (0.5 + 0.5 * left.size);
+    ctx.motor.addVelocity(chest.set(v.x * keep, Math.max(0, v.y) + up - v.y, v.z * keep));
+    // Powered, so letting go of jump doesn't cut the flight short.
+    ctx.motor.requestState('air', { powered: true });
   }
 }
 

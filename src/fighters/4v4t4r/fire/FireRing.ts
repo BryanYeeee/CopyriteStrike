@@ -69,7 +69,7 @@ export class FireRing {
     this.mesh.position.copy(this.center);
     const thickness = this.thickness(t);
     this.curtain.update(frameDt, this.shape.time(t) - this.age, this.radius(t) - thickness / 2,
-      thickness, this.height(t), false, this.shape.grain * (1 + this.power));
+      thickness, this.height(t), false, this.shape.grain * (1 + this.power * 0.2));
   }
 
   private thickness(t: FireTuning): number {
@@ -77,7 +77,7 @@ export class FireRing {
   }
 
   private height(t: FireTuning): number {
-    return this.shape.height(t) * (1 + this.power * this.boost * 1.4);
+    return this.shape.height(t) * (1 + this.power * this.boost * 0.25);
   }
 
   private radius(t: FireTuning): number {

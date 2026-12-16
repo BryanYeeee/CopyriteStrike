@@ -157,6 +157,8 @@
 
 *Deviation:* the ice friction flag and lip launch live in `water/WaterField.ts` beside the waves, not in `ElementMotion`.
 
+*Checkpoint 3 changes:* waves are taller and grow while LMB is held, airborne LMB lobs a splashing water ball, the ice lip throws harder with size, the pin lasts 1 s and shows motes instead of strands.
+
 **Done when:** wave, freeze, then sprint or slide up the ice to launch high. RMB again turns it back to water.
 
 ### [x] T72 — Bloodbend

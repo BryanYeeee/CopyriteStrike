@@ -1,49 +1,49 @@
-import { Group, Vector3 } from 'three';
+import { BoxGeometry, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3, Group } from 'three';
 import type { Combatant } from '../../../combat/types';
-import { boltMesh, setBolt } from '../../../vfx/bolt';
-import type { CharacterPresenter } from '../../types';
+import { noise } from '../../../vfx/EnergyParticles';
 
-const SEGMENTS = 14;
-const ORBIT = 18;
+const MOTES = 16;
 
-const hand = new Vector3();
-const chest = new Vector3();
-const a = new Vector3();
-const b = new Vector3();
+const place = new Vector3();
+const scale = new Vector3();
+const turn = new Quaternion();
+const matrix = new Matrix4();
 
-/** Crimson strands from both wrists, and a slow orbit round whoever she holds. Render only. */
+/** A few crimson motes twitching around whoever she has hold of. Nothing reaches out to them. */
 export class BloodView {
   readonly root = new Group();
-  private readonly strands = boltMesh(SEGMENTS * 2, 0xd4213d);
-  private readonly orbit = boltMesh(ORBIT, 0xa3122a);
+  private readonly motes = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({
+    color: 0xc4162f, transparent: true, opacity: 0.85,
+  }), MOTES);
   private time = 0;
 
   constructor() {
-    this.root.add(this.strands, this.orbit);
-    this.strands.visible = this.orbit.visible = false;
+    this.motes.frustumCulled = false;
+    this.motes.visible = false;
+    this.motes.userData.skipSoulMask = true;
+    this.root.add(this.motes);
   }
 
-  update(presenter: CharacterPresenter, dt: number, target: Combatant | null): void {
+  update(dt: number, target: Combatant | null): void {
     this.time += dt;
-    this.strands.visible = this.orbit.visible = target !== null;
+    this.motes.visible = target !== null;
     if (!target) return;
-    chest.copy(target.position).y += target.height * 0.55;
-    for (let i = 0; i < 2; i++) {
-      presenter.getSocket(i === 0 ? 'handL' : 'handR', hand);
-      setBolt(this.strands, i * SEGMENTS, SEGMENTS, hand, chest, 0.09, 0.05);
+    const step = Math.floor(this.time * 20);
+    for (let i = 0; i < MOTES; i++) {
+      const angle = i * 2.4;
+      const out = target.radius * (1.25 + 0.5 * noise(i));
+      const jitter = (noise(step + i * 13) - 0.5) * 0.16;
+      place.set(
+        Math.cos(angle) * out + jitter,
+        target.height * noise(i + 41) + (noise(step + i * 29) - 0.5) * 0.16,
+        Math.sin(angle) * out - jitter,
+      ).add(target.position);
+      this.motes.setMatrixAt(i, matrix.compose(place, turn, scale.setScalar(0.05 + 0.07 * noise(i + 7))));
     }
-    const r = target.radius * 2.1;
-    for (let i = 0; i < ORBIT; i++) {
-      const angle = this.time * 3 + (i / ORBIT) * Math.PI * 2;
-      const lift = Math.sin(angle * 2 + this.time) * target.height * 0.3;
-      a.set(Math.cos(angle) * r, lift, Math.sin(angle) * r).add(chest);
-      b.set(Math.cos(angle + 0.25) * r, lift, Math.sin(angle + 0.25) * r).add(chest);
-      setBolt(this.orbit, i, 1, a, b, 0, 0.09);
-    }
-    this.strands.instanceMatrix.needsUpdate = this.orbit.instanceMatrix.needsUpdate = true;
+    this.motes.instanceMatrix.needsUpdate = true;
   }
 
   reset(): void {
-    this.strands.visible = this.orbit.visible = false;
+    this.motes.visible = false;
   }
 }
