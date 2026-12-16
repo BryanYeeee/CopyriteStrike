@@ -3,7 +3,7 @@ import { areAllies } from '../../../combat/CombatWorld';
 import type { ProjectileKind } from '../../../combat/Projectiles';
 import type { ButtonState } from '../../../input/actions';
 import { Cooldown } from '../../Cooldown';
-import type { AbilityContext, AbilityModule, AbilitySlot, AbilityStatus, PresentContext } from '../../types';
+import type { AbilityContext, AbilityModule, AbilitySlot, AbilityStatus, HintAction, PresentContext } from '../../types';
 import { ELEMENT_TINT, selection } from '../ElementSelection';
 import { applyBurn } from '../fire/burn';
 import { DIVE_ID } from '../fire/DiveState';
@@ -31,6 +31,12 @@ export class AvatarStateAbility implements AbilityModule {
   private readonly shown: AbilityStatus = { label: 'Avatar State', cooldown: 0, active: false };
   private readonly disabled: AbilityStatus = {
     label: 'Avatar', cooldown: 0, active: false, icon: AVATAR_ICONS.disabled, tint: ELEMENT_TINT.air,
+  };
+  private readonly volleyTile: AbilityStatus = {
+    label: 'Volley', cooldown: 0, active: false, icon: AVATAR_ICONS.avatar, tint: ELEMENT_TINT.air,
+  };
+  private readonly rebuildTile: AbilityStatus = {
+    label: 'Rebuild', cooldown: 0, active: false, icon: AVATAR_ICONS.avatar, tint: ELEMENT_TINT.air,
   };
   private readonly cooldown = new Cooldown();
   private readonly view = new AvatarView();
@@ -86,17 +92,31 @@ export class AvatarStateAbility implements AbilityModule {
     }
     this.rise.left = Math.max(0, this.rise.left - dt);
     const primary = ctx.buttons.raw('primary');
+    const secondary = ctx.buttons.raw('secondary');
     for (const slot of TAKEN) ctx.buttons.claim(slot);
     // A launch takes over; flight resumes when its hitstun ends.
     const state = ctx.motor.snapshot.stateId;
     if (state !== FLIGHT_ID && !state.startsWith('combat.')) ctx.motor.requestState(FLIGHT_ID);
     if (this.rise.left > 0 || state !== FLIGHT_ID) return;
-    const volley = this.rings.tick(primary.pressed, primary.held, dt, (ring, segment) => this.shoot(ctx, ring, segment));
+    const volley = this.rings.tick(primary.held || primary.pressed, secondary.held, dt, (ring, segment) => this.shoot(ctx, ring, segment));
     if (volley) ctx.events.emit('ability:used', { ability: AVATAR_ID, variant: 'volley' });
   }
 
   slotStatus(slot: AbilitySlot): Readonly<AbilityStatus> | null {
-    return this.left !== null && (slot === 'd1' || slot === 'd2' || slot === 'd3') ? this.disabled : null;
+    if (this.left === null) return null;
+    if (slot === 'primary') return this.volleyTile;
+    if (slot === 'secondary') return this.rebuildTile;
+    return slot === 'd1' || slot === 'd2' || slot === 'd3' ? this.disabled : null;
+  }
+
+  /** The keys do different things up here. */
+  hint(action: HintAction): string | null {
+    if (this.left === null) return null;
+    return action === 'jump' ? 'Fly up' : action === 'slide' ? 'Fly down' : '—';
+  }
+
+  cameraScale(): number | null {
+    return this.left === null ? null : this.tuning.avatarCamera;
   }
 
   status(): Readonly<AbilityStatus> {

@@ -5,7 +5,7 @@ import type { AvatarTuning } from './tuning';
 
 export const FLIGHT_ID = '4v4t4r.avatarFlight';
 /** How fast a climb or dive settles with neither held (m/s²). */
-const LEVEL = 30;
+const LEVEL = 20;
 
 /** Seconds of the opening rise still to run. */
 export interface Rise { left: number }
@@ -35,7 +35,9 @@ export class AvatarFlightState implements MovementState {
     const { wishDir, wishMag, jumpHeld, slideHeld, cameraForward } = ctx.intents;
     const drive = this.locomotion;
     drive.maxSpeed = t.flySpeed * ctx.moveSpeedScale;
-    drive.accel = drive.reverseDecel = drive.noInputDecel = t.flyAccel;
+    // She glides on: slow to turn, slower to stop.
+    drive.accel = drive.reverseDecel = t.flyAccel;
+    drive.noInputDecel = t.flyDrift;
     drive.turnGrip = t.flyAccel;
     drive.overspeedFriction = ctx.tuning.air.airFriction;
     drive.reverseAngleDeg = 180;

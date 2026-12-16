@@ -112,6 +112,9 @@ export class KeyboardView {
       this.pips.className = 'gh-pips';
       this.pips.hidden = true;
       element.append(this.pips);
+      const small = document.createElement('small');
+      element.append(small);
+      this.captions.push({ action: 'jump', element: small, text: '' });
     }
     if (action === 'sprintDodge' || action === 'slide') {
       element.classList.add('gh-key-wide');

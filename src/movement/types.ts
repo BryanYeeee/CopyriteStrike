@@ -33,7 +33,7 @@ export interface WallInfo {
 }
 
 /** Keys whose caption on the HUD follows context. */
-export type HintAction = 'sprintDodge' | 'slide';
+export type HintAction = 'sprintDodge' | 'slide' | 'jump';
 
 export interface MovementState {
   readonly id: string;

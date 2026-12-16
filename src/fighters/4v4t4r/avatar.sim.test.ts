@@ -45,7 +45,7 @@ describe('avatar state', () => {
     run(0.5);
     expect(sim.motor.position.y).toBeCloseTo(top, 1);
     sim.hold('slide');
-    run(0.3);
+    run(0.8);
     expect(sim.motor.position.y).toBeLessThan(top - 1);
   });
 
@@ -58,33 +58,24 @@ describe('avatar state', () => {
       .toEqual(['Avatar', 'Avatar', 'Avatar']);
   });
 
-  it('empties the rings in 4 s, rebuilds while held, and needs a fresh press to fire', () => {
+  it('empties the rings in 4 s of LMB, and rebuilds them while RMB is held', () => {
     const { sim, run, rise, avatar, volleys } = setup();
     rise();
     sim.hold('ability.primary');
-    run(3.8);
+    run(5);
     expect(volleys()).toBe(12);
-    expect(avatar.ammo.rebuilding).toBe(true);
-    run(3);
-    expect(avatar.ammo.rebuilding).toBe(false);
-    expect(volleys()).toBe(12);
+    expect(avatar.ammo.empty).toBe(true);
     sim.release('ability.primary');
-    run(0.1);
-    sim.hold('ability.primary');
-    run(0.1);
-    expect(volleys()).toBe(13);
-  });
-
-  it('keeps what has rebuilt when let go, without firing', () => {
-    const { sim, run, rise, avatar } = setup();
-    rise();
-    sim.hold('ability.primary');
-    run(4.5);
-    sim.release('ability.primary');
-    const part = avatar.ammo.left[0]!;
+    sim.hold('ability.secondary');
     run(1);
+    const part = avatar.ammo.left[0]!;
+    sim.release('ability.secondary');
+    run(0.5);
     expect(avatar.ammo.left[0]).toBe(part);
-    expect(part).toBeGreaterThan(0);
+    expect(part).toBeGreaterThan(3);
+    sim.hold('ability.secondary');
+    run(2);
+    expect(avatar.ammo.left).toEqual([12, 12, 12]);
   });
 
   it('bursts at the end without damage, and respawn ends it', () => {

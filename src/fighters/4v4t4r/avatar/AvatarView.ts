@@ -38,7 +38,7 @@ export class AvatarView {
       for (let i = 0; i < Math.floor(rings.left[ring]!); i++) {
         ringPoint(place, centre, yaw, t.ballRadius, ring, i, full, time);
         this.blocks.setColorAt(this.blocks.count, color.setHex(COLORS[ring]!));
-        this.blocks.setMatrixAt(this.blocks.count++, matrix.compose(place, still, scale.setScalar(0.24)));
+        this.blocks.setMatrixAt(this.blocks.count++, matrix.compose(place, still, scale.setScalar(t.ringBlock)));
       }
     }
     this.blocks.instanceMatrix.needsUpdate = true;
