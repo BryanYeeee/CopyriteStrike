@@ -40,4 +40,16 @@ export const GEORGE_ACTIONS = {
       setJoint(pose, 'spine', 0.1 * wind - 0.25 * fling, -0.4 * wind + 0.5 * fling);
     },
   },
+  /** The oink: the head thrusts forward, the arms come back. */
+  oink: {
+    mask: 'upper', blendIn: 0.02, blendOut: 0.1,
+    pose: (pose, t) => {
+      const k = Math.sin(Math.PI * Math.min(1, t * 1.3));
+      setJoint(pose, 'neck', 0.4 * k);
+      setJoint(pose, 'head', 0.3 * k);
+      setJoint(pose, 'upperArmL', -0.5 * k, 0, -0.5 * k);
+      setJoint(pose, 'upperArmR', -0.5 * k, 0, 0.5 * k);
+      setJoint(pose, 'spine', -0.2 * k);
+    },
+  },
 } satisfies Record<string, ActionDef>;

@@ -12,6 +12,7 @@ import { GEORGE_ACTIONS } from './actions';
 import { HOP_STATE } from './hop/HopState';
 import type { HopTuning } from './hop/tuning';
 import { GEORGE_COLORS, georgeParts } from './look';
+import { OINK_ID } from './oink/OinkAbility';
 import { GeorgeProps } from './props';
 import { MUD_ID } from './mud/GroundPatchesAbility';
 import type { MudTuning } from './mud/tuning';
@@ -78,6 +79,10 @@ export class GeorgePresenter implements CharacterPresenter {
       }),
       ctx.events.on('movement:rollStarted', () => this.actions.stop()),
       ctx.events.on('ability:used', ({ ability, variant }) => {
+        if (ability === OINK_ID) {
+          this.actions.play(GEORGE_ACTIONS.oink, 0.25);
+          return;
+        }
         if (ability !== MUD_ID) return;
         if (variant === 'scoop') {
           this.actions.play(GEORGE_ACTIONS.scoopMud, Math.max(0.12, this.mud.mudWindup));

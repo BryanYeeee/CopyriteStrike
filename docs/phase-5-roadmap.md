@@ -86,7 +86,7 @@
 
 **Done when:** hopping with LMB held settles into throw → hop → splash on its own, while WASD can still steer him off the line.
 
-### [ ] T53 — Big Oink (RMB)
+### [x] T53 — Big Oink (RMB)
 **Read:** george-pig.md §7, §12.
 **Scope:**
 - `OinkAbility`: pitch gain, the cone hit, recoil (air and ground; the ground uses `launched`), air decay, charges, recovery, buffer, `cancels: ['mud']`.
