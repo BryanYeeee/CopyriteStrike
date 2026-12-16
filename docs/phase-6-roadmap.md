@@ -342,7 +342,7 @@
 
 **Done when:** every §15 entry matches in play, at about 60 FPS in that worst case.
 
-### [ ] T86 — Docs sync
+### [x] T86 — Docs sync
 **Read:** CLAUDE.md; input-and-controls.md, combat.md and gui.md (their 4V4T4R sections); characters/README.md.
 **Scope:**
 - Rewrite those sections for the built kit. Remove "target" wording from CLAUDE.md's 4V4T4R controls.

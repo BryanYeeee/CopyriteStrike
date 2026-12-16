@@ -75,6 +75,7 @@ interface MovementIntents {
   2. A "Fullscreen" button on the play overlay: `document.documentElement.requestFullscreen()` + `navigator.keyboard.lock()` (Chromium only). In that mode the page receives Ctrl+W.
   3. `KeyC` is bound to slide as well.
 - **Windows Sticky Keys:** five Shift taps open the Sticky Keys prompt, and rapid dodge-rolling will trigger it. The fix is on the OS side: Settings → Accessibility → Keyboard → Sticky keys → turn off the keyboard shortcut. The play overlay mentions this once.
+- **Ctrl+1** (4V4T4R's backward element cycle) is a browser tab shortcut. `Digit1` is bound, so the page cancels its keydown; synthetic keys confirm that much (T63), but no real Chrome or Firefox tab check has been recorded. **C+1** does the same thing and is the fallback.
 - Esc always releases pointer lock.
 - Never bind F5, F6, F11 or F12.
 
@@ -89,23 +90,16 @@ interface MovementIntents {
 
 ## 4V4T4R
 
-| Element | LMB / Q tap | LMB / Q hold | RMB / E tap | RMB / E hold | Key 1 |
-| --- | --- | --- | --- | --- | --- |
-| Air | Windburst and shove | Charge a damage-free shove or upward launch | Dodge upward and backward | — | Deploy or fold glider while airborne |
-| Fire | Fireball and burn | Charge, then release to launch an area fireball | Sight-blocking fire ring | — | Toggle Lightning bolts and shock ring |
-| Water | Water Ball and slow | Rapid Water Balls | Heal aimed ally or self on empty aim | Heal aimed allies in pulses | Toggle Blood root on tap and damage on hold, with healing disabled |
-| Earth | Boulder, or shove an aimed placed wall | Push an aimed wall, otherwise rapid boulders | Place or replace one wall | — | Toggle Metal shots and walls |
+The full kit is in `characters/4v4t4r.md`. LMB = LMB or Q, RMB = RMB or E. Tap and hold split at 0.18 s.
 
-Hold Windburst to charge, then release to push visible enemies in an 80° cone up to 18 m away. Aim at the ground on release to launch straight up instead. Both scale with charge and have no cooldown.
+| Element | LMB | RMB | Key 2 | Space held in the air | Shift held |
+|---|---|---|---|---|---|
+| Air | wind slashes | tap: windbox · hold: inhale, release to fire | glide (Shift dives) | jetpack (no air jump) | air scooter; Space sends the ball on |
+| Water | wave; hold for a stream | freeze the waves, or thaw the ice | Bloodbend: lift, or slam an airborne enemy | — | water surf |
+| Earth | stomp up a wall (up to 4); hold to raise it under you or grow it | tap: kick or punch the aimed wall · hold: pull it overhead, release to throw | — | — | rock surf |
+| Fire | alternating fire punches | clap ring; from high up, a fire dive | lightning strike | hover | flame glide |
 
-While gliding, steer with WASD or turn the camera to change course while coasting. Hold Shift to dive with the glider open and build speed. Release Shift to level out, or look up as you pull out to trade speed for altitude. Press 1 to fold the glider.
-
-Holding Blood Control immobilizes the targeted enemy between damage pulses until you release or aim away. Blood Control locks the caster in place from the moment you press **LMB / Q**, even in the air. You can still aim. Release the button or switch techniques or elements to move again.
-
-In Earth or Metal, press **RMB / E** to place one 6 m wide, 4.5 m tall wall at the crosshair. In open air it appears 3.4 m ahead. A successful cast replaces your previous wall immediately. Holding the button does not repeat the cast. There is no cooldown.
-
-Aim at the wall and hold **LMB / Q** to push it at 10 m/s. Release to stop. Tapping shoves the wall 4 m. Windburst pushes Earth walls 1.5 m on tap and up to 3.5 m at full charge, scaling linearly. Metal resists Windburst. The wall has 50 HP, takes direct projectile damage and loses 5 HP per second of sustained movement. A full-health wall breaks after 10 seconds of movement, with pauses excluded. A stripe shows remaining health when damaged. It lasts until destroyed, replaced or you respawn.
-
-Key 2 activates through-cover soul vision for six seconds. White outlines identify allies and red outlines identify opponents. Key 3 applies the current element’s G44NG effect to self and allies. Air increases movement speed, Water restores damage percent, Fire boosts outgoing damage, and Earth adds a temporary damage buffer. Key 4 cycles Air → Fire → Water → Earth. A cycle cancels a held mouse action. A fresh press uses the newly selected element.
-
-Use **F1 → Combat → Enable training ally** and **Injure training ally** to practice healing or regen. **Hit player** exercises incoming damage and the Earth buffer. The moving enemy circles beside the stationary dummy. Adjust its speed under **F1 → Combat → Circling dummy speed**. P resets all enabled dummies.
+- **1** cycles Air → Water → Earth → Fire. Hold Ctrl or C to go backward.
+- **3** is the current element's stance. It lasts across switches and changes other elements' moves.
+- **4** is Avatar State: WASD fly, Space up, Ctrl down. Hold LMB to stream all three elements, or RMB to rebuild the rings; the button pressed first wins. 1–3 are off. 4 again ends it.
+- Soul sight is always on. P resets the dummies.
