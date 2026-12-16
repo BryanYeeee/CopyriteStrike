@@ -108,12 +108,12 @@ export class AvatarView {
     this.flames.clear(this.time);
     // They spiral out from her hands as they open.
     const swirl = clock + (1 - Math.min(1, open)) * 1.5;
-    for (let i = 0; i < Math.floor(rings.left[0]!); i++) {
+    for (let i = 0; i < Math.ceil(rings.left[0]! - 1e-6); i++) {
       ringPoint(place, centre, yaw, radius, 0, i, full, swirl);
       turn.setFromEuler(spin.set(this.time * 2 + i, i * 1.7, this.time + i));
       this.rocks.setMatrixAt(this.rocks.count++, matrix.compose(place, turn, scale.setScalar(size)));
     }
-    for (let i = 0; i < Math.floor(rings.left[1]!); i++) {
+    for (let i = 0; i < Math.ceil(rings.left[1]! - 1e-6); i++) {
       // A globe, then a thin stream running on toward the next.
       for (let j = 0; j < 4; j++) {
         ringPoint(place, centre, yaw, radius, 1, i + j * 0.22, full, swirl);
@@ -123,7 +123,7 @@ export class AvatarView {
       }
     }
     // The fire ring draws itself round as she rises.
-    for (let i = 0; i < Math.floor(rings.left[2]! * Math.min(1, open)); i++) {
+    for (let i = 0; i < Math.ceil(rings.left[2]! * Math.min(1, open) - 1e-6); i++) {
       ringPoint(place, centre, yaw, radius, 2, i, full, swirl);
       ringPoint(ahead, centre, yaw, radius, 2, i + 0.4, full, swirl);
       back.subVectors(place, ahead).normalize();

@@ -11,7 +11,7 @@ export class AvatarRings {
 
   constructor(private readonly tuning: AvatarTuning) {}
 
-  get empty(): boolean { return this.left.every((n) => n < 1); }
+  get empty(): boolean { return this.left.every((n) => n <= 1e-6); }
 
   fill(): void {
     this.left.fill(Math.round(this.tuning.segments));
@@ -19,8 +19,8 @@ export class AvatarRings {
     this.wait = 0;
   }
 
-  /** True on the ticks a volley leaves; `fired` names each ring that spent a segment. */
-  tick(fire: boolean, rebuild: boolean, dt: number, fired: (ring: number, segment: number) => void): boolean {
+  /** True on the ticks a volley leaves; `fired` names each ring that fired. */
+  tick(fire: boolean, rebuild: boolean, dt: number, fired: (ring: number) => void): boolean {
     const full = Math.round(this.tuning.segments);
     this.wait = Math.max(0, this.wait - dt);
     this.rebuilding = rebuild && this.left.some((n) => n < full);
@@ -34,9 +34,9 @@ export class AvatarRings {
     if (!fire || this.empty || this.wait > 1e-9) return false;
     this.wait = 1 / this.tuning.volleyRate;
     for (let ring = 0; ring < RINGS; ring++) {
-      if (this.left[ring]! < 1) continue;
-      this.left[ring]!--;
-      fired(ring, Math.floor(this.left[ring]!));
+      if (this.left[ring]! <= 1e-6) continue;
+      this.left[ring] = Math.max(0, this.left[ring]! - 1 / Math.round(this.tuning.shotsPerSegment));
+      fired(ring);
     }
     return true;
   }

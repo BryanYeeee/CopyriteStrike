@@ -11,13 +11,15 @@ import { AVATAR_ICONS } from '../icons';
 import { AvatarFlightState, FLIGHT_ID, type Rise } from './AvatarFlightState';
 import { AvatarRings } from './AvatarRings';
 import { AvatarView } from './AvatarView';
-import { ringPoint } from './ringLayout';
+import { AvatarShots } from './shots';
 import { avatarSection, type AvatarTuning } from './tuning';
 
 export const AVATAR_ID = '4v4t4r.avatar';
 const TAKEN: readonly AbilitySlot[] = ['d1', 'd2', 'd3', 'primary', 'secondary'];
-/** Speed and size of each ring's shot: rock, water beam, fire bolt. */
-const SPEED = [45, 90, 70];
+/** Speed of each ring's shot: rock, water, fire. */
+const SPEED = [55, 90, 75];
+/** Where each stream leaves the ball, in metres right and up of her middle. */
+const MUZZLE = [[2.6, 0], [-2.6, 0], [0, 2.6]] as const;
 const from = new Vector3();
 const dir = new Vector3();
 const away = new Vector3();
@@ -40,6 +42,8 @@ export class AvatarStateAbility implements AbilityModule {
   };
   private readonly cooldown = new Cooldown();
   private readonly view = new AvatarView();
+  private readonly shots = new AvatarShots();
+  private fired = 0;
   private readonly rise: Rise = { left: 0 };
   private readonly kinds: ProjectileKind[] = [];
   private tuning!: AvatarTuning;
@@ -58,24 +62,29 @@ export class AvatarStateAbility implements AbilityModule {
     this.context = ctx;
     const t = this.tuning = ctx.tuning.register(avatarSection, { owner: ctx.def.id });
     this.rings = new AvatarRings(t);
-    this.visual.add(this.view.root);
+    this.visual.add(this.view.root, this.shots.root);
     ctx.motor.registerState(new AvatarFlightState(t, this.rise));
     const hit = (damage: () => number, knock: number) => ({
       get damage() { return damage(); }, baseKnockback: knock, knockbackGrowth: knock, launchAngle: 30,
     });
     this.kinds.push({
-      id: '4v4t4r.avatarRock', radius: 0.35, straightTime: 0, gravity: 6, lifetime: 3, splat: false,
-      look: 'rock', tint: 0x8a7a66, hit: hit(() => t.avatarRockDamage, 8),
+      id: '4v4t4r.avatarRock', radius: 0.85, straightTime: 2, gravity: 0, lifetime: 1.5, splat: false,
+      look: 'hidden', hit: hit(() => t.avatarRockDamage, 3),
+      onImpact: (_p, at) => this.shots.impact(at, 0),
     }, {
-      id: '4v4t4r.waterBeam', radius: 0.25, straightTime: 2, gravity: 0, lifetime: 1.5, splat: false,
-      look: 'water', tint: 0x3fb4ff, hit: hit(() => t.avatarWaterDamage, 2),
-      onImpact: (_p, _at, _n, target) => {
+      id: '4v4t4r.waterBeam', radius: 0.65, straightTime: 2, gravity: 0, lifetime: 1.5, splat: false,
+      look: 'hidden', hit: hit(() => t.avatarWaterDamage, 1),
+      onImpact: (_p, at, _n, target) => {
+        this.shots.impact(at, 1);
         if (target) ctx.combat.applyEffect(target.id, ctx.self.id, { kind: 'slow', magnitude: 0.2, duration: 1 });
       },
     }, {
-      id: '4v4t4r.fireBolt', radius: 0.25, straightTime: 2, gravity: 0, lifetime: 1.5, splat: false,
-      look: 'flame', tint: 0xff6a10, hit: hit(() => t.avatarFireDamage, 4),
-      onImpact: (_p, _at, _n, target) => { if (target) applyBurn(ctx, selection(ctx).fire, target.id); },
+      id: '4v4t4r.fireBolt', radius: 0.75, straightTime: 2, gravity: 0, lifetime: 1.5, splat: false,
+      look: 'hidden', hit: hit(() => t.avatarFireDamage, 2),
+      onImpact: (_p, at, _n, target) => {
+        this.shots.impact(at, 2);
+        if (target) applyBurn(ctx, selection(ctx).fire, target.id);
+      },
     });
   }
 
@@ -107,8 +116,9 @@ export class AvatarStateAbility implements AbilityModule {
     if (this.holding === 'fire' && !primary.held) this.holding = null;
     if (this.holding === 'rebuild' && !secondary.held) this.holding = null;
     this.holding ??= primary.held || primary.pressed ? 'fire' : secondary.held ? 'rebuild' : null;
-    const volley = this.rings.tick(this.holding === 'fire', this.holding === 'rebuild', dt, (ring, segment) => this.shoot(ctx, ring, segment));
-    if (volley) ctx.events.emit('ability:used', { ability: AVATAR_ID, variant: 'volley' });
+    const volley = this.rings.tick(this.holding === 'fire', this.holding === 'rebuild', dt, (ring) => this.shoot(ctx, ring));
+    // One palm push per segment spent, not per shot.
+    if (volley && this.fired++ % Math.round(this.tuning.shotsPerSegment) === 0) ctx.events.emit('ability:used', { ability: AVATAR_ID, variant: 'volley' });
     if (this.rings.rebuilding !== before) {
       ctx.events.emit('ability:used', { ability: AVATAR_ID, variant: before ? 'rebuildEnd' : 'rebuild' });
     }
@@ -142,6 +152,7 @@ export class AvatarStateAbility implements AbilityModule {
     const t = this.tuning;
     from.copy(ctx.presenter.root.position).y += this.context.self.height / 2;
     const risen = this.left === null ? null : t.riseTime > 0 ? 1 - this.rise.left / t.riseTime : 1;
+    this.shots.present(this.context.projectiles, this.kinds, ctx.alpha, frameDt);
     this.view.update(this.rings, t, from, ctx.presenter.root.rotation.y, this.time, risen, frameDt);
   }
 
@@ -149,10 +160,14 @@ export class AvatarStateAbility implements AbilityModule {
     if (this.left !== null) this.leave(this.context);
     this.grown = false;
     this.view.reset();
+    this.shots.reset();
     this.cooldown.start(0);
   }
 
-  dispose(): void { this.view.dispose(); }
+  dispose(): void {
+    this.view.dispose();
+    this.shots.dispose();
+  }
 
   private start(ctx: AbilityContext): void {
     const t = this.tuning;
@@ -161,6 +176,7 @@ export class AvatarStateAbility implements AbilityModule {
     this.time = 0;
     this.rings.fill();
     this.holding = null;
+    this.fired = 0;
     // Whatever she was casting or carrying ends here.
     ctx.gate.cancelAll();
     ctx.gate.begin('avatar');
@@ -200,10 +216,14 @@ export class AvatarStateAbility implements AbilityModule {
     ctx.events.emit('ability:used', { ability: AVATAR_ID, variant: 'end' });
   }
 
-  private shoot(ctx: AbilityContext, ring: number, segment: number): void {
-    const t = this.tuning;
-    from.copy(ctx.self.position).y += ctx.self.height / 2;
-    ringPoint(from, dir.copy(from), ctx.self.facingYaw, t.ballRadius, ring, segment, Math.round(t.segments), this.time);
+  private shoot(ctx: AbilityContext, ring: number): void {
+    const yaw = ctx.self.facingYaw;
+    const [across, rise] = MUZZLE[ring]!;
+    const out = this.tuning.ballRadius * 0.6;
+    from.copy(ctx.self.position);
+    from.x += Math.cos(yaw) * across - Math.sin(yaw) * out;
+    from.z += -Math.sin(yaw) * across - Math.cos(yaw) * out;
+    from.y += ctx.self.height / 2 + rise;
     dir.copy(ctx.aim.point).sub(from);
     if (dir.dot(ctx.aim.dir) <= 0) dir.copy(ctx.aim.dir);
     ctx.projectiles.spawn(this.kinds[ring]!, from, dir.normalize().multiplyScalar(SPEED[ring]!), ctx.self.id);
