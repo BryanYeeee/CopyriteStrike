@@ -12,6 +12,7 @@ export const stanceSection = {
     earthGravity: num('Armour falling gravity', 1.6, 1, 4, 0.05, '×'),
     earthFall: num('Armour fall speed', 1.4, 1, 3, 0.05, '×'),
     armourFlight: num('Armour flight speed', 0.45, 0.1, 1, 0.05, '×'),
+    armourWalls: num('Armour wall speed', 1.6, 1, 3, 0.05, '×'),
     impactMinSpeed: num('Impact needs', 5, 0, 40, 0.5, 'm/s'),
     impactRadiusMin: num('Impact radius, smallest', 2.5, 0.5, 12, 0.25, 'm'),
     impactRadiusMax: num('Impact radius, biggest', 14, 0.5, 20, 0.25, 'm'),

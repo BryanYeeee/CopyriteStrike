@@ -6,6 +6,7 @@ import type { Combatant, HitSpec } from '../../../combat/types';
 import { SOLIDS } from '../../../physics/collisionGroups';
 import { createHit } from '../../../physics/PhysicsWorld';
 import type { AbilityContext } from '../../types';
+import { selection } from '../ElementSelection';
 import type { Wall, Walls } from './Walls';
 
 /** The thrown slab flies flat this long before it drops (s). */
@@ -21,6 +22,12 @@ const local = new Vector3();
 const chest = new Vector3();
 const inverse = new Quaternion();
 const turn = new Quaternion();
+
+/** Stone armour moves stone faster. */
+function haste(ctx: AbilityContext): number {
+  const chosen = selection(ctx);
+  return chosen.effective === 'earth' ? chosen.stanceTuning.armourWalls : 1;
+}
 
 export class WallMotion {
   private readonly launched: HitSpec;
@@ -65,7 +72,7 @@ export class WallMotion {
         wall.position.y += (t.launchLift / t.launchLiftTime) * dt;
         wall.box.move(wall.position);
         if (wall.age < t.launchLiftTime) continue;
-        wall.velocity.copy(wall.facing).multiplyScalar(t.launchSpeed);
+        wall.velocity.copy(wall.facing).multiplyScalar(t.launchSpeed * haste(ctx));
         this.walls.enter(wall, 'flying');
       } else if (wall.phase === 'flying') {
         this.fly(ctx, wall, this.launched, dt);
@@ -91,10 +98,10 @@ export class WallMotion {
 
   private drawIn(ctx: AbilityContext, wall: Wall, dt: number): void {
     const t = this.walls.tuning;
-    if (wall.age < t.pullWiggle) return;
+    if (wall.age < t.pullWiggle / haste(ctx)) return;
     this.carryPoint(ctx, goal);
     const distance = dir.copy(goal).sub(wall.position).length();
-    const step = t.pullSpeed * dt;
+    const step = t.pullSpeed * haste(ctx) * dt;
     turn.setFromAxisAngle(UP, ctx.self.facingYaw).multiply(FLAT);
     wall.rotation.rotateTowards(turn, Math.PI * 2 * dt);
     if (distance <= step) {
@@ -118,7 +125,7 @@ export class WallMotion {
     dir.copy(ctx.aim.point).sub(wall.position);
     if (dir.dot(ctx.aim.dir) <= 0) dir.copy(ctx.aim.dir);
     dir.normalize();
-    wall.velocity.copy(dir).multiplyScalar(t.throwSpeed);
+    wall.velocity.copy(dir).multiplyScalar(t.throwSpeed * haste(ctx));
     wall.rotation.setFromAxisAngle(UP, Math.atan2(-dir.x, -dir.z)).multiply(FLAT);
     this.walls.enter(wall, 'thrown');
     this.walls.solidify(wall);
