@@ -70,7 +70,7 @@ export class StanceAbility implements AbilityModule {
   }
 
   /** Stone armour: a hard enough landing shakes the ground. */
-  impact(ctx: AbilityContext, speed: number): void {
+  impact(ctx: AbilityContext, speed: number, flat = false): void {
     const chosen = selection(ctx);
     const t = chosen.stanceTuning;
     if (chosen.stance !== 'earth' || speed < t.impactMinSpeed) return;
@@ -88,7 +88,7 @@ export class StanceAbility implements AbilityModule {
       if (out.lengthSq() < 1e-6) out.set(0, 0, -1);
       ctx.combat.dealHit(c, hit, out.normalize(), ctx.self.id, '4v4t4r.armourImpact', chestOf(c, chest));
     }
-    ctx.events.emit('ability:used', { ability: STANCE_ID, variant: 'impact', duration: radius });
+    ctx.events.emit('ability:used', { ability: STANCE_ID, variant: flat ? 'impactFlat' : 'impact', duration: radius });
   }
 
   /** Fire with the Water stance: no flames, only a push and a donut of smoke. */

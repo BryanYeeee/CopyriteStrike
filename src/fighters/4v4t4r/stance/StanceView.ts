@@ -72,7 +72,10 @@ export class StanceView {
     }
   }
 
-  slam(at: Vector3, radius: number): void {
+  private flat = false;
+
+  slam(at: Vector3, radius: number, flat = false): void {
+    this.flat = flat;
     this.crack.copy(at);
     this.radius = radius;
     this.crackAge = 0;
@@ -135,13 +138,14 @@ export class StanceView {
       for (let j = 0; j < PIECES; j++) {
         const bend = angle + (noise(i * 7 + j) - 0.5) * 0.35;
         const far = (reach * (j + 0.7)) / PIECES;
-        place.set(Math.cos(bend) * far, 0.05 + (j === PIECES - 1 ? Math.sin(Math.PI * Math.min(1, k * 3)) * 0.6 : 0),
+        place.set(Math.cos(bend) * far, (this.flat ? 0 : 0.05) + (j === PIECES - 1 && !this.flat ? Math.sin(Math.PI * Math.min(1, k * 3)) * 0.6 : 0),
           Math.sin(bend) * far).add(this.crack);
         turn.setFromEuler(spin.set(0, -bend, 0));
         this.stones.setMatrixAt(this.stones.count++, matrix.compose(place, turn,
-          scale.set(reach / PIECES * 1.15, 0.16 * (1 - k * k), 0.45 * Math.max(1, this.radius / 4) * (1 - j / PIECES) * (1 - k * k) + 0.04)));
+          scale.set(reach / PIECES * 1.15, (this.flat ? 0.02 : 0.16) * (1 - k * k), 0.45 * Math.max(1, this.radius / 4) * (1 - j / PIECES) * (1 - k * k) + 0.04)));
       }
     }
+    if (this.flat) return;
     const t = this.crackAge;
     const grand = Math.max(1, this.radius / 4);
     for (let i = 0; i < CHUNKS; i++) {

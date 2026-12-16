@@ -10,6 +10,7 @@ import { waterField } from './WaterField';
 
 /** Water's RMB: freeze whatever is water, or else thaw whatever is ice. */
 export class FreezeMove implements ElementMove {
+  private hand: 'L' | 'R' = 'R';
   private readonly shown: AbilityStatus = {
     label: 'Freeze', cooldown: 0, active: false, icon: AVATAR_ICONS.water, tint: ELEMENT_TINT.water,
   };
@@ -20,8 +21,9 @@ export class FreezeMove implements ElementMove {
       const tide = ctx.module<StanceAbility>(STANCE_ID)!.tide;
       this.shown.label = 'Ice Storm';
       this.shown.cooldown = tide.stormShare;
-      if (button.pressed && ctx.gate.allows('secondary') && tide.storm(ctx)) {
-        ctx.events.emit('ability:used', { ability: '4v4t4r.secondary', variant: 'freeze' });
+      if ((button.pressed || button.held) && ctx.gate.allows('secondary') && tide.storm(ctx)) {
+        this.hand = this.hand === 'L' ? 'R' : 'L';
+        ctx.events.emit('ability:used', { ability: '4v4t4r.secondary', variant: 'punch', hand: this.hand });
       }
       return;
     }

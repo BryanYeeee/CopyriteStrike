@@ -84,15 +84,9 @@ export function airIdle(pose: Pose, { time }: PoseInput): void {
   setJoint(pose, 'foreArmL', 1.05);
 }
 
-/** The bounding run with the palms held in guard; `bank` leans her into a turn. */
+/** A plain run; `bank` leans her into a turn. */
 export function airRun(pose: Pose, input: PoseInput, bank = 0): void {
   clearPose(pose);
   POSES.run(pose, input);
-  const bob = Math.sin(input.phase * 2) * 0.08;
-  setJoint(pose, 'spine', -0.14, -0.2, bank);
-  setJoint(pose, 'head', 0.12, 0.2);
-  setJoint(pose, 'upperArmR', 1.45 + bob, 0, -0.15);
-  setJoint(pose, 'foreArmR', 0.25);
-  setJoint(pose, 'upperArmL', 0.7 - bob, 0, 0.5);
-  setJoint(pose, 'foreArmL', 1.1);
+  setJoint(pose, 'spine', -0.14, 0, bank);
 }

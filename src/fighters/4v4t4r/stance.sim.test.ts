@@ -124,13 +124,13 @@ describe('tide ring and smoke', () => {
     expect(count(kit, '4v4t4r.ringWave')).toBe(1);
   });
 
-  it('fires an ice storm on RMB, then cools down', () => {
+  it('fires an ice storm on every RMB', () => {
     const kit = tide();
     press(kit, 'ability.secondary');
     const first = count(kit, '4v4t4r.shard');
     expect(first).toBeGreaterThan(0);
     press(kit, 'ability.secondary');
-    expect(count(kit, '4v4t4r.shard')).toBe(first);
+    expect(count(kit, '4v4t4r.shard')).toBeGreaterThan(first);
   });
 
   it('makes smoke from fire claps, filling in whoever is inside, blind to all but her', () => {

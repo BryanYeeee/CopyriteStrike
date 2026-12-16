@@ -45,6 +45,7 @@ export class FourAvatarPresenter implements CharacterPresenter {
   private readonly aura: StanceView;
   /** Metres of a landing impact waiting to be drawn. */
   private slam = 0;
+  private flat = false;
   private yaw = 0;
   private bank = 0;
   private grounded = true;
@@ -70,7 +71,10 @@ export class FourAvatarPresenter implements CharacterPresenter {
       ctx.events.on('combat:slammed', ({ x, y, z }) => this.aura.slam(slammed.set(x, y, z), BLOOD_CRACK)),
       ctx.events.on('ability:used', ({ ability, variant, hand, duration }) => {
         if (ability === '4v4t4r.stance') {
-          if (variant === 'impact') this.slam = duration ?? 0;
+          if (variant === 'impact' || variant === 'impactFlat') {
+            this.slam = duration ?? 0;
+            this.flat = variant === 'impactFlat';
+          }
           else this.aura.stance = variant === 'air' || variant === 'earth' ? variant : null;
         } else if (ability === '4v4t4r.element' && variant) {
           this.element = variant as Element;
@@ -156,8 +160,6 @@ export class FourAvatarPresenter implements CharacterPresenter {
     this.root.position.y += (scooterLift() * rise + hop) * this.root.scale.y;
     if (riding) {
       airSeat(this.pose, motion.time);
-    } else if (snap.pose === 'run' && this.element === 'air') {
-      this.root.position.y += 0.15 * Math.abs(Math.sin(motion.phase));
     } else if (sprinting && this.element === 'water') {
       legs(this.pose, 0.46, -0.74, 0.74, -1.08, true, 0.12);
       arms(this.pose, 0.25, -0.28, 0.45, 0.5);
@@ -203,7 +205,7 @@ export class FourAvatarPresenter implements CharacterPresenter {
     for (let i = 0; i < angles.length; i++) angles[i] = Math.round(angles[i]! / poseStep) * poseStep;
     this.rig.apply(this.pose, 1 - Math.exp(-this.anim.poseSharpness * dt), 1 - Math.exp(-22 * dt));
     if (snap.pose === 'roll') this.rig.settle();
-    if (this.slam > 0) this.aura.slam(snap.position, this.slam);
+    if (this.slam > 0) this.aura.slam(snap.position, this.slam, this.flat);
     this.slam = 0;
     this.aura.update(this.root, this.root.position, motion.speed, dt);
     this.effects.update(snap, this.element, dt, this.rig, rise, scooterLift() * rise + hop);

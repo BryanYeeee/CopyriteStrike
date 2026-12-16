@@ -109,7 +109,7 @@ export class DiveMove implements DiveControl {
       applyBurn(ctx, t, c.id);
     }
     // Stone armour lands its own blow on top.
-    ctx.module<StanceAbility>(STANCE_ID)?.impact(ctx, t.diveSpeed);
+    ctx.module<StanceAbility>(STANCE_ID)?.impact(ctx, t.diveSpeed, true);
     const chosen = selection(ctx);
     if (chosen.stance === 'water') {
       const power = this.power;

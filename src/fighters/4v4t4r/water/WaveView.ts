@@ -25,7 +25,7 @@ function wedge(): BufferGeometry {
 }
 
 /** A swell that steepens to a crest and curls over, deep blue at the foot to pale at the top. */
-function swell(): BufferGeometry {
+export function swell(): BufferGeometry {
   // (distance back-to-front, height), along the profile from her side to under the curl.
   const profile = [
     [0.5, 0], [0.28, 0.07], [0.08, 0.2], [-0.12, 0.42], [-0.28, 0.68], [-0.4, 0.9],

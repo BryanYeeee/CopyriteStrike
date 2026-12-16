@@ -1,18 +1,24 @@
 // The tide ring around her, its ring waves, the ice storm and the smoke shots' projectiles.
-import { BoxGeometry, Group, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Euler, Vector3 } from 'three';
+import {
+  BoxGeometry, ConeGeometry, DoubleSide, Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3,
+} from 'three';
 import { areAllies } from '../../../combat/CombatWorld';
 import { chestOf } from '../../../combat/hitTests';
 import { PUNCH_KIND } from '../fire/PunchMove';
 import type { ProjectileKind } from '../../../combat/Projectiles';
 import { noise } from '../../../vfx/EnergyParticles';
 import type { AbilityContext } from '../../types';
+import { swell } from '../water/WaveView';
 import { waterField } from '../water/WaterField';
 import type { Smoke } from './Smoke';
 import type { StanceTuning } from './tuning';
 
 const WAVES = 4;
-const BLOCKS = 64;
-const RING = 40;
+/** Pieces of swell round a ring wave, and round the ring she stands in. */
+const CRESTS = 28;
+const RING = 18;
+const SPRAY = 4;
+const SHARDS = 96;
 
 const out = new Vector3();
 const chest = new Vector3();
@@ -21,15 +27,22 @@ const from = new Vector3();
 const place = new Vector3();
 const scale = new Vector3();
 const turn = new Quaternion();
-const spin = new Euler();
 const matrix = new Matrix4();
 const UP = new Vector3(0, 1, 0);
+const FORWARD = new Vector3(0, 0, 1);
 
 export class Tide {
   readonly visual = new Group();
-  private readonly water = new InstancedMesh(new BoxGeometry(1, 1, 1),
-    new MeshBasicMaterial({ color: 0x3fb4ff, transparent: true, opacity: 0.75, depthWrite: false }),
-    RING + WAVES * BLOCKS);
+  private readonly water = new InstancedMesh(swell(), new MeshStandardMaterial({
+    vertexColors: true, emissive: 0x0a2f66, transparent: true, opacity: 0.82, flatShading: true,
+    roughness: 0.3, side: DoubleSide,
+  }), RING + WAVES * CRESTS);
+  private readonly foam = new InstancedMesh(new BoxGeometry(1, 1, 1),
+    new MeshBasicMaterial({ color: 0xdffaff }), (RING + WAVES * CRESTS) * SPRAY);
+  /** Sharp cones, point first. */
+  private readonly ice = new InstancedMesh(new ConeGeometry(0.5, 1, 5).rotateX(Math.PI / 2),
+    new MeshStandardMaterial({ color: 0xe4faff, emissive: 0x4fb6e8, flatShading: true, roughness: 0.2 }), SHARDS);
+  private projectiles: AbilityContext['projectiles'] | null = null;
   private readonly waves = Array.from({ length: WAVES }, () => ({
     center: new Vector3(), age: null as number | null, struck: new Set<string>(),
   }));
@@ -42,13 +55,15 @@ export class Tide {
   private time = 0;
 
   constructor(private readonly tuning: StanceTuning, private readonly smoke: Smoke) {
-    this.water.frustumCulled = false;
-    this.water.count = 0;
-    this.water.userData.skipSoulMask = true;
-    this.visual.add(this.water);
+    for (const mesh of [this.water, this.foam, this.ice]) {
+      mesh.frustumCulled = false;
+      mesh.count = 0;
+      mesh.userData.skipSoulMask = true;
+      this.visual.add(mesh);
+    }
     const t = tuning;
     this.shard = {
-      id: '4v4t4r.shard', radius: 0.15, gravity: 0, splat: false, look: 'water', tint: 0xcdefff,
+      id: '4v4t4r.shard', radius: 0.15, gravity: 0, splat: false, look: 'hidden',
       get straightTime() { return t.shardLife; },
       get lifetime() { return t.shardLife; },
       hit: { get damage() { return t.shardDamage; }, baseKnockback: 4, knockbackGrowth: 0, launchAngle: 20 },
@@ -90,7 +105,8 @@ export class Tide {
       from.y += 0.9;
       // Lifted or dipped with the aim, spread by a fixed pattern.
       dir.y = ctx.aim.dir.y + ((i % 3) - 1) * 0.02;
-      ctx.projectiles.spawn(this.shard, from, dir.normalize().multiplyScalar(t.shardSpeed), ctx.self.id);
+      const lead = 1 - 0.7 * Math.abs(share - 0.5);
+      ctx.projectiles.spawn(this.shard, from, dir.normalize().multiplyScalar(t.shardSpeed * lead), ctx.self.id);
     }
     return true;
   }
@@ -102,6 +118,7 @@ export class Tide {
   /** `ringOn`: the Water stance is up. Waves already out finish either way. */
   tick(ctx: AbilityContext, ringOn: boolean, dt: number): void {
     const t = this.tuning;
+    this.projectiles = ctx.projectiles;
     this.waveIn = Math.max(0, this.waveIn - dt);
     this.stormIn = Math.max(0, this.stormIn - dt);
     for (const wave of this.waves) {
@@ -154,39 +171,52 @@ export class Tide {
   present(at: Vector3, ringOn: boolean, dt: number): void {
     const t = this.tuning;
     this.time += dt;
-    this.water.count = 0;
-    if (ringOn) {
-      for (let i = 0; i < RING; i++) {
-        const angle = (i / RING) * Math.PI * 2 + this.time * 2.5;
-        place.set(Math.cos(angle) * t.tideRadius, 0.5 + 0.18 * Math.sin(angle * 3 + this.time * 6),
-          Math.sin(angle) * t.tideRadius).add(at);
-        this.water.setMatrixAt(this.water.count++, matrix.compose(place,
-          turn.setFromEuler(spin.set(0, -angle, 0)), scale.set(0.16, 0.12 + 0.12 * noise(i), 0.6)));
-      }
-    }
+    this.water.count = this.foam.count = this.ice.count = 0;
+    if (ringOn) this.crests(at, t.tideRadius, 0.7, RING, this.time * 1.8);
     for (const wave of this.waves) {
       if (wave.age === null) continue;
       const share = Math.min(1, wave.age / t.ringWaveTime);
-      const radius = t.ringWaveRadius * share;
-      const step = (Math.PI * 2 * radius) / BLOCKS;
-      for (let i = 0; i < BLOCKS; i++) {
-        const angle = (i / BLOCKS) * Math.PI * 2;
-        const height = 1.1 * (1 - share * share) * (0.7 + 0.5 * noise(i));
-        place.set(Math.cos(angle) * radius, height / 2, Math.sin(angle) * radius).add(wave.center);
-        this.water.setMatrixAt(this.water.count++, matrix.compose(place,
-          turn.setFromEuler(spin.set(0, -angle, 0)), scale.set(0.45, height + 0.05, step * 1.1)));
+      this.crests(wave.center, t.ringWaveRadius * share, 1.6 * (1 - share * share) + 0.1, CRESTS, 0);
+    }
+    for (const p of this.projectiles?.all ?? []) {
+      if (!p.alive || p.kind !== this.shard || this.ice.count >= SHARDS) continue;
+      dir.copy(p.velocity).normalize();
+      this.ice.setMatrixAt(this.ice.count++,
+        matrix.compose(p.position, turn.setFromUnitVectors(FORWARD, dir), scale.set(0.32, 0.32, 1.3)));
+    }
+    for (const mesh of [this.water, this.foam, this.ice]) mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  /** A circle of the waves' own swell, curling outward, with spray off the lip. */
+  private crests(center: Vector3, radius: number, height: number, count: number, spun: number): void {
+    const width = (Math.PI * 2 * radius) / count * 1.15;
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2 + spun;
+      const tall = height * (0.85 + 0.25 * Math.sin(this.time * 9 + i * 1.7));
+      place.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius).add(center);
+      // The swell's lip is at -Z.
+      turn.setFromAxisAngle(UP, -angle - Math.PI / 2);
+      this.water.setMatrixAt(this.water.count++, matrix.compose(place, turn, scale.set(width, tall, tall * 0.9 + 0.2)));
+      for (let j = 0; j < SPRAY; j++) {
+        const loose = (this.time * 2 + noise(i * 5 + j)) % 1;
+        const along = angle + ((j + 0.5) / SPRAY - 0.5) * (Math.PI * 2 / count);
+        const out = radius + tall * 0.45 + loose * 0.3;
+        place.set(Math.cos(along) * out, tall * (1 + 0.5 * Math.sin(loose * Math.PI)), Math.sin(along) * out).add(center);
+        this.foam.setMatrixAt(this.foam.count++,
+          matrix.compose(place, turn, scale.setScalar(0.04 + 0.1 * tall * (1 - loose))));
       }
     }
-    this.water.instanceMatrix.needsUpdate = true;
   }
 
   reset(): void {
     for (const wave of this.waves) wave.age = null;
-    this.water.count = 0;
+    this.water.count = this.foam.count = this.ice.count = 0;
   }
 
   dispose(): void {
-    this.water.geometry.dispose();
-    this.water.material.dispose();
+    for (const mesh of [this.water, this.foam, this.ice]) {
+      mesh.geometry.dispose();
+      (mesh.material as MeshBasicMaterial).dispose();
+    }
   }
 }
