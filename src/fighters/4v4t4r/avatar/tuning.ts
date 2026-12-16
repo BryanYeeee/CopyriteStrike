@@ -16,6 +16,8 @@ export const avatarSection = {
     ringBlock: num('Ring chunk size', 0.85, 0.1, 3, 0.05, 'm'),
     avatarCamera: num('Avatar camera', 2.8, 1, 5, 0.1, '×'),
     avatarGrow: num('Avatar size', 1.8, 1, 3, 0.05, '×'),
+    avatarShoulder: num('Avatar shoulder offset', 1.5, 0, 4, 0.05, 'm'),
+    avatarLift: num('Avatar camera lift', 0.5, 0, 3, 0.05, 'm'),
     segments: num('Ring segments', 12, 1, 24, 1, ''),
     volleyRate: num('Stream rate', 15, 1, 30, 1, '/s'),
     shotsPerSegment: num('Shots per segment', 5, 1, 12, 1, ''),

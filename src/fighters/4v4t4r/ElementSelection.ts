@@ -13,6 +13,8 @@ export const ELEMENT_ID = '4v4t4r.element';
 export const ELEMENT_TINT: Record<Element, string> = {
   air: '#ffbe63', water: '#55b9fa', earth: '#76ba69', fire: '#ff5145',
 };
+export const AVATAR_TINT = '#ffd86b';
+const AVATAR_THEME = { key: 'avatar-state', accent: AVATAR_TINT };
 export const title = (value: string): string => value.charAt(0).toUpperCase() + value.slice(1);
 
 export class ElementSelection implements AbilityModule {
@@ -68,6 +70,8 @@ export class ElementSelection implements AbilityModule {
       const step = ctx.intents.slideHeld ? ELEMENTS.length - 1 : 1;
       this.show(ELEMENTS[(ELEMENTS.indexOf(this.element) + step) % ELEMENTS.length]!);
     }
+    const step = ctx.intents.slideHeld ? ELEMENTS.length - 1 : 1;
+    this.shown.sub = AVATAR_ICONS[ELEMENTS[(ELEMENTS.indexOf(this.element) + step) % ELEMENTS.length]!];
     if (this.applied) return;
     ctx.motor.useTuning(this.profiles[this.element]);
     this.applied = true;
@@ -101,7 +105,7 @@ export class ElementSelection implements AbilityModule {
     this.castSpeed = Math.min(this.castSpeed, factor);
   }
 
-  hudTheme() { return this.theme; }
+  hudTheme() { return this.suspended ? AVATAR_THEME : this.theme; }
 
   status(): Readonly<AbilityStatus> { return this.shown; }
 

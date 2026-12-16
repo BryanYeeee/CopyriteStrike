@@ -52,6 +52,8 @@ export interface AbilityStatus {
   hold?: boolean;
   /** Optional normalized charge or reserve shown beside a mouse action. */
   progress?: number;
+  /** A small second icon in the tray slot: what comes next. */
+  sub?: string;
 }
 
 export interface TuningOverrides {
@@ -200,6 +202,10 @@ export interface AbilityModule {
   slotStatus?(slot: AbilitySlot): Readonly<AbilityStatus> | null;
   /** A pull-back for the camera, as a multiple of its distances; null for no opinion. */
   cameraScale?(): number | null;
+  /** Moves the view over the shoulder and up; null leaves it. */
+  cameraShift?(): Readonly<{ shoulder: number; up: number }> | null;
+  /** A 0..1 reserve drawn under the Space key; null for none. */
+  jumpMeter?(): number | null;
   /** The HUD form this fighter is in right now (a key of `def.forms`), or null for the usual one. */
   hudForm?(): string | null;
   /** Overrides a key's caption while the module changes its job. */

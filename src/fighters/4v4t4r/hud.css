@@ -21,3 +21,18 @@
   border: 0;
   accent-color: var(--tint, var(--accent));
 }
+
+[data-live-theme="avatar-state"] .gh-decor-edge .av-state {
+  display: inline;
+}
+[data-live-theme="avatar-state"] .gh-decor-edge {
+  filter: drop-shadow(0 0 4px #fff3c4);
+}
+[data-live-theme="avatar-state"] .gh-decor-edge .av-rail {
+  stroke: #fff;
+  stroke-width: 2px;
+}
+.av-gem-air { fill: #ffbe63; }
+.av-gem-water { fill: #55b9fa; }
+.av-gem-earth { fill: #76ba69; }
+.av-gem-fire { fill: #ff5145; }

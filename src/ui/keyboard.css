@@ -107,3 +107,15 @@
   color: var(--accent);
   text-shadow: 1px 1px 0 var(--ink);
 }
+
+.gh-meter {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 2px;
+  height: 4px;
+  background: linear-gradient(90deg, var(--accent) var(--share), var(--ink) var(--share));
+}
+.gh-meter[hidden] {
+  display: none;
+}

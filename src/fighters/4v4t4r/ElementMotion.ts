@@ -45,6 +45,13 @@ export class ElementMotion implements AbilityModule {
     this.off = [ctx.events.on('movement:jumped', () => this.onGroundJump())];
   }
 
+  /** Jet fuel left, under Space, while Air is up. */
+  jumpMeter(): number | null {
+    const chosen = selection(this.context);
+    if (chosen.element !== 'air' || chosen.suspended) return null;
+    return Math.max(0, Math.min(1, 1 - this.fuel.spent / chosen.jetFuel));
+  }
+
   fixedUpdate(ctx: AbilityContext, _button: Readonly<ButtonState>, dt: number): void {
     const selected = selection(ctx);
     const { motor, intents } = ctx;

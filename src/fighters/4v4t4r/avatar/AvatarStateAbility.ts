@@ -4,7 +4,7 @@ import type { ProjectileKind } from '../../../combat/Projectiles';
 import type { ButtonState } from '../../../input/actions';
 import { Cooldown } from '../../Cooldown';
 import type { AbilityContext, AbilityModule, AbilitySlot, AbilityStatus, HintAction, PresentContext } from '../../types';
-import { ELEMENT_TINT, selection } from '../ElementSelection';
+import { AVATAR_TINT, selection } from '../ElementSelection';
 import { applyBurn } from '../fire/burn';
 import { DIVE_ID } from '../fire/DiveState';
 import { AVATAR_ICONS } from '../icons';
@@ -32,13 +32,13 @@ export class AvatarStateAbility implements AbilityModule {
   readonly visual = new Group();
   private readonly shown: AbilityStatus = { label: 'Avatar State', cooldown: 0, active: false };
   private readonly disabled: AbilityStatus = {
-    label: 'Avatar', cooldown: 0, active: false, icon: AVATAR_ICONS.disabled, tint: ELEMENT_TINT.air,
+    label: 'Avatar', cooldown: 0, active: false, icon: AVATAR_ICONS.disabled, tint: AVATAR_TINT,
   };
   private readonly volleyTile: AbilityStatus = {
-    label: 'Volley', cooldown: 0, active: false, icon: AVATAR_ICONS.avatar, tint: ELEMENT_TINT.air,
+    label: 'Elements', cooldown: 0, active: false, icon: AVATAR_ICONS.avatar, tint: AVATAR_TINT,
   };
   private readonly rebuildTile: AbilityStatus = {
-    label: 'Rebuild', cooldown: 0, active: false, icon: AVATAR_ICONS.avatar, tint: ELEMENT_TINT.air,
+    label: 'Rebuild', cooldown: 0, active: false, icon: AVATAR_ICONS.avatar, tint: AVATAR_TINT,
   };
   private readonly cooldown = new Cooldown();
   private readonly view = new AvatarView();
@@ -126,8 +126,14 @@ export class AvatarStateAbility implements AbilityModule {
 
   slotStatus(slot: AbilitySlot): Readonly<AbilityStatus> | null {
     if (this.left === null) return null;
-    if (slot === 'primary') return this.volleyTile;
-    if (slot === 'secondary') return this.rebuildTile;
+    if (slot === 'primary' || slot === 'secondary') {
+      const { left } = this.rings;
+      const share = (left[0]! + left[1]! + left[2]!) / (3 * Math.round(this.tuning.segments));
+      this.volleyTile.label = this.rings.empty ? 'Rebuild' : 'Elements';
+      this.volleyTile.progress = share;
+      this.rebuildTile.progress = this.rings.rebuilding ? share : undefined;
+      return slot === 'primary' ? this.volleyTile : this.rebuildTile;
+    }
     return slot === 'd1' || slot === 'd2' || slot === 'd3' ? this.disabled : null;
   }
 
@@ -135,6 +141,16 @@ export class AvatarStateAbility implements AbilityModule {
   hint(action: HintAction): string | null {
     if (this.left === null) return null;
     return action === 'jump' ? 'Fly up' : action === 'slide' ? 'Fly down' : '—';
+  }
+
+  private readonly shifted = { shoulder: 0, up: 0 };
+
+  /** Well over the shoulder, so the streams are seen from the side and where they land is clear. */
+  cameraShift(): Readonly<{ shoulder: number; up: number }> | null {
+    if (this.left === null) return null;
+    this.shifted.shoulder = this.tuning.avatarShoulder;
+    this.shifted.up = this.tuning.avatarLift;
+    return this.shifted;
   }
 
   cameraScale(): number | null {

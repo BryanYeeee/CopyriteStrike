@@ -245,6 +245,22 @@ export class Fighter implements Combatant {
     return 1;
   }
 
+  cameraShift(): Readonly<{ shoulder: number; up: number }> | null {
+    for (const { module } of this.abilities) {
+      const shift = module.cameraShift?.();
+      if (shift) return shift;
+    }
+    return null;
+  }
+
+  jumpMeter(): number | null {
+    for (const { module } of this.abilities) {
+      const meter = module.jumpMeter?.();
+      if (meter !== null && meter !== undefined) return meter;
+    }
+    return null;
+  }
+
   abilityIcon(slot: AbilitySlot): string | null {
     return this.abilities.find((a) => a.slot === slot)?.module.icon ?? null;
   }

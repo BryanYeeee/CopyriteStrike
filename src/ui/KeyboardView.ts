@@ -13,6 +13,8 @@ export interface KeyboardSource {
   hint(action: HintAction): string;
   /** Jumps to draw on Space while a profile changes the count; null otherwise. */
   pips(): Readonly<{ left: number; total: number }> | null;
+  /** A 0..1 reserve drawn under Space; null for none. */
+  meter?(): number | null;
 }
 
 /** W above S, then Space, then Shift beside Ctrl. */
@@ -41,6 +43,8 @@ export class KeyboardView {
   private readonly captions: Caption[] = [];
   private pips: HTMLElement | null = null;
   private pipKey = '';
+  private bar: HTMLElement | null = null;
+  private barShown = -1;
 
   constructor(private readonly source: KeyboardSource, private readonly decor: HudDecor | null) {
     this.element.className = 'gh-keyboard';
@@ -69,6 +73,17 @@ export class KeyboardView {
       if (text !== caption.text) caption.text = caption.element.textContent = text;
     }
     this.updatePips();
+    this.updateMeter();
+  }
+
+  private updateMeter(): void {
+    if (!this.bar) return;
+    const share = this.source.meter?.() ?? null;
+    const percent = share === null ? -1 : Math.round(share * 100);
+    if (percent === this.barShown) return;
+    this.barShown = percent;
+    this.bar.hidden = percent < 0;
+    if (percent >= 0) this.bar.style.setProperty('--share', `${percent}%`);
   }
 
   /** Small dots inside Space, one per jump, lit for those left. Written on change. */
@@ -112,6 +127,10 @@ export class KeyboardView {
       this.pips.className = 'gh-pips';
       this.pips.hidden = true;
       element.append(this.pips);
+      this.bar = document.createElement('div');
+      this.bar.className = 'gh-meter';
+      this.bar.hidden = true;
+      element.append(this.bar);
       const small = document.createElement('small');
       element.append(small);
       this.captions.push({ action: 'jump', element: small, text: '' });

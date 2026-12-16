@@ -54,6 +54,8 @@ export class PunchMove implements ElementMove {
   tick(_ctx: AbilityContext, dt: number): void {
     this.cooldown.tick(dt);
     this.idle += dt;
+    const grow = selection(_ctx).stanceTuning.chargeTime;
+    this.shown.progress = this.charging === null ? undefined : Math.max(0, Math.min(1, 1 - this.charging / grow));
     if (this.charging === null) return;
     this.charging -= dt;
     if (this.charging > 1e-9) return;
@@ -66,7 +68,8 @@ export class PunchMove implements ElementMove {
     if (button.pressed) this.armed = this.queued = true;
     if (!button.held) this.armed = false;
     this.shown.active = this.armed;
-    this.shown.label = selection(ctx).stance === 'fire' ? 'Fire Fist' : 'Fire Punch';
+    const { stance } = selection(ctx);
+    this.shown.label = stance === 'fire' ? 'Fire Fist' : stance === 'water' ? 'Smoke Punch' : 'Fire Punch';
     // A tap while something blocks her is dropped, not saved for later.
     if (!ctx.gate.allows('primary')) {
       this.queued = false;
@@ -79,6 +82,7 @@ export class PunchMove implements ElementMove {
   cancel(): void {
     this.armed = this.queued = this.shown.active = false;
     this.charging = null;
+    this.shown.progress = undefined;
   }
 
   reset(): void {

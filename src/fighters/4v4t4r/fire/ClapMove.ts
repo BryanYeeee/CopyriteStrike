@@ -66,7 +66,8 @@ export class ClapMove implements ElementMove {
 
   update(ctx: AbilityContext, _phase: GesturePhase, button: Readonly<ButtonState>): void {
     const high = this.highEnough(ctx);
-    this.shown.label = selection(ctx).stance === 'fire' ? 'Halo Burst' : high ? 'Fire Dive' : 'Fire Clap';
+    const { stance } = selection(ctx);
+    this.shown.label = stance === 'fire' ? 'Halo Burst' : stance === 'water' ? 'Smoke Ring' : high ? 'Fire Dive' : 'Fire Clap';
     if (!button.pressed || this.windup !== null || !this.cooldown.ready) return;
     if (!ctx.gate.allows('secondary') || !ctx.gate.allows('clap') || !ctx.gate.allows('clap')) return;
     if (high) {

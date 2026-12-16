@@ -324,7 +324,7 @@
 
 ⏸ **Checkpoint 7: Avatar State.**
 
-### [ ] T84 — HUD
+### [x] T84 — HUD
 **Read:** §16; gui.md (themes, tray, keyboard view); §3 (`jumpMeter`).
 **Scope:**
 - The `avatar-state` theme. Tray rows and badges. Mouse captions for every element, stance and Avatar State. Progress meters.

@@ -106,6 +106,7 @@ export class Game {
         return profile === 'low' ? body.lowHeight : body.standingHeight;
       },
       scale: () => fighter.cameraScale(),
+      shift: () => fighter.cameraShift(),
     });
     camera.reset(spawnYaw);
     events.on('movement:landed', ({ impactSpeed }) => camera.land(impactSpeed));
@@ -242,6 +243,7 @@ export class Game {
         held: (action) => input.isHeld(action),
         hint: (action) => fighter.controlHint(action),
         pips: () => fighter.jumpPips(),
+        meter: () => fighter.jumpMeter(),
       },
       simTime: () => fighter.motor.simTime,
       onTarget: () => fighter.aim.target !== null,
