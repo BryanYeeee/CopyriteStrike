@@ -14,6 +14,7 @@ import { cranePose, divePose } from './fire/poses';
 import { ElementStance } from './elementStances';
 import { bloodLift, bloodReach, bloodSlam, cloudLeft, cloudRight, freezeWard, wavePush, wavePushAir } from './water/actions';
 import { carryArms, carryOneArm, pullArms, raiseStomp, wallKick, wallPunch, wallThrow } from './earth/actions';
+import { inhalePose, palmPush, slashDown, slashUp } from './air/actions';
 import { airSeat, ballPush, flightPitch, glidePose, jetLean, jetPose } from './air/poses';
 import { avatarParts, GOLD } from './look';
 
@@ -41,6 +42,7 @@ export class FourAvatarPresenter implements CharacterPresenter {
   private bank = 0;
   private grounded = true;
   private cloud = 0;
+  private inhaling = false;
   private hauling: 'wallPull' | 'wallCarry' | null = null;
   /** 0 on foot, 1 seated on the scooter. */
   private mount = 0;
@@ -65,6 +67,14 @@ export class FourAvatarPresenter implements CharacterPresenter {
           this.actions.play(hand === 'L' && !this.hauling ? jab : cross, PUNCH_TIME);
         } else if (variant === 'clap') {
           this.actions.play(clap, (duration ?? 0.07) / CLAP_CONTACT);
+        } else if (variant === 'slashDown' || variant === 'slashUp') {
+          this.actions.play(variant === 'slashDown' ? slashDown : slashUp, 0.25);
+        } else if (variant === 'inhale') {
+          this.inhaling = true;
+        } else if (variant === 'inhaleEnd') {
+          this.inhaling = false;
+        } else if (variant === 'windbox') {
+          this.actions.play(palmPush, 0.3);
         } else if (variant === 'raise') {
           this.actions.play(raiseStomp, (duration ?? 0.2) / 0.34);
         } else if (variant === 'wallKick' || variant === 'wallPunch') {
@@ -163,6 +173,7 @@ export class FourAvatarPresenter implements CharacterPresenter {
       }
       (this.hauling === 'wallCarry' ? carryArms : pullArms)(this.pose, motion.time);
     }
+    if (this.inhaling) inhalePose(this.pose, motion.time);
     const working = this.hauling === 'wallCarry' && this.actions.busy;
     const rolling = snap.pose === 'roll' || snap.pose === 'airRoll' || snap.pose === 'doubleJump';
     this.tilt(snap);

@@ -238,7 +238,7 @@
 - §13 chain 6: raise a wall under the dummy, then punch the wall.
 - §13 chain 12: the wall elevator into a fire dive.
 
-### [ ] T77 — Wind slash
+### [x] T77 — Wind slash
 **Read:** §6.1, §15.2 (idle, wind slash).
 **Scope:**
 - `SlashMove`: alternating diagonals with a reset, the hold repeat, the blade kind, and the X-cut.
@@ -246,15 +246,19 @@
 
 **Tests:** diagonals alternate and reset after 1 s; both diagonals within `xWindow` pop the target; one doesn't.
 
+*Deviation:* the palm change stays on the upper body (no foot pivot); the X trail is each cut leaving a fading crescent.
+
 **Done when:** held LMB draws X after X in the air; two quick slashes on the dummy pop it up.
 
-### [ ] T78 — Inhale and windbox
+### [x] T78 — Inhale and windbox
 **Read:** §6.2, §15.2 (inhale, windbox).
 **Scope:**
 - `InhaleMove`: the charge, `castSpeed`, the pull, and a windbox that scales with charge.
 - Inhale, double palm push and windbox VFX.
 
 **Tests:** a tap fires the smallest box; a full charge fires the biggest; the pull stops at `inhalePull` and needs a clear line; a switch cancels the inhale.
+
+*Deviation:* `inhaleCone` is the full angle of the cone.
 
 **Done when:** holding RMB draws wind (and the dummy) in, and release fires a cube that scales with the charge.
 

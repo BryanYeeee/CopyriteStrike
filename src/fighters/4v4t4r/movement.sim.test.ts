@@ -119,7 +119,7 @@ describe('element cycle', () => {
     const { sim, swap } = setup();
     const labels = () => (['d1', 'd2', 'd3', 'd4'] as const).map((s) => sim.fighter.abilityStatus(s)!.label);
     expect(labels()).toEqual(['Air', 'Glide', 'Tailwind', 'Avatar State']);
-    expect(sim.fighter.abilityStatus('primary')!.label).toBe('—');
+    expect(sim.fighter.abilityStatus('primary')!.label).toBe('Wind Slash');
     swap();
     expect(labels()).toEqual(['Water', 'Bloodbend', 'Tide Ring', 'Avatar State']);
   });
