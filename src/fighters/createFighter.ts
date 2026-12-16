@@ -53,14 +53,14 @@ export interface Spawn {
   yaw: number;
 }
 
-/** Registers the movement sections and builds the body and motor. */
-export function createMotor(
+export function registerMovementTuning(
   def: FighterDefinition,
-  { store, physics, events, input }: Pick<FighterServices, 'store' | 'physics' | 'events' | 'input'>,
-): MovementMotor {
+  store: TuningStore,
+  input: InputTuning,
+): MovementTuningSet {
   const owner = def.id;
   const t = def.tuning ?? {};
-  const tuning: MovementTuningSet = {
+  return {
     ground: store.register(groundSection, { owner, defaults: t.ground }),
     air: store.register(airSection, { owner, defaults: t.air }),
     slide: store.register(slideSection, { owner, defaults: t.slide }),
@@ -68,6 +68,14 @@ export function createMotor(
     collision: store.register(collisionSection, { owner, defaults: t.collision }),
     input,
   };
+}
+
+/** Registers the movement sections and builds the body and motor. */
+export function createMotor(
+  def: FighterDefinition,
+  { store, physics, events, input }: Pick<FighterServices, 'store' | 'physics' | 'events' | 'input'>,
+): MovementMotor {
+  const tuning = registerMovementTuning(def, store, input);
   const body = new CharacterBody(physics, def.body, tuning.collision);
   const motor = new MovementMotor(body, tuning, events);
   motor.registerState(new GroundState());

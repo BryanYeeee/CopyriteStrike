@@ -12,6 +12,9 @@ import { WaterToWineAbility } from './flask/WaterToWineAbility';
 import { JCHRIST_RULES } from './actionRules';
 import { JChristPresenter } from './JChristPresenter';
 import { JCHRIST_COLORS, jchristParts } from './look';
+import { ascendSection } from './ascend/tuning';
+import { breakdanceSection } from './breakdance/tuning';
+import { surfSection } from './surf/tuning';
 
 export const jchrist: FighterDefinition = {
   id: 'jchrist',
@@ -53,4 +56,5 @@ export const jchrist: FighterDefinition = {
     jchristParts(), JCHRIST_COLORS.gold, height,
   ),
   createPresenter: (ctx) => new JChristPresenter(ctx),
+  remotePresenterSections: [ascendSection, breakdanceSection, surfSection],
 };

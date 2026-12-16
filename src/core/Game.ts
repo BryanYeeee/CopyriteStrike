@@ -23,6 +23,8 @@ import { DEFAULT_BINDINGS, keyLabel } from '../input/bindings';
 import { CharacterWheel } from '../input/CharacterWheel';
 import { InputManager } from '../input/InputManager';
 import { PlayOverlay } from '../input/PlayOverlay';
+import { LobbyClient, lobbyUrl } from '../multiplayer/LobbyClient';
+import { RemoteFighters } from '../multiplayer/RemoteFighters';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
 import { Environment } from '../render/Environment';
 import { Renderer } from '../render/Renderer';
@@ -71,6 +73,11 @@ export class Game {
     const debugDraw = new DebugDraw(scene, tuning.debug);
     const input = new InputManager(canvas, tuning.input, events);
     const fighters = listFighters();
+    const lobbyEndpoint = lobbyUrl();
+    const remotes = lobbyEndpoint ? new RemoteFighters(scene, fighters) : null;
+    const lobby = remotes && lobbyEndpoint
+      ? new LobbyClient(ui, lobbyEndpoint, remotes)
+      : null;
     const fighterChoices = fighters.map((f) => ({
       id: f.id,
       name: f.displayName,
@@ -435,6 +442,8 @@ export class Game {
       render: (alpha, frameDt) => {
         const snap = fighter.motor.interpolate(alpha);
         presenter.update(snap, frameDt);
+        lobby?.publish(def.id, fighter.form(), fighter.motor.snapshot);
+        remotes?.update(frameDt);
         if (debugDraw.on('anchors')) {
           for (const anchor of anchors.all) debugDraw.cross(anchor.position, 0.6, 0x555566);
         }

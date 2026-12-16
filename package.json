@@ -6,17 +6,21 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "check": "tsc --noEmit && vitest run",
-    "test": "vitest"
+    "check": "tsc --noEmit && tsc -p worker && vitest run",
+    "test": "vitest",
+    "dev:multiplayer": "wrangler dev --config worker/wrangler.jsonc --var FRONTEND_ORIGIN:http://localhost:5173",
+    "deploy:lobby": "wrangler deploy --config worker/wrangler.jsonc"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261214.1",
     "@types/three": "^0.187.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.3",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.173.1"
   }
 }

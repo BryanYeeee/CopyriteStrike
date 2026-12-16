@@ -136,6 +136,10 @@ export class GeorgePresenter implements CharacterPresenter {
     return this.rig.root;
   }
 
+  setRemoteForm(form: string | null): void {
+    this.dino.onEvent(form === 'dino' ? 'grow' : 'shrink', undefined, this.feet);
+  }
+
   update(snap: MotorSnapshot, frameDt: number): void {
     const { anim, pose, input } = this;
     const speed = Math.hypot(snap.velocity.x, snap.velocity.z);

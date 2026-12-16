@@ -3,7 +3,7 @@ import type { Object3D, Quaternion, Vector3 } from 'three';
 import type { CombatWorld } from '../combat/CombatWorld';
 import type { Projectiles } from '../combat/Projectiles';
 import type { AimResult, Combatant } from '../combat/types';
-import type { SectionValues } from '../config/params';
+import type { SectionDef, SectionValues } from '../config/params';
 import type { VfxTuning } from '../vfx/tuning';
 import type { TuningStore } from '../config/TuningStore';
 import type { EventBus } from '../core/EventBus';
@@ -121,6 +121,8 @@ export interface FighterDefinition {
   actions?: ActionTable;
   createPortraitSubject(height: number): PortraitSubject;
   createPresenter(ctx: PresenterContext): CharacterPresenter;
+  /** Sections normally registered by abilities, also needed by a remote presenter. */
+  remotePresenterSections?: readonly SectionDef[];
 }
 
 export interface PresenterContext {
@@ -134,6 +136,7 @@ export interface PresenterContext {
 export interface CharacterPresenter {
   readonly root: Object3D;
   update(snap: MotorSnapshot, frameDt: number): void;
+  setRemoteForm?(form: string | null): void;
   /** World position of an attachment point. */
   getSocket(name: 'handL' | 'handR' | 'chest' | 'back', out: Vector3): Vector3;
   /** Position and orientation of an attachment point, for props. False if it has no frame. */
