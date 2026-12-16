@@ -1,5 +1,5 @@
 import type { ActionDef } from '../../../presentation/ActionLayer';
-import { setJoint } from '../../../presentation/pose';
+import { setJoint, type Pose } from '../../../presentation/pose';
 import { arms, legs } from '../../../presentation/poses';
 
 export const PUNCH_TIME = 0.2;
@@ -57,15 +57,47 @@ export const clap: ActionDef = {
   },
 };
 
-/** Sword hands: two fingers at the target, the other hand drawn back over her head. */
-export const lightning: ActionDef = {
-  mask: 'upper', blendIn: 0.12, blendOut: 0.15,
-  pose(pose) {
-    setJoint(pose, 'spine', -0.05, -0.5);
-    setJoint(pose, 'head', 0, 0.5);
-    setJoint(pose, 'upperArmL', 1.57, 0, 0.45);
-    setJoint(pose, 'foreArmL', 0);
-    setJoint(pose, 'upperArmR', 2.5, 0, 0.5);
-    setJoint(pose, 'foreArmR', 1.4);
+/** Share of the lightning animation at which the hands shoot forward. */
+export const BOLT_CONTACT = 0.36;
+
+/** Both arms straight and swung back, tucked to the hips, then driven forward. */
+function boltArms(pose: Pose, t: number): number {
+  const load = t / BOLT_CONTACT;
+  if (load < 0.55) {
+    const k = load / 0.55;
+    arms(pose, 0.3 - 1.7 * k, 0.3 - 1.7 * k, 0.25, 0.05);
+    setJoint(pose, 'spine', 0.12 * k);
+    return 0;
+  }
+  if (load < 1) {
+    arms(pose, -0.45, -0.45, 0.2, 2.1);
+    setJoint(pose, 'spine', 0.08);
+    return 0;
+  }
+  const k = Math.min(1, (t - BOLT_CONTACT) / 0.08);
+  arms(pose, -0.45 + 2.02 * k, -0.45 + 2.02 * k, 0.2 - 0.3 * k, 2.1 * (1 - k));
+  return k;
+}
+
+/** On the ground she throws herself into a lunge behind it. */
+export const boltLunge: ActionDef = {
+  mask: 'full', blendIn: 0.04, blendOut: 0.18,
+  pose(pose, t) {
+    const k = boltArms(pose, t);
+    pose.drop = 0.08 + 0.2 * k;
+    legs(pose, 0.2 + 0.95 * k, -0.35 - 0.85 * k, 0.1 - 0.75 * k, -0.35 + 0.2 * k, true, 0.14);
+    if (k > 0) {
+      setJoint(pose, 'spine', -0.5 * k);
+      setJoint(pose, 'head', 0.42 * k);
+    }
+  },
+};
+
+/** In the air it is all arms. */
+export const boltThrow: ActionDef = {
+  mask: 'upper', blendIn: 0.04, blendOut: 0.18,
+  pose(pose, t) {
+    const k = boltArms(pose, t);
+    if (k > 0) setJoint(pose, 'spine', -0.15 * k);
   },
 };

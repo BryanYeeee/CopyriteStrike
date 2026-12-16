@@ -3,6 +3,9 @@ import type { CharacterPresenter } from '../../types';
 import { boltMesh, setBolt } from '../../../vfx/bolt';
 
 const SEGMENTS = 28;
+/** Jagged side branches thrown off the trunk. */
+const FORKS = 10;
+const FORK_SEGMENTS = 4;
 const ARCS = 8;
 /** How often the beam re-branches, and how long it takes to fade from the base (s). */
 const REBRANCH = 0.05;
@@ -12,6 +15,8 @@ const left = new Vector3();
 const right = new Vector3();
 const chest = new Vector3();
 const start = new Vector3();
+const root = new Vector3();
+const tip = new Vector3();
 
 /** The arcs crawling up her arms, and the beam. Render only. */
 export class LightningView {
@@ -19,17 +24,18 @@ export class LightningView {
   private readonly core = boltMesh(SEGMENTS, 0xffffff);
   private readonly glow = boltMesh(SEGMENTS, 0x8fd8ff);
   private readonly arcs = boltMesh(ARCS * 2, 0x8fd8ff);
+  private readonly forks = boltMesh(FORKS * FORK_SEGMENTS, 0x8fd8ff);
   private clock = 0;
   private fade = 0;
 
   constructor() {
-    this.root.add(this.core, this.glow, this.arcs);
+    this.root.add(this.core, this.glow, this.arcs, this.forks);
     this.reset();
   }
 
   reset(): void {
     this.fade = 0;
-    this.core.visible = this.glow.visible = this.arcs.visible = false;
+    this.core.visible = this.glow.visible = this.arcs.visible = this.forks.visible = false;
   }
 
   update(
@@ -43,18 +49,24 @@ export class LightningView {
       presenter.getSocket('handL', left);
       presenter.getSocket('handR', right);
       presenter.getSocket('chest', chest);
-      const width = 0.015 + 0.04 * charge;
+      const width = 0.03 + 0.09 * charge;
       setBolt(this.arcs, 0, ARCS, right, chest, 0.16, width);
       setBolt(this.arcs, ARCS, ARCS, chest, left, 0.16, width);
       this.arcs.instanceMatrix.needsUpdate = true;
     }
     const lit = this.fade > 0;
     this.fade = firing ? FADE : Math.max(0, this.fade - dt);
-    this.core.visible = this.glow.visible = this.fade > 0;
+    this.core.visible = this.glow.visible = this.forks.visible = this.fade > 0;
     if (this.fade <= 0 || (!redraw && lit)) return;
     start.lerpVectors(from, to, 1 - this.fade / FADE);
-    setBolt(this.core, 0, SEGMENTS, start, to, 0.07, 0.06);
-    setBolt(this.glow, 0, SEGMENTS, start, to, 0.22, 0.11);
+    setBolt(this.core, 0, SEGMENTS, start, to, 0.22, 0.32);
+    setBolt(this.glow, 0, SEGMENTS, start, to, 0.6, 0.6);
+    for (let i = 0; i < FORKS; i++) {
+      root.lerpVectors(start, to, (i + Math.random()) / FORKS);
+      tip.set(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).multiplyScalar(2.6).add(root);
+      setBolt(this.forks, i * FORK_SEGMENTS, FORK_SEGMENTS, root, tip, 0.35, 0.1);
+    }
     this.core.instanceMatrix.needsUpdate = this.glow.instanceMatrix.needsUpdate = true;
+    this.forks.instanceMatrix.needsUpdate = true;
   }
 }

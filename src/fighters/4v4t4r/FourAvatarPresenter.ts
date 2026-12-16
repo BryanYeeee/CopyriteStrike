@@ -9,7 +9,7 @@ import { animationSection } from '../../presentation/tuning';
 import type { CharacterPresenter, PresenterContext } from '../types';
 import type { Element } from './movementProfiles';
 import { ElementMovementView, scooterLift } from './vfx/ElementMovementView';
-import { clap, CLAP_CONTACT, cross, jab, lightning, PUNCH_TIME } from './fire/actions';
+import { clap, CLAP_CONTACT, cross, jab, BOLT_CONTACT, boltLunge, boltThrow, PUNCH_TIME } from './fire/actions';
 import { cranePose, divePose } from './fire/poses';
 import { ElementStance } from './elementStances';
 import { airSeat, ballPush, flightPitch, glidePose, jetLean, jetPose } from './air/poses';
@@ -37,6 +37,7 @@ export class FourAvatarPresenter implements CharacterPresenter {
   private readonly stance = new ElementStance();
   private yaw = 0;
   private bank = 0;
+  private grounded = true;
   /** 0 on foot, 1 seated on the scooter. */
   private mount = 0;
   private readonly off: (() => void)[];
@@ -60,7 +61,7 @@ export class FourAvatarPresenter implements CharacterPresenter {
         } else if (variant === 'clap') {
           this.actions.play(clap, (duration ?? 0.07) / CLAP_CONTACT);
         } else if (variant === 'lightningWindup') {
-          this.actions.play(lightning, (duration ?? 0.5) + 0.35);
+          this.actions.play(this.grounded ? boltLunge : boltThrow, (duration ?? 0.25) / BOLT_CONTACT);
         } else if (variant === 'fireDive') {
           this.actions.stop();
         } else if (ability === '4v4t4r.motion') {
@@ -75,6 +76,7 @@ export class FourAvatarPresenter implements CharacterPresenter {
   }
 
   update(snap: MotorSnapshot, dt: number): void {
+    this.grounded = snap.grounded;
     this.root.position.copy(snap.position);
     this.root.rotation.y = snap.facingYaw;
     const motion = this.motion;
@@ -142,13 +144,17 @@ export class FourAvatarPresenter implements CharacterPresenter {
   /** The hover leans toward where it's going; everything else stands square. */
   private tilt(snap: MotorSnapshot): void {
     const speed = Math.hypot(snap.velocity.x, snap.velocity.z);
-    if (snap.pose !== '4v4t4r.hover' || speed < 0.01) {
+    const diving = snap.pose === '4v4t4r.fireDive' && snap.stateProgress === 0.5;
+    if ((snap.pose !== '4v4t4r.hover' && !diving) || speed < 0.01) {
       this.rig.tilt.identity();
       return;
     }
     // up × velocity, turned into the body's space.
     lean.set(snap.velocity.z, 0, -snap.velocity.x).divideScalar(speed).applyAxisAngle(up, -snap.facingYaw);
-    this.rig.tilt.setFromAxisAngle(lean, HOVER_LEAN * Math.min(1, speed / 15));
+    // A dive lays her along its line.
+    this.rig.tilt.setFromAxisAngle(lean, diving
+      ? Math.atan2(speed, Math.max(0.01, -snap.velocity.y))
+      : HOVER_LEAN * Math.min(1, speed / 15));
   }
 
   getSocket(name: Socket, out: Vector3): Vector3 { return this.rig.socket(name, out); }

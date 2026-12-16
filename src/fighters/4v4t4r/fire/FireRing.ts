@@ -14,6 +14,10 @@ const chest = new Vector3();
 export interface RingShape {
   radius(t: FireTuning): number;
   time(t: FireTuning): number;
+  thickness(t: FireTuning): number;
+  height(t: FireTuning): number;
+  /** Particle size, so a huge ring still reads as fire. */
+  readonly grain: number;
   readonly hit: HitSpec;
   readonly ability: string;
 }
@@ -26,13 +30,19 @@ export class FireRing {
   private readonly struck = new Set<string>();
   /** Seconds it has been travelling, or null. */
   private age: number | null = null;
+  /** 0 normally, up to 1 for the biggest slam. */
+  private power = 0;
+  private boost = 0;
 
   constructor(private readonly shape: RingShape) {}
 
   get travelling(): boolean { return this.age !== null; }
 
   /** `already` are ids this ring must pass by. */
-  start(ctx: AbilityContext, t: FireTuning, center: Vector3, already?: ReadonlySet<string>): void {
+  start(ctx: AbilityContext, t: FireTuning, center: Vector3, already?: ReadonlySet<string>,
+    power = 0, boost = 0): void {
+    this.power = power;
+    this.boost = boost;
     this.age = 0;
     this.center.copy(center);
     this.struck.clear();
@@ -57,13 +67,23 @@ export class FireRing {
     this.mesh.visible = this.age !== null;
     if (this.age === null) return;
     this.mesh.position.copy(this.center);
-    this.curtain.update(frameDt, this.shape.time(t) - this.age, this.radius(t) - t.clapThickness / 2,
-      t.clapThickness, t.clapHeight, false);
+    const thickness = this.thickness(t);
+    this.curtain.update(frameDt, this.shape.time(t) - this.age, this.radius(t) - thickness / 2,
+      thickness, this.height(t), false, this.shape.grain * (1 + this.power));
+  }
+
+  private thickness(t: FireTuning): number {
+    return this.shape.thickness(t) * (1 + this.power * this.boost * 0.6);
+  }
+
+  private height(t: FireTuning): number {
+    return this.shape.height(t) * (1 + this.power * this.boost * 1.4);
   }
 
   private radius(t: FireTuning): number {
     const share = Math.min(1, (this.age ?? 0) / this.shape.time(t));
-    return t.clapStart + (this.shape.radius(t) - t.clapStart) * share;
+    const reach = this.shape.radius(t) * (1 + this.power * this.boost);
+    return t.clapStart + (reach - t.clapStart) * share;
   }
 
   private sweep(ctx: AbilityContext, t: FireTuning): void {
@@ -76,8 +96,8 @@ export class FireRing {
 
   private inBand(c: Combatant, radius: number, t: FireTuning): boolean {
     const distance = Math.hypot(c.position.x - this.center.x, c.position.z - this.center.z);
-    return distance - c.radius <= radius && distance + c.radius >= radius - t.clapThickness
-      && c.position.y <= this.center.y + t.clapHeight && c.position.y + c.height >= this.center.y;
+    return distance - c.radius <= radius && distance + c.radius >= radius - this.thickness(t)
+      && c.position.y <= this.center.y + this.height(t) && c.position.y + c.height >= this.center.y;
   }
 
   private strike(ctx: AbilityContext, t: FireTuning, c: Combatant): void {

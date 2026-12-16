@@ -36,6 +36,9 @@ export class ClapMove implements ElementMove {
       ability: '4v4t4r.clap',
       radius: (v) => v.clapRadius,
       time: (v) => v.clapTime,
+      thickness: (v) => v.clapThickness,
+      height: (v) => v.clapHeight,
+      grain: 1,
       hit: {
         get damage() { return t().clapDamage; },
         get baseKnockback() { return t().clapBase; },

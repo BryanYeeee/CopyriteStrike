@@ -104,9 +104,13 @@ export class ElementMovementView {
     if (snap.pose === '4v4t4r.fireDive' && snap.stateProgress < 1) {
       // A pillar skyward from the raised fist, streaming up behind the drop.
       rig.root.worldToLocal(rig.socket('handR', socket));
-      energyJet(this.jets, socket, back.set(0, 1, 0), 3.6, 0.4, this.time, false);
+      // Trails back the way she came, longer and fatter the faster she falls.
+      const speed = snap.velocity.length();
+      if (speed > 1) back.copy(snap.velocity).applyAxisAngle(Y, -rig.root.rotation.y).negate().normalize();
+      else back.set(0, 1, 0);
+      energyJet(this.jets, socket, back, 3.6 + speed * 0.09, 0.4 + speed * 0.005, this.time, false);
       rig.root.worldToLocal(rig.socket('chest', socket));
-      if (snap.stateProgress > 0) energyJet(this.jets, socket, back, 2.6, 0.55, this.time + 0.4, false);
+      if (snap.stateProgress > 0) energyJet(this.jets, socket, back, 2.6 + speed * 0.07, 0.55 + speed * 0.008, this.time + 0.4, false);
     }
     this.jets.flush();
   }

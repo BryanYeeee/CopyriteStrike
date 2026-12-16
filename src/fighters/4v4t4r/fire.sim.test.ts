@@ -143,6 +143,20 @@ const at = (sim: Sim, height: number) => {
 };
 
 describe('fire dive', () => {
+  it('flies at the crosshair and speeds up, with the ring just before she lands', () => {
+    const { sim, tap } = setup();
+    let slammedAt = -1;
+    sim.events.on('ability:used', (e) => { if (e.variant === 'fireSlam') slammedAt = sim.motor.position.y; });
+    at(sim, 30);
+    sim.look.pitch = -0.9;
+    tap('ability.secondary');
+    let top = 0;
+    sim.run(1.5, () => { top = Math.max(top, -sim.motor.velocity.y); });
+    expect(sim.motor.position.z).toBeLessThan(-12);
+    expect(top).toBeGreaterThan(40);
+    expect(slammedAt).toBeGreaterThan(0.3);
+  });
+
   it('claps from a metre up and dives from three', () => {
     const { sim, tap } = setup();
     const used: string[] = [];
@@ -159,9 +173,10 @@ describe('fire dive', () => {
 
   it('pops what is under the impact, and the ring reaches the far one once', () => {
     const { sim, dummies, tap, hits } = setup(1, 9.5);
-    at(sim, 6);
+    at(sim, 4);
+    sim.look.pitch = -1.55;
     tap('ability.secondary');
-    sim.run(1.2);
+    sim.run(1.4);
     const by = (id: string) => hits.filter((h) => h.target === id && h.ability !== 'burn').map((h) => h.ability);
     expect(by(dummies[0]!.id)).toEqual(['4v4t4r.slamCore']);
     expect(by(dummies[1]!.id)).toEqual(['4v4t4r.slam']);
@@ -173,6 +188,7 @@ describe('fire dive', () => {
     let punches = 0;
     sim.events.on('ability:used', (e) => { if (e.variant === 'punch') punches++; });
     at(sim, 8);
+    sim.look.pitch = -1.55;
     tap('ability.secondary');
     sim.run(0.05);
     sim.hold('ability.d1');
@@ -222,7 +238,7 @@ describe('lightning', () => {
   it('winds up, then hits a still target once, with no burn', () => {
     const { sim, dummies, hits } = setup(15);
     strike(sim);
-    sim.run(0.4);
+    sim.run(0.15);
     expect(hits).toHaveLength(0);
     sim.run(0.5);
     expect(hits).toMatchObject([{ ability: '4v4t4r.lightning', damage: 18 }]);
@@ -231,9 +247,9 @@ describe('lightning', () => {
 
   it('misses half a metre beside the line, but catches one that walks in while it lingers', () => {
     const { sim, dummies, hits } = setup(15);
-    dummies[0]!.position.x = dummies[0]!.radius + 0.18 + 0.5;
+    dummies[0]!.position.x = dummies[0]!.radius + 0.55 + 0.5;
     strike(sim);
-    sim.run(0.55);
+    sim.run(0.35);
     expect(hits).toHaveLength(0);
     dummies[0]!.position.x = 0;
     sim.run(0.1);
