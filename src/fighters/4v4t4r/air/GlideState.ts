@@ -16,7 +16,10 @@ export class GlideState implements MovementState {
   private cameraYaw = 0;
   private readonly locomotion = createLocoParams();
 
-  constructor(private readonly tuning: AirTuning) {}
+  constructor(
+    private readonly tuning: AirTuning,
+    private readonly flight: () => number = () => 1,
+  ) {}
   canEnter(ctx: MotorContext): boolean {
     return !ctx.ground.grounded && !ctx.headBlocked && ctx.profile === 'standing';
   }
@@ -46,7 +49,7 @@ export class GlideState implements MovementState {
     this.cameraYaw = yaw;
 
     const drive = this.locomotion;
-    drive.maxSpeed = this.tuning.glideSpeed * ctx.moveSpeedScale;
+    drive.maxSpeed = this.tuning.glideSpeed * ctx.moveSpeedScale * this.flight();
     drive.accel = drive.reverseDecel = air.airAccel * 0.6;
     drive.noInputDecel = 0;
     drive.turnGrip = ctx.tuning.ground.groundTurnGrip * air.airControl;

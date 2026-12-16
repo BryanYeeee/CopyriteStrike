@@ -20,6 +20,8 @@ export class JetState implements MovementState {
     private readonly tuning: AirTuning, private readonly fuel: JetFuel,
     /** The tank's size now. */
     private readonly capacity: () => number = () => tuning.jetFuel,
+    /** 1, or less when something weighs her down. */
+    private readonly flight: () => number = () => 1,
   ) {}
 
   profile() { return 'standing' as const; }
@@ -46,13 +48,14 @@ export class JetState implements MovementState {
 
     const { ground, air } = ctx.tuning;
     const v = ctx.velocity;
+    const rise = t.jetRiseMax * this.flight();
     // A faster rise from elsewhere is kept, and bleeds off under gravity.
-    v.y = v.y < t.jetRiseMax
-      ? Math.min(t.jetRiseMax, v.y + t.jetThrust * dt)
-      : Math.max(t.jetRiseMax, v.y - air.gravity * dt);
+    v.y = v.y < rise
+      ? Math.min(rise, v.y + t.jetThrust * this.flight() * dt)
+      : Math.max(rise, v.y - air.gravity * dt);
 
     const drive = this.locomotion;
-    drive.maxSpeed = (ctx.intents.sprintHeld ? ground.sprintSpeed : ground.runSpeed) * ctx.moveSpeedScale;
+    drive.maxSpeed = (ctx.intents.sprintHeld ? ground.sprintSpeed : ground.runSpeed) * ctx.moveSpeedScale * this.flight();
     drive.accel = drive.reverseDecel = air.airAccel * t.jetAirAccel;
     drive.noInputDecel = 0;
     drive.turnGrip = ground.groundTurnGrip * air.airControl;

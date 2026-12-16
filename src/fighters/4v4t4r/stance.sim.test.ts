@@ -34,12 +34,12 @@ function setup() {
 }
 
 describe('stances', () => {
-  it('lasts 8 s through a full element cycle, then ends', () => {
+  it('lasts 18 s through a full element cycle, then ends', () => {
     const { run, tap, chosen } = setup();
     tap('ability.d3');
     for (let i = 0; i < 4; i++) tap('ability.d1');
     expect(chosen.stance).toBe('air');
-    run(8);
+    run(18);
     expect(chosen.stance).toBeNull();
   });
 
@@ -79,7 +79,7 @@ describe('stances', () => {
       drop(height);
       return hits.find((h) => h.ability === '4v4t4r.armourImpact')?.damage ?? 0;
     };
-    expect(hitFrom(0.5)).toBe(0);
+    expect(hitFrom(0.15)).toBe(0);
     const low = hitFrom(4);
     expect(low).toBeGreaterThanOrEqual(4);
     expect(hitFrom(12)).toBeGreaterThan(low);

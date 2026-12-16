@@ -168,11 +168,11 @@ export class ElementMovementView {
     windCoil(this.wind, socket, down, -phase * 1.6, 1.4, 0.05, 0.28, 2.6, 0.09, 0.95);
   }
 
-  /** A small twister from her waist down, narrow at the top. */
+  /** A small twister from her waist down to a point. */
   private tornado(rig: ProceduralRig, phase: number): void {
     rig.root.worldToLocal(rig.jointPosition('hips', socket));
     for (let i = 0; i < 3; i++) {
-      windCoil(this.wind, socket, down, -phase * 1.3 + (i * Math.PI * 2) / 3, 1.5, 0.18, 0.7, 2.2, 0.085, 0.75);
+      windCoil(this.wind, socket, down, -phase * 1.3 + (i * Math.PI * 2) / 3, 1.5, 0.75, 0.08, 2.2, 0.085, 0.75);
     }
   }
 

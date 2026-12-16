@@ -201,7 +201,7 @@ export class FourAvatarPresenter implements CharacterPresenter {
     if (snap.pose === 'roll') this.rig.settle();
     if (this.slam > 0) this.aura.slam(snap.position, this.slam);
     this.slam = 0;
-    this.aura.update(snap.position, motion.speed, dt);
+    this.aura.update(this.root, snap.position, motion.speed, dt);
     this.effects.update(snap, this.element, dt, this.rig, rise, scooterLift() * rise + hop);
   }
 

@@ -77,6 +77,11 @@ export class ElementSelection implements AbilityModule {
     return this.air.jetFuel * (this.stance === 'air' ? this.stanceTuning.airFuel : 1);
   }
 
+  /** How much of its flying speed the armour leaves her. */
+  get flight(): number {
+    return this.stance === 'earth' ? this.stanceTuning.armourFlight : 1;
+  }
+
   /** The tank changes size; the share left in it stays. */
   setStance(stance: Element | null): void {
     const before = this.jetFuel;

@@ -1,23 +1,27 @@
 // The tailwind strands, the stone plates with their pebbles, and the armour's landing crack. Render only.
 import {
   BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion,
-  Euler, Vector3,
+  Euler, Vector3, type Object3D,
 } from 'three';
 import type { ProceduralRig } from '../../../presentation/ProceduralRig';
 import { noise } from '../../../vfx/EnergyParticles';
 
-const STRANDS = 48;
+const STRANDS = 56;
 const PEBBLES = 30;
-const CRACKS = 14;
+const CRACKS = 18;
+const CHUNKS = 24;
+const DUST = 36;
 const PIECES = 5;
-const CRACK_TIME = 1.2;
+const CRACK_TIME = 2.2;
 
 /** joint, size, offset: rock plates in model space. */
 const PLATES = [
-  ['hips', [0.46, 0.2, 0.34], [0, 0, 0]],
-  ['thighL', [0.24, 0.3, 0.26], [-0.02, -0.2, 0]], ['thighR', [0.24, 0.3, 0.26], [0.02, -0.2, 0]],
-  ['shinL', [0.22, 0.34, 0.24], [0, -0.2, -0.02]], ['shinR', [0.22, 0.34, 0.24], [0, -0.2, -0.02]],
-  ['footL', [0.22, 0.13, 0.32], [0, 0, -0.03]], ['footR', [0.22, 0.13, 0.32], [0, 0, -0.03]],
+  ['hips', [0.62, 0.3, 0.5], [0, 0, 0]],
+  ['chest', [0.56, 0.22, 0.44], [0, 0.12, 0]],
+  ['upperArmL', [0.26, 0.24, 0.3], [-0.05, -0.02, 0]], ['upperArmR', [0.26, 0.24, 0.3], [0.05, -0.02, 0]],
+  ['thighL', [0.34, 0.36, 0.38], [-0.04, -0.2, 0]], ['thighR', [0.34, 0.36, 0.38], [0.04, -0.2, 0]],
+  ['shinL', [0.32, 0.42, 0.36], [-0.02, -0.2, -0.02]], ['shinR', [0.32, 0.42, 0.36], [0.02, -0.2, -0.02]],
+  ['footL', [0.32, 0.2, 0.46], [0, 0, -0.04]], ['footR', [0.32, 0.2, 0.46], [0, 0, -0.04]],
 ] as const;
 
 const place = new Vector3();
@@ -31,9 +35,11 @@ export class StanceView {
   stance: 'air' | 'earth' | null = null;
   private readonly plates: Mesh[] = [];
   private readonly strands = new InstancedMesh(new BoxGeometry(1, 1, 1),
-    new MeshBasicMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.55, depthWrite: false }), STRANDS);
+    new MeshBasicMaterial({ color: 0xe8f8ff, transparent: true, opacity: 0.65, depthWrite: false }), STRANDS);
   private readonly stones = new InstancedMesh(new BoxGeometry(1, 1, 1),
-    new MeshStandardMaterial({ color: 0x8a7a66, roughness: 1, flatShading: true }), PEBBLES + CRACKS * PIECES);
+    new MeshStandardMaterial({ color: 0x4a3a28, roughness: 1, flatShading: true }), PEBBLES + CRACKS * PIECES + CHUNKS);
+  private readonly dust = new InstancedMesh(new BoxGeometry(1, 1, 1),
+    new MeshBasicMaterial({ color: 0xd9c49c, transparent: true, opacity: 0.6, depthWrite: false }), DUST);
   private readonly pebbles = Array.from({ length: PEBBLES }, () => ({ position: new Vector3(), fall: 0, age: 1 }));
   private readonly crack = new Vector3();
   private crackAge = CRACK_TIME;
@@ -43,16 +49,22 @@ export class StanceView {
   private time = 0;
 
   constructor(rig: ProceduralRig) {
-    const rock = [0x8a7a66, 0x6d5d4b, 0x9b8a72];
+    this.root.matrixAutoUpdate = false;
+    const rock = [0xb59a6e, 0x7d6748, 0xd0b788];
     PLATES.forEach(([joint, size, at], i) => {
       const mesh = new Mesh(new BoxGeometry(size[0], size[1], size[2]),
         new MeshStandardMaterial({ color: rock[i % 3], roughness: 1, flatShading: true }));
       mesh.position.set(at[0], at[1], at[2]);
+      // A shard juts from each plate, away from the body.
+      const shard = new Mesh(new BoxGeometry(size[0] * 0.45, size[1] * 0.7, size[2] * 0.45), mesh.material);
+      shard.position.set((Math.sign(at[0]) || (i % 2 ? 1 : -1)) * size[0] * 0.5, size[1] * 0.25, size[2] * 0.3);
+      shard.rotation.set(0.6, i, Math.PI / 4);
+      mesh.add(shard);
       mesh.visible = false;
       this.plates.push(mesh);
       rig.mount(joint, mesh);
     });
-    for (const mesh of [this.strands, this.stones]) {
+    for (const mesh of [this.strands, this.stones, this.dust]) {
       mesh.frustumCulled = false;
       mesh.count = 0;
       mesh.userData.skipSoulMask = true;
@@ -66,7 +78,10 @@ export class StanceView {
     this.crackAge = 0;
   }
 
-  update(at: Vector3, speed: number, dt: number): void {
+  update(figure: Object3D, at: Vector3, speed: number, dt: number): void {
+    figure.updateMatrix();
+    this.root.matrix.copy(figure.matrix).invert();
+    this.root.matrixWorldNeedsUpdate = true;
     this.time += dt;
     for (const plate of this.plates) plate.visible = this.stance === 'earth';
     this.strands.count = 0;
@@ -76,7 +91,7 @@ export class StanceView {
         const out = 0.8 + 0.5 * noise(i + 9);
         place.set(Math.cos(angle) * out, 0.2 + 2 * ((noise(i + 21) + this.time * 0.25) % 1), Math.sin(angle) * out).add(at);
         turn.setFromEuler(spin.set(0, -angle, 0.2));
-        this.strands.setMatrixAt(this.strands.count++, matrix.compose(place, turn, scale.set(0.03, 0.03, 0.5)));
+        this.strands.setMatrixAt(this.strands.count++, matrix.compose(place, turn, scale.set(0.045, 0.045, 0.65)));
       }
     }
     this.shed -= dt;
@@ -98,11 +113,11 @@ export class StanceView {
         matrix.compose(pebble.position, turn.identity(), scale.setScalar(0.11 * (1 - pebble.age / 0.5))));
     }
     this.drawCrack(dt);
-    this.strands.instanceMatrix.needsUpdate = this.stones.instanceMatrix.needsUpdate = true;
+    this.dust.instanceMatrix.needsUpdate = this.strands.instanceMatrix.needsUpdate = this.stones.instanceMatrix.needsUpdate = true;
   }
 
   dispose(): void {
-    for (const mesh of [...this.plates, this.strands, this.stones]) {
+    for (const mesh of [...this.plates.flatMap((p) => [p, ...p.children as Mesh[]]), this.strands, this.stones, this.dust]) {
       mesh.geometry.dispose();
       (mesh.material as MeshStandardMaterial).dispose();
     }
@@ -110,6 +125,7 @@ export class StanceView {
 
   /** Jagged spokes of broken ground out to the edge of the blow. */
   private drawCrack(dt: number): void {
+    this.dust.count = 0;
     if (this.crackAge >= CRACK_TIME) return;
     this.crackAge += dt;
     const k = Math.min(1, this.crackAge / CRACK_TIME);
@@ -123,8 +139,27 @@ export class StanceView {
           Math.sin(bend) * far).add(this.crack);
         turn.setFromEuler(spin.set(0, -bend, 0));
         this.stones.setMatrixAt(this.stones.count++, matrix.compose(place, turn,
-          scale.set(reach / PIECES, 0.12 * (1 - k * k), 0.22 * (1 - j / PIECES) * (1 - k * k) + 0.02)));
+          scale.set(reach / PIECES * 1.15, 0.16 * (1 - k * k), 0.45 * (1 - j / PIECES) * (1 - k * k) + 0.04)));
       }
+    }
+    const t = this.crackAge;
+    for (let i = 0; i < CHUNKS; i++) {
+      const angle = i * 2.4;
+      const far = this.radius * (0.3 + 0.6 * noise(i)) * Math.min(1, 0.4 + t * 2);
+      const up = Math.max(0.1, (4 + 5 * noise(i + 3)) * t - 14 * t * t);
+      place.set(Math.cos(angle) * far, up, Math.sin(angle) * far).add(this.crack);
+      turn.setFromEuler(spin.set(angle + Math.min(t, 0.6) * 6, angle, 0.5));
+      this.stones.setMatrixAt(this.stones.count++,
+        matrix.compose(place, turn, scale.setScalar((0.2 + 0.3 * noise(i + 11)) * (1 - k * k))));
+    }
+    const puff = Math.min(1, t / 0.6);
+    if (puff >= 1) return;
+    for (let i = 0; i < DUST; i++) {
+      const angle = (i / DUST) * Math.PI * 2;
+      const far = this.radius * (0.3 + puff);
+      place.set(Math.cos(angle) * far, 0.3 + puff * 0.8 * noise(i), Math.sin(angle) * far).add(this.crack);
+      this.dust.setMatrixAt(this.dust.count++,
+        matrix.compose(place, turn.identity(), scale.setScalar((0.4 + noise(i + 5) * 0.5) * (1 - puff))));
     }
   }
 }

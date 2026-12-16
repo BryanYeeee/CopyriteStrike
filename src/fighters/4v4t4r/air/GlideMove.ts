@@ -1,3 +1,4 @@
+import { selection } from '../ElementSelection';
 import type { ButtonState } from '../../../input/actions';
 import type { AbilityContext, AbilityStatus } from '../../types';
 import type { ElementMove } from '../elementMove';
@@ -14,7 +15,7 @@ export class GlideMove implements ElementMove {
   };
 
   constructor(ctx: AbilityContext, tuning: AirTuning) {
-    ctx.motor.registerState(new GlideState(tuning));
+    ctx.motor.registerState(new GlideState(tuning, () => selection(ctx).flight));
   }
 
   update(ctx: AbilityContext, _phase: GesturePhase, button: Readonly<ButtonState>): void {

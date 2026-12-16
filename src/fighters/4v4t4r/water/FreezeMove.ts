@@ -14,15 +14,13 @@ export class FreezeMove implements ElementMove {
 
   update(ctx: AbilityContext, _phase: GesturePhase, button: Readonly<ButtonState>): void {
     const field = waterField(ctx);
-    let water = false;
-    let ice = false;
+        let ice = false;
     for (const wave of field.waves.all) {
-      if (wave.state !== 'free' && wave.state !== 'ice') water = true;
       if (wave.state === 'ice') ice = true;
     }
-    this.shown.label = !water && ice ? 'Thaw' : 'Freeze';
+    this.shown.label = ice ? 'Thaw' : 'Freeze';
     if (!button.pressed || !ctx.gate.allows('secondary')) return;
-    const variant = field.freeze(ctx) ? 'freeze' : field.thaw() ? 'thaw' : null;
+    const variant = field.thaw() ? 'thaw' : field.freeze(ctx) ? 'freeze' : null;
     if (variant) ctx.events.emit('ability:used', { ability: '4v4t4r.secondary', variant });
   }
 

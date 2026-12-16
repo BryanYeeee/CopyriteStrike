@@ -39,7 +39,7 @@ export class ElementMotion implements AbilityModule {
     ctx.motor.registerState(new BackflipState());
     const chosen = selection(ctx);
     this.fuel = chosen.jet;
-    ctx.motor.registerState(new JetState(air, this.fuel, () => chosen.jetFuel));
+    ctx.motor.registerState(new JetState(air, this.fuel, () => chosen.jetFuel, () => chosen.flight));
     this.ball = new ScooterBall(ctx, air);
     this.visual.add(this.ball.visual);
     this.off = [ctx.events.on('movement:jumped', () => this.onGroundJump())];
