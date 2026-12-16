@@ -30,6 +30,8 @@ export class CryAbility implements AbilityModule {
   private casting = false;
   private castTime = 0;
   private spawned = 0;
+  /** Fountain and patch size for this cast: bigger as a dinosaur, kept after he shrinks. */
+  private size = 1;
   private readonly centre = new THREE.Vector3();
   private readonly shown: AbilityStatus = {
     label: 'Cry', cooldown: 0, active: false, tint: '#3ec6ff',
@@ -82,6 +84,8 @@ export class CryAbility implements AbilityModule {
     this.castTime = 0;
     this.spawned = 0;
     this.centre.copy(ctx.motor.snapshot.position);
+    const form = ctx.module<GeorgeBody>(GEORGE_BODY_ID);
+    this.size = form?.form === 'dino' ? form.dino.dinoCryScale : 1;
     this.cooldown.start(t.cryCooldown);
     ctx.gate.begin(CRY_ACTION);
     ctx.events.emit('ability:used', { ability: CRY_ID, variant: 'start', duration: t.cryCastTime });
@@ -91,7 +95,7 @@ export class CryAbility implements AbilityModule {
     const n = Math.min(t.cryPatches, MAX_PATCHES);
     const per = Math.max(1, Math.round(t.cryParticles / n));
     for (let i = 0; i < n; i++) {
-      fountainOffset(i, n, t.cryFountainRadius, _offset);
+      fountainOffset(i, n, t.cryFountainRadius * this.size, _offset);
       _to.set(this.centre.x + _offset.x, this.centre.y, this.centre.z + _offset.z);
       const land = fountainTime(i, n, t.cryCastTime);
       for (let k = 0; k < per; k++) {
@@ -107,13 +111,13 @@ export class CryAbility implements AbilityModule {
     const n = Math.min(t.cryPatches, MAX_PATCHES);
     const patches = ctx.module<GroundPatchesAbility>(PATCHES_ID);
     while (this.spawned < n && this.castTime >= fountainTime(this.spawned, n, t.cryCastTime)) {
-      fountainOffset(this.spawned, n, t.cryFountainRadius, _offset);
+      fountainOffset(this.spawned, n, t.cryFountainRadius * this.size, _offset);
       this.spawned++;
       _from.set(this.centre.x + _offset.x, this.centre.y + 2, this.centre.z + _offset.z);
       if (!ctx.physics.raycast(_from, DOWN, 4, SOLIDS, _hit)) continue;
       _normal.copy(_hit.normal);
       _to.copy(_from).addScaledVector(DOWN, _hit.distance);
-      patches?.spawnWater(_to, _normal);
+      patches?.spawnWater(_to, _normal, this.size);
     }
   }
 }

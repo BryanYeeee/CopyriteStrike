@@ -29,12 +29,14 @@ export class DashAbility implements AbilityModule {
   private havePrev = false;
   private hitThisDash = false;
   private wasIn = false;
+  /** The dinosaur's multipliers, written each time the state asks. */
+  private readonly boost = { speed: 1, time: 1, damage: 1 };
   private readonly shown: AbilityStatus = { label: 'Dash', cooldown: 0, active: false };
 
   init(ctx: AbilityContext): void {
     this.ctx = ctx;
     this.tuning = ctx.tuning.register(dashSection, { owner: ctx.def.id });
-    this.state = new DashState(this.tuning, (motor, dir) => this.contact(motor, dir));
+    this.state = new DashState(this.tuning, (motor, dir) => this.contact(motor, dir), () => this.scales());
     ctx.motor.registerState(this.state);
   }
 
@@ -77,6 +79,16 @@ export class DashAbility implements AbilityModule {
     ctx.motor.requestState(DASH_STATE);
   }
 
+  /** 1 as a pig; the dinosaur's speed, time and damage multipliers otherwise. */
+  private scales(): { speed: number; time: number } {
+    const body = this.ctx.module<GeorgeBody>(GEORGE_BODY_ID);
+    const d = body?.form === 'dino' ? body.dino : null;
+    this.boost.speed = d ? d.dinoDashSpeedScale : 1;
+    this.boost.time = d ? d.dinoDashTimeScale : 1;
+    this.boost.damage = d ? d.dinoDashDamageScale : 1;
+    return this.boost;
+  }
+
   /** Sweeps a sphere from last tick's chest to this one's; the first one hit is hit once. */
   private contact(motor: MotorContext, dir: THREE.Vector3): boolean {
     const ctx = this.ctx;
@@ -93,7 +105,7 @@ export class DashAbility implements AbilityModule {
     if (!target) return false;
     this.hitThisDash = true;
     const spec = this.spec;
-    spec.damage = t.dashDamage;
+    spec.damage = t.dashDamage * this.boost.damage;
     spec.baseKnockback = t.dashBaseKnockback;
     spec.knockbackGrowth = t.dashKnockbackGrowth;
     spec.launchAngle = t.dashLaunchAngle;

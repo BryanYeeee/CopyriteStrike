@@ -15,6 +15,8 @@ import { MeteorView } from '../vfx/MeteorView';
 import { meteorSection, type MeteorTuning } from './tuning';
 
 export const METEOR_ID = 'george.meteor';
+/** The dinosaur's cookie: a second kind, so one in flight keeps the size it was cast with. */
+export const DINO_METEOR_ID = 'george.dinoMeteor';
 export const METEOR_ACTION = 'meteor';
 const DOWN = new THREE.Vector3(0, -1, 0);
 const _hit = createHit();
@@ -32,7 +34,10 @@ export class MeteorAbility implements AbilityModule {
   private ctx!: AbilityContext;
   private readonly cooldown = new Cooldown();
   private readonly view = new MeteorView();
-  private kind!: ProjectileKind;
+  private pigKind!: ProjectileKind;
+  private dinoKind!: ProjectileKind;
+  /** The kind of the cast or flight in progress. */
+  private active!: ProjectileKind;
   private casting = false;
   private castTime = 0;
   private target: Combatant | null = null;
@@ -53,15 +58,19 @@ export class MeteorAbility implements AbilityModule {
   init(ctx: AbilityContext): void {
     this.ctx = ctx;
     const t = (this.tuning = ctx.tuning.register(meteorSection, { owner: ctx.def.id }));
-    this.kind = {
-      id: METEOR_ID, straightTime: 1e9, gravity: 0, splat: false, look: 'hidden', hit: null,
-      get radius() { return t.meteorSize / 2; },
+    const make = (id: string, size: () => number): ProjectileKind => ({
+      id, straightTime: 1e9, gravity: 0, splat: false, look: 'hidden', hit: null,
+      get radius() { return (t.meteorSize / 2) * size(); },
       get lifetime() { return 8; },
-      onImpact: (_p, point) => this.land(point),
-    };
+      onImpact: (p, point) => this.land(p.kind, point),
+    });
+    this.pigKind = make(METEOR_ID, () => 1);
+    this.dinoKind = make(DINO_METEOR_ID, () => this.dinoScale('dinoMeteorSizeScale'));
+    this.active = this.pigKind;
     this.offs.push(ctx.events.on('ability:used', ({ ability, variant, x, y, z }) => {
       if (ability === METEOR_ID && variant === 'impact') {
-        this.view.burst(_a.set(x!, y!, z!), t.meteorBlastRadius, t.meteorFragments);
+        const size = this.sizeOf(this.active);
+        this.view.burst(_a.set(x!, y!, z!), t.meteorBlastRadius * size, Math.round(t.meteorFragments * size));
       }
     }));
   }
@@ -84,7 +93,7 @@ export class MeteorAbility implements AbilityModule {
     const t = this.tuning;
     const falling = this.flying();
     this.view.update(
-      frameDt, t.meteorSize, this.casting ? Math.min(1, this.castTime / t.meteorCastTime) : 0,
+      frameDt, t.meteorSize * this.sizeOf(this.active), this.casting ? Math.min(1, this.castTime / t.meteorCastTime) : 0,
       falling, this.spawn, falling ? this.proj!.position : this.spawn,
     );
   }
@@ -101,6 +110,15 @@ export class MeteorAbility implements AbilityModule {
   dispose(): void {
     for (const off of this.offs) off();
     this.view.dispose();
+  }
+
+  /** The dinosaur's multiplier, read now. */
+  private dinoScale(key: 'dinoMeteorSizeScale' | 'dinoMeteorDamageScale'): number {
+    return this.ctx.module<GeorgeBody>(GEORGE_BODY_ID)!.dino[key];
+  }
+
+  private sizeOf(kind: ProjectileKind): number {
+    return kind === this.dinoKind ? this.dinoScale('dinoMeteorSizeScale') : 1;
   }
 
   private flying(): boolean {
@@ -139,6 +157,7 @@ export class MeteorAbility implements AbilityModule {
     this.spawn.copy(this.impact).addScaledVector(_b, t.meteorSlant);
     this.spawn.y += t.meteorHeight;
 
+    this.active = body?.form === 'dino' ? this.dinoKind : this.pigKind;
     this.casting = true;
     this.castTime = 0;
     this.cooldown.start(t.meteorCooldown);
@@ -163,7 +182,7 @@ export class MeteorAbility implements AbilityModule {
     this.casting = false;
     ctx.gate.end(METEOR_ACTION);
     this.aim(_velocity, this.impact, this.spawn);
-    const p = ctx.projectiles.spawn(this.kind, this.spawn, _velocity, ctx.def.id);
+    const p = ctx.projectiles.spawn(this.active, this.spawn, _velocity, ctx.def.id);
     this.proj = p;
     this.projSerial = p.serial;
     ctx.events.emit('ability:used', { ability: METEOR_ID, variant: 'slam' });
@@ -184,13 +203,15 @@ export class MeteorAbility implements AbilityModule {
     this.aim(p.velocity, this.impact, p.position);
   }
 
-  private land(point: THREE.Vector3): void {
+  private land(kind: ProjectileKind, point: THREE.Vector3): void {
     const { ctx, tuning: t, hit } = this;
     this.proj = null;
-    ctx.combat.forEachInRadius(point, t.meteorBlastRadius, ctx.def.id, (c, distance) => {
+    const radius = t.meteorBlastRadius * this.sizeOf(kind);
+    const damage = t.meteorDamage * (kind === this.dinoKind ? this.dinoScale('dinoMeteorDamageScale') : 1);
+    ctx.combat.forEachInRadius(point, radius, ctx.def.id, (c, distance) => {
       chestOf(c, _centre);
       _dir.copy(_centre).sub(point);
-      hit.damage = blastDamage(distance, t.meteorBlastRadius, t.meteorDamage, t.meteorEdge);
+      hit.damage = blastDamage(distance, radius, damage, t.meteorEdge);
       hit.baseKnockback = t.meteorBaseKnockback;
       hit.knockbackGrowth = t.meteorKnockbackGrowth;
       hit.launchAngle = t.meteorLaunchAngle;
@@ -199,6 +220,6 @@ export class MeteorAbility implements AbilityModule {
     ctx.events.emit('ability:used', {
       ability: METEOR_ID, variant: 'impact', x: point.x, y: point.y, z: point.z,
     });
-    ctx.events.emit('combat:explosion', { x: point.x, y: point.y, z: point.z, radius: t.meteorBlastRadius });
+    ctx.events.emit('combat:explosion', { x: point.x, y: point.y, z: point.z, radius });
   }
 }

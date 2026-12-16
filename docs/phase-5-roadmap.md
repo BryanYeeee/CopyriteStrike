@@ -143,7 +143,7 @@
 
 **Done when:** 4 makes George eat the toy and become a 4 m dinosaur with heavy movement and a pulled-back camera for 15 s, and he always comes back cleanly: in the air, with 4 again, or on respawn.
 
-### [ ] T58 — Dinosaur attacks and enhanced abilities
+### [x] T58 — Dinosaur attacks and enhanced abilities
 **Read:** george-pig.md §2 (`Combatant.push`), §11.4–11.6.
 **Scope:**
 - Shared: `Combatant.push` on `TrainingDummy`.

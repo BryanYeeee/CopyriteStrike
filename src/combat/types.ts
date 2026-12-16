@@ -53,6 +53,11 @@ export interface Combatant {
   /** Set by whoever yanks it; any launch or reset clears it. */
   reel: Reel | null;
   launch(velocity: Vector3, hitstun: number, hitstop: number, effect?: string): void;
+  /**
+   * A sustained push (a wind): adds velocity and nothing else, with no damage, hitstun,
+   * hitstop or event. It clears a reel, and leaves the ground only when `dv.y > 0`.
+   */
+  push(dv: Vector3): void;
 }
 
 export interface CombatHit {

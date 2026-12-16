@@ -3,7 +3,7 @@
 // holds him still while he is eaten, grown and shrunk.
 import type { ButtonState } from '../../../input/actions';
 import { Cooldown } from '../../Cooldown';
-import type { AbilityContext, AbilityModule, AbilitySlot, AbilityStatus } from '../../types';
+import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
 import { GEORGE_BODY_ID, type GeorgeBody } from '../GeorgeBody';
 import { TRANSFORM_STATE, TransformState } from './TransformState';
 
@@ -14,7 +14,7 @@ const GROUNDED_STATES = ['ground', 'george.hop', 'slide'];
 /** How long a failed growth keeps retrying before it gives up. */
 const GROW_RETRY = 0.5;
 const NO_ROOM_TIME = 0.6;
-/** Attack gate entries that make an ending wait (T58 adds them). */
+/** Attack gate entries that make an ending wait. */
 const ATTACKS = ['dinoAttack', 'dinoRoar'];
 const TINT = '#6cc24a';
 
@@ -29,8 +29,6 @@ export class DinoModeAbility implements AbilityModule {
   private noRoomLeft = 0;
   private growTried = false;
   private readonly shown: AbilityStatus = { label: 'Dino', cooldown: 0, active: false, tint: TINT };
-  private readonly lmb: AbilityStatus = { label: 'Chomp', cooldown: 0, active: false, tint: TINT };
-  private readonly rmb: AbilityStatus = { label: 'Roar', cooldown: 0, active: false, tint: TINT };
 
   init(ctx: AbilityContext): void {
     this.ctx = ctx;
@@ -57,12 +55,6 @@ export class DinoModeAbility implements AbilityModule {
 
   status(): Readonly<AbilityStatus> {
     return this.shown;
-  }
-
-  /** While transformed LMB and RMB are the dinosaur's (T58 gives them real cooldowns). */
-  slotStatus(slot: AbilitySlot): Readonly<AbilityStatus> | null {
-    if (this.ctx.module<GeorgeBody>(GEORGE_BODY_ID)?.form !== 'dino') return null;
-    return slot === 'primary' ? this.lmb : slot === 'secondary' ? this.rmb : null;
   }
 
   cameraScale(): number | null {

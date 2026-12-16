@@ -93,9 +93,9 @@ export class GroundPatchesAbility implements AbilityModule {
   }
 
   /** A water patch on a surface (Cry). */
-  spawnWater(point: THREE.Vector3, normal: THREE.Vector3): Patch {
+  spawnWater(point: THREE.Vector3, normal: THREE.Vector3, scale = 1): Patch {
     _lift.copy(point).addScaledVector(normal, LIFT);
-    return this.patches.spawn(this.waterKind, _lift, normal, this.ctx.def.id, 1, 0);
+    return this.patches.spawn(this.waterKind, _lift, normal, this.ctx.def.id, scale, 0);
   }
 
   /** Standing in a water patch keeps the boost up; leaving it lets it drain. */
