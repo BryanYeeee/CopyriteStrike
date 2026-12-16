@@ -4,6 +4,7 @@
 import type { ButtonState } from '../../../input/actions';
 import { Cooldown } from '../../Cooldown';
 import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
+import { GEORGE_ICONS } from '../icons';
 import { GEORGE_BODY_ID, type GeorgeBody } from '../GeorgeBody';
 import { TRANSFORM_STATE, TransformState } from './TransformState';
 
@@ -20,6 +21,7 @@ const TINT = '#6cc24a';
 
 export class DinoModeAbility implements AbilityModule {
   readonly id = DINO_ID;
+  readonly icon = GEORGE_ICONS.dino;
   phase: DinoPhase = 'idle';
   state!: TransformState;
   private ctx!: AbilityContext;
@@ -55,6 +57,15 @@ export class DinoModeAbility implements AbilityModule {
 
   status(): Readonly<AbilityStatus> {
     return this.shown;
+  }
+
+  /** The dinosaur's HUD from the growth to the shrink. */
+  hudForm(): string | null {
+    return this.ctx.module<GeorgeBody>(GEORGE_BODY_ID)?.form === 'dino' ? 'dino' : null;
+  }
+
+  statusTag(): string | null {
+    return this.hudForm() ? 'DINO' : null;
   }
 
   cameraScale(): number | null {

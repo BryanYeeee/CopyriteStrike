@@ -30,7 +30,7 @@ import { ActionGate } from './ActionGate';
 import { ButtonClaims, IDLE_BUTTON } from './ButtonClaims';
 import { resolveHint } from './controlHint';
 import type {
-  AbilityContext, AbilityModule, AbilitySlot, AbilityStatus, FighterDefinition, HintAction,
+  AbilityContext, AbilityModule, AbilitySlot, AbilityStatus, FighterDefinition, FighterUi, HintAction,
 } from './types';
 
 export interface FighterServices {
@@ -155,6 +155,21 @@ export class Fighter {
       }
     }
     return status;
+  }
+
+  /** The HUD form: the first module with one, else null. */
+  form(): string | null {
+    for (const { module } of this.abilities) {
+      const form = module.hudForm?.();
+      if (form) return form;
+    }
+    return null;
+  }
+
+  /** The HUD's colours and decor for the current form. */
+  get ui(): FighterUi {
+    const form = this.form();
+    return (form && this.def.forms?.[form]?.ui) || this.def.ui;
   }
 
   /** The camera's pull-back: the first module with an opinion wins; 1 otherwise. */

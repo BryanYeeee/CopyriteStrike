@@ -9,6 +9,8 @@ import { GeorgePresenter } from './GeorgePresenter';
 import { BunnyHopAbility } from './hop/BunnyHopAbility';
 import { GroundPatchesAbility } from './mud/GroundPatchesAbility';
 import { MudAbility } from './mud/MudAbility';
+import { createDinoPortraitSubject } from './dino/dinoPortrait';
+import { GEORGE_DINO_UI, GEORGE_UI } from './hud';
 import { CryAbility } from './cry/CryAbility';
 import { DashAbility } from './dash/DashAbility';
 import { DinoAttacksAbility } from './dino/attacks/DinoAttacksAbility';
@@ -20,10 +22,8 @@ import { GEORGE_COLORS, georgeParts } from './look';
 export const george: FighterDefinition = {
   id: 'george',
   displayName: 'George Pig',
-  ui: {
-    accent: '#3f8efc', accent2: '#ffd23f', decor: null,
-    portrait: { height: 1.35, distance: 1.3 },
-  },
+  ui: GEORGE_UI,
+  forms: { dino: { ui: GEORGE_DINO_UI, createPortraitSubject: createDinoPortraitSubject } },
   body: { radius: 0.42, standingHeight: 1.45, lowHeight: 0.85, tetherOrigin: 0.95 },
   capabilities: { sprint: true, slide: true, roll: true, airRoll: true },
   tuning: {

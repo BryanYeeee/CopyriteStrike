@@ -7,6 +7,7 @@ import { angleToPoint, chestOf } from '../../../combat/hitTests';
 import type { HitSpec } from '../../../combat/types';
 import type { ButtonState } from '../../../input/actions';
 import type { AbilityContext, AbilityModule, AbilityStatus, PresentContext } from '../../types';
+import { GEORGE_ICONS } from '../icons';
 import { GEORGE_BODY_ID, type GeorgeBody } from '../GeorgeBody';
 import { OinkWaves } from '../vfx/OinkWaves';
 import { applyRecoil, oinkDirection, oinkRecoil } from './oinkMath';
@@ -27,6 +28,7 @@ const _end = new THREE.Vector3();
 
 export class OinkAbility implements AbilityModule {
   readonly id = OINK_ID;
+  readonly icon = GEORGE_ICONS.snout;
   private tuning!: OinkTuning;
   private readonly waves = new OinkWaves();
   charges = 0;
@@ -37,7 +39,7 @@ export class OinkAbility implements AbilityModule {
   /** Oinks since he last stood on the ground. */
   private airOinks = 0;
   private readonly hit: HitSpec = { damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: 0 };
-  private readonly shown: AbilityStatus = { label: 'OINK', cooldown: 0, active: false };
+  private readonly shown: AbilityStatus = { label: 'OINK', cooldown: 0, active: false, tint: '#ff9fb4' };
 
   get visual(): THREE.Object3D {
     return this.waves.root;

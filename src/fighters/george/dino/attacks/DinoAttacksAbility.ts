@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { ButtonState } from '../../../../input/actions';
 import type { AbilityContext, AbilityModule, AbilitySlot, AbilityStatus } from '../../../types';
+import { GEORGE_ICONS } from '../../icons';
 import { GEORGE_BODY_ID, type GeorgeBody } from '../../GeorgeBody';
 import { ATTACK_ACTION, ComboAttack } from './ComboAttack';
 import { ROAR_ACTION, RoarAttack } from './RoarAttack';
@@ -22,8 +23,8 @@ export class DinoAttacksAbility implements AbilityModule {
   combo!: ComboAttack;
   roar!: RoarAttack;
   private ctx!: AbilityContext;
-  private readonly lmb: AbilityStatus = { label: 'Chomp', cooldown: 0, active: false, tint: TINT };
-  private readonly rmb: AbilityStatus = { label: 'Roar', cooldown: 0, active: false, tint: TINT, hold: true };
+  private readonly lmb: AbilityStatus = { label: 'Chomp', cooldown: 0, active: false, tint: TINT, icon: GEORGE_ICONS.jaw };
+  private readonly rmb: AbilityStatus = { label: 'Roar', cooldown: 0, active: false, tint: TINT, hold: true, icon: GEORGE_ICONS.roar };
 
   init(ctx: AbilityContext): void {
     this.ctx = ctx;

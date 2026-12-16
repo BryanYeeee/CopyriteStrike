@@ -166,12 +166,13 @@
 
 **Done when:** the transformation reads as one continuous moment (toy → gulp → burst → dinosaur), the tail visibly sweeps where it hits, and nothing pops on the way back.
 
-### [ ] T60 — George HUD
+### [x] T60 — George HUD
 **Read:** george-pig.md §2 (forms), §15; gui.md §3, §13, §18.
 **Scope:**
 - `GEORGE_DECOR`, `GEORGE_DINO_DECOR` and the icons (both sets).
 - Shared: `FighterDefinition.forms`, `AbilityModule.form()`, `Fighter.form()` and `Fighter.ui`; `Game` pre-renders the form portraits and rebuilds the HUD on a form change.
 - All statuses, tints, tags and hints from §15.
+- *Deviation:* the module hook is `AbilityModule.hudForm()`, because `GeorgeBody.form` is already a property; `Fighter.form()` and `Fighter.ui` are as specified.
 
 **Done when:**
 - His HUD reads toy blue and yellow with block, stud and mud decor, and Spidass's and J Christ's HUDs are unchanged.

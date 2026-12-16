@@ -7,6 +7,7 @@ import type { ButtonState } from '../../../input/actions';
 import type { MotorContext } from '../../../movement/types';
 import { Cooldown } from '../../Cooldown';
 import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
+import { GEORGE_ICONS } from '../icons';
 import { GEORGE_BODY_ID, type GeorgeBody } from '../GeorgeBody';
 import { DASH_STATE, DashState } from './DashState';
 import { dashSection, type DashTuning } from './tuning';
@@ -18,6 +19,7 @@ const _to = new THREE.Vector3();
 
 export class DashAbility implements AbilityModule {
   readonly id = DASH_ID;
+  readonly icon = GEORGE_ICONS.dash;
   state!: DashState;
   private tuning!: DashTuning;
   private ctx!: AbilityContext;
@@ -54,6 +56,7 @@ export class DashAbility implements AbilityModule {
     this.wasIn = inDash;
     this.shown.cooldown = this.cooldown.share;
     this.shown.active = inDash && this.state.phase !== 'recovery';
+    this.shown.icon = ctx.module<GeorgeBody>(GEORGE_BODY_ID)?.form === 'dino' ? GEORGE_ICONS.dinoJet : undefined;
   }
 
   status(): Readonly<AbilityStatus> {

@@ -6,6 +6,7 @@ import { SOLIDS } from '../../../physics/collisionGroups';
 import { createHit } from '../../../physics/PhysicsWorld';
 import { Cooldown } from '../../Cooldown';
 import type { AbilityContext, AbilityModule, AbilityStatus, PresentContext } from '../../types';
+import { GEORGE_ICONS } from '../icons';
 import { GEORGE_BODY_ID, type GeorgeBody } from '../GeorgeBody';
 import { GroundPatchesAbility, PATCHES_ID } from '../mud/GroundPatchesAbility';
 import { TearDrops } from '../vfx/TearDrops';
@@ -24,6 +25,7 @@ const DOWN = new THREE.Vector3(0, -1, 0);
 
 export class CryAbility implements AbilityModule {
   readonly id = CRY_ID;
+  readonly icon = GEORGE_ICONS.tears;
   private tuning!: CryTuning;
   private readonly cooldown = new Cooldown();
   private readonly drops = new TearDrops();
@@ -60,6 +62,7 @@ export class CryAbility implements AbilityModule {
     }
     this.shown.cooldown = this.cooldown.share;
     this.shown.active = this.casting;
+    this.shown.icon = ctx.module<GeorgeBody>(GEORGE_BODY_ID)?.form === 'dino' ? GEORGE_ICONS.bigTears : undefined;
   }
 
   present(_ctx: PresentContext, frameDt: number): void {

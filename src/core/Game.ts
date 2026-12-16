@@ -140,6 +140,25 @@ export class Game {
         subject.dispose();
       }
     }
+    // The other looks a fighter can take (George as a dinosaur), by `${fighter id}:${form}`.
+    const portraitByForm = new Map<string, string | null>();
+    for (const candidate of fighters) {
+      for (const [form, look] of Object.entries(candidate.forms ?? {})) {
+        const subject = look.createPortraitSubject(candidate.body.standingHeight);
+        try {
+          portraitByForm.set(
+            `${candidate.id}:${form}`,
+            renderPortrait(renderer.webgl, subject.root, look.ui.portrait, look.ui.accent),
+          );
+        } finally {
+          subject.dispose();
+        }
+      }
+    }
+    const portraitNow = (): string | null => {
+      const form = fighter.form();
+      return (form && portraitByForm.get(`${def.id}:${form}`)) || portraitById.get(def.id) || null;
+    };
     const dummyPortrait = renderPortrait(
       renderer.webgl, dummyPresenter.root, DUMMY_UI.portrait, DUMMY_UI.accent,
     );
@@ -151,8 +170,8 @@ export class Game {
     const createRoster = (): Roster => {
       const roster = new Roster();
       roster.add({
-        id: def.id, name: def.displayName, local: true, tag: 'P1', ui: def.ui,
-        portrait: portraitById.get(def.id) ?? null,
+        id: def.id, name: def.displayName, local: true, tag: 'P1', ui: fighter.ui,
+        portrait: portraitNow(),
         percent: () => fighter.percent,
         status: (out) => fighter.statusTags(out),
       });
@@ -195,6 +214,8 @@ export class Game {
       },
     });
     let gameHud = createGameHud();
+    /** The HUD form being shown; a change rebuilds the HUD, as a fighter switch does. */
+    let shownForm = fighter.form();
     const telemetry = new Telemetry();
     telemetry.listen(events);
     let overlay!: PlayOverlay;
@@ -298,6 +319,7 @@ export class Game {
 
       def = nextDef;
       fighter = nextFighter;
+      shownForm = fighter.form();
       presenter = nextPresenter;
       scene.add(presenter.root, ...fighter.visuals);
       presenter.update(fighter.motor.interpolate(1), 1);
@@ -352,6 +374,13 @@ export class Game {
         drawMotorDebug(debugDraw, fighter, snap);
         debugDraw.flush();
         hud.update(frameDt, loop.stats);
+        if (fighter.form() !== shownForm) {
+          shownForm = fighter.form();
+          gameHud.dispose();
+          gameHud = createGameHud();
+          gameHud.setPanelOpen(panelOpen);
+          rebuildDebugHud();
+        }
         gameHud.update(frameDt);
         graph.update(frameDt);
         renderer.render(scene);

@@ -5,7 +5,7 @@ import type { ButtonState } from '../../input/actions';
 import type { BodyDimensions } from '../../physics/CharacterBody';
 import type { MovementTuningSet } from '../../movement/tuning';
 import { overlayTuning } from '../../movement/tuningOverlay';
-import type { AbilityContext, AbilityModule } from '../types';
+import type { AbilityContext, AbilityModule, HintAction } from '../types';
 import { dinoSection, type DinoTuning } from './dino/tuning';
 
 export const GEORGE_BODY_ID = 'george.body';
@@ -115,6 +115,14 @@ export class GeorgeBody implements AbilityModule {
       position.y + this.ctx.def.body.standingHeight * HAND_HEIGHT * s,
       position.z - Math.sin(facingYaw) * side,
     );
+  }
+
+  /** Shift is a hop for the pig on the ground and a stomp for the dinosaur. */
+  hint(action: HintAction): string | null {
+    if (action !== 'sprintDodge') return null;
+    const state = this.ctx.motor.snapshot.stateId;
+    if (state !== 'ground' && state !== 'george.hop') return null;
+    return this.form === 'dino' ? 'Stomp' : 'Hop';
   }
 
   fixedUpdate(ctx: AbilityContext, _button: Readonly<ButtonState>, _dt: number): void {

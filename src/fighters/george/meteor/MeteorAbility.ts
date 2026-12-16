@@ -10,6 +10,7 @@ import { SOLIDS } from '../../../physics/collisionGroups';
 import { createHit } from '../../../physics/PhysicsWorld';
 import { Cooldown } from '../../Cooldown';
 import type { AbilityContext, AbilityModule, AbilityStatus, PresentContext } from '../../types';
+import { GEORGE_ICONS } from '../icons';
 import { GEORGE_BODY_ID, type GeorgeBody } from '../GeorgeBody';
 import { MeteorView } from '../vfx/MeteorView';
 import { meteorSection, type MeteorTuning } from './tuning';
@@ -30,6 +31,7 @@ const _centre = new THREE.Vector3();
 
 export class MeteorAbility implements AbilityModule {
   readonly id = METEOR_ID;
+  readonly icon = GEORGE_ICONS.cookie;
   private tuning!: MeteorTuning;
   private ctx!: AbilityContext;
   private readonly cooldown = new Cooldown();
@@ -87,6 +89,7 @@ export class MeteorAbility implements AbilityModule {
     this.guide();
     this.shown.cooldown = this.cooldown.share;
     this.shown.active = this.casting;
+    this.shown.icon = ctx.module<GeorgeBody>(GEORGE_BODY_ID)?.form === 'dino' ? GEORGE_ICONS.bigCookie : undefined;
   }
 
   present(_ctx: PresentContext, frameDt: number): void {

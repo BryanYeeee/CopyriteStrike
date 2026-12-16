@@ -128,3 +128,41 @@ describe('Shared extensions leave other fighters alone', () => {
     expect(sim.motor.body.standingHeight).toBe(spidass.body.standingHeight);
   });
 });
+
+describe('Dinosaur HUD form', () => {
+  it('swaps the HUD form, colours and tags with the transformation, and back', () => {
+    const c = setup();
+    expect(c.sim.fighter.form()).toBeNull();
+    expect(c.sim.fighter.ui.accent).toBe('#3f8efc');
+    expect(c.sim.fighter.controlHint('sprintDodge')).toBe('Hop');
+    c.transform();
+    expect(c.sim.fighter.form()).toBe('dino');
+    expect(c.sim.fighter.ui.accent).toBe('#4cc46a');
+    expect(c.sim.fighter.controlHint('sprintDodge')).toBe('Stomp');
+    const tags: string[] = [];
+    c.sim.fighter.statusTags(tags);
+    expect(tags).toContain('DINO');
+    expect(c.sim.fighter.abilityStatus('d4')!.timer).toBeGreaterThan(10);
+    c.press();
+    c.sim.run(1.5);
+    expect(c.sim.fighter.form()).toBeNull();
+    expect(c.sim.fighter.ui.accent).toBe('#3f8efc');
+  });
+
+  it('shows the oink charges on RMB and the dinosaur icons on 1–3 while transformed', () => {
+    const c = setup();
+    expect(c.sim.fighter.abilityStatus('secondary')!.label).toBe('OINK ●●●');
+    expect(c.sim.fighter.abilityStatus('d1')!.icon).toBeUndefined();
+    c.transform();
+    c.sim.run(0.1);
+    expect(c.sim.fighter.abilityStatus('d1')!.icon).toBeTruthy();
+    expect(c.sim.fighter.abilityStatus('d2')!.icon).toBeTruthy();
+    expect(c.sim.fighter.abilityStatus('d3')!.icon).toBeTruthy();
+  });
+
+  it("leaves Spidass's and J Christ's HUD alone", () => {
+    const sim = createSim({ def: spidass });
+    expect(sim.fighter.form()).toBeNull();
+    expect(sim.fighter.ui).toBe(spidass.ui);
+  });
+});

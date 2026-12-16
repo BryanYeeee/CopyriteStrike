@@ -8,6 +8,7 @@ import { SOLIDS } from '../../../physics/collisionGroups';
 import { createHit } from '../../../physics/PhysicsWorld';
 import type { AbilityContext, AbilityModule, AbilityStatus, PresentContext } from '../../types';
 import { towardAim } from '../aiming';
+import { GEORGE_ICONS } from '../icons';
 import { GEORGE_BODY_ID, type GeorgeBody } from '../GeorgeBody';
 import { BunnyHopAbility, HOP_TARGET_TAG } from '../hop/BunnyHopAbility';
 import { HOP_ABILITY, HOP_STATE, type HopState } from '../hop/HopState';
@@ -40,6 +41,7 @@ const LEAD_SLOTS = 8;
 
 export class MudAbility implements AbilityModule {
   readonly id = MUD_ID;
+  readonly icon = GEORGE_ICONS.shovel;
   private ctx!: AbilityContext;
   private tuning!: MudTuning;
   private kind!: ProjectileKind;
