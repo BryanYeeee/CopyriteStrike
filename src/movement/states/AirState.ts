@@ -102,7 +102,7 @@ export class AirState implements MovementState {
   private tryJump(ctx: MotorContext): void {
     const a = ctx.tuning.air;
     const coyote = this.coyoteLeft(ctx) > 0;
-    if (!coyote && ctx.airJumpsLeft <= 0) return; // stays buffered for the landing
+    if (!coyote && (ctx.airJumpsLeft <= 0 || ctx.tuning.holdAirJumps)) return; // stays buffered for the landing
     if (!ctx.intents.consume('jump', a.jumpBufferTime)) return;
 
     if (coyote) {

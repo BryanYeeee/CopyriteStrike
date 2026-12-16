@@ -5,17 +5,17 @@ import { fourAvatar } from './definition';
 
 beforeAll(async () => { await RAPIER.init(); });
 
-it('deploys Glide and hands its buffered double jump back to the motor', () => {
+it('deploys Glide and lights the jet on Space, spending no air jump', () => {
   const sim = createSim({ def: fourAvatar });
-  sim.place(0, 8, 0);
+  sim.place(0, 30, 0);
   sim.hold('ability.d2');
   sim.step();
   expect(sim.motor.stateId).toBe('4v4t4r.glide');
   sim.release('ability.d2');
   sim.hold('jump');
-  sim.run(0.05);
-  expect(sim.motor.stateId).toBe('air');
-  expect(sim.motor.airJumpsLeft).toBe(0);
+  sim.run(0.3);
+  expect(sim.motor.stateId).toBe('4v4t4r.jet');
+  expect(sim.motor.airJumpsLeft).toBe(1);
   expect(sim.motor.velocity.y).toBeGreaterThan(0);
 });
 

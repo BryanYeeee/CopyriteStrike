@@ -182,6 +182,11 @@ export class CombatWorld {
   private readonly adjustedHit: HitSpec = { damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: 0 };
 
   /** `dir` is the way the hit travels; `at` is where it landed. */
+  /** The `HitSpec.stun` that makes a launch at `speed` last `seconds` of hitstun in all. */
+  stunFor(seconds: number, speed: number): number {
+    return seconds - speed * this.tuning.hitstunPerSpeed;
+  }
+
   dealHit(
     target: Combatant, spec: HitSpec, dir: Vector3, source: string, ability: string, at: Vector3,
   ): void {

@@ -42,7 +42,8 @@
 
 **Done when:** she spawns in Air. 1 cycles the four elements with their run and sprint speeds, and Ctrl+1 cycles them backward. 2 glides faster than before. Soul outlines are always on. LMB and RMB do nothing yet. The other fighters play as before.
 
-### [ ] T64 — Air movement: jetpack, scooter ball, faster scooter
+### [x] T64 — Air movement: jetpack, scooter ball, faster scooter
+*Deviation:* shared `holdAirJumps` profile flag (Air keeps its air-jump count but never spends it; used by `AirState`, `AirRollState`), `CombatWorld.stunFor` for the ball's exact 0.4 s hitstun, a `ballStun` tunable, and sole jets drawn as wind coils (`energyJet` has only fire and lightning colours). Space in a glide now lights the jet instead of folding the wing.
 **Read:** §5.1, §5.2, §15.2 (jet, scooter, scooter ball launch).
 **Scope:**
 - The §5.1 Air profile, with the scooter at 24 m/s.

@@ -106,4 +106,6 @@ export interface MovementTuningSet {
   readonly roll: RollTuning;
   readonly collision: CollisionTuning;
   readonly input: InputTuning;
+  /** A profile with no air jumps: none is spent, the count is kept and presses stay buffered. */
+  readonly holdAirJumps?: boolean;
 }

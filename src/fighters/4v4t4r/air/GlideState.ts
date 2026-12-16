@@ -35,8 +35,7 @@ export class GlideState implements MovementState {
     if (intent.consumeSprintPress()) this.diving = true;
     else if (!intent.sprintHeld) this.diving = false;
     const air = ctx.tuning.air;
-    if ((ctx.airJumpsLeft > 0 && intent.peek('jump', air.jumpBufferTime)) ||
-        (ctx.canEnter('airRoll') && intent.peek('dodge', ctx.tuning.input.actionBufferTime))) {
+    if (ctx.canEnter('airRoll') && intent.peek('dodge', ctx.tuning.input.actionBufferTime)) {
       ctx.transition('air', { powered: true });
       return;
     }

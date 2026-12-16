@@ -1,3 +1,4 @@
+import type { ActionDef } from '../../../presentation/ActionLayer';
 import { clearPose, setJoint, type Pose } from '../../../presentation/pose';
 import { arms, legs } from '../../../presentation/poses';
 
@@ -30,3 +31,37 @@ export function glidePose(pose: Pose, time: number, pitch = 0): void {
   arms(pose, 0.89, 0.89, 2.36, -0.1);
   legs(pose, -0.09 + sway, -0.46, -0.22 - sway, -0.64, false, 0.19);
 }
+
+/** Forward lean of the superman flight: up to 70° when fast and level, upright when rising. */
+export function jetLean(velocity: { x: number; y: number; z: number }): number {
+  const flat = Math.hypot(velocity.x, velocity.z);
+  if (flat < 0.01) return 0;
+  return 1.22 * Math.min(1, flat / 16) * flat / (flat + 0.6 * Math.max(0, velocity.y));
+}
+
+/** Superman: arms straight past the head, left leg trailing straight, right knee bent. */
+export function jetPose(pose: Pose, lean: number): void {
+  clearPose(pose);
+  pose.pitch = -lean;
+  setJoint(pose, 'neck', lean * 0.35);
+  setJoint(pose, 'head', lean * 0.35);
+  arms(pose, 3, 3, 0.14, 0.05);
+  setJoint(pose, 'thighL', -0.1, 0, -0.06);
+  setJoint(pose, 'footL', -0.5);
+  setJoint(pose, 'thighR', 0.05, 0, 0.06);
+  setJoint(pose, 'shinR', -1.57);
+  setJoint(pose, 'footR', -0.4);
+}
+
+/** Springing off the air ball, both palms shoving it forward and down. */
+export const ballPush: ActionDef = {
+  mask: 'upper', blendIn: 0.02, blendOut: 0.14,
+  pose(pose, t) {
+    const reach = Math.sin(Math.min(1, t * 3) * Math.PI / 2);
+    setJoint(pose, 'spine', -0.15 - 0.2 * reach);
+    setJoint(pose, 'head', 0.25 * reach);
+    arms(pose, 0.55 + 0.35 * reach, 0.55 + 0.35 * reach, 0.16, 1.3 * (1 - reach));
+    setJoint(pose, 'handL', 0.9 * reach);
+    setJoint(pose, 'handR', 0.9 * reach);
+  },
+};

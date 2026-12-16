@@ -26,6 +26,7 @@ export function createElementProfiles(
     },
     air: { jumpVelocity: airJump, airAccel: () => base.air.airAccel * t.airAgility },
     slide: { slideJumpVelocity: airJump },
+    holdAirJumps: true, // the jetpack is Air's second jump
   });
   const water = overlayTuning(base, {
     ground: speeds(one, one),

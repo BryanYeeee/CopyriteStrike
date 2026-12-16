@@ -1,5 +1,6 @@
 import type { ButtonState } from '../../input/actions';
 import type { AbilityContext, AbilityModule, AbilityStatus } from '../types';
+import { airSection, type AirTuning } from './air/tuning';
 import { AVATAR_ICONS } from './icons';
 import { createElementProfiles, ELEMENTS, type Element } from './movementProfiles';
 import { elementMovementSection, type ElementMovementTuning } from './tuning';
@@ -22,11 +23,14 @@ export class ElementSelection implements AbilityModule {
   /** This tick's slow-down from casting; moves lower it with `slow`. */
   castSpeed = 1;
   tuning!: ElementMovementTuning;
+  /** The Air section, shared by every Air move. */
+  air!: AirTuning;
   private profiles!: ReturnType<typeof createElementProfiles>;
   private applied = false;
 
   init(ctx: AbilityContext): void {
     this.tuning = ctx.tuning.register(elementMovementSection, { owner: ctx.def.id });
+    this.air = ctx.tuning.register(airSection, { owner: ctx.def.id });
     this.profiles = createElementProfiles(ctx.movement, this.tuning, () => this.castSpeed);
     this.show('air');
   }

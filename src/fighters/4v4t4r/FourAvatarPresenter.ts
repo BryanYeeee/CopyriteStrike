@@ -3,11 +3,12 @@ import type { CorePoseId, MotorSnapshot } from '../../movement/types';
 import { ProceduralRig, MODEL_HEIGHT, type Socket } from '../../presentation/ProceduralRig';
 import { clearPose, createPose } from '../../presentation/pose';
 import { arms, legs, POSES, streamMantle } from '../../presentation/poses';
+import { ActionLayer } from '../../presentation/ActionLayer';
 import { animationSection } from '../../presentation/tuning';
 import type { CharacterPresenter, PresenterContext } from '../types';
 import type { Element } from './movementProfiles';
 import { ElementMovementView } from './vfx/ElementMovementView';
-import { airSeat, flightPitch, glidePose } from './air/poses';
+import { airSeat, ballPush, flightPitch, glidePose, jetLean, jetPose } from './air/poses';
 import { avatarParts, GOLD } from './look';
 
 const poseStep = Math.PI / 24;
@@ -19,6 +20,7 @@ export class FourAvatarPresenter implements CharacterPresenter {
   private readonly anim;
   private readonly pose = createPose();
   private readonly effects = new ElementMovementView();
+  private readonly actions = new ActionLayer();
   private readonly off: (() => void)[];
   element: Element = 'air';
   private readonly motion = { phase: 0, speed: 0, time: 0, progress: 0 };
@@ -32,7 +34,13 @@ export class FourAvatarPresenter implements CharacterPresenter {
     this.root.add(this.effects.root);
     this.off = [
       ctx.events.on('ability:used', ({ ability, variant }) => {
-        if (ability === '4v4t4r.element' && variant) this.element = variant as Element;
+        if (ability === '4v4t4r.element' && variant) {
+          this.element = variant as Element;
+          this.actions.stop();
+        } else if (ability === '4v4t4r.motion') {
+          this.effects.scooter = variant === 'scooterReady';
+          if (variant === 'scooterBall') this.actions.play(ballPush, 0.3);
+        }
       }),
       ctx.events.on('movement:jumped', () => this.effects.jump(this.element)),
       ctx.events.on('movement:airJumped', () => this.effects.jump(this.element)),
@@ -51,7 +59,7 @@ export class FourAvatarPresenter implements CharacterPresenter {
     clearPose(this.pose);
     (POSES[snap.pose as CorePoseId] ?? POSES.fall)(this.pose, motion);
     const sprinting = snap.pose === 'sprint';
-    if (sprinting && this.element === 'air') {
+    if (sprinting && this.element === 'air' && this.effects.scooter) {
       airSeat(this.pose, motion.time);
     } else if (snap.pose === 'run' && this.element === 'air') {
       this.root.position.y += 0.15 * Math.abs(Math.sin(motion.phase));
@@ -62,12 +70,16 @@ export class FourAvatarPresenter implements CharacterPresenter {
       this.root.rotation.y += 0.75;
       legs(this.pose, 0.55, -1.1, 0.42, -0.86, true, 0.42);
       arms(this.pose, 0.48, -0.44, 0.8, 0.4);
+    } else if (snap.pose === '4v4t4r.jet') {
+      jetPose(this.pose, jetLean(snap.velocity));
     } else if (snap.pose === '4v4t4r.glide') {
       glidePose(this.pose, motion.time, flightPitch(snap.velocity));
     }
     const rolling = snap.pose === 'roll' || snap.pose === 'airRoll' || snap.pose === 'doubleJump';
     this.rig.spin.setFromAxisAngle(axis, rolling ? -Math.PI * 2 * snap.stateProgress : 0);
     if (this.element === 'water' && snap.pose === 'jump') arms(this.pose, -0.32, -0.32, 1.15, 0.24);
+    if (rolling || snap.pose === '4v4t4r.glide' || snap.pose === '4v4t4r.jet') this.actions.stop();
+    else this.actions.apply(this.pose, this.rig.spin, snap.facingYaw, dt);
     streamMantle(this.pose, motion, snap.velocity.y, this.anim);
     // Snap the authored joint targets, leaving root motion, aim and the wing pitch continuous.
     const angles = this.pose.angles;
