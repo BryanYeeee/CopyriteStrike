@@ -3,7 +3,7 @@ import { num, type SectionValues } from '../../config/params';
 export const elementMovementSection = {
   id: 'elementMovement', label: 'Element movement', scope: 'fighter', order: 36, collapsed: false,
   params: {
-    camera: num('Camera pull-back for her size', 1.35, 1, 2, 0.05, '×'),
+    camera: num('Camera pull-back for her size', 1.18, 1, 2, 0.05, '×'),
     hold: num('Tap or hold threshold', 0.18, 0.05, 0.6, 0.01, 's'),
     airRun: num('Air run', 1.15, 0.5, 2, 0.01, '×'),
     airScooter: num('Air scooter sprint', 1.5, 1, 3, 0.05, '×'),

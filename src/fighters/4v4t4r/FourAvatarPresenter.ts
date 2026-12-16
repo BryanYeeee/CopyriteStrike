@@ -58,7 +58,7 @@ export class FourAvatarPresenter implements CharacterPresenter {
         } else if (variant === 'punch') {
           this.actions.play(hand === 'L' ? jab : cross, PUNCH_TIME);
         } else if (variant === 'clap') {
-          this.actions.play(clap, (duration ?? 0.18) / CLAP_CONTACT);
+          this.actions.play(clap, (duration ?? 0.07) / CLAP_CONTACT);
         } else if (ability === '4v4t4r.motion') {
           this.effects.scooter = variant === 'scooterReady';
           if (variant === 'scooterBall') this.actions.play(ballPush, 0.3);

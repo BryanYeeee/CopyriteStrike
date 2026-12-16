@@ -100,7 +100,7 @@ describe('fire clap', () => {
   it('hits a target at 6 m once and misses one at 8 m', () => {
     const { sim, dummies, tap, hits } = setup(6, 8);
     tap('ability.secondary');
-    sim.run(0.1);
+    sim.run(0.05);
     expect(hits).toHaveLength(0);
     sim.run(1);
     const claps = hits.filter((hit) => hit.ability === '4v4t4r.clap');
@@ -118,9 +118,9 @@ describe('fire clap', () => {
     tap('ability.secondary');
     sim.run(1);
     tap('ability.secondary');
-    sim.run(0.5);
+    sim.run(0.4);
     expect(claps).toBe(1);
-    sim.run(1.5);
+    sim.run(0.8);
     tap('ability.secondary');
     expect(claps).toBe(2);
   });
