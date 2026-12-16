@@ -111,11 +111,12 @@ export class ElementMotion implements AbilityModule {
     motor.requestState(HOVER_ID);
   }
 
-  /** Up and back while she rides the ball, so it doesn't fill the screen. */
+  /** She is tall, so the camera sits up and back; further still while she rides the ball. */
   cameraScale(): number | null {
     const riding = this.element === 'air' && this.ballCooldown.ready
       && this.context.motor.snapshot.pose === 'sprint';
-    return riding ? selection(this.context).air.scooterCamera : null;
+    const selected = selection(this.context);
+    return riding ? selected.air.scooterCamera : selected.tuning.camera;
   }
 
   present(ctx: PresentContext, frameDt: number): void {
