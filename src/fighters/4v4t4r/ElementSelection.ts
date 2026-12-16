@@ -4,6 +4,7 @@ import { airSection, type AirTuning } from './air/tuning';
 import { DIVE_ID } from './fire/DiveState';
 import { fireSection, type FireTuning } from './fire/tuning';
 import { earthSection, type EarthTuning } from './earth/tuning';
+import { stanceSection, type StanceTuning } from './stance/tuning';
 import { AVATAR_ICONS } from './icons';
 import { createElementProfiles, ELEMENTS, type Element } from './movementProfiles';
 import { elementMovementSection, type ElementMovementTuning } from './tuning';
@@ -27,6 +28,12 @@ export class ElementSelection implements AbilityModule {
   castSpeed = 1;
   /** Friction underfoot: below 1 on ice. */
   grip = 1;
+  /** The stance that is on, if any. */
+  stance: Element | null = null;
+  stanceTuning!: StanceTuning;
+  private falling: () => boolean = () => false;
+  /** Jet fuel burnt; kept here so the Air stance can rescale it with the tank. */
+  readonly jet = { spent: 0 };
   tuning!: ElementMovementTuning;
   /** The Air section, shared by every Air move. */
   air!: AirTuning;
@@ -40,7 +47,15 @@ export class ElementSelection implements AbilityModule {
     this.air = ctx.tuning.register(airSection, { owner: ctx.def.id });
     this.fire = ctx.tuning.register(fireSection, { owner: ctx.def.id });
     this.earth = ctx.tuning.register(earthSection, { owner: ctx.def.id });
-    this.profiles = createElementProfiles(ctx.movement, this.tuning, () => this.castSpeed, () => this.grip);
+    this.stanceTuning = ctx.tuning.register(stanceSection, { owner: ctx.def.id });
+    this.falling = () => ctx.motor.snapshot.velocity.y < 0;
+    this.profiles = createElementProfiles(ctx.movement, this.tuning, () => this.castSpeed, () => this.grip, {
+      gravity: () => this.stance === 'air' ? this.stanceTuning.airGravity
+        : this.stance === 'earth' && this.falling() ? this.stanceTuning.earthGravity : 1,
+      fall: () => this.stance === 'air' ? this.stanceTuning.airFall
+        : this.stance === 'earth' ? this.stanceTuning.earthFall : 1,
+      control: () => this.stance === 'air' ? this.stanceTuning.airControl : 1,
+    });
     this.show('air');
   }
 
@@ -57,6 +72,18 @@ export class ElementSelection implements AbilityModule {
     ctx.events.emit('ability:used', { ability: this.id, variant: this.element });
   }
 
+  /** Jet fuel in the tank, the Air stance counted. */
+  get jetFuel(): number {
+    return this.air.jetFuel * (this.stance === 'air' ? this.stanceTuning.airFuel : 1);
+  }
+
+  /** The tank changes size; the share left in it stays. */
+  setStance(stance: Element | null): void {
+    const before = this.jetFuel;
+    this.stance = stance;
+    this.jet.spent *= this.jetFuel / before;
+  }
+
   /** The slowest cast wins. */
   slow(factor: number): void {
     this.castSpeed = Math.min(this.castSpeed, factor);
@@ -68,6 +95,8 @@ export class ElementSelection implements AbilityModule {
 
   reset(): void {
     this.castSpeed = this.grip = 1;
+    this.stance = null;
+    this.jet.spent = 0;
     this.show('air');
   }
 

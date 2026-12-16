@@ -11,6 +11,8 @@ export function createElementProfiles(
   base: MovementTuningSet, t: ElementMovementTuning, castSpeed: () => number,
   /** 1 on solid ground, less while she stands on ice. */
   grip: () => number,
+  /** What a stance does to the air, as multipliers. */
+  stance: { gravity: () => number; fall: () => number; control: () => number },
 ) {
   const speeds = (run: () => number, sprint: () => number) => ({
     runSpeed: () => base.ground.runSpeed * run() * castSpeed(),
@@ -56,6 +58,11 @@ export function createElementProfiles(
       groundFriction: () => set.ground.groundFriction * grip(),
     },
     slide: { slideFriction: () => set.slide.slideFriction * grip() },
+    air: {
+      gravity: () => set.air.gravity * stance.gravity(),
+      maxFallSpeed: () => set.air.maxFallSpeed * stance.fall(),
+      airAccel: () => set.air.airAccel * stance.control(),
+    },
     holdAirJumps: set.holdAirJumps,
   });
   return { air: onIce(air), water: onIce(water), earth: onIce(earth), fire: onIce(fire) };

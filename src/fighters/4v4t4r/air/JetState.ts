@@ -16,13 +16,17 @@ export class JetState implements MovementState {
   readonly hints = { sprintDodge: 'Air roll' };
   private readonly locomotion = createLocoParams();
 
-  constructor(private readonly tuning: AirTuning, private readonly fuel: JetFuel) {}
+  constructor(
+    private readonly tuning: AirTuning, private readonly fuel: JetFuel,
+    /** The tank's size now. */
+    private readonly capacity: () => number = () => tuning.jetFuel,
+  ) {}
 
   profile() { return 'standing' as const; }
   pose(): typeof JET_ID { return JET_ID; }
 
   canEnter(ctx: MotorContext): boolean {
-    return !ctx.ground.grounded && !ctx.headBlocked && this.fuel.spent < this.tuning.jetFuel;
+    return !ctx.ground.grounded && !ctx.headBlocked && this.fuel.spent < this.capacity();
   }
 
   enter(): void {}
@@ -30,7 +34,7 @@ export class JetState implements MovementState {
 
   update(ctx: MotorContext, dt: number): void {
     const t = this.tuning;
-    if (!ctx.intents.jumpHeld || this.fuel.spent >= t.jetFuel - 1e-9) {
+    if (!ctx.intents.jumpHeld || this.fuel.spent >= this.capacity() - 1e-9) {
       ctx.transition('air', { powered: true });
       return;
     }

@@ -16,6 +16,7 @@ import { bloodLift, bloodReach, bloodSlam, cloudLeft, cloudRight, freezeWard, wa
 import { carryArms, carryOneArm, pullArms, raiseStomp, wallKick, wallPunch, wallThrow } from './earth/actions';
 import { exhale, inhalePose, slashDown, slashUp } from './air/actions';
 import { airSeat, ballPush, flightPitch, glidePose, jetLean, jetPose } from './air/poses';
+import { StanceView } from './stance/StanceView';
 import { avatarParts, GOLD } from './look';
 
 const poseStep = Math.PI / 24;
@@ -38,6 +39,9 @@ export class FourAvatarPresenter implements CharacterPresenter {
   private readonly effects = new ElementMovementView();
   private readonly actions = new ActionLayer();
   private readonly stance = new ElementStance();
+  private readonly aura: StanceView;
+  /** Metres of a landing impact waiting to be drawn. */
+  private slam = 0;
   private yaw = 0;
   private bank = 0;
   private grounded = true;
@@ -57,9 +61,14 @@ export class FourAvatarPresenter implements CharacterPresenter {
     }, { owner: ctx.def.id });
     this.root.scale.setScalar(ctx.def.body.standingHeight / MODEL_HEIGHT);
     this.root.add(this.effects.root);
+    this.aura = new StanceView(this.rig);
+    this.effects.root.add(this.aura.root);
     this.off = [
       ctx.events.on('ability:used', ({ ability, variant, hand, duration }) => {
-        if (ability === '4v4t4r.element' && variant) {
+        if (ability === '4v4t4r.stance') {
+          if (variant === 'impact') this.slam = duration ?? 0;
+          else this.aura.stance = variant === 'air' || variant === 'earth' ? variant : null;
+        } else if (ability === '4v4t4r.element' && variant) {
           this.element = variant as Element;
           this.actions.stop();
         } else if (variant === 'punch') {
@@ -190,6 +199,9 @@ export class FourAvatarPresenter implements CharacterPresenter {
     for (let i = 0; i < angles.length; i++) angles[i] = Math.round(angles[i]! / poseStep) * poseStep;
     this.rig.apply(this.pose, 1 - Math.exp(-this.anim.poseSharpness * dt), 1 - Math.exp(-22 * dt));
     if (snap.pose === 'roll') this.rig.settle();
+    if (this.slam > 0) this.aura.slam(snap.position, this.slam);
+    this.slam = 0;
+    this.aura.update(snap.position, motion.speed, dt);
     this.effects.update(snap, this.element, dt, this.rig, rise, scooterLift() * rise + hop);
   }
 
@@ -217,6 +229,7 @@ export class FourAvatarPresenter implements CharacterPresenter {
   dispose(): void {
     for (const off of this.off) off();
     this.effects.dispose();
+    this.aura.dispose();
     this.rig.dispose();
   }
 }

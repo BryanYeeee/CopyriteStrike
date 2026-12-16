@@ -5,6 +5,7 @@ import { facingDirection } from '../../../movement/states/common';
 import type { Cooldown } from '../../Cooldown';
 import type { AbilityContext } from '../../types';
 import { selection } from '../ElementSelection';
+import { STANCE_ID, type StanceAbility } from '../stance/StanceAbility';
 import { applyBurn } from './burn';
 import { DIVE_ID, DiveState, type DiveControl } from './DiveState';
 import { FireRing } from './FireRing';
@@ -107,6 +108,8 @@ export class DiveMove implements DiveControl {
       ctx.combat.dealHit(c, hit, up, ctx.self.id, '4v4t4r.slamCore', chestOf(c, chest));
       applyBurn(ctx, t, c.id);
     }
+    // Stone armour lands its own blow on top.
+    ctx.module<StanceAbility>(STANCE_ID)?.impact(ctx, t.diveSpeed);
     this.ring.start(ctx, t, at, this.popped, this.power, t.slamHighScale);
     this.pillar.reset();
     this.pillar.mesh.position.copy(at);

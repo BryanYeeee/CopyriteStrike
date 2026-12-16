@@ -18,7 +18,7 @@ export class ElementMotion implements AbilityModule {
   readonly id = '4v4t4r.motion';
   readonly inputWhileControlled = false;
   readonly visual = new Group();
-  private readonly fuel: JetFuel = { spent: 0 };
+  private fuel!: JetFuel;
   private element: Element = 'air';
   private readonly ballCooldown = new Cooldown();
   private ball!: ScooterBall;
@@ -37,7 +37,9 @@ export class ElementMotion implements AbilityModule {
     const { air, fire } = selection(ctx);
     ctx.motor.registerState(new HoverState(fire));
     ctx.motor.registerState(new BackflipState());
-    ctx.motor.registerState(new JetState(air, this.fuel));
+    const chosen = selection(ctx);
+    this.fuel = chosen.jet;
+    ctx.motor.registerState(new JetState(air, this.fuel, () => chosen.jetFuel));
     this.ball = new ScooterBall(ctx, air);
     this.visual.add(this.ball.visual);
     this.off = [ctx.events.on('movement:jumped', () => this.onGroundJump())];
@@ -91,7 +93,7 @@ export class ElementMotion implements AbilityModule {
     if (selected.element === 'fire') this.tryHover(ctx, pressed, coyote);
     if (selected.element !== 'air') return;
     const free = snap.stateId === 'air' || snap.stateId === GLIDE_ID;
-    if (!this.armed || !free || snap.grounded || this.fuel.spent >= selected.air.jetFuel) return;
+    if (!this.armed || !free || snap.grounded || this.fuel.spent >= selected.jetFuel) return;
     // Taken here, so the air state never sees it.
     intents.consume('jump', motor.tuning.air.jumpBufferTime);
     this.armed = false;
