@@ -5,4 +5,5 @@ import type { ActionRules } from '../ActionGate';
 export const GEORGE_RULES: ActionRules = {
   mud: { blocks: ['cry', 'meteor', 'dino'] }, // the scoop
   oink: { blocks: ['mud', 'cry', 'meteor', 'dino'], cancels: ['mud'] }, // its recovery
+  cry: { blocks: ['mud', 'oink', 'dash', 'meteor', 'dino'] }, // the cast
 };

@@ -98,7 +98,7 @@
 
 ⏸ **Checkpoint 2:** the user plays LMB, the mud-hop rhythm and oink chains.
 
-### [ ] T54 — Cry (1)
+### [x] T54 — Cry (1)
 **Read:** george-pig.md §8, §13 (water patches, boost).
 **Scope:**
 - `CryAbility`: the cast, the sunflower patches, the `cry` gate entry, the cooldown.

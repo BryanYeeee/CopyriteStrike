@@ -9,6 +9,7 @@ import { GeorgePresenter } from './GeorgePresenter';
 import { BunnyHopAbility } from './hop/BunnyHopAbility';
 import { GroundPatchesAbility } from './mud/GroundPatchesAbility';
 import { MudAbility } from './mud/MudAbility';
+import { CryAbility } from './cry/CryAbility';
 import { OinkAbility } from './oink/OinkAbility';
 import { GEORGE_COLORS, georgeParts } from './look';
 
@@ -45,6 +46,7 @@ export const george: FighterDefinition = {
   abilities: {
     primary: () => new MudAbility(),
     secondary: () => new OinkAbility(),
+    d1: () => new CryAbility(),
   },
   passives: [
     () => new GeorgeBody(), () => new GroundPatchesAbility(), () => new BunnyHopAbility(),

@@ -8,6 +8,8 @@ import type { ButtonState } from '../../../input/actions';
 import { SurfacePatches, type Patch, type PatchKind } from '../../../world/SurfacePatches';
 import type { AbilityContext, AbilityModule, PresentContext } from '../../types';
 import { GEORGE_BODY_ID, type GeorgeBody } from '../GeorgeBody';
+import { crySection, type CryTuning } from '../cry/tuning';
+import { WaterView } from '../vfx/WaterView';
 import { MudSplash } from '../vfx/MudSplash';
 import { PuddleView } from '../vfx/PuddleView';
 import { puddleSection, type PuddleTuning } from './tuning';
@@ -15,6 +17,7 @@ import { puddleSection, type PuddleTuning } from './tuning';
 export const PATCHES_ID = 'george.patches';
 export const MUD_ID = 'george.mud';
 export const MUD_PUDDLE = 'george.mudPuddle';
+export const WATER_PATCH = 'george.waterPatch';
 /** Mud puddles lie on the surface by this much (m) along its normal. */
 const LIFT = 0.02;
 const _chest = new THREE.Vector3();
@@ -27,6 +30,11 @@ export class GroundPatchesAbility implements AbilityModule {
   readonly patches = new SurfacePatches();
   private tuning!: PuddleTuning;
   private kind!: PatchKind;
+  private waterKind!: PatchKind;
+  /** Cry's section, registered here because the boost is detected here. */
+  cry!: CryTuning;
+  private waterView!: WaterView;
+  private boostLeft = 0;
   private ctx!: AbilityContext;
   private view!: PuddleView;
   private splashView = new MudSplash();
@@ -51,8 +59,16 @@ export class GroundPatchesAbility implements AbilityModule {
       get lifetime() { return t.puddleLifetime; },
       get max() { return t.puddleMax; },
     };
+    const cry = (this.cry = ctx.tuning.register(crySection, { owner: ctx.def.id }));
+    this.waterKind = {
+      id: WATER_PATCH,
+      get radius() { return cry.cryPatchRadius; },
+      get lifetime() { return cry.cryPatchLifetime; },
+      max: 24,
+    };
     this.view = new PuddleView(this.patches, MUD_PUDDLE, t);
-    this.root.add(this.view.root, this.splashView.root);
+    this.waterView = new WaterView(this.patches, WATER_PATCH);
+    this.root.add(this.view.root, this.waterView.root, this.splashView.root);
     this.offs.push(
       ctx.events.on('movement:landed', () => {
         this.landed = true;
@@ -76,8 +92,30 @@ export class GroundPatchesAbility implements AbilityModule {
     return this.patches.spawn(this.kind, _lift, normal, this.ctx.def.id, 1, tag);
   }
 
+  /** A water patch on a surface (Cry). */
+  spawnWater(point: THREE.Vector3, normal: THREE.Vector3): Patch {
+    _lift.copy(point).addScaledVector(normal, LIFT);
+    return this.patches.spawn(this.waterKind, _lift, normal, this.ctx.def.id, 1, 0);
+  }
+
+  /** Standing in a water patch keeps the boost up; leaving it lets it drain. */
+  private tickBoost(ctx: AbilityContext, dt: number): void {
+    const body = ctx.module<GeorgeBody>(GEORGE_BODY_ID);
+    if (!body) return;
+    const snap = ctx.motor.snapshot;
+    const inWater = snap.grounded && this.patches.nearestFloor(
+      snap.position, WATER_PATCH, ctx.def.id, this.cry.cryActivationRadius, 0.6) !== null;
+    this.boostLeft = inWater ? this.cry.cryBoostDuration : Math.max(0, this.boostLeft - dt);
+    body.waterBoost = this.boostLeft > 0 ? this.cry.cryBoostMultiplier : 1;
+  }
+
+  statusTag(): string | null {
+    return this.boostLeft > 0 ? 'BOOST' : null;
+  }
+
   fixedUpdate(ctx: AbilityContext, _button: Readonly<ButtonState>, dt: number): void {
     this.patches.tick(dt);
+    this.tickBoost(ctx, dt);
     if (!this.landed) return;
     this.landed = false;
     if (!this.landKnown) this.landPoint.copy(ctx.motor.snapshot.position);
@@ -90,17 +128,20 @@ export class GroundPatchesAbility implements AbilityModule {
 
   present(_ctx: PresentContext, frameDt: number): void {
     this.view.update();
+    this.waterView.update();
     this.splashView.update(frameDt);
   }
 
   reset(): void {
     this.patches.clear(this.ctx.def.id);
     this.landed = false;
+    this.boostLeft = 0;
   }
 
   dispose(): void {
     for (const off of this.offs) off();
     this.view.dispose();
+    this.waterView.dispose();
     this.splashView.dispose();
   }
 

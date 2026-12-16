@@ -52,4 +52,16 @@ export const GEORGE_ACTIONS = {
       setJoint(pose, 'spine', -0.2 * k);
     },
   },
+  /** The cry: head thrown back, mouth wide, arms down and out. */
+  cry: {
+    mask: 'upper', blendIn: 0.08, blendOut: 0.15,
+    pose: (pose, t) => {
+      const k = Math.sin(Math.PI * Math.min(1, t));
+      setJoint(pose, 'neck', -0.5 * k);
+      setJoint(pose, 'head', -0.4 * k);
+      setJoint(pose, 'upperArmL', 0.1, 0, -0.9 * k);
+      setJoint(pose, 'upperArmR', 0.1, 0, 0.9 * k);
+      setJoint(pose, 'spine', 0.15 * k);
+    },
+  },
 } satisfies Record<string, ActionDef>;
