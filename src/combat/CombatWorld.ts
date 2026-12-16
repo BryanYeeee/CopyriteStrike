@@ -44,16 +44,20 @@ export class CombatWorld {
     if (damage > 0) this.breakables.get(handle)?.(damage, info);
   }
 
-  private readonly sightBlockers = new Set<(origin: Vector3, dir: Vector3, max: number) => number>();
+  private readonly sightBlockers = new Map<(origin: Vector3, dir: Vector3, max: number) => number, string | undefined>();
 
-  addSightBlocker(blocker: (origin: Vector3, dir: Vector3, max: number) => number): () => void {
-    this.sightBlockers.add(blocker);
+  addSightBlocker(
+    blocker: (origin: Vector3, dir: Vector3, max: number) => number, ownerId?: string,
+  ): () => void {
+    this.sightBlockers.set(blocker, ownerId);
     return () => this.sightBlockers.delete(blocker);
   }
 
-  sightDistance(origin: Vector3, dir: Vector3, max: number): number {
+  sightDistance(origin: Vector3, dir: Vector3, max: number, viewerId?: string): number {
     let distance = max;
-    for (const blocker of this.sightBlockers) distance = Math.min(distance, blocker(origin, dir, distance));
+    for (const [blocker, owner] of this.sightBlockers) {
+      if (owner === undefined || owner !== viewerId) distance = Math.min(distance, blocker(origin, dir, distance));
+    }
     return distance;
   }
 

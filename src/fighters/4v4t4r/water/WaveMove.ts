@@ -1,10 +1,11 @@
+import { STANCE_ID, type StanceAbility } from '../stance/StanceAbility';
 import { Vector3 } from 'three';
 import type { ButtonState } from '../../../input/actions';
 import { facingDirection, yawFromDirection } from '../../../movement/states/common';
 import type { AbilityContext, AbilityStatus } from '../../types';
 import { shotDirection } from '../aiming';
 import type { ElementMove } from '../elementMove';
-import { ELEMENT_TINT } from '../ElementSelection';
+import { ELEMENT_TINT, selection } from '../ElementSelection';
 import { AVATAR_ICONS } from '../icons';
 import type { GesturePhase } from '../PressGesture';
 import { waterField } from './WaterField';
@@ -39,7 +40,8 @@ export class WaveMove implements ElementMove {
     if (!button.held) this.armed = false;
     this.shown.active = this.armed;
     if ((!this.armed && !pressed) || this.wait > 1e-9 || !ctx.gate.allows('primary')) return;
-    if (ctx.motor.snapshot.grounded) this.send(ctx);
+    if (selection(ctx).stance === 'water') this.ring(ctx);
+    else if (ctx.motor.snapshot.grounded) this.send(ctx);
     else this.lob(ctx);
   }
 
@@ -55,6 +57,12 @@ export class WaveMove implements ElementMove {
   status(): Readonly<AbilityStatus> { return this.shown; }
 
   /** Off the ground the water goes as a ball that bursts where it lands. */
+  private ring(ctx: AbilityContext): void {
+    if (!ctx.module<StanceAbility>(STANCE_ID)?.tide.cast(ctx)) return;
+    this.sent++;
+    ctx.events.emit('ability:used', { ability: '4v4t4r.primary', variant: 'wave' });
+  }
+
   private lob(ctx: AbilityContext): void {
     const field = waterField(ctx);
     shotDirection(ctx, from, dir, this.sent % 2 === 0 ? 1 : -1);

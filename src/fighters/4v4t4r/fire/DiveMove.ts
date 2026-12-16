@@ -110,7 +110,8 @@ export class DiveMove implements DiveControl {
     }
     // Stone armour lands its own blow on top.
     ctx.module<StanceAbility>(STANCE_ID)?.impact(ctx, t.diveSpeed);
-    this.ring.start(ctx, t, at, this.popped, this.power, t.slamHighScale);
+    if (selection(ctx).stance === 'water') ctx.module<StanceAbility>(STANCE_ID)!.smokeRing(ctx, at, t.slamRadius);
+    else this.ring.start(ctx, t, at, this.popped, this.power, t.slamHighScale);
     this.pillar.reset();
     this.pillar.mesh.position.copy(at);
     this.pillarLeft = PILLAR_TIME;

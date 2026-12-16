@@ -195,6 +195,10 @@ export class Fighter implements Combatant {
     return this.abilities.some(({ module }) => module.revealsCombatants?.());
   }
 
+  revealFill(c: Combatant): boolean {
+    return this.abilities.some(({ module }) => module.revealFill?.(c));
+  }
+
   get abilityModules(): AbilityModule[] {
     return this.abilities.map((a) => a.module);
   }

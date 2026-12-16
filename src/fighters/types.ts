@@ -203,6 +203,8 @@ export interface AbilityModule {
   /** Overrides a key's caption while the module changes its job. */
   hint?(action: HintAction): string | null;
   revealsCombatants?(): boolean;
+  /** Whether this one is drawn filled as well as outlined. */
+  revealFill?(c: Combatant): boolean;
   hudTheme?(): LiveHudTheme;
   /** A card status chip while something lasts. */
   statusTag?(): string | null;

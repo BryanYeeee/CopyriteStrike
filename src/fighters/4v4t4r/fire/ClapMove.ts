@@ -1,3 +1,4 @@
+import { STANCE_ID, type StanceAbility } from '../stance/StanceAbility';
 import { Group, Vector3 } from 'three';
 import type { ButtonState } from '../../../input/actions';
 import { SOLIDS } from '../../../physics/collisionGroups';
@@ -114,6 +115,8 @@ export class ClapMove implements ElementMove {
     this.windup = null;
     this.cooldown.start(selection(ctx).fire.ringCooldown);
     ctx.gate.end('clap');
-    this.ring.start(ctx, selection(ctx).fire, ctx.self.position);
+    if (selection(ctx).stance === 'water') {
+      ctx.module<StanceAbility>(STANCE_ID)!.smokeRing(ctx, ctx.self.position, selection(ctx).fire.clapRadius);
+    } else this.ring.start(ctx, selection(ctx).fire, ctx.self.position);
   }
 }

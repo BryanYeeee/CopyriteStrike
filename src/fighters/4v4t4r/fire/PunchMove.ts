@@ -1,3 +1,4 @@
+import { STANCE_ID, type StanceAbility } from '../stance/StanceAbility';
 import { Vector3 } from 'three';
 import type { ProjectileKind } from '../../../combat/Projectiles';
 import type { ButtonState } from '../../../input/actions';
@@ -86,7 +87,8 @@ export class PunchMove implements ElementMove {
     this.queued = false;
     this.cooldown.start(1 / t.punchRate);
     shotDirection(ctx, from, dir, hand === 'L' ? -1 : 1);
-    ctx.projectiles.spawn(this.kind, from, dir.multiplyScalar(t.punchSpeed), ctx.self.id);
+    const smoke = selection(ctx).stance === 'water' ? ctx.module<StanceAbility>(STANCE_ID)!.tide.smokeShot : null;
+    ctx.projectiles.spawn(smoke ?? this.kind, from, dir.multiplyScalar(t.punchSpeed), ctx.self.id);
     ctx.events.emit('ability:used', { ability: '4v4t4r.primary', variant: 'punch', hand });
   }
 }

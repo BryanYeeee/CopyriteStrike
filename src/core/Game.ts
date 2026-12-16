@@ -468,10 +468,10 @@ export class Game {
           outline.track(runnerPresenter.root);
           outline.classify(runnerPresenter.root, 'enemy');
           outline.track(dummyPresenter.root);
-          outline.classify(dummyPresenter.root, areAllies(fighter, dummy) ? 'ally' : 'enemy');
+          outline.classify(dummyPresenter.root, areAllies(fighter, dummy) ? 'ally' : 'enemy', fighter.revealFill(dummy));
           if (allyEnabled) {
             outline.track(allyPresenter.root);
-            outline.classify(allyPresenter.root, areAllies(fighter, ally) ? 'ally' : 'enemy');
+            outline.classify(allyPresenter.root, areAllies(fighter, ally) ? 'ally' : 'enemy', fighter.revealFill(ally));
           }
           outline.render(renderer.webgl, renderer.camera);
         }

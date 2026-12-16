@@ -1,3 +1,5 @@
+import { STANCE_ID, type StanceAbility } from '../stance/StanceAbility';
+import { selection } from '../ElementSelection';
 import type { ButtonState } from '../../../input/actions';
 import type { AbilityContext, AbilityStatus } from '../../types';
 import type { ElementMove } from '../elementMove';
@@ -13,6 +15,17 @@ export class FreezeMove implements ElementMove {
   };
 
   update(ctx: AbilityContext, _phase: GesturePhase, button: Readonly<ButtonState>): void {
+    // With the tide ring up there is no freeze, only the ice storm.
+    if (selection(ctx).stance === 'water') {
+      const tide = ctx.module<StanceAbility>(STANCE_ID)!.tide;
+      this.shown.label = 'Ice Storm';
+      this.shown.cooldown = tide.stormShare;
+      if (button.pressed && ctx.gate.allows('secondary') && tide.storm(ctx)) {
+        ctx.events.emit('ability:used', { ability: '4v4t4r.secondary', variant: 'freeze' });
+      }
+      return;
+    }
+    this.shown.cooldown = 0;
     const field = waterField(ctx);
         let ice = false;
     for (const wave of field.waves.all) {

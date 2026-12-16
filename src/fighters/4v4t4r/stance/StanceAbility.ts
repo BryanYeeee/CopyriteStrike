@@ -1,13 +1,15 @@
-import { Vector3 } from 'three';
+import { Group, Vector3 } from 'three';
 import { areAllies } from '../../../combat/CombatWorld';
 import { chestOf } from '../../../combat/hitTests';
-import type { HitSpec } from '../../../combat/types';
+import type { Combatant, HitSpec } from '../../../combat/types';
 import type { ButtonState } from '../../../input/actions';
 import { Cooldown } from '../../Cooldown';
-import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
+import type { AbilityContext, AbilityModule, AbilityStatus, PresentContext } from '../../types';
 import { ELEMENT_TINT, selection } from '../ElementSelection';
 import { AVATAR_ICONS } from '../icons';
 import type { Element } from '../movementProfiles';
+import { Smoke } from './Smoke';
+import { Tide } from './Tide';
 
 export const STANCE_ID = '4v4t4r.stance';
 /** The landing speed that gives the biggest impact (m/s). */
@@ -19,10 +21,15 @@ const STANCES = {
   fire: { label: 'Fire Halo', icon: AVATAR_ICONS.halo },
 };
 /** The stances built so far. */
-const READY: ReadonlySet<Element> = new Set(['air', 'earth']);
+const READY: ReadonlySet<Element> = new Set(['air', 'water', 'earth']);
 
 const out = new Vector3();
 const chest = new Vector3();
+const puff = new Vector3();
+/** Clouds in a smoke ring, and how far out they sit. */
+const RING_CLOUDS = 8;
+const RING_AT = 0.7;
+const RING_PUSH = 6;
 
 /** 3: a stance of the current element. It outlasts element switches. */
 export class StanceAbility implements AbilityModule {
@@ -32,9 +39,16 @@ export class StanceAbility implements AbilityModule {
   private context!: AbilityContext;
   private left = 0;
   private off: () => void = () => {};
+  readonly smoke = new Smoke();
+  tide!: Tide;
+  readonly visual = new Group();
 
   init(ctx: AbilityContext): void {
     this.context = ctx;
+    const t = selection(ctx).stanceTuning;
+    this.smoke.init(t, ctx.combat, ctx.self.id);
+    this.tide = new Tide(t, this.smoke);
+    this.visual.add(this.smoke.mesh, this.tide.visual);
     this.off = ctx.events.on('movement:landed', ({ impactSpeed }) => this.impact(ctx, impactSpeed));
   }
 
@@ -45,6 +59,8 @@ export class StanceAbility implements AbilityModule {
       this.left -= dt;
       if (this.left <= 1e-9) this.end(ctx);
     }
+    this.smoke.tick(dt);
+    this.tide.tick(ctx, chosen.stance === 'water', dt);
     if (!button.pressed || !this.cooldown.ready || !READY.has(chosen.element) || !ctx.gate.allows('stance')) return;
     if (chosen.stance) this.end(ctx);
     this.left = chosen.stanceTuning.stanceDuration;
@@ -75,6 +91,33 @@ export class StanceAbility implements AbilityModule {
     ctx.events.emit('ability:used', { ability: STANCE_ID, variant: 'impact', duration: radius });
   }
 
+  /** Fire with the Water stance: no flames, only a push and a donut of smoke. */
+  smokeRing(ctx: AbilityContext, at: Vector3, radius: number): void {
+    for (const c of ctx.combat.all) {
+      if (c.id === ctx.self.id || areAllies(ctx.self, c)) continue;
+      out.set(c.position.x - at.x, 0, c.position.z - at.z);
+      if (out.length() - c.radius > radius || Math.abs(c.position.y - at.y) > 2) continue;
+      if (out.lengthSq() < 1e-6) out.set(0, 0, -1);
+      ctx.combat.push(c, out.normalize(), RING_PUSH);
+    }
+    for (let i = 0; i < RING_CLOUDS; i++) {
+      const angle = (i / RING_CLOUDS) * Math.PI * 2;
+      puff.set(Math.cos(angle), 0, Math.sin(angle)).multiplyScalar(radius * RING_AT).add(at);
+      puff.y += 1;
+      this.smoke.add(puff);
+    }
+  }
+
+  /** Enemies the smoke hides from others are filled in for her. */
+  revealFill(c: Combatant): boolean {
+    return !areAllies(this.context.self, c) && this.smoke.hides(this.context.aim.origin, chestOf(c, chest));
+  }
+
+  present(ctx: PresentContext, frameDt: number): void {
+    this.smoke.present(frameDt);
+    this.tide.present(ctx.presenter.root.position, selection(this.context).stance === 'water', frameDt);
+  }
+
   status(): Readonly<AbilityStatus> {
     const chosen = selection(this.context);
     // While one is on, the tile is that element's.
@@ -91,9 +134,15 @@ export class StanceAbility implements AbilityModule {
   reset(): void {
     this.end(this.context);
     this.cooldown.start(0);
+    this.smoke.reset();
+    this.tide.reset();
   }
 
-  dispose(): void { this.off(); }
+  dispose(): void {
+    this.off();
+    this.smoke.dispose();
+    this.tide.dispose();
+  }
 
   private end(ctx: AbilityContext): void {
     if (!selection(ctx).stance) return;

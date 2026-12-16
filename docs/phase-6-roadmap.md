@@ -278,7 +278,7 @@
 
 **Done when:** 3 as Air makes her floaty for 8 s in every element; 3 as Earth makes her drop hard and land with a slam.
 
-### [ ] T80 — Tide ring, smoke and the soul fill
+### [x] T80 — Tide ring, smoke and the soul fill
 **Read:** §10.5, §12, §3 (owner-exempt blockers, `revealFill`), §15.3 (ring wave, ice storm, tide ring), §15.5 (smoke).
 **Scope:**
 - The tide ring's proximity damage, ring waves and the ice storm.
