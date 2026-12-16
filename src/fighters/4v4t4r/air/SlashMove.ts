@@ -42,7 +42,7 @@ export class SlashMove implements ElementMove {
       get damage() { return t.slashDamage; },
       get baseKnockback() { return t.slashKnockback; },
       get knockbackGrowth() { return t.slashGrowth; },
-      launchAngle: 15,
+      get launchAngle() { return t.slashAngle; },
     };
     this.kind = {
       id: SLASH_KIND,
@@ -78,7 +78,6 @@ export class SlashMove implements ElementMove {
     const blade = ctx.projectiles.spawn(this.kind, from, dir.multiplyScalar(this.tuning.slashSpeed), ctx.self.id);
     // Which diagonal it is.
     blade.power = side;
-    this.view.flash(from, dir, side);
     ctx.events.emit('ability:used', { ability: '4v4t4r.primary', variant: side === 1 ? 'slashDown' : 'slashUp' });
   }
 
@@ -95,8 +94,8 @@ export class SlashMove implements ElementMove {
     this.view.reset();
   }
 
-  present(_ctx: PresentContext, frameDt: number): void {
-    this.view.update(this.context.projectiles, frameDt);
+  present(_ctx: PresentContext): void {
+    this.view.update(this.context.projectiles);
   }
 
   status(): Readonly<AbilityStatus> { return this.shown; }

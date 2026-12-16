@@ -41,6 +41,12 @@ export class TemporaryBox {
     this.world.refreshQueries();
   }
 
+  /** Characters' bodies pass through it; shots and casts still find it. */
+  ghost(): void {
+    this.collider?.setCollisionGroups(interactionGroups(Layer.WORLD, 0xffff & ~Layer.CHARACTER));
+    this.world.refreshQueries();
+  }
+
   setRotation(rotation: Quaternion): void {
     this.collider?.setRotation(rotation);
     this.world.refreshQueries();

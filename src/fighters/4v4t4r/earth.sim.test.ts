@@ -175,6 +175,28 @@ describe('stacking', () => {
   });
 });
 
+describe('throwing from on top of a wall', () => {
+  it('leaves her standing on it, not inside it', () => {
+    const { sim, run, walls, raise } = setup();
+    sim.look.pitch = 0;
+    sim.hold('ability.primary');
+    run(1);
+    sim.release('ability.primary');
+    run(3);
+    const under = walls()[0]!;
+    raise();
+    sim.look.pitch = -0.1;
+    sim.hold('ability.secondary');
+    run(3);
+    sim.look.pitch = -1.3;
+    sim.release('ability.secondary');
+    let lowest = Infinity;
+    sim.run(1, () => { lowest = Math.min(lowest, sim.motor.position.y); });
+    expect(under.phase).toBe('standing');
+    expect(lowest).toBeGreaterThan(8.9);
+  });
+});
+
 describe('detonation', () => {
   it('goes up harder on the move, set off by a fireball fired after the launch', () => {
     const { sim, raise, tap, run, walls } = setup();

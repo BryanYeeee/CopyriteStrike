@@ -41,6 +41,8 @@ export class WallMotion {
   }
 
   launch(wall: Wall): void {
+    // In flight it hits by its own test; as a solid it would shove her into whatever she stands on.
+    wall.box.ghost();
     this.walls.enter(wall, 'lifting');
   }
 
@@ -120,6 +122,7 @@ export class WallMotion {
     wall.rotation.setFromAxisAngle(UP, Math.atan2(-dir.x, -dir.z)).multiply(FLAT);
     this.walls.enter(wall, 'thrown');
     this.walls.solidify(wall);
+    wall.box.ghost();
     ctx.events.emit('ability:used', { ability: '4v4t4r.secondary', variant: 'wallThrow' });
   }
 

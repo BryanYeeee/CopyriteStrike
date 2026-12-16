@@ -142,8 +142,23 @@ export class InhaleMove implements ElementMove {
     gust.charge = charge;
     gust.front = 0;
     gust.struck.clear();
+    this.recoil(ctx, gust.dir, charge);
     this.view.blow(gust.from, gust.dir, this.reach(charge), (t.gustCone / 2) * DEG, charge);
     ctx.events.emit('ability:used', { ability: '4v4t4r.secondary', variant: 'steam', duration: BLOW_TIME });
+  }
+
+  /** The breath throws her back as hard as it throws whoever it hits. */
+  private recoil(ctx: AbilityContext, dir: Vector3, charge: number): void {
+    const t = this.tuning;
+    const speed = (t.gustLaunchMin + (t.gustLaunchMax - t.gustLaunchMin) * charge) * t.gustRecoil;
+    if (speed <= 0) return;
+    const snap = ctx.motor.snapshot;
+    out.copy(dir).multiplyScalar(-speed);
+    // A fall is stopped before the kick; on the ground, a small hop lets her slide back.
+    out.y += Math.max(0, -snap.velocity.y);
+    if (snap.grounded) out.y = Math.max(out.y, 4);
+    ctx.motor.addVelocity(out);
+    ctx.motor.requestState('air', { powered: true });
   }
 
   private reach(charge: number): number {
