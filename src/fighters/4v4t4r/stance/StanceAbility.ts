@@ -66,9 +66,9 @@ export class StanceAbility implements AbilityModule {
       if (this.left <= 1e-9) this.end(ctx);
     }
     this.smoke.tick(dt);
-    this.tide.tick(ctx, chosen.stance === 'water', dt);
-    this.halo.tick(ctx, chosen.stance === 'fire', dt);
-    if (chosen.stance === 'fire') this.steam(ctx);
+    this.tide.tick(ctx, chosen.effective === 'water', dt);
+    this.halo.tick(ctx, chosen.effective === 'fire', dt);
+    if (chosen.effective === 'fire') this.steam(ctx);
     if (!button.pressed || !this.cooldown.ready || !READY.has(chosen.element) || !ctx.gate.allows('stance')) return;
     if (chosen.stance) this.end(ctx);
     this.left = chosen.stanceTuning.stanceDuration;
@@ -95,7 +95,7 @@ export class StanceAbility implements AbilityModule {
   impact(ctx: AbilityContext, speed: number, flat = false): void {
     const chosen = selection(ctx);
     const t = chosen.stanceTuning;
-    if (chosen.stance !== 'earth' || speed < t.impactMinSpeed) return;
+    if (chosen.effective !== 'earth' || speed < t.impactMinSpeed) return;
     const share = Math.min(1, (speed - t.impactMinSpeed) / Math.max(1, FULL_IMPACT - t.impactMinSpeed));
     const radius = t.impactRadiusMin + (t.impactRadiusMax - t.impactRadiusMin) * share;
     const hit: HitSpec = {
@@ -139,8 +139,8 @@ export class StanceAbility implements AbilityModule {
 
   present(ctx: PresentContext, frameDt: number): void {
     this.smoke.present(frameDt);
-    this.tide.present(ctx.presenter.root.position, selection(this.context).stance === 'water', frameDt);
-    this.halo.present(ctx.presenter.root.position, selection(this.context).stance === 'fire', frameDt);
+    this.tide.present(ctx.presenter.root.position, selection(this.context).effective === 'water', frameDt);
+    this.halo.present(ctx.presenter.root.position, selection(this.context).effective === 'fire', frameDt);
   }
 
   status(): Readonly<AbilityStatus> {

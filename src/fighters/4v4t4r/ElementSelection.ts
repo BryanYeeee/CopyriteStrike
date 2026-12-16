@@ -31,6 +31,8 @@ export class ElementSelection implements AbilityModule {
   /** The stance that is on, if any. */
   stance: Element | null = null;
   stanceTuning!: StanceTuning;
+  /** The Avatar State pauses what a stance does; its timer runs on. */
+  suspended = false;
   private falling: () => boolean = () => false;
   /** Jet fuel burnt; kept here so the Air stance can rescale it with the tank. */
   readonly jet = { spent: 0 };
@@ -50,11 +52,11 @@ export class ElementSelection implements AbilityModule {
     this.stanceTuning = ctx.tuning.register(stanceSection, { owner: ctx.def.id });
     this.falling = () => ctx.motor.snapshot.velocity.y < 0;
     this.profiles = createElementProfiles(ctx.movement, this.tuning, () => this.castSpeed, () => this.grip, {
-      gravity: () => this.stance === 'air' ? this.stanceTuning.airGravity
-        : this.stance === 'earth' && this.falling() ? this.stanceTuning.earthGravity : 1,
-      fall: () => this.stance === 'air' ? this.stanceTuning.airFall
-        : this.stance === 'earth' ? this.stanceTuning.earthFall : 1,
-      control: () => this.stance === 'air' ? this.stanceTuning.airControl : 1,
+      gravity: () => this.effective === 'air' ? this.stanceTuning.airGravity
+        : this.effective === 'earth' && this.falling() ? this.stanceTuning.earthGravity : 1,
+      fall: () => this.effective === 'air' ? this.stanceTuning.airFall
+        : this.effective === 'earth' ? this.stanceTuning.earthFall : 1,
+      control: () => this.effective === 'air' ? this.stanceTuning.airControl : 1,
     });
     this.show('air');
   }
@@ -70,6 +72,11 @@ export class ElementSelection implements AbilityModule {
     ctx.motor.useTuning(this.profiles[this.element]);
     this.applied = true;
     ctx.events.emit('ability:used', { ability: this.id, variant: this.element });
+  }
+
+  /** The stance whose effects apply now. */
+  get effective(): Element | null {
+    return this.suspended ? null : this.stance;
   }
 
   /** Jet fuel in the tank, the Air stance counted. */
@@ -101,6 +108,7 @@ export class ElementSelection implements AbilityModule {
   reset(): void {
     this.castSpeed = this.grip = 1;
     this.stance = null;
+    this.suspended = false;
     this.jet.spent = 0;
     this.show('air');
   }

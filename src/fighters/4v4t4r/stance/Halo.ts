@@ -69,7 +69,7 @@ export class Halo {
     };
     const charged = (p: Projectile, a: number, b: number) => a + (b - a) * p.power;
     this.breath = {
-      id: '4v4t4r.fireBolt', radius: 1, gravity: 0, straightTime: 3, lifetime: 3, splat: false,
+      id: '4v4t4r.mouthFire', radius: 1, gravity: 0, straightTime: 3, lifetime: 3, splat: false,
       look: 'hidden', hit: null,
       onImpact: (p, point, _n, target) => this.burst(point,
         charged(p, t.mouthBlastMin, t.mouthBlastMax), charged(p, t.mouthDamageMin, t.mouthDamageMax), null, target),

@@ -1,14 +1,170 @@
-import type { AbilityModule, AbilityStatus } from '../../types';
+import { Group, Vector3 } from 'three';
+import { areAllies } from '../../../combat/CombatWorld';
+import type { ProjectileKind } from '../../../combat/Projectiles';
+import type { ButtonState } from '../../../input/actions';
+import { Cooldown } from '../../Cooldown';
+import type { AbilityContext, AbilityModule, AbilitySlot, AbilityStatus, PresentContext } from '../../types';
+import { ELEMENT_TINT, selection } from '../ElementSelection';
+import { applyBurn } from '../fire/burn';
+import { DIVE_ID } from '../fire/DiveState';
 import { AVATAR_ICONS } from '../icons';
+import { AvatarFlightState, FLIGHT_ID, type Rise } from './AvatarFlightState';
+import { AvatarRings } from './AvatarRings';
+import { AvatarView } from './AvatarView';
+import { ringPoint } from './ringLayout';
+import { avatarSection, type AvatarTuning } from './tuning';
 
-/** 4: Avatar State. A placeholder that only names it. */
+export const AVATAR_ID = '4v4t4r.avatar';
+const TAKEN: readonly AbilitySlot[] = ['d1', 'd2', 'd3', 'primary', 'secondary'];
+/** Speed and size of each ring's shot: rock, water beam, fire bolt. */
+const SPEED = [45, 90, 70];
+const from = new Vector3();
+const dir = new Vector3();
+const away = new Vector3();
+
+/** 4: twenty seconds of flight inside three rings of elements. */
 export class AvatarStateAbility implements AbilityModule {
-  readonly id = '4v4t4r.avatar';
+  readonly id = AVATAR_ID;
+  readonly inputWhileControlled = true;
   readonly icon = AVATAR_ICONS.avatar;
+  readonly visual = new Group();
   private readonly shown: AbilityStatus = { label: 'Avatar State', cooldown: 0, active: false };
+  private readonly disabled: AbilityStatus = {
+    label: 'Avatar', cooldown: 0, active: false, icon: AVATAR_ICONS.disabled, tint: ELEMENT_TINT.air,
+  };
+  private readonly cooldown = new Cooldown();
+  private readonly view = new AvatarView();
+  private readonly rise: Rise = { left: 0 };
+  private readonly kinds: ProjectileKind[] = [];
+  private tuning!: AvatarTuning;
+  private rings!: AvatarRings;
+  private context!: AbilityContext;
+  /** Seconds of the state left, or null. */
+  private left: number | null = null;
+  private time = 0;
 
-  init(): void {}
-  fixedUpdate(): void {}
-  status(): Readonly<AbilityStatus> { return this.shown; }
-  dispose(): void {}
+  get active(): boolean { return this.left !== null; }
+  get ammo(): AvatarRings { return this.rings; }
+
+  init(ctx: AbilityContext): void {
+    this.context = ctx;
+    const t = this.tuning = ctx.tuning.register(avatarSection, { owner: ctx.def.id });
+    this.rings = new AvatarRings(t);
+    this.visual.add(this.view.root);
+    ctx.motor.registerState(new AvatarFlightState(t, this.rise));
+    const hit = (damage: () => number, knock: number) => ({
+      get damage() { return damage(); }, baseKnockback: knock, knockbackGrowth: knock, launchAngle: 30,
+    });
+    this.kinds.push({
+      id: '4v4t4r.avatarRock', radius: 0.35, straightTime: 0, gravity: 6, lifetime: 3, splat: false,
+      look: 'rock', tint: 0x8a7a66, hit: hit(() => t.avatarRockDamage, 8),
+    }, {
+      id: '4v4t4r.waterBeam', radius: 0.25, straightTime: 2, gravity: 0, lifetime: 1.5, splat: false,
+      look: 'water', tint: 0x3fb4ff, hit: hit(() => t.avatarWaterDamage, 2),
+      onImpact: (_p, _at, _n, target) => {
+        if (target) ctx.combat.applyEffect(target.id, ctx.self.id, { kind: 'slow', magnitude: 0.2, duration: 1 });
+      },
+    }, {
+      id: '4v4t4r.fireBolt', radius: 0.25, straightTime: 2, gravity: 0, lifetime: 1.5, splat: false,
+      look: 'flame', tint: 0xff6a10, hit: hit(() => t.avatarFireDamage, 4),
+      onImpact: (_p, _at, _n, target) => { if (target) applyBurn(ctx, selection(ctx).fire, target.id); },
+    });
+  }
+
+  fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
+    this.cooldown.tick(dt);
+    if (this.left === null) {
+      if (button.pressed && this.cooldown.ready && ctx.motor.snapshot.stateId !== DIVE_ID) this.start(ctx);
+      return;
+    }
+    this.left -= dt;
+    this.time += dt;
+    // 4 again ends it early, once she has risen.
+    if (this.left <= 1e-9 || (button.pressed && this.rise.left <= 0)) {
+      this.end(ctx);
+      return;
+    }
+    this.rise.left = Math.max(0, this.rise.left - dt);
+    const primary = ctx.buttons.raw('primary');
+    for (const slot of TAKEN) ctx.buttons.claim(slot);
+    // A launch takes over; flight resumes when its hitstun ends.
+    const state = ctx.motor.snapshot.stateId;
+    if (state !== FLIGHT_ID && !state.startsWith('combat.')) ctx.motor.requestState(FLIGHT_ID);
+    if (this.rise.left > 0 || state !== FLIGHT_ID) return;
+    const volley = this.rings.tick(primary.pressed, primary.held, dt, (ring, segment) => this.shoot(ctx, ring, segment));
+    if (volley) ctx.events.emit('ability:used', { ability: AVATAR_ID, variant: 'volley' });
+  }
+
+  slotStatus(slot: AbilitySlot): Readonly<AbilityStatus> | null {
+    return this.left !== null && (slot === 'd1' || slot === 'd2' || slot === 'd3') ? this.disabled : null;
+  }
+
+  status(): Readonly<AbilityStatus> {
+    this.shown.active = this.left !== null;
+    this.shown.timer = this.left ?? undefined;
+    this.shown.cooldown = this.cooldown.share;
+    return this.shown;
+  }
+
+  present(ctx: PresentContext): void {
+    this.view.root.visible = this.left !== null;
+    if (this.left === null) return;
+    from.copy(ctx.presenter.root.position).y += this.context.self.height / 2;
+    this.view.update(this.rings, this.tuning, from, ctx.presenter.root.rotation.y, this.time);
+  }
+
+  reset(): void {
+    if (this.left !== null) this.leave(this.context);
+    this.cooldown.start(0);
+  }
+
+  dispose(): void { this.view.dispose(); }
+
+  private start(ctx: AbilityContext): void {
+    const t = this.tuning;
+    this.left = t.avatarDuration;
+    this.rise.left = t.riseTime;
+    this.time = 0;
+    this.rings.fill();
+    // Whatever she was casting or carrying ends here.
+    ctx.gate.cancelAll();
+    ctx.gate.begin('avatar');
+    selection(ctx).suspended = true;
+    for (const slot of TAKEN) ctx.buttons.claim(slot);
+    ctx.motor.requestState(FLIGHT_ID);
+    ctx.events.emit('ability:used', { ability: AVATAR_ID, variant: 'start' });
+  }
+
+  /** The ball bursts, shoving those near without hurting them. */
+  private end(ctx: AbilityContext): void {
+    const t = this.tuning;
+    const at = ctx.self.position;
+    for (const c of ctx.combat.all) {
+      if (c.id === ctx.self.id || areAllies(ctx.self, c)) continue;
+      away.copy(c.position).sub(at);
+      if (away.length() - c.radius > t.endRadius) continue;
+      away.y = Math.max(0.5, away.y);
+      ctx.combat.push(c, away.normalize(), t.endPush);
+    }
+    this.cooldown.start(t.avatarCooldown);
+    this.leave(ctx);
+    ctx.motor.requestState('air', { powered: true });
+  }
+
+  private leave(ctx: AbilityContext): void {
+    this.left = null;
+    this.rise.left = 0;
+    ctx.gate.end('avatar');
+    selection(ctx).suspended = false;
+    ctx.events.emit('ability:used', { ability: AVATAR_ID, variant: 'end' });
+  }
+
+  private shoot(ctx: AbilityContext, ring: number, segment: number): void {
+    const t = this.tuning;
+    from.copy(ctx.self.position).y += ctx.self.height / 2;
+    ringPoint(from, dir.copy(from), ctx.self.facingYaw, t.ballRadius, ring, segment, Math.round(t.segments), this.time);
+    dir.copy(ctx.aim.point).sub(from);
+    if (dir.dot(ctx.aim.dir) <= 0) dir.copy(ctx.aim.dir);
+    ctx.projectiles.spawn(this.kinds[ring]!, from, dir.normalize().multiplyScalar(SPEED[ring]!), ctx.self.id);
+  }
 }

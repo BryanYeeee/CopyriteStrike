@@ -302,7 +302,7 @@
 
 ⏸ **Checkpoint 6: stances and the interaction matrix.** Try every §10.6 cell, then §13 chains 9, 10 and 13.
 
-### [ ] T82 — Avatar State mechanics
+### [x] T82 — Avatar State mechanics
 **Read:** §11, §14, §4.
 **Scope:**
 - `AvatarStateAbility`: the claims, disabling 1–3, pausing stance effects, the timer, cooldown, end burst and early end.

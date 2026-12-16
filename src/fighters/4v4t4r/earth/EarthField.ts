@@ -10,7 +10,7 @@ import { WallMotion } from './wallMotion';
 
 export const EARTH_ID = '4v4t4r.walls';
 /** Shot kinds that set a wall off. */
-const FIRE_KINDS = new Set(['4v4t4r.punch', '4v4t4r.fireball', '4v4t4r.fireBolt', '4v4t4r.flame']);
+const FIRE_KINDS = new Set(['4v4t4r.punch', '4v4t4r.fireball', '4v4t4r.fireBolt', '4v4t4r.mouthFire', '4v4t4r.flame']);
 
 export class EarthField implements AbilityModule {
   readonly id = EARTH_ID;

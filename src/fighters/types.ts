@@ -32,6 +32,8 @@ export interface AbilityButtons {
   get(slot: AbilitySlot): Readonly<ButtonState>;
   /** Hides this press from later modules until it is released. */
   claim(slot: AbilitySlot): void;
+  /** The button as it really is, claimed or not. */
+  raw(slot: AbilitySlot): Readonly<ButtonState>;
 }
 
 /** What the ability tray and mouse show. */
