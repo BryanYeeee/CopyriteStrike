@@ -131,7 +131,7 @@
 
 ⏸ **Checkpoint 3:** the user plays 1–3.
 
-### [ ] T57 — Dinosaur Mode mechanics (4)
+### [x] T57 — Dinosaur Mode mechanics (4)
 **Read:** george-pig.md §2 (T57 rows), §3, §11.1–11.3, §12.
 **Scope:**
 - Shared: `CharacterBody.fits` and `resize`; `MotorApi.body`, `canResizeBody`, `resizeBody`; `motor.reset` restores the body; the aim origin and camera follow the body; `FollowContext.scale()`; `AbilityModule.cameraScale?()` and `slotStatus?()`.

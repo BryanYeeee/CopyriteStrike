@@ -2,7 +2,7 @@
 import { MathUtils, Vector3 } from 'three';
 import type { EventBus } from '../core/EventBus';
 import type { GameEvents } from '../core/events';
-import type { CharacterBody, Profile } from '../physics/CharacterBody';
+import type { BodyDimensions, CharacterBody, Profile } from '../physics/CharacterBody';
 import { createHit } from '../physics/PhysicsWorld';
 import { readContacts } from './contacts';
 import type { MovementIntents } from './intents';
@@ -98,6 +98,18 @@ export class MovementMotor implements MotorApi, MotorContext {
     this.next = { id, payload };
   }
 
+  /** Whether a standing capsule of `dims` fits where he stands. */
+  canResizeBody(dims: Readonly<BodyDimensions>): boolean {
+    return this.character.fits(dims);
+  }
+
+  /** Resizes the capsule (null: back to the definition's). False, and nothing changes, if it doesn't fit. */
+  resizeBody(dims: Readonly<BodyDimensions> | null): boolean {
+    if (dims && !this.character.fits(dims)) return false;
+    this.character.resize(dims);
+    return true;
+  }
+
   setDesiredMove(move: Vector3): void {
     this.desired.copy(move);
     this.hasDesired = true;
@@ -144,6 +156,7 @@ export class MovementMotor implements MotorApi, MotorContext {
     this.timeInState = 0;
     this.ground.grounded = false;
     this.ground.timeSinceGrounded = Infinity;
+    this.character.resize(null); // a temporary size never survives a respawn
     this.character.setProfile('standing');
     this.teleport(position);
   }

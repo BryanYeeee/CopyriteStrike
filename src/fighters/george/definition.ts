@@ -11,6 +11,7 @@ import { GroundPatchesAbility } from './mud/GroundPatchesAbility';
 import { MudAbility } from './mud/MudAbility';
 import { CryAbility } from './cry/CryAbility';
 import { DashAbility } from './dash/DashAbility';
+import { DinoModeAbility } from './dino/DinoModeAbility';
 import { MeteorAbility } from './meteor/MeteorAbility';
 import { OinkAbility } from './oink/OinkAbility';
 import { GEORGE_COLORS, georgeParts } from './look';
@@ -44,13 +45,14 @@ export const george: FighterDefinition = {
       rollRecoveryTime: 0.12, airRollSpeed: 22, airRollDownSpeed: 4, airRollDuration: 0.18,
     },
   },
-  actions: { rules: GEORGE_RULES, busy: ['roll', 'airRoll'] },
+  actions: { rules: GEORGE_RULES, busy: ['roll', 'airRoll', 'george.transform'] },
   abilities: {
     primary: () => new MudAbility(),
     secondary: () => new OinkAbility(),
     d1: () => new CryAbility(),
     d2: () => new DashAbility(),
     d3: () => new MeteorAbility(),
+    d4: () => new DinoModeAbility(),
   },
   passives: [
     () => new GeorgeBody(), () => new GroundPatchesAbility(), () => new BunnyHopAbility(),

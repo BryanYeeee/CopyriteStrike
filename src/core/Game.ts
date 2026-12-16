@@ -96,7 +96,11 @@ export class Game {
     const camera = new ThirdPersonCamera(renderer.camera, tuning.camera, physics, {
       runSpeed: () => fighter.motor.tuning.ground.runSpeed,
       transitionTime: () => fighter.motor.tuning.slide.slideTransitionTime,
-      height: (profile) => (profile === 'low' ? def.body.lowHeight : def.body.standingHeight),
+      height: (profile) => {
+        const body = fighter.motor.body;
+        return profile === 'low' ? body.lowHeight : body.standingHeight;
+      },
+      scale: () => fighter.cameraScale(),
     });
     camera.reset(spawnYaw);
     events.on('movement:landed', ({ impactSpeed }) => camera.land(impactSpeed));

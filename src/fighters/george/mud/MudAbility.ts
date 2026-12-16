@@ -86,9 +86,13 @@ export class MudAbility implements AbilityModule {
     const hop = ctx.motor.snapshot.stateId === HOP_STATE
       ? ctx.module<BunnyHopAbility>(HOP_ABILITY)?.state ?? null : null;
     this.throwScheduled = false;
+    // As a dinosaur LMB is his; the scoop stops and nothing starts.
+    const pig = ctx.module<GeorgeBody>(GEORGE_BODY_ID)?.form !== 'dino';
     if (this.scooping) {
       this.windupLeft -= dt;
       if (this.windupLeft <= 0) this.release(ctx);
+    } else if (!pig) {
+      this.lastThrowHops = -Infinity;
     } else if (hop) {
       this.hopCadence(ctx, button, hop);
     } else {

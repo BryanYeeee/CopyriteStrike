@@ -2,9 +2,11 @@
 // Passive. Pig form only for now: the dinosaur's resize and profile arrive with Dino Mode.
 import type { Vector3 } from 'three';
 import type { ButtonState } from '../../input/actions';
+import type { BodyDimensions } from '../../physics/CharacterBody';
 import type { MovementTuningSet } from '../../movement/tuning';
 import { overlayTuning } from '../../movement/tuningOverlay';
 import type { AbilityContext, AbilityModule } from '../types';
+import { dinoSection, type DinoTuning } from './dino/tuning';
 
 export const GEORGE_BODY_ID = 'george.body';
 export type GeorgeForm = 'pig' | 'dino';
@@ -23,7 +25,12 @@ export class GeorgeBody implements AbilityModule {
   actionScale = 1;
   /** His normal profile: the live base sections, with the speed caps scaled by `speedFactor()`. */
   pigSet!: MovementTuningSet;
+  /** The dinosaur's profile (§11.3). */
+  dinoSet!: MovementTuningSet;
+  /** Dino Mode's section, registered here because the profile reads it. */
+  dino!: DinoTuning;
   private ctx!: AbilityContext;
+  private readonly dinoDims: BodyDimensions = { radius: 0, standingHeight: 0, lowHeight: 0 };
 
   init(ctx: AbilityContext): void {
     this.ctx = ctx;
@@ -34,6 +41,53 @@ export class GeorgeBody implements AbilityModule {
         sprintSpeed: () => base.ground.sprintSpeed * this.speedFactor(),
       },
     });
+    const d = (this.dino = ctx.tuning.register(dinoSection, { owner: ctx.def.id }));
+    this.dinoSet = overlayTuning(base, {
+      ground: {
+        runSpeed: () => d.dinoRunSpeed * this.speedFactor(),
+        sprintSpeed: () => d.dinoSprintSpeed * this.speedFactor(),
+        groundAccel: () => d.dinoAccel,
+        sprintAccel: () => d.dinoAccel,
+        groundTurnGrip: () => d.dinoTurnGrip,
+        rotationSpeed: () => d.dinoTurnRate,
+      },
+      air: {
+        gravity: () => d.dinoGravity,
+        jumpVelocity: () => d.dinoJumpVelocity,
+        maxAirJumps: () => d.dinoAirJumps,
+        airControl: () => d.dinoAirControl,
+      },
+      slide: { slideFriction: () => d.dinoSlideFriction },
+      roll: { rollSpeed: () => d.dinoRollSpeed, airRollSpeed: () => d.dinoRollSpeed },
+    });
+  }
+
+  /** The dinosaur's capsule: the pig's, times `dinoScale`, read now. */
+  dinoBody(): Readonly<BodyDimensions> {
+    const b = this.ctx.def.body;
+    const k = this.dino.dinoScale;
+    this.dinoDims.radius = b.radius * k;
+    this.dinoDims.standingHeight = b.standingHeight * k;
+    this.dinoDims.lowHeight = b.lowHeight * k;
+    return this.dinoDims;
+  }
+
+  /** Whether the dinosaur's body fits where he stands. */
+  canBecomeDino(): boolean {
+    return this.ctx.motor.canResizeBody(this.dinoBody());
+  }
+
+  /**
+   * Swaps the capsule and the movement profile, refilling jumps and rolls (he's on the ground
+   * at both swaps). False, and nothing changes, if the dinosaur doesn't fit.
+   */
+  setForm(form: GeorgeForm): boolean {
+    if (form === this.form) return true;
+    const motor = this.ctx.motor;
+    if (!motor.resizeBody(form === 'dino' ? this.dinoBody() : null)) return false;
+    this.form = form;
+    motor.useTuning(form === 'dino' ? this.dinoSet : this.pigSet, { refill: true });
+    return true;
   }
 
   /** Plain numbers, read live. Nothing is allocated. */
@@ -65,7 +119,8 @@ export class GeorgeBody implements AbilityModule {
 
   fixedUpdate(ctx: AbilityContext, _button: Readonly<ButtonState>, _dt: number): void {
     // A respawn swaps the motor back to the base set; put his own back.
-    if (ctx.motor.tuning !== this.pigSet) ctx.motor.useTuning(this.pigSet);
+    const wanted = this.form === 'dino' ? this.dinoSet : this.pigSet;
+    if (ctx.motor.tuning !== wanted) ctx.motor.useTuning(wanted);
   }
 
   reset(): void {

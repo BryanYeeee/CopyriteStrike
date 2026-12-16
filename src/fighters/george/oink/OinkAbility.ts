@@ -63,7 +63,8 @@ export class OinkAbility implements AbilityModule {
     if (this.startupLeft >= 0) {
       this.startupLeft -= dt;
       if (this.startupLeft <= 0) this.fire(ctx);
-    } else if (this.bufferedFor > 0 && this.charges >= 1 && ctx.gate.allows(OINK_ACTION)) {
+    } else if (this.bufferedFor > 0 && this.charges >= 1 && ctx.gate.allows(OINK_ACTION) &&
+      ctx.module<GeorgeBody>(GEORGE_BODY_ID)?.form !== 'dino') { // RMB is the roar there
       this.bufferedFor = 0;
       this.startupLeft = t.oinkStartup;
       if (this.startupLeft <= 0) this.fire(ctx);

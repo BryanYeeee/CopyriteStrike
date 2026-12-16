@@ -13,6 +13,7 @@ import { HOP_STATE } from './hop/HopState';
 import type { HopTuning } from './hop/tuning';
 import { GEORGE_COLORS, georgeParts } from './look';
 import { CRY_ID } from './cry/CryAbility';
+import { DINO_ID } from './dino/DinoModeAbility';
 import { METEOR_ID } from './meteor/MeteorAbility';
 import { OINK_ID } from './oink/OinkAbility';
 import { GeorgeProps } from './props';
@@ -54,6 +55,10 @@ export class GeorgePresenter implements CharacterPresenter {
   private hopPhase = 0;
   private hopWeight = 0;
   private wasHopping = false;
+  /** The dinosaur's size against the pig's: drawn, smoothed toward `formTarget`. */
+  private formScale = 1;
+  private formTarget = 1;
+  private readonly dinoTuning: { dinoScale: number };
 
   constructor(private readonly ctx: PresenterContext) {
     const owner = ctx.def.id;
@@ -61,6 +66,8 @@ export class GeorgePresenter implements CharacterPresenter {
     this.puff = new PuffEffect(ctx.store.register(puffSection, { owner }));
     this.hop = ctx.store.sections({ owner }).find((s) => s.key === `${owner}.hop`)!
       .values as unknown as HopTuning;
+    this.dinoTuning = ctx.store.sections({ owner }).find((s) => s.key === `${owner}.dino`)!
+      .values as unknown as { dinoScale: number };
     this.props = new GeorgeProps(this);
     this.mud = ctx.store.sections({ owner }).find((s) => s.key === `${owner}.mud`)!
       .values as unknown as MudTuning;
@@ -81,6 +88,10 @@ export class GeorgePresenter implements CharacterPresenter {
       }),
       ctx.events.on('movement:rollStarted', () => this.actions.stop()),
       ctx.events.on('ability:used', ({ ability, variant, duration }) => {
+        if (ability === DINO_ID) {
+          this.formTarget = variant === 'grow' ? this.dinoTuning.dinoScale : variant === 'eat' ? this.formTarget : 1;
+          return;
+        }
         if (ability === METEOR_ID && variant === 'cast') {
           this.actions.play(GEORGE_ACTIONS.meteor, duration ?? 0.55);
           return;
@@ -123,7 +134,8 @@ export class GeorgePresenter implements CharacterPresenter {
   update(snap: MotorSnapshot, frameDt: number): void {
     const { anim, rig, pose, input } = this;
     const speed = Math.hypot(snap.velocity.x, snap.velocity.z);
-    const size = this.ctx.def.body.standingHeight / MODEL_HEIGHT;
+    this.formScale += (this.formTarget - this.formScale) * (1 - Math.exp(-8 * frameDt));
+    const size = (this.ctx.def.body.standingHeight / MODEL_HEIGHT) * this.formScale;
     this.feet.copy(snap.position);
 
     // The puff lives in the world, not on his body: next to him in the scene.
