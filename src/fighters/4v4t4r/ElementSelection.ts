@@ -24,6 +24,8 @@ export class ElementSelection implements AbilityModule {
   revision = 0;
   /** This tick's slow-down from casting; moves lower it with `slow`. */
   castSpeed = 1;
+  /** Friction underfoot: below 1 on ice. */
+  grip = 1;
   tuning!: ElementMovementTuning;
   /** The Air section, shared by every Air move. */
   air!: AirTuning;
@@ -35,7 +37,7 @@ export class ElementSelection implements AbilityModule {
     this.tuning = ctx.tuning.register(elementMovementSection, { owner: ctx.def.id });
     this.air = ctx.tuning.register(airSection, { owner: ctx.def.id });
     this.fire = ctx.tuning.register(fireSection, { owner: ctx.def.id });
-    this.profiles = createElementProfiles(ctx.movement, this.tuning, () => this.castSpeed);
+    this.profiles = createElementProfiles(ctx.movement, this.tuning, () => this.castSpeed, () => this.grip);
     this.show('air');
   }
 
@@ -62,7 +64,7 @@ export class ElementSelection implements AbilityModule {
   status(): Readonly<AbilityStatus> { return this.shown; }
 
   reset(): void {
-    this.castSpeed = 1;
+    this.castSpeed = this.grip = 1;
     this.show('air');
   }
 

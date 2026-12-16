@@ -32,6 +32,7 @@ export interface GameEvents {
   };
   'combat:explosion': { x: number; y: number; z: number; radius: number; particlesOnly?: boolean };
   'combat:reset': { target: string };
+  'combat:slammed': { target: string; x: number; y: number; z: number };
   'training:resetDummy': void;
   'tuning:changed': { section: string; key: string; value: TuningValue };
   'debug:respawn': void;

@@ -14,6 +14,8 @@ export interface HitSpec {
   fixedLaunch?: number;
   /** Seconds added to hitstun. */
   stun?: number;
+  /** 'stick': the next ground contact stops the target dead, and it stays down. */
+  landing?: 'stick';
   /** For presentation. */
   effect?: 'electric';
 }
@@ -34,6 +36,10 @@ export interface Reel {
   stun: number;
   /** Gives up after this long, if something is in the way. */
   timeLeft: number;
+  /** Pinned at the point for this long after arriving, before the pop. */
+  hold?: number;
+  /** Set on arrival: hits still hurt but can't move it. Only the reel's owner frees it early. */
+  pinned?: boolean;
 }
 
 export interface CombatIdentity {
@@ -52,12 +58,13 @@ export interface Combatant extends CombatIdentity {
   readonly weight: number;
   readonly facingYaw: number;
   readonly colliderHandle?: number;
+  readonly grounded: boolean;
   percent: number;
   /** Set each tick by whoever holds it; null when free. */
   tether: Tethered | null;
   /** Set by whoever yanks it; any launch or reset clears it. */
   reel: Reel | null;
-  launch(velocity: Vector3, hitstun: number, hitstop: number, effect?: string): void;
+  launch(velocity: Vector3, hitstun: number, hitstop: number, effect?: string, landing?: 'stick'): void;
   /**
    * A sustained push (a wind): adds velocity and nothing else, with no damage, hitstun,
    * hitstop or event. It clears a reel, and leaves the ground only when `dv.y > 0`.

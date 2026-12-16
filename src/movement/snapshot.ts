@@ -6,7 +6,7 @@ export function createSnapshot(): MotorSnapshot {
   return {
     position: new Vector3(),
     velocity: new Vector3(),
-    groundNormal: new Vector3(0, 1, 0),
+    groundCollider: null, groundNormal: new Vector3(0, 1, 0),
     facingYaw: 0,
     stateId: '',
     pose: 'idle',

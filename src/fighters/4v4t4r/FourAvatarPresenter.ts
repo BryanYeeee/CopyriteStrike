@@ -12,6 +12,7 @@ import { ElementMovementView, scooterLift } from './vfx/ElementMovementView';
 import { clap, CLAP_CONTACT, cross, jab, BOLT_CONTACT, boltLunge, boltThrow, PUNCH_TIME } from './fire/actions';
 import { cranePose, divePose } from './fire/poses';
 import { ElementStance } from './elementStances';
+import { bloodLift, bloodReach, bloodSlam, cloudLeft, cloudRight, freezeWard, wavePush, wavePushAir } from './water/actions';
 import { airSeat, ballPush, flightPitch, glidePose, jetLean, jetPose } from './air/poses';
 import { avatarParts, GOLD } from './look';
 
@@ -38,6 +39,7 @@ export class FourAvatarPresenter implements CharacterPresenter {
   private yaw = 0;
   private bank = 0;
   private grounded = true;
+  private cloud = 0;
   /** 0 on foot, 1 seated on the scooter. */
   private mount = 0;
   private readonly off: (() => void)[];
@@ -60,6 +62,20 @@ export class FourAvatarPresenter implements CharacterPresenter {
           this.actions.play(hand === 'L' ? jab : cross, PUNCH_TIME);
         } else if (variant === 'clap') {
           this.actions.play(clap, (duration ?? 0.07) / CLAP_CONTACT);
+        } else if (variant === 'wave') {
+          this.cloud = 0;
+          this.actions.play(this.grounded ? wavePush : wavePushAir, 0.35);
+        } else if (variant === 'waveHold') {
+          this.actions.stop();
+          this.actions.play(this.cloud++ % 2 === 0 ? cloudLeft : cloudRight, duration ?? 0.35);
+        } else if (variant === 'freeze' || variant === 'thaw') {
+          this.actions.play(freezeWard, 0.4);
+        } else if (variant === 'bloodCast') {
+          this.actions.play(bloodReach, (duration ?? 0.2) + 0.15);
+        } else if (variant === 'bloodLift') {
+          this.actions.play(bloodLift, 0.8);
+        } else if (variant === 'bloodSlam') {
+          this.actions.play(bloodSlam, 0.45);
         } else if (variant === 'lightningWindup') {
           this.actions.play(this.grounded ? boltLunge : boltThrow, (duration ?? 0.25) / BOLT_CONTACT);
         } else if (variant === 'fireDive') {

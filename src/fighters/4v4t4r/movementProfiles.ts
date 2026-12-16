@@ -9,6 +9,8 @@ export type Element = typeof ELEMENTS[number];
 /** `castSpeed` is the live slow-down while a move is being cast; it touches run and sprint only. */
 export function createElementProfiles(
   base: MovementTuningSet, t: ElementMovementTuning, castSpeed: () => number,
+  /** 1 on solid ground, less while she stands on ice. */
+  grip: () => number,
 ) {
   const speeds = (run: () => number, sprint: () => number) => ({
     runSpeed: () => base.ground.runSpeed * run() * castSpeed(),
@@ -48,5 +50,13 @@ export function createElementProfiles(
     },
     slide: { slideJumpVelocity: fireJump },
   });
-  return { air, water, earth, fire };
+  const onIce = (set: MovementTuningSet) => overlayTuning(set, {
+    ground: {
+      groundDecel: () => set.ground.groundDecel * grip(),
+      groundFriction: () => set.ground.groundFriction * grip(),
+    },
+    slide: { slideFriction: () => set.slide.slideFriction * grip() },
+    holdAirJumps: set.holdAirJumps,
+  });
+  return { air: onIce(air), water: onIce(water), earth: onIce(earth), fire: onIce(fire) };
 }

@@ -6,6 +6,7 @@ import { ElementMotion } from './ElementMotion';
 import { ELEMENT_TINT, ElementSelection } from './ElementSelection';
 import { FourAvatarPresenter } from './FourAvatarPresenter';
 import { AVATAR_DECOR } from './hud';
+import { WaterField } from './water/WaterField';
 import { avatarParts, GOLD } from './look';
 import { PrimaryAbility } from './PrimaryAbility';
 import { SecondaryAbility } from './SecondaryAbility';
@@ -41,7 +42,7 @@ export const fourAvatar: FighterDefinition = {
     primary: () => new PrimaryAbility(),
   },
   actions: { rules: FOUR_AVATAR_RULES, busy: ['4v4t4r.fireDive'] },
-  passives: [() => new ElementMotion(), () => new SoulSight()],
+  passives: [() => new WaterField(), () => new ElementMotion(), () => new SoulSight()],
   createPortraitSubject: (height) => createPortraitSubject(avatarParts(), GOLD, height),
   createPresenter: (ctx) => new FourAvatarPresenter(ctx),
 };

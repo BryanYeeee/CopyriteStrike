@@ -86,6 +86,7 @@ export class Fighter implements Combatant {
   readonly weight = 100;
   tether: Tethered | null = null;
   reel: Reel | null = null;
+  stick = false;
   hitstun = 0;
   private hitstop = 0;
   private stepDt = 0;
@@ -154,7 +155,15 @@ export class Fighter implements Combatant {
   get height(): number { return this.motor.character.height; }
   get facingYaw(): number { return this.motor.facingYaw; }
 
-  launch(velocity: Vector3, hitstun: number, hitstop: number): void {
+  get grounded(): boolean { return this.motor.snapshot.grounded; }
+
+  launch(velocity: Vector3, hitstun: number, hitstop: number, _effect?: string, landing?: 'stick'): void {
+    if (this.reel?.pinned) {
+      this.hitstun = hitstun;
+      this.hitstop = hitstop;
+      return;
+    }
+    this.stick = landing === 'stick';
     this.velocity.copy(velocity);
     this.hitstun = Math.max(hitstun, Math.abs(velocity.y) > 0 ? 1e-6 : 0);
     this.hitstop = hitstop;
@@ -164,6 +173,7 @@ export class Fighter implements Combatant {
   }
 
   push(dv: Vector3): void {
+    if (this.reel?.pinned) return;
     this.velocity.add(dv);
     this.reel = null;
     if (dv.y > 0 && this.motor.snapshot.grounded && this.hitstun === 0) {
@@ -322,6 +332,7 @@ export class Fighter implements Combatant {
 
   respawn(emit = true): void {
     this.tether = this.reel = null;
+    this.stick = false;
     this.hitstun = this.hitstop = 0;
     this.percent = 0;
     this.intents.clear();

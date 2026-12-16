@@ -121,6 +121,6 @@ describe('element cycle', () => {
     expect(labels()).toEqual(['Air', 'Glide', 'Tailwind', 'Avatar State']);
     expect(sim.fighter.abilityStatus('primary')!.label).toBe('—');
     swap();
-    expect(labels()).toEqual(['Water', '—', 'Tide Ring', 'Avatar State']);
+    expect(labels()).toEqual(['Water', 'Bloodbend', 'Tide Ring', 'Avatar State']);
   });
 });

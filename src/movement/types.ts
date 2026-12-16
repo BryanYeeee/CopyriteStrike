@@ -16,6 +16,8 @@ export type PoseId = CorePoseId | `${string}.${string}`;
 export interface GroundInfo {
   grounded: boolean;
   readonly normal: Vector3;
+  /** What she stands on; null in the air. */
+  collider: number | null;
   slopeDeg: number;
   justLanded: boolean;
   leftGround: boolean;
@@ -87,6 +89,7 @@ export interface MotorSnapshot {
   readonly position: Vector3;
   readonly velocity: Vector3;
   readonly groundNormal: Vector3;
+  groundCollider: number | null;
   facingYaw: number;
   stateId: string;
   pose: PoseId;

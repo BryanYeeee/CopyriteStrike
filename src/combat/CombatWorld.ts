@@ -211,6 +211,7 @@ export class CombatWorld {
       hitstun(speed, t.hitstunPerSpeed, spec.stun),
       hitstop(damage, t.hitstopBase, t.hitstopPerDamage),
       spec.effect,
+      spec.landing,
     );
     this.events.emit('combat:hit', {
       source, target: target.id, ability, damage, percent: target.percent,

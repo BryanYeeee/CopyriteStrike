@@ -133,7 +133,7 @@
 - Jump and dive onto the dummy.
 - Lightning on the circling dummy, then on a still one (F1 → circle radius 0).
 
-### [ ] T70 — Waves
+### [x] T70 — Waves
 **Read:** §7.1, §15.3 (idle, wave), §15.7.
 **Scope:**
 - `4v4t4r.water` tuning.
@@ -145,7 +145,7 @@
 
 **Done when:** waves roll out as low ramps, push and slow the dummy, stand, and drain.
 
-### [ ] T71 — Freeze, thaw and ice ramps
+### [x] T71 — Freeze, thaw and ice ramps
 **Read:** §7.2, §3 (`TemporaryHull`, `groundCollider`), §15.3 (freeze, ice, thaw).
 **Scope:**
 - The shared `TemporaryHull` and `MotorSnapshot.groundCollider`.
@@ -155,9 +155,11 @@
 
 **Tests:** freeze makes solid wedges and thaw removes them; a sprint up a ramp leaves the lip with the boost; a walk off its side gets no boost; friction changes only on ice; an enemy inside a freezing wave is rooted; ice melts after `iceLife`.
 
+*Deviation:* the ice friction flag and lip launch live in `water/WaterField.ts` beside the waves, not in `ElementMotion`.
+
 **Done when:** wave, freeze, then sprint or slide up the ice to launch high. RMB again turns it back to water.
 
-### [ ] T72 — Bloodbend
+### [x] T72 — Bloodbend
 **Read:** §7.3, §3 (`grounded`, `Reel.hold`, `landing: 'stick'`, `combat:slammed`), §15.3 (Bloodbend).
 **Scope:**
 - The four shared extensions, for both the dummy and a motor-driven target.
