@@ -36,3 +36,24 @@
 .av-gem-water { fill: #55b9fa; }
 .av-gem-earth { fill: #76ba69; }
 .av-gem-fire { fill: #ff5145; }
+
+/* Element pictures: one element's, or all four in the Avatar State. */
+.av-art {
+  display: none;
+}
+[data-live-theme="avatar-air"] .av-art-air,
+[data-live-theme="avatar-water"] .av-art-water,
+[data-live-theme="avatar-earth"] .av-art-earth,
+[data-live-theme="avatar-fire"] .av-art-fire,
+[data-live-theme="avatar-state"] .av-art-state {
+  display: inline;
+}
+.gh-decor .av-art path {
+  stroke: var(--ink);
+  stroke-width: 1.5px;
+}
+.av-is-air { fill: #eef8ff; }
+.av-is-water { fill: #55b9fa; }
+.av-is-earth { fill: #a98a62; }
+.av-is-fire { fill: #ff5145; }
+.av-is-fire .av-core { fill: #ffc23d; }

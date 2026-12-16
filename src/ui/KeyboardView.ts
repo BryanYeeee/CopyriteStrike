@@ -128,7 +128,7 @@ export class KeyboardView {
       this.pips.hidden = true;
       element.append(this.pips);
       this.bar = document.createElement('div');
-      this.bar.className = 'gh-meter';
+      this.bar.className = 'gh-fuel';
       this.bar.hidden = true;
       element.append(this.bar);
       const small = document.createElement('small');

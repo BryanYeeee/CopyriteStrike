@@ -108,7 +108,7 @@
   text-shadow: 1px 1px 0 var(--ink);
 }
 
-.gh-meter {
+.gh-fuel {
   position: absolute;
   left: 8px;
   right: 8px;
@@ -116,6 +116,6 @@
   height: 4px;
   background: linear-gradient(90deg, var(--accent) var(--share), var(--ink) var(--share));
 }
-.gh-meter[hidden] {
+.gh-fuel[hidden] {
   display: none;
 }

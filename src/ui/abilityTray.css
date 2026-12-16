@@ -2,7 +2,7 @@
 .gh-tray {
   position: relative;
   display: flex;
-  gap: 10px;
+  gap: 2px;
   margin-right: 8px;
   padding: 18px 14px 6px 18px;
   border: 4px solid var(--ink);
@@ -151,4 +151,14 @@
   height: 3px;
   border: 0;
   accent-color: var(--tint, var(--accent));
+}
+
+/* Every tile takes the same room, whatever its ability is called. */
+.gh-ability {
+  flex: none;
+  width: 92px;
+}
+
+.gh-ability > span {
+  white-space: nowrap;
 }
