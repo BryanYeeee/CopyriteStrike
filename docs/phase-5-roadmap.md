@@ -60,7 +60,7 @@
 
 ⏸ **Checkpoint 1:** the user plays his movement and tunes the hop.
 
-### [ ] T51 — Mud ball and puddles (LMB)
+### [x] T51 — Mud ball and puddles (LMB)
 **Read:** george-pig.md §5, §12, §13.
 **Scope:**
 - `GroundPatchesAbility` (`george.patches`): owns and ticks the `SurfacePatches` instance; landing detection; the splash; `reset` clears his patches.

@@ -2,4 +2,7 @@
 // Entries arrive with each move; ActionGate reads this table and nothing else decides it.
 import type { ActionRules } from '../ActionGate';
 
-export const GEORGE_RULES: ActionRules = {};
+export const GEORGE_RULES: ActionRules = {
+  mud: { blocks: ['cry', 'meteor', 'dino'] }, // the scoop
+  oink: { blocks: ['mud', 'cry', 'meteor', 'dino'], cancels: ['mud'] }, // its recovery
+};

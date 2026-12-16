@@ -12,6 +12,9 @@ import { GEORGE_ACTIONS } from './actions';
 import { HOP_STATE } from './hop/HopState';
 import type { HopTuning } from './hop/tuning';
 import { GEORGE_COLORS, georgeParts } from './look';
+import { GeorgeProps } from './props';
+import { MUD_ID } from './mud/GroundPatchesAbility';
+import type { MudTuning } from './mud/tuning';
 import { GEORGE_POSES } from './poses';
 import { PuffEffect, puffSection } from './vfx/puff';
 
@@ -36,6 +39,8 @@ export class GeorgePresenter implements CharacterPresenter {
   private readonly anim: AnimationTuning;
   private readonly hop: HopTuning;
   private readonly puff: PuffEffect;
+  private readonly props: GeorgeProps;
+  private readonly mud: MudTuning;
   private readonly actions = new ActionLayer();
   private readonly pose = createPose();
   private readonly input: PoseInput = { phase: 0, speed: 0, time: 0 };
@@ -53,6 +58,9 @@ export class GeorgePresenter implements CharacterPresenter {
     this.puff = new PuffEffect(ctx.store.register(puffSection, { owner }));
     this.hop = ctx.store.sections({ owner }).find((s) => s.key === `${owner}.hop`)!
       .values as unknown as HopTuning;
+    this.props = new GeorgeProps(this);
+    this.mud = ctx.store.sections({ owner }).find((s) => s.key === `${owner}.mud`)!
+      .values as unknown as MudTuning;
     const jumpFx = (): void => {
       // No flip: the belly slaps and a tiny puff goes off behind him.
       this.actions.play(GEORGE_ACTIONS.bellySlap, SLAP_TIME);
@@ -69,6 +77,16 @@ export class GeorgePresenter implements CharacterPresenter {
         this.actions.stop();
       }),
       ctx.events.on('movement:rollStarted', () => this.actions.stop()),
+      ctx.events.on('ability:used', ({ ability, variant }) => {
+        if (ability !== MUD_ID) return;
+        if (variant === 'scoop') {
+          this.actions.play(GEORGE_ACTIONS.scoopMud, Math.max(0.12, this.mud.mudWindup));
+          this.props.setBlob(true);
+        } else if (variant === 'throw') {
+          this.actions.play(GEORGE_ACTIONS.throwMud, 0.3);
+          this.props.setBlob(false);
+        }
+      }),
     ];
   }
 
@@ -114,6 +132,7 @@ export class GeorgePresenter implements CharacterPresenter {
     const k = arc.stretch - this.squash - 0.06 * bump;
     rig.root.scale.set(size * (1 - 0.5 * k), size * (1 + k), size * (1 - 0.5 * k));
     if (snap.pose === 'roll') rig.settle();
+    this.props.update(frameDt, scene); // after the pose, so they ride it
   }
 
   getSocket(name: Socket, out: THREE.Vector3): THREE.Vector3 {
@@ -127,6 +146,7 @@ export class GeorgePresenter implements CharacterPresenter {
 
   dispose(): void {
     for (const off of this.unsubscribe) off();
+    this.props.dispose();
     this.puff.dispose();
     this.rig.dispose();
   }

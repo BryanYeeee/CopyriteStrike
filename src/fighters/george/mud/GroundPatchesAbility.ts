@@ -1,0 +1,126 @@
+// Owns George's surface patches (docs/characters/george-pig.md §13): the store, the puddles'
+// landing detection and the splash. Passive. Other modules reach it with ctx.module at use time.
+import * as THREE from 'three';
+import { blastDamage } from '../../../combat/blast';
+import { chestOf } from '../../../combat/hitTests';
+import type { Combatant, HitSpec } from '../../../combat/types';
+import type { ButtonState } from '../../../input/actions';
+import { SurfacePatches, type Patch, type PatchKind } from '../../../world/SurfacePatches';
+import type { AbilityContext, AbilityModule, PresentContext } from '../../types';
+import { GEORGE_BODY_ID, type GeorgeBody } from '../GeorgeBody';
+import { MudSplash } from '../vfx/MudSplash';
+import { PuddleView } from '../vfx/PuddleView';
+import { puddleSection, type PuddleTuning } from './tuning';
+
+export const PATCHES_ID = 'george.patches';
+export const MUD_ID = 'george.mud';
+export const MUD_PUDDLE = 'george.mudPuddle';
+/** Mud puddles lie on the surface by this much (m) along its normal. */
+const LIFT = 0.02;
+const _chest = new THREE.Vector3();
+const _centre = new THREE.Vector3();
+const _dir = new THREE.Vector3();
+const _lift = new THREE.Vector3();
+
+export class GroundPatchesAbility implements AbilityModule {
+  readonly id = PATCHES_ID;
+  readonly patches = new SurfacePatches();
+  private tuning!: PuddleTuning;
+  private kind!: PatchKind;
+  private ctx!: AbilityContext;
+  private view!: PuddleView;
+  private splashView = new MudSplash();
+  private readonly root = new THREE.Group();
+  private readonly offs: (() => void)[] = [];
+  /** A landing waiting for the next tick: from `movement:landed` (feet unknown) or a hop landing. */
+  private landed = false;
+  private readonly landPoint = new THREE.Vector3();
+  private landKnown = false;
+  private readonly hit: HitSpec = { damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: 0 };
+
+  get visual(): THREE.Object3D {
+    return this.root;
+  }
+
+  init(ctx: AbilityContext): void {
+    this.ctx = ctx;
+    const t = (this.tuning = ctx.tuning.register(puddleSection, { owner: ctx.def.id }));
+    this.kind = {
+      id: MUD_PUDDLE,
+      get radius() { return t.puddleRadius; },
+      get lifetime() { return t.puddleLifetime; },
+      get max() { return t.puddleMax; },
+    };
+    this.view = new PuddleView(this.patches, MUD_PUDDLE, t);
+    this.root.add(this.view.root, this.splashView.root);
+    this.offs.push(
+      ctx.events.on('movement:landed', () => {
+        this.landed = true;
+        this.landKnown = false;
+      }),
+      ctx.events.on('ability:used', ({ ability, variant, x, y, z }) => {
+        if (ability === 'george.hop' && variant === 'land' && x !== undefined) {
+          this.landed = true;
+          this.landKnown = true;
+          this.landPoint.set(x, y!, z!);
+        } else if (ability === MUD_ID && variant === 'splash' && x !== undefined) {
+          this.splashView.burst(x, y!, z!, this.tuning.splashRadius);
+        }
+      }),
+    );
+  }
+
+  /** A puddle on a surface: 2 cm up its normal. `tag` is free for the caller (1: a hop target). */
+  spawnPuddle(point: THREE.Vector3, normal: THREE.Vector3, tag = 0): Patch {
+    _lift.copy(point).addScaledVector(normal, LIFT);
+    return this.patches.spawn(this.kind, _lift, normal, this.ctx.def.id, 1, tag);
+  }
+
+  fixedUpdate(ctx: AbilityContext, _button: Readonly<ButtonState>, dt: number): void {
+    this.patches.tick(dt);
+    if (!this.landed) return;
+    this.landed = false;
+    if (!this.landKnown) this.landPoint.copy(ctx.motor.snapshot.position);
+    const body = ctx.module<GeorgeBody>(GEORGE_BODY_ID);
+    const reach = ctx.def.body.radius * (body?.scale ?? 1) * 0.5;
+    // One puddle per landing: the nearest, so overlapping puddles never double up.
+    const puddle = this.patches.nearestFloor(this.landPoint, MUD_PUDDLE, ctx.def.id, reach, 0.6);
+    if (puddle) this.splash(puddle);
+  }
+
+  present(_ctx: PresentContext, frameDt: number): void {
+    this.view.update();
+    this.splashView.update(frameDt);
+  }
+
+  reset(): void {
+    this.patches.clear(this.ctx.def.id);
+    this.landed = false;
+  }
+
+  dispose(): void {
+    for (const off of this.offs) off();
+    this.view.dispose();
+    this.splashView.dispose();
+  }
+
+  /** Spends the puddle and hits everyone near it once. */
+  private splash(puddle: Patch): void {
+    const { ctx, tuning: t, hit } = this;
+    puddle.spent = true;
+    const radius = t.splashRadius * puddle.scale;
+    _centre.copy(puddle.position).y += 0.4;
+    ctx.combat.forEachInRadius(_centre, radius, ctx.def.id, (c: Combatant, distance) => {
+      chestOf(c, _chest);
+      _dir.copy(_chest).sub(puddle.position); // outward from the puddle
+      hit.damage = blastDamage(distance, radius, t.splashDamage, t.splashEdge);
+      hit.baseKnockback = t.splashBaseKnockback;
+      hit.knockbackGrowth = t.splashKnockbackGrowth;
+      hit.launchAngle = t.splashLaunchAngle;
+      ctx.combat.dealHit(c, hit, _dir, ctx.def.id, MUD_ID, _chest);
+    });
+    ctx.events.emit('ability:used', {
+      ability: MUD_ID, variant: 'splash', x: puddle.position.x, y: puddle.position.y, z: puddle.position.z,
+    });
+  }
+}

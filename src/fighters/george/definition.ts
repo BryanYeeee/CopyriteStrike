@@ -7,6 +7,8 @@ import { GEORGE_RULES } from './actionRules';
 import { GeorgeBody } from './GeorgeBody';
 import { GeorgePresenter } from './GeorgePresenter';
 import { BunnyHopAbility } from './hop/BunnyHopAbility';
+import { GroundPatchesAbility } from './mud/GroundPatchesAbility';
+import { MudAbility } from './mud/MudAbility';
 import { GEORGE_COLORS, georgeParts } from './look';
 
 export const george: FighterDefinition = {
@@ -39,8 +41,12 @@ export const george: FighterDefinition = {
     },
   },
   actions: { rules: GEORGE_RULES, busy: ['roll', 'airRoll'] },
-  abilities: {},
-  passives: [() => new GeorgeBody(), () => new BunnyHopAbility()],
+  abilities: {
+    primary: () => new MudAbility(),
+  },
+  passives: [
+    () => new GeorgeBody(), () => new GroundPatchesAbility(), () => new BunnyHopAbility(),
+  ],
   createPortraitSubject: (height) => createPortraitSubject(
     georgeParts(), GEORGE_COLORS.yellow, height,
   ),

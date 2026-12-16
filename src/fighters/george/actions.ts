@@ -17,4 +17,27 @@ export const GEORGE_ACTIONS = {
       setJoint(pose, 'spine', -0.2 * slap * (1 - fling), 0);
     },
   },
+  /** The scoop: the right arm dips the blade into the bucket, held low in the left hand. */
+  scoopMud: {
+    mask: 'upper', blendIn: 0.04, blendOut: 0.05,
+    pose: (pose, t) => {
+      const k = Math.sin(Math.PI * Math.min(1, t));
+      setJoint(pose, 'upperArmR', 0.9 * k, 0, -0.15);
+      setJoint(pose, 'foreArmR', 0.9 * k);
+      setJoint(pose, 'upperArmL', 0.5 * k, 0, 0.2);
+      setJoint(pose, 'foreArmL', 0.7 * k);
+      setJoint(pose, 'spine', -0.2 * k);
+    },
+  },
+  /** An overhand fling: wind back, then the arm comes forward and the blob leaves. */
+  throwMud: {
+    mask: 'upper', blendIn: 0.03, blendOut: 0.12,
+    pose: (pose, t) => {
+      const wind = Math.min(1, t / 0.3);
+      const fling = t < 0.3 ? 0 : Math.min(1, (t - 0.3) / 0.25);
+      setJoint(pose, 'upperArmR', 2.6 * wind - 1.5 * fling, 0, 0.3);
+      setJoint(pose, 'foreArmR', 1.4 * wind * (1 - fling));
+      setJoint(pose, 'spine', 0.1 * wind - 0.25 * fling, -0.4 * wind + 0.5 * fling);
+    },
+  },
 } satisfies Record<string, ActionDef>;
