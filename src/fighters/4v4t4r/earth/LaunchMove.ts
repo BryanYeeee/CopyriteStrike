@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import { yawFromDirection } from '../../../movement/states/common';
 import { SOLIDS } from '../../../physics/collisionGroups';
 import { createHit } from '../../../physics/PhysicsWorld';
+import type { ButtonState } from '../../../input/actions';
 import type { AbilityContext, AbilityStatus } from '../../types';
 import type { ElementMove } from '../elementMove';
 import { ELEMENT_TINT, selection } from '../ElementSelection';
@@ -23,6 +24,9 @@ export class LaunchMove implements ElementMove {
   private windup: number | null = null;
   private target: Wall | null = null;
   private hauled: Wall | null = null;
+
+  /** While it holds a wall this move keeps RMB, whatever element she is on. */
+  captured(): boolean { return this.hauled !== null; }
   private kick = false;
 
   tick(ctx: AbilityContext, dt: number): void {
@@ -45,10 +49,10 @@ export class LaunchMove implements ElementMove {
     this.shown.active = this.hauled !== null || this.windup !== null;
   }
 
-  update(ctx: AbilityContext, phase: GesturePhase): void {
+  update(ctx: AbilityContext, phase: GesturePhase, button: Readonly<ButtonState>): void {
     const { motion } = earthField(ctx);
     if (this.hauled) {
-      if (phase === 'holdRelease') motion.release(ctx, this.hauled);
+      if (!button.held) motion.release(ctx, this.hauled);
       return;
     }
     if (this.windup !== null || (phase !== 'tap' && phase !== 'holdStart')) return;
@@ -59,7 +63,7 @@ export class LaunchMove implements ElementMove {
     if (phase === 'holdStart') {
       this.hauled = wall;
       motion.pull(wall);
-      ctx.gate.begin('wallCarry', () => this.cancel(ctx));
+      ctx.gate.begin('wallCarry', () => this.drop(ctx));
       ctx.events.emit('ability:used', { ability: '4v4t4r.secondary', variant: 'wallPull' });
       return;
     }
@@ -69,10 +73,15 @@ export class LaunchMove implements ElementMove {
     ctx.events.emit('ability:used', { ability: '4v4t4r.secondary', variant: this.kick ? 'wallKick' : 'wallPunch' });
   }
 
-  /** A carried wall is dropped, and breaks where it is. */
-  cancel(ctx: AbilityContext): void {
+  /** A switch loses a windup, never the wall in her hands. */
+  cancel(): void {
     this.windup = null;
     this.target = null;
+  }
+
+  /** Knocked loose: a carried wall breaks where it is. */
+  private drop(ctx: AbilityContext): void {
+    this.cancel();
     if (!this.hauled) return;
     const wall = this.hauled;
     if (wall.phase === 'pulling' || wall.phase === 'carried') earthField(ctx).walls.crumble(wall);

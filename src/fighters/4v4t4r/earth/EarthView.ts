@@ -1,13 +1,20 @@
 // The walls themselves, the dust they shake off and the blocks they break into. Render only.
-import { BoxGeometry, Euler, Group, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+import {
+  BoxGeometry, DodecahedronGeometry, Euler, Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial,
+  Quaternion, Vector3,
+} from 'three';
+import type { Projectiles } from '../../../combat/Projectiles';
 import { noise } from '../../../vfx/EnergyParticles';
 import { WallView } from '../vfx/WallView';
+import { ROCK_KIND } from './detonation';
 import type { EarthTuning } from './tuning';
 import type { Wall, Walls } from './Walls';
 
 const CHUNKS = 160;
 const DUST = 120;
 const CHUNKS_PER_WALL = 28;
+const ROCKS = 48;
+const FLAMES = 360;
 
 interface Bit {
   readonly position: Vector3;
@@ -35,13 +42,20 @@ export class EarthView {
     new MeshStandardMaterial({ color: 0x7a5033, roughness: 1, flatShading: true }), CHUNKS);
   private readonly dustMesh = new InstancedMesh(new BoxGeometry(1, 1, 1),
     new MeshStandardMaterial({ color: 0xc9a67c, transparent: true, opacity: 0.45, depthWrite: false }), DUST);
+  private readonly rockMesh = new InstancedMesh(new DodecahedronGeometry(0.5, 0),
+    new MeshStandardMaterial({ color: 0x5c3b26, emissive: 0xff5a10, emissiveIntensity: 0.45, roughness: 1, flatShading: true }), ROCKS);
+  private readonly flames = bits(FLAMES);
+  private readonly flameMesh = new InstancedMesh(new BoxGeometry(1, 1, 1),
+    new MeshBasicMaterial({ color: 0xff8a1f, transparent: true, opacity: 0.85 }), FLAMES);
+  private nextFlame = 0;
+  private trailIn = 0;
   private nextChunk = 0;
   private nextDust = 0;
   private time = 0;
   private puffIn = 0;
 
   constructor() {
-    for (const mesh of [this.chunkMesh, this.dustMesh]) {
+    for (const mesh of [this.chunkMesh, this.dustMesh, this.rockMesh, this.flameMesh]) {
       mesh.frustumCulled = false;
       mesh.count = 0;
       mesh.userData.skipSoulMask = true;
@@ -63,6 +77,47 @@ export class EarthView {
       bit.size = 0.35 + 0.75 * noise(i + 71);
       if (i % 2 === 0) this.puff(bit.position, 1.4, 0.8);
     }
+  }
+
+  /** Dust and grit thrown out in a ring from her stomping foot. */
+  stomp(at: Vector3): void {
+    for (let i = 0; i < 16; i++) {
+      const angle = (i / 16) * Math.PI * 2;
+      const bit = this.chunks[this.nextChunk]!;
+      this.nextChunk = (this.nextChunk + 1) % CHUNKS;
+      bit.position.set(Math.cos(angle) * 0.7, 0.1, Math.sin(angle) * 0.7).add(at);
+      bit.velocity.set(Math.cos(angle) * 4, 3 + 3 * noise(i + 3), Math.sin(angle) * 4);
+      bit.age = 0;
+      bit.life = 0.6;
+      bit.size = 0.15 + 0.3 * noise(i + 9);
+      place.set(Math.cos(angle) * 1.6, 0.2, Math.sin(angle) * 1.6).add(at);
+      this.puff(place, 1.3, 0.5);
+    }
+  }
+
+  /** Her flying rocks: tumbling stone, each dragging fire. */
+  rocks(projectiles: Projectiles, dt: number): void {
+    this.trailIn -= dt;
+    const trail = this.trailIn <= 0;
+    if (trail) this.trailIn = 0.025;
+    let count = 0;
+    for (const p of projectiles.all) {
+      if (!p.alive || p.kind.id !== ROCK_KIND || count >= ROCKS) continue;
+      const i = p.serial % 17;
+      turn.setFromEuler(spin.set(p.age * 9 + i, i, p.age * 6));
+      this.rockMesh.setMatrixAt(count++, matrix.compose(p.position, turn, scale.setScalar(0.7 + 0.6 * noise(i))));
+      if (!trail) continue;
+      const bit = this.flames[this.nextFlame]!;
+      this.nextFlame = (this.nextFlame + 1) % FLAMES;
+      bit.position.copy(p.position);
+      bit.velocity.set((noise(this.nextFlame) - 0.5) * 1.5, 1, (noise(this.nextFlame + 5) - 0.5) * 1.5);
+      bit.age = 0;
+      bit.life = 0.25;
+      bit.size = 0.45 + 0.3 * noise(this.nextFlame + 11);
+    }
+    this.rockMesh.count = count;
+    this.rockMesh.instanceMatrix.needsUpdate = true;
+    this.flameMesh.count = this.fly(this.flameMesh, this.flames, dt, -2, false);
   }
 
   update(walls: Walls, dt: number): void {
@@ -100,13 +155,13 @@ export class EarthView {
 
   reset(): void {
     for (const mesh of this.meshes) if (mesh) mesh.visible = false;
-    for (const bit of [...this.chunks, ...this.dust]) bit.age = bit.life;
-    this.chunkMesh.count = this.dustMesh.count = 0;
+    for (const bit of [...this.chunks, ...this.dust, ...this.flames]) bit.age = bit.life;
+    this.chunkMesh.count = this.dustMesh.count = this.rockMesh.count = this.flameMesh.count = 0;
   }
 
   dispose(): void {
     for (const mesh of this.meshes) mesh?.dispose();
-    for (const mesh of [this.chunkMesh, this.dustMesh]) {
+    for (const mesh of [this.chunkMesh, this.dustMesh, this.rockMesh, this.flameMesh]) {
       mesh.geometry.dispose();
       (mesh.material as MeshStandardMaterial).dispose();
     }

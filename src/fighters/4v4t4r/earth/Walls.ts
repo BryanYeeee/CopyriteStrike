@@ -67,7 +67,8 @@ export class Walls {
     wall.rotation.setFromAxisAngle(UP, Math.atan2(-facing.x, -facing.z));
     wall.position.copy(base).y += t.wallHeight / 2 + 0.08;
     if (!wall.box.fits(wall.position, this.size, wall.rotation, true)) return null;
-    while (this.count >= t.wallMax) this.sinkOldest();
+    // The one in her hands is never the one to go.
+    for (let spare = SLOTS; spare > 0 && this.count >= t.wallMax; spare--) this.sinkOldest();
     wall.facing.copy(facing);
     wall.velocity.set(0, 0, 0);
     wall.ground = base.y;
@@ -148,7 +149,8 @@ export class Walls {
     if (!oldest) {
       // All of them are in motion: the oldest of those simply breaks.
       for (const w of this.all) {
-        if (w.phase !== 'free' && w.phase !== 'sinking' && (!oldest || w.serial < oldest.serial)) oldest = w;
+        if (w.phase !== 'free' && w.phase !== 'sinking' && w.phase !== 'pulling' && w.phase !== 'carried'
+          && (!oldest || w.serial < oldest.serial)) oldest = w;
       }
       if (oldest) this.crumble(oldest);
       return;

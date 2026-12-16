@@ -2,6 +2,7 @@
 import { Vector3 } from 'three';
 import type { AbilityContext, AbilityModule, PresentContext } from '../../types';
 import { selection } from '../ElementSelection';
+import type { Projectiles } from '../../../combat/Projectiles';
 import { detonateWall, rockKind } from './detonation';
 import { EarthView } from './EarthView';
 import { Walls } from './Walls';
@@ -17,11 +18,17 @@ export class EarthField implements AbilityModule {
   readonly visual = this.view.root;
   walls!: Walls;
   motion!: WallMotion;
+  private projectiles!: Projectiles;
 
   init(ctx: AbilityContext): void {
     const rock = rockKind(ctx);
+    this.projectiles = ctx.projectiles;
     this.walls = new Walls(ctx.physics, ctx.combat, selection(ctx).earth, (kind) => FIRE_KINDS.has(kind));
-    this.walls.onBurn = (wall, dir) => detonateWall(ctx, this.walls, wall, dir, rock);
+    this.walls.onBurn = (wall, dir) => {
+      // It comes apart as it goes up.
+      this.view.crumble(wall, this.walls.tuning);
+      detonateWall(ctx, this.walls, wall, dir, rock);
+    };
     this.walls.onCrumble = (wall) => this.view.crumble(wall, this.walls.tuning);
     this.motion = new WallMotion(this.walls);
   }
@@ -29,6 +36,10 @@ export class EarthField implements AbilityModule {
   fixedUpdate(ctx: AbilityContext, _button: unknown, dt: number): void {
     this.walls.tick(dt);
     this.motion.tick(ctx, dt);
+  }
+
+  stomped(at: Vector3): void {
+    this.view.stomp(at);
   }
 
   /** True if the collider is one of her walls, now gone up in flames. */
@@ -61,6 +72,7 @@ export class EarthField implements AbilityModule {
 
   present(_ctx: PresentContext, frameDt: number): void {
     this.view.update(this.walls, frameDt);
+    this.view.rocks(this.projectiles, frameDt);
   }
 
   reset(): void {

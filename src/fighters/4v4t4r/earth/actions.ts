@@ -7,32 +7,38 @@ const ease = (t: number): number => {
   return k * k * (3 - 2 * k);
 };
 
-/** *Du li bu* into *zhen jiao*: the knee lifts, then the foot and both fists drive down. */
+/** *Du li bu* into *zhen jiao*: up on one leg with both fists high, then everything crashes down. */
 export const raiseStomp: ActionDef = {
-  mask: 'full', blendIn: 0.03, blendOut: 0.12,
+  mask: 'full', blendIn: 0.03, blendOut: 0.14,
   pose(pose, t) {
-    const lift = ease(t / 0.4);
-    const down = ease((t - 0.4) / 0.12);
-    pose.drop = 0.24 * down;
-    // The right knee to the hip, then both into a horse stance.
-    legs(pose, 0.62 * down, -1.18 * down, 1.6 * lift * (1 - down) + 0.62 * down,
-      -1.9 * lift * (1 - down) - 1.18 * down, true, 0.34 * down);
-    arms(pose, 1.1 * lift * (1 - down) + 0.35 * down, 1.1 * lift * (1 - down) + 0.35 * down,
-      0.25, 1.8 - 1.6 * down);
-    setJoint(pose, 'spine', -0.25 * down);
+    const lift = ease(t / 0.3);
+    const down = ease((t - 0.3) / 0.1);
+    const up = lift * (1 - down);
+    // A small leap, then a deep horse stance that shudders.
+    pose.drop = -0.3 * up + 0.34 * down + 0.03 * down * (1 - t) * Math.sin(t * 90);
+    legs(pose, -0.25 * up + 0.95 * down, -0.2 * up - 1.6 * down,
+      2.1 * up + 0.95 * down, -2.3 * up - 1.6 * down, true, 0.5 * down);
+    arms(pose, 3.0 * up + 0.55 * down, 3.0 * up + 0.55 * down, 0.45 * up + 0.3 * down, 0.5 * up + 0.1 * down);
+    setJoint(pose, 'spine', 0.35 * up - 0.55 * down);
+    setJoint(pose, 'head', -0.2 * up + 0.3 * down);
   },
 };
 
-/** A jump spin hook kick: the body comes all the way round with the leg out. */
+/** A flying hook kick: the body lies over and the leg sweeps round level with the hips. */
 export const wallKick: ActionDef = {
   mask: 'full', blendIn: 0.03, blendOut: 0.1,
   pose(pose, t) {
-    const out = Math.sin(Math.PI * Math.min(1, t / 0.75));
-    setJoint(pose, 'hips', 0, Math.PI * 2 * ease(t / 0.75), 0);
-    legs(pose, 0.2, -0.5 * out, 1.5 * out, -0.15, false, 0.1);
-    setJoint(pose, 'thighR', 1.5 * out, 0, 0.7 * out);
-    arms(pose, -0.4, 0.3, 0.9 * out, 0.7);
-    setJoint(pose, 'spine', 0.25 * out);
+    const out = ease(t / 0.22) * (1 - ease((t - 0.72) / 0.2));
+    // Fast into the contact, slow through it so the leg can be seen, then round.
+    const turn = 2.5 * ease(t / 0.3) + 0.6 * ease((t - 0.3) / 0.4) + (Math.PI * 2 - 3.1) * ease((t - 0.7) / 0.28);
+    setJoint(pose, 'hips', 0, turn, 0.8 * out);
+    pose.drop = -0.4 * out;
+    setJoint(pose, 'thighR', 0.1 * out, 0, 0.8 * out);
+    setJoint(pose, 'shinR', -0.05);
+    setJoint(pose, 'thighL', 0.7 * out, 0, -0.5 * out);
+    setJoint(pose, 'shinL', -1.9 * out);
+    arms(pose, -0.5 * out, 0.3 * out, 1.3 * out, 0.4);
+    setJoint(pose, 'spine', 0, 0, 0.15 * out);
   },
 };
 
@@ -67,6 +73,12 @@ export const wallThrow: ActionDef = {
 export function pullArms(pose: Pose, time: number): void {
   const draw = 0.5 + 0.5 * Math.sin(time * 9);
   arms(pose, 1.45 - 0.35 * draw, 1.45 - 0.35 * draw, 0.2, 0.25 + 0.9 * draw);
+}
+
+/** One arm holds the slab while the other works. */
+export function carryOneArm(pose: Pose): void {
+  setJoint(pose, 'upperArmL', 3.0, 0, -0.22);
+  setJoint(pose, 'foreArmL', 0.12);
 }
 
 /** Both arms straight up under the slab. */

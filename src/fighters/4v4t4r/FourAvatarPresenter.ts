@@ -13,7 +13,7 @@ import { clap, CLAP_CONTACT, cross, jab, BOLT_CONTACT, boltLunge, boltThrow, PUN
 import { cranePose, divePose } from './fire/poses';
 import { ElementStance } from './elementStances';
 import { bloodLift, bloodReach, bloodSlam, cloudLeft, cloudRight, freezeWard, wavePush, wavePushAir } from './water/actions';
-import { carryArms, pullArms, raiseStomp, wallKick, wallPunch, wallThrow } from './earth/actions';
+import { carryArms, carryOneArm, pullArms, raiseStomp, wallKick, wallPunch, wallThrow } from './earth/actions';
 import { airSeat, ballPush, flightPitch, glidePose, jetLean, jetPose } from './air/poses';
 import { avatarParts, GOLD } from './look';
 
@@ -61,15 +61,16 @@ export class FourAvatarPresenter implements CharacterPresenter {
           this.element = variant as Element;
           this.actions.stop();
         } else if (variant === 'punch') {
-          this.actions.play(hand === 'L' ? jab : cross, PUNCH_TIME);
+          // The left hand may be holding a wall.
+          this.actions.play(hand === 'L' && !this.hauling ? jab : cross, PUNCH_TIME);
         } else if (variant === 'clap') {
           this.actions.play(clap, (duration ?? 0.07) / CLAP_CONTACT);
         } else if (variant === 'raise') {
-          this.actions.play(raiseStomp, (duration ?? 0.2) / 0.45);
+          this.actions.play(raiseStomp, (duration ?? 0.2) / 0.34);
         } else if (variant === 'wallKick' || variant === 'wallPunch') {
           // In the air there is nothing to sink into: always the kick.
           const kick = variant === 'wallKick' || !this.grounded;
-          this.actions.play(kick ? wallKick : wallPunch, kick ? 0.5 : 0.45);
+          this.actions.play(kick ? wallKick : wallPunch, kick ? 0.6 : 0.45);
         } else if (variant === 'wallPull' || variant === 'wallCarry') {
           this.hauling = variant;
         } else if (variant === 'wallDrop' || variant === 'wallThrow') {
@@ -162,6 +163,7 @@ export class FourAvatarPresenter implements CharacterPresenter {
       }
       (this.hauling === 'wallCarry' ? carryArms : pullArms)(this.pose, motion.time);
     }
+    const working = this.hauling === 'wallCarry' && this.actions.busy;
     const rolling = snap.pose === 'roll' || snap.pose === 'airRoll' || snap.pose === 'doubleJump';
     this.tilt(snap);
     // A backflip turns the other way.
@@ -170,6 +172,7 @@ export class FourAvatarPresenter implements CharacterPresenter {
     if (this.element === 'water' && snap.pose === 'jump') arms(this.pose, -0.32, -0.32, 1.15, 0.24);
     if (rolling || snap.pose === '4v4t4r.glide' || snap.pose === '4v4t4r.jet') this.actions.stop();
     else this.actions.apply(this.pose, this.rig.spin, snap.facingYaw, dt);
+    if (working) carryOneArm(this.pose);
     streamMantle(this.pose, motion, snap.velocity.y, this.anim);
     // Snap the authored joint targets, leaving root motion, aim and the wing pitch continuous.
     const angles = this.pose.angles;

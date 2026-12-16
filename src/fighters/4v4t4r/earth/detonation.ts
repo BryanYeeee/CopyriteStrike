@@ -27,7 +27,7 @@ export function rockKind(ctx: AbilityContext): ProjectileKind {
   const t = () => selection(ctx).earth;
   return {
     id: ROCK_KIND,
-    radius: 0.35,
+    radius: 0.5,
     straightTime: 0,
     gravity: 14,
     lifetime: 2.5,
@@ -38,7 +38,8 @@ export function rockKind(ctx: AbilityContext): ProjectileKind {
       launchAngle: 35,
     },
     splat: false,
-    look: 'flame',
+    // Drawn by EarthView, as rocks on fire.
+    look: 'hidden',
     tint: 0xff8a2a,
     onImpact: (_p, _point, _normal, target) => {
       if (target) applyBurn(ctx, selection(ctx).fire, target.id);
@@ -90,5 +91,5 @@ export function detonateWall(ctx: AbilityContext, walls: Walls, wall: Wall, shot
     chest.copy(at).addScaledVector(dir, 0.5);
     ctx.projectiles.spawn(rock, chest, dir.multiplyScalar(speed), ctx.self.id);
   }
-  ctx.events.emit('combat:explosion', { x: at.x, y: at.y, z: at.z, radius: t.blastRadius });
+  ctx.events.emit('combat:explosion', { x: at.x, y: at.y, z: at.z, radius: t.blastRadius * 0.55 });
 }

@@ -37,9 +37,9 @@ export const earthSection = {
     ringsDetonate: bool('Fire rings detonate walls', true),
     blastRadius: num('Wall blast radius', 4.5, 1, 15, 0.25, 'm'),
     blastDamage: num('Wall blast damage', 10, 0, 40, 0.5, '%'),
-    rockCount: num('Flaming rocks', 10, 0, 24, 1),
-    rockSpeedMin: num('Rock speed, slowest', 18, 1, 60, 1, 'm/s'),
-    rockSpeedMax: num('Rock speed, fastest', 26, 1, 60, 1, 'm/s'),
+    rockCount: num('Flaming rocks', 14, 0, 24, 1),
+    rockSpeedMin: num('Rock speed, slowest', 12, 1, 60, 1, 'm/s'),
+    rockSpeedMax: num('Rock speed, fastest', 20, 1, 60, 1, 'm/s'),
     rockDamage: num('Rock damage', 5, 0, 20, 0.25, '%'),
   },
 } as const;

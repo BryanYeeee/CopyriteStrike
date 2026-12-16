@@ -74,6 +74,18 @@ describe('raising walls', () => {
     expect(dummy.position.y).toBeGreaterThan(1);
   });
 
+  it('raises one under her own feet while LMB is held', () => {
+    const { sim, run, walls } = setup();
+    sim.look.pitch = 0;
+    sim.hold('ability.primary');
+    let top = 0;
+    sim.run(1.2, () => { top = Math.max(top, sim.motor.position.y); });
+    sim.release('ability.primary');
+    run(0.1);
+    expect(walls()).toHaveLength(1);
+    expect(top).toBeGreaterThan(11);
+  });
+
   it('carries her up when it rises under her feet, and goes on respawn', () => {
     const { sim, tap, run, walls } = setup();
     sim.look.pitch = -1.45;
@@ -115,13 +127,25 @@ describe('launch, carry and throw', () => {
     expect(walls()).toHaveLength(0);
   });
 
-  it('drops and breaks a carried wall on a switch', () => {
+  it('keeps hold through a switch, with other moves free, and throws on release', () => {
     const { sim, raise, run, tap, walls } = setup();
     raise();
     sim.hold('ability.secondary');
     run(1.5);
+    const held = walls()[0]!;
+    for (const yaw of [0.8, 1.6, 2.4, 3.2, 4]) {
+      sim.look.yaw = yaw;
+      raise();
+    }
+    expect(held.phase).toBe('carried');
+    expect(walls()).toHaveLength(4);
     tap('ability.d1');
-    expect(walls()).toHaveLength(0);
+    tap('ability.primary');
+    run(0.3);
+    expect(held.phase).toBe('carried');
+    sim.release('ability.secondary');
+    run(0.1);
+    expect(held.phase === 'thrown' || held.phase === 'free').toBe(true);
   });
 });
 

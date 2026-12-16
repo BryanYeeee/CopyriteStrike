@@ -13,6 +13,8 @@ export interface ElementMove {
   /** Added to the scene. */
   readonly visual?: Object3D;
   update(ctx: AbilityContext, phase: GesturePhase, button: Readonly<ButtonState>, dt: number): void;
+  /** True while it is in the middle of something that keeps the button, on any element. */
+  captured?(): boolean;
   /** Her element was switched away: drop whatever was being held or cast. */
   cancel?(ctx: AbilityContext): void;
   present?(ctx: PresentContext, frameDt: number): void;
@@ -58,11 +60,18 @@ export abstract class ElementDispatcher implements AbilityModule {
     }
     for (const element of ELEMENTS) this.moves[element].tick?.(ctx, dt);
     const phase = this.gesture.update(button, selected.tuning.hold, selected.revision);
-    this.moves[this.element].update(ctx, phase, button, dt);
+    this.current().update(ctx, phase, button, dt);
   }
 
   status(): Readonly<AbilityStatus> {
-    return this.moves[selection(this.context).element].status();
+    return this.current().status();
+  }
+
+  private current(): ElementMove {
+    for (const element of ELEMENTS) {
+      if (this.moves[element].captured?.()) return this.moves[element];
+    }
+    return this.moves[selection(this.context).element];
   }
 
   present(ctx: PresentContext, frameDt: number): void {

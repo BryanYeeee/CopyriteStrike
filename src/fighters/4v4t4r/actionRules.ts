@@ -4,6 +4,6 @@ import type { ActionRules } from '../ActionGate';
 export const FOUR_AVATAR_RULES: ActionRules = {
   bloodCast: { blocks: ['primary', 'secondary', 'lightningWindup'] },
   clap: { blocks: ['primary'] },
-  wallCarry: { blocks: ['raise', 'clap', 'inhale'] },
+  wallCarry: { blocks: ['clap', 'inhale'] },
   lightningWindup: { blocks: ['primary', 'secondary', 'bloodbend', 'stance'] },
 };

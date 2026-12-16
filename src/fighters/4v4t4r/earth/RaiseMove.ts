@@ -8,7 +8,7 @@ import { SOLIDS } from '../../../physics/collisionGroups';
 import { createHit } from '../../../physics/PhysicsWorld';
 import type { AbilityContext, AbilityStatus } from '../../types';
 import type { ElementMove } from '../elementMove';
-import { ELEMENT_TINT } from '../ElementSelection';
+import { ELEMENT_TINT, selection } from '../ElementSelection';
 import { AVATAR_ICONS } from '../icons';
 import type { GesturePhase } from '../PressGesture';
 import { earthField } from './EarthField';
@@ -29,6 +29,8 @@ export class RaiseMove implements ElementMove {
     label: 'Raise Wall', cooldown: 0, active: false, icon: AVATAR_ICONS.earth, tint: ELEMENT_TINT.earth,
   };
   private windup: number | null = null;
+  /** LMB has stayed down since this stomp began. */
+  private holding = false;
   private wait = 0;
   /** The wall carrying her up, if one rose under her feet. */
   private elevator: Wall | null = null;
@@ -39,7 +41,9 @@ export class RaiseMove implements ElementMove {
     this.wait = Math.max(0, this.wait - dt);
     if (this.windup !== null) {
       this.windup += dt;
-      if (this.windup >= t.raiseWindup - 1e-9) this.stomp(ctx);
+      // Still held past the tap threshold: the wall is for her own feet.
+      const under = this.holding && this.windup >= selection(ctx).tuning.hold - 1e-9;
+      if (this.windup >= t.raiseWindup - 1e-9 && (under || !this.holding)) this.stomp(ctx, under);
     }
     this.ride(ctx);
     this.shown.label = `Raise Wall ${field.walls.count}/${t.wallMax}`;
@@ -47,9 +51,11 @@ export class RaiseMove implements ElementMove {
   }
 
   update(ctx: AbilityContext, _phase: GesturePhase, button: Readonly<ButtonState>): void {
+    if (!button.pressed) this.holding &&= button.held;
     if (!button.pressed || this.windup !== null || this.wait > 1e-9) return;
     if (!ctx.gate.allows('primary') || !ctx.gate.allows('raise')) return;
     this.windup = 0;
+    this.holding = true;
     ctx.motor.face(yawFromDirection(ctx.aim.dir.x, ctx.aim.dir.z));
     ctx.events.emit('ability:used', {
       ability: '4v4t4r.primary', variant: 'raise', duration: earthField(ctx).walls.tuning.raiseWindup,
@@ -93,12 +99,25 @@ export class RaiseMove implements ElementMove {
     return true;
   }
 
-  private stomp(ctx: AbilityContext): void {
-    const { walls } = earthField(ctx);
+  /** The floor beneath her, the wall square to where she looks. */
+  private ownGround(ctx: AbilityContext): boolean {
+    facing.copy(ctx.aim.dir).setY(0);
+    if (facing.lengthSq() < 1e-6) facingDirection(ctx.self.facingYaw, facing);
+    facing.normalize();
+    point.copy(ctx.self.position).y += 0.5;
+    if (!ctx.physics.raycast(point, DOWN, PROBE, SOLIDS, hit)) return false;
+    point.y -= hit.distance;
+    return true;
+  }
+
+  private stomp(ctx: AbilityContext, under: boolean): void {
+    const field = earthField(ctx);
+    const { walls } = field;
     const t = walls.tuning;
     this.windup = null;
     this.wait = t.raiseInterval;
-    if (!this.aimGround(ctx, t.wallReach)) return;
+    field.stomped(ctx.self.position);
+    if (!(under ? this.ownGround(ctx) : this.aimGround(ctx, t.wallReach))) return;
     const wall = walls.raise(point, facing);
     if (!wall) return;
     if (this.inFootprint(wall, ctx.self, t.wallWidth, t.wallThickness)) this.elevator = wall;
