@@ -1,6 +1,7 @@
 // J Christ: a floaty, ability-driven fighter (docs/j-christ-kit.md). His abilities arrive
 // task by task; for now he is the movement profile and his look.
 import type { FighterDefinition } from '../types';
+import { RemoteFlaskEffects } from './RemoteFlaskEffects';
 import { createPortraitSubject } from '../../presentation/portraitSubject';
 import { JCHRIST_DECOR } from './hud';
 import { AscendAbility } from './ascend/AscendAbility';
@@ -56,5 +57,6 @@ export const jchrist: FighterDefinition = {
     jchristParts(), JCHRIST_COLORS.gold, height,
   ),
   createPresenter: (ctx) => new JChristPresenter(ctx),
+  createRemoteEffects: (ctx) => new RemoteFlaskEffects(ctx),
   remotePresenterSections: [ascendSection, breakdanceSection, surfSection],
 };

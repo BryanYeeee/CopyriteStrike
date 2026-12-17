@@ -5,6 +5,8 @@ import { KILL_HEIGHT } from '../../core/constants';
 import type { EventBus } from '../../core/EventBus';
 import type { GameEvents } from '../../core/events';
 import { moveToward } from '../../core/math';
+import type { DummyMotion, DummyState } from '../../multiplayer/dummyProtocol';
+import { MAX_PERCENT } from '../knockback';
 import { CharacterBody, type KccTuning } from '../../physics/CharacterBody';
 import { createHit, type PhysicsWorld } from '../../physics/PhysicsWorld';
 import { chestOf } from '../hitTests';
@@ -35,7 +37,16 @@ export class TrainingDummy implements Combatant {
   readonly velocity = new Vector3();
   readonly previous = new Vector3();
   readonly facingYaw: number;
-  percent = 0;
+  private damage = 0;
+  private resetCount = 0;
+  onMotion?: (motion: DummyMotion) => void;
+
+  get percent(): number { return this.damage; }
+  set percent(value: number) {
+    const delta = value - this.damage;
+    this.damage = value;
+    if (delta !== 0) this.onMotion?.({ type: 'percent', delta });
+  }
   tether: Tethered | null = null;
   reel: Reel | null = null;
   grounded = true;
@@ -85,6 +96,7 @@ export class TrainingDummy implements Combatant {
   }
 
   launch(velocity: Vector3, hitstun: number, hitstop: number, effect?: string): void {
+    this.onMotion?.({ type: 'launch', velocity: velocity.toArray(), hitstun, hitstop, effect });
     this.velocity.copy(velocity);
     this.hitstun = hitstun;
     this.hitstop = hitstop;
@@ -94,13 +106,15 @@ export class TrainingDummy implements Combatant {
   }
 
   push(dv: Vector3): void {
+    this.onMotion?.({ type: 'push', velocity: dv.toArray() });
     this.velocity.add(dv);
     this.reel = null;
     if (dv.y > 0) this.grounded = false;
   }
 
   reset(): void {
-    this.percent = 0;
+    this.damage = 0;
+    this.resetCount++;
     this.hitstun = this.hitstop = this.landedSpeed = 0;
     this.tether = null;
     this.reel = null;
@@ -110,6 +124,53 @@ export class TrainingDummy implements Combatant {
     this.body.teleport(this.spawn);
     this.previous.copy(this.spawn);
     this.events.emit('combat:reset', { target: this.id });
+  }
+
+  capture(): DummyState {
+    return {
+      position: this.position.toArray(), velocity: this.velocity.toArray(), percent: this.percent,
+      grounded: this.grounded, hitstun: this.hitstun, hitstop: this.hitstop,
+      landedSpeed: this.landedSpeed, effect: this.effect ?? null, reset: this.resetCount,
+    };
+  }
+
+  receive(state: DummyState, snap: boolean): void {
+    const reset = this.resetCount !== state.reset;
+    this.resetCount = state.reset;
+    if (snap || reset) {
+      this.follow(_offset.fromArray(state.position));
+      this.previous.copy(this.position);
+    }
+    this.velocity.fromArray(state.velocity);
+    this.damage = state.percent;
+    this.grounded = state.grounded;
+    this.hitstun = state.hitstun;
+    this.hitstop = state.hitstop;
+    this.landedSpeed = state.landedSpeed;
+    this.effect = state.effect ?? undefined;
+    if (reset) {
+      this.tether = this.reel = null;
+      this.events.emit('combat:reset', { target: this.id });
+    }
+  }
+
+  follow(position: Vector3): void {
+    this.previous.copy(this.position);
+    this.body.teleport(position);
+  }
+
+  applyMotion(motion: DummyMotion): void {
+    switch (motion.type) {
+      case 'percent':
+        this.damage = Math.min(MAX_PERCENT, Math.max(0, this.damage + motion.delta));
+        break;
+      case 'push':
+        this.push(_offset.fromArray(motion.velocity));
+        break;
+      case 'launch':
+        this.launch(_offset.fromArray(motion.velocity), motion.hitstun, motion.hitstop, motion.effect);
+        break;
+    }
   }
 
   /** Clears `out`, then adds what is happening to it, for its HUD card. */

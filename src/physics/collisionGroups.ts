@@ -4,6 +4,7 @@ export const Layer = {
   CHARACTER: 0x0002,
   /** Thin props: solid to characters, passed through by the camera and line of sight. */
   CAMERA_IGNORE: 0x0004,
+  REMOTE_PLAYER: 0x0008,
 } as const;
 
 export const SOLIDS = Layer.WORLD | Layer.CAMERA_IGNORE;

@@ -24,6 +24,9 @@ import { CharacterWheel } from '../input/CharacterWheel';
 import { InputManager } from '../input/InputManager';
 import { PlayOverlay } from '../input/PlayOverlay';
 import { LobbyClient, lobbyUrl } from '../multiplayer/LobbyClient';
+import { LobbyEffects } from '../multiplayer/LobbyEffects';
+import { SharedPractice } from '../multiplayer/SharedPractice';
+import type { PracticeCommand } from '../multiplayer/dummyProtocol';
 import { RemoteFighters } from '../multiplayer/RemoteFighters';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
 import { Environment } from '../render/Environment';
@@ -74,10 +77,7 @@ export class Game {
     const input = new InputManager(canvas, tuning.input, events);
     const fighters = listFighters();
     const lobbyEndpoint = lobbyUrl();
-    const remotes = lobbyEndpoint ? new RemoteFighters(scene, fighters) : null;
-    const lobby = remotes && lobbyEndpoint
-      ? new LobbyClient(ui, lobbyEndpoint, remotes)
-      : null;
+    const remotes = lobbyEndpoint ? new RemoteFighters(scene, physics, tuning.vfx, fighters) : null;
     const fighterChoices = fighters.map((f) => ({
       id: f.id,
       name: f.displayName,
@@ -88,6 +88,11 @@ export class Game {
 
     const combat = new CombatWorld(tuning.combat, events);
     const projectiles = new Projectiles(physics, combat, events);
+    const remoteShots = remotes ? new Projectiles(physics, combat, events) : undefined;
+    const worldEffects = new EventBus<GameEvents>();
+    events.on('combat:hit', (hit) => worldEffects.emit('combat:hit', hit));
+    events.on('combat:impact', (impact) => worldEffects.emit('combat:impact', impact));
+    events.on('combat:explosion', (explosion) => worldEffects.emit('combat:explosion', explosion));
     const spawnYaw = (level.spawn.yawDeg * Math.PI) / 180;
     const spawn = { position: new Vector3(...level.spawn.position), yaw: spawnYaw };
     const fighterServices = {
@@ -122,33 +127,29 @@ export class Game {
       { id: 'dummy', teamId: 'practice-opposition' },
     );
     combat.add(dummy);
-    const dummyPresenter = new DummyPresenter(dummy, tuning.vfx, events);
+    const dummyPresenter = new DummyPresenter(dummy, tuning.vfx, worldEffects);
     const runner = new TrainingDummy(
       physics, fighter.motor.baseTuning.collision, tuning.combat, events, level.circlingDummy!,
       { id: 'circling-dummy', teamId: dummy.teamId, displayName: 'Moving dummy' },
     );
     combat.add(runner);
-    const runnerPresenter = new DummyPresenter(runner, tuning.vfx, events, 0xffad83);
+    const runnerPresenter = new DummyPresenter(runner, tuning.vfx, worldEffects, 0xffad83);
     const ally = new TrainingDummy(
       physics, fighter.motor.baseTuning.collision, tuning.combat, events,
       { position: [89, 0, 3], yawDeg: -90 },
       { id: 'training-ally', teamId: playerIdentity.teamId, displayName: 'Training ally' },
     );
     ally.setEnabled(false);
-    const allyPresenter = new DummyPresenter(ally, tuning.vfx, events, 0x91dbff);
+    const allyPresenter = new DummyPresenter(ally, tuning.vfx, worldEffects, 0x91dbff);
+    events.on('combat:reset', (reset) => worldEffects.emit('combat:reset', reset));
     let allyEnabled = false;
     let outline: SoulOutlinePass | null = null;
-    const sparks = new HitSparks(tuning.vfx, events);
-    const shots = new ProjectileView(projectiles, tuning.vfx);
-    const splats = new WebSplats(tuning.vfx, events, (kind) => projectiles.splats(kind));
-    const blasts = new ExplosionFlash(tuning.vfx, events);
+    const sparks = new HitSparks(tuning.vfx, worldEffects);
+    const shots = new ProjectileView(projectiles, tuning.vfx, remoteShots);
+    const splats = new WebSplats(tuning.vfx, worldEffects, (kind) => projectiles.splats(kind));
+    const blasts = new ExplosionFlash(tuning.vfx, worldEffects);
     scene.add(dummyPresenter.root, runnerPresenter.root, sparks.mesh, shots.root, splats.mesh, blasts.mesh);
     events.on('combat:hit', ({ damage }) => camera.hitShake(damage));
-    events.on('training:resetDummy', () => {
-      dummy.reset();
-      runner.reset();
-      if (allyEnabled) ally.reset();
-    });
 
     presenter.update(fighter.motor.interpolate(1), 1); // into its idle pose, for the portrait
     const portraitById = new Map<string, string | null>();
@@ -289,6 +290,35 @@ export class Game {
       });
     };
 
+    const setAllyEnabled = (enabled: boolean): void => {
+      if (allyEnabled === enabled) return;
+      allyEnabled = enabled;
+      ally.setEnabled(enabled);
+      if (enabled) {
+        combat.add(ally);
+        ally.reset();
+        scene.add(allyPresenter.root);
+      } else {
+        combat.remove(ally);
+        scene.remove(allyPresenter.root);
+        outline?.untrack(allyPresenter.root);
+      }
+      gameHud.dispose();
+      gameHud = createGameHud();
+      gameHud.setPanelOpen(panelOpen);
+      rebuildDebugHud();
+    };
+    const practice = new SharedPractice([dummy, runner, ally], combat, () => allyEnabled, setAllyEnabled);
+    const lobby = lobbyEndpoint && remotes && remoteShots
+      ? new LobbyClient(ui, lobbyEndpoint, remotes, practice,
+        new LobbyEffects(events, worldEffects, projectiles, remoteShots, remotes))
+      : null;
+    const practiceCommand = (command: PracticeCommand): void => {
+      if (lobby) lobby.practiceCommand(command);
+      else practice.apply(command);
+    };
+    events.on('training:resetDummy', () => practiceCommand({ type: 'reset' }));
+
     const createTuningPanel = (
       onPickFighter: (id: string) => boolean,
       forceOpen: boolean,
@@ -307,24 +337,7 @@ export class Game {
           { label: () => 'Set dummy to 100 %', run: () => (dummy.percent = 100) },
           {
             label: () => allyEnabled ? 'Remove training ally' : 'Enable training ally',
-            run: () => {
-              allyEnabled = !allyEnabled;
-              if (allyEnabled) {
-                ally.setEnabled(true);
-                combat.add(ally);
-                ally.reset();
-                scene.add(allyPresenter.root);
-              } else {
-                combat.remove(ally);
-                ally.setEnabled(false);
-                scene.remove(allyPresenter.root);
-                outline?.untrack(allyPresenter.root);
-              }
-              gameHud.dispose();
-              gameHud = createGameHud();
-              gameHud.setPanelOpen(panelOpen);
-              rebuildDebugHud();
-            },
+            run: () => practiceCommand({ type: 'toggleAlly' }),
           },
           {
             label: () => 'Injure training ally',
@@ -358,24 +371,11 @@ export class Game {
         return false;
       }
       if (nextDef.id === def.id) return true;
-      if (!storage) {
-        console.error('Could not switch fighters: browser storage is unavailable');
-        return false;
-      }
-
       const switchSpawn = { position: fighter.motor.position.clone(), yaw: fighter.motor.facingYaw };
-      const nextFighter = new Fighter(nextDef, fighterServices, switchSpawn, playerIdentity);
-      const nextPresenter = nextDef.createPresenter({
-        def: nextDef, events, tuning: nextFighter.motor.baseTuning, store,
-      });
       try {
-        storage.setItem(STORAGE_KEYS.selectedFighter, nextDef.id);
+        storage?.setItem(STORAGE_KEYS.selectedFighter, nextDef.id);
       } catch (error) {
-        nextPresenter.dispose();
-        nextFighter.dispose();
-        store.unregisterOwner(nextDef.id);
-        console.error('Could not save the selected fighter', error);
-        return false;
+        console.warn('Could not save the selected fighter', error);
       }
 
       outline?.dispose();
@@ -389,20 +389,18 @@ export class Game {
       store.unregisterOwner(previousDef.id);
 
       input.resetForFighterSwitch();
-      projectiles.clear();
-      dummy.reset();
-      runner.reset();
-      if (allyEnabled) ally.reset();
       telemetry.reset();
 
+      lobby?.fighterChanged();
       def = nextDef;
-      fighter = nextFighter;
+      fighter = new Fighter(def, fighterServices, spawn, playerIdentity);
+      fighter.percent = previousFighter.percent;
+      fighter.motor.reset(switchSpawn.position, switchSpawn.yaw);
       combat.add(fighter);
       shownForm = fighter.form();
-      presenter = nextPresenter;
+      presenter = def.createPresenter({ def, events, tuning: fighter.motor.baseTuning, store });
       scene.add(presenter.root, ...fighter.visuals);
       presenter.update(fighter.motor.interpolate(1), 1);
-      camera.reset(switchSpawn.yaw);
       overlay.setCurrentFighter(def.id);
       characterWheel.setCurrentFighter(def.id);
 
@@ -430,19 +428,18 @@ export class Game {
       fixedUpdate: (dt) => {
         const frame = input.sampleTick(camera.yaw, camera.pitch, renderer.camera.position);
         physics.flushEdits();
+        if (remotes) physics.step();
         combat.tickEffects(dt);
         fighter.fixedUpdate(frame, dt);
-        dummy.tick(dt, combat.effectsFor(dummy.id).root > 0);
-        const runnerEffects = combat.effectsFor(runner.id);
-        runner.tick(dt, runnerEffects.root > 0, runnerEffects.slow);
-        if (allyEnabled) ally.tick(dt, combat.effectsFor(ally.id).root > 0);
+        practice.tick(dt);
         projectiles.tick(dt);
+        remoteShots?.tick(dt);
         telemetry.sample(fighter.motor.snapshot, fighter.motor.simTime);
       },
       render: (alpha, frameDt) => {
         const snap = fighter.motor.interpolate(alpha);
         presenter.update(snap, frameDt);
-        lobby?.publish(def.id, fighter.form(), fighter.motor.snapshot);
+        lobby?.publish(def.id, fighter.form(), fighter.motor.snapshot, fighter.radius, fighter.height);
         remotes?.update(frameDt);
         if (debugDraw.on('anchors')) {
           for (const anchor of anchors.all) debugDraw.cross(anchor.position, 0.6, 0x555566);

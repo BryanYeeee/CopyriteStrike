@@ -80,7 +80,11 @@ export class SecondaryAbility implements AbilityModule {
         this.shown.label = selected.variant === 'lightning' ? 'Shock Ring' : 'Fire Ring';
         if (phase === 'tap' && this.ringCooldown === 0) {
           this.ring.cast(ctx, selected.variant === 'lightning');
-          ctx.events.emit('ability:used', { ability: this.id, variant: this.ring.electric ? 'shockRing' : 'fireRing' });
+          const { x, y, z } = this.ring.origin;
+          ctx.events.emit('ability:used', {
+            ability: this.id, variant: this.ring.electric ? 'shockRing' : 'fireRing',
+            x, y, z, duration: t.ringDuration, radius: t.ringRadius,
+          });
           this.ringCooldown = t.ringCooldown;
         }
         this.shown.active = this.ring.remaining > 0;

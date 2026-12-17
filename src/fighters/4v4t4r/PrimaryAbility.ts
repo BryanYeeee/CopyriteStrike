@@ -128,10 +128,9 @@ export class PrimaryAbility implements AbilityModule {
 
   private shoot(ctx: AbilityContext, name: ElementShot, power = 0): void {
     shotDirection(ctx, from, velocity).multiplyScalar(SHOT_SPEED[name]);
-    const p = ctx.projectiles.spawn(this.kinds[name], from, velocity, ctx.self.id);
-    p.power = power;
+    const p = ctx.projectiles.spawn(this.kinds[name], from, velocity, ctx.self.id, power);
     if (p.kind.look === 'bolt' || p.kind.look === 'flame') this.cast.launch(p.kind.look === 'bolt', power);
-    ctx.events.emit('ability:used', { ability: this.id, variant: name, hand: 'R' });
+    ctx.events.emit('ability:used', { ability: this.id, variant: name, hand: 'R', charge: power });
   }
 
   private shoveWall(ctx: AbilityContext, power = 0): boolean {
@@ -146,7 +145,7 @@ export class PrimaryAbility implements AbilityModule {
     const halfAngle = t.windCone * Math.PI / 360;
     const reach = Math.min(distance, t.windRange);
     this.gust.launch(reach, strength, dir, lift ? 0 : halfAngle);
-    ctx.events.emit('ability:used', { ability: this.id, variant: 'air', hand: 'R' });
+    ctx.events.emit('ability:used', { ability: this.id, variant: 'air', hand: 'R', radius: reach, charge: power });
     if (lift) {
       const boost = Math.max(0, t.windSpeed * strength - ctx.self.velocity.y);
       ctx.motor.addVelocity(velocity.set(0, boost, 0));

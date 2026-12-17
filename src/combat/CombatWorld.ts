@@ -33,6 +33,7 @@ export class CombatWorld {
 
   private readonly list: Combatant[] = [];
   private readonly effects = new CombatEffects();
+  relayEffect?: (targetId: string, effect: TimedEffect) => boolean;
   private readonly breakables = new Map<number, (damage: number) => void>();
 
   registerBreakable(handle: number, hit: (damage: number) => void): () => void {
@@ -65,7 +66,12 @@ export class CombatWorld {
   }
 
   applyEffect(targetId: string, sourceId: string, effect: TimedEffect): void {
-    if (this.get(targetId) && this.get(sourceId)) this.effects.apply(targetId, sourceId, effect);
+    if (!this.get(sourceId) || this.relayEffect?.(targetId, effect)) return;
+    this.applyRelayedEffect(targetId, sourceId, effect);
+  }
+
+  applyRelayedEffect(targetId: string, sourceId: string, effect: TimedEffect): void {
+    if (this.get(targetId)) this.effects.apply(targetId, sourceId, effect);
   }
 
   effectsFor(targetId: string): CombatEffectsView {

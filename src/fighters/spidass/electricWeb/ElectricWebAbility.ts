@@ -94,7 +94,7 @@ export class ElectricWebAbility implements AbilityModule {
     this.due = t.webTravelTime;
     this.web.cast(t.webTravelTime);
     const { x, y, z } = this.end;
-    ctx.events.emit('ability:used', { ability: ELECTRIC_ID, hand: 'R', x, y, z });
+    ctx.events.emit('ability:used', { ability: ELECTRIC_ID, hand: 'R', x, y, z, duration: t.webTravelTime });
   }
 
   /** The current arrives: it takes whoever the web stuck to, or anyone touching the line. */

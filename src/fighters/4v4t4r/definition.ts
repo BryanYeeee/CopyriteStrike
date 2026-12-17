@@ -6,6 +6,7 @@ import { SecondaryAbility } from './SecondaryAbility';
 import { TechniqueAbility } from './TechniqueAbility';
 import { SoulVisionAbility } from './SoulVisionAbility';
 import { GangAbility } from './GangAbility';
+import { RemoteElementEffects } from './RemoteElementEffects';
 import { PrimaryAbility } from './PrimaryAbility';
 import { AVATAR_DECOR } from './hud';
 import { avatarParts, GOLD } from './look';
@@ -38,4 +39,5 @@ export const fourAvatar: FighterDefinition = {
   },
   createPortraitSubject: (height) => createPortraitSubject(avatarParts(), GOLD, height),
   createPresenter: (ctx) => new FourAvatarPresenter(ctx),
+  createRemoteEffects: (ctx) => new RemoteElementEffects(ctx),
 };

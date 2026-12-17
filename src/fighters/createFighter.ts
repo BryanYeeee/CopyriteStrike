@@ -76,7 +76,7 @@ export function createMotor(
   { store, physics, events, input }: Pick<FighterServices, 'store' | 'physics' | 'events' | 'input'>,
 ): MovementMotor {
   const tuning = registerMovementTuning(def, store, input);
-  const body = new CharacterBody(physics, def.body, tuning.collision);
+  const body = new CharacterBody(physics, def.body, tuning.collision, true);
   const motor = new MovementMotor(body, tuning, events);
   motor.registerState(new GroundState());
   motor.registerState(new AirState());

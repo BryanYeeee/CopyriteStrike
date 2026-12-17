@@ -5,6 +5,7 @@ import { createPortraitSubject } from '../../presentation/portraitSubject';
 import type { FighterDefinition } from '../types';
 import { GEORGE_RULES } from './actionRules';
 import { GeorgeBody } from './GeorgeBody';
+import { RemoteGeorgeEffects } from './RemoteGeorgeEffects';
 import { GeorgePresenter } from './GeorgePresenter';
 import { BunnyHopAbility } from './hop/BunnyHopAbility';
 import { GroundPatchesAbility } from './mud/GroundPatchesAbility';
@@ -68,5 +69,6 @@ export const george: FighterDefinition = {
     georgeParts(), GEORGE_COLORS.yellow, height,
   ),
   createPresenter: (ctx) => new GeorgePresenter(ctx),
+  createRemoteEffects: (ctx) => new RemoteGeorgeEffects(ctx),
   remotePresenterSections: [hopSection, mudSection, dinoSection, dinoAttackSection],
 };

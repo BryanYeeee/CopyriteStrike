@@ -70,7 +70,7 @@ export class WebSplats {
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
     events.on('combat:impact', (hit) => {
-      if (splats(hit.kind)) this.add(hit);
+      if (hit.splat ?? splats(hit.kind)) this.add(hit);
     });
   }
 

@@ -1,7 +1,7 @@
 // Fighters are composition (docs/architecture.md §4).
 import type { Object3D, Quaternion, Vector3 } from 'three';
 import type { CombatWorld } from '../combat/CombatWorld';
-import type { Projectiles } from '../combat/Projectiles';
+import type { Projectile, Projectiles } from '../combat/Projectiles';
 import type { AimResult, Combatant } from '../combat/types';
 import type { SectionDef, SectionValues } from '../config/params';
 import type { VfxTuning } from '../vfx/tuning';
@@ -123,6 +123,7 @@ export interface FighterDefinition {
   createPresenter(ctx: PresenterContext): CharacterPresenter;
   /** Sections normally registered by abilities, also needed by a remote presenter. */
   remotePresenterSections?: readonly SectionDef[];
+  createRemoteEffects?(ctx: PresenterContext, vfx: VfxTuning): RemoteAbilityEffects;
 }
 
 export interface PresenterContext {
@@ -145,6 +146,13 @@ export interface CharacterPresenter {
   ): boolean;
   /** Holds the line arm toward a point an ability is tied to; null lets go. */
   reachFor?(point: Vector3 | null): void;
+  dispose(): void;
+}
+
+export interface RemoteAbilityEffects {
+  readonly root: Object3D;
+  update(ctx: PresentContext, dt: number): void;
+  projectile?(id: string, shot: Projectile): void;
   dispose(): void;
 }
 

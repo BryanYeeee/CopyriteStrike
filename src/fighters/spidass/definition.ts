@@ -6,6 +6,7 @@ import { SpiderDroneAbility } from './drone/SpiderDroneAbility';
 import { ElectricWebAbility } from './electricWeb/ElectricWebAbility';
 import { SPIDASS_DECOR } from './hud';
 import { spidassParts } from './look';
+import { RemoteWebEffects } from './RemoteWebEffects';
 import { SpidassPresenter } from './SpidassPresenter';
 import { WallCrawlAbility } from './wallCrawl/WallCrawlAbility';
 import { WebBombAbility } from './webBomb/WebBombAbility';
@@ -47,4 +48,5 @@ export const spidass: FighterDefinition = {
   passives: [() => new WallCrawlAbility()],
   createPortraitSubject: (height) => createPortraitSubject(spidassParts(), PALETTE.accent, height),
   createPresenter: (ctx) => new SpidassPresenter(ctx),
+  createRemoteEffects: (ctx, vfx) => new RemoteWebEffects(ctx, vfx),
 };

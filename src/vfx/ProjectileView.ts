@@ -1,7 +1,7 @@
 // Draws the pool: one instanced mesh per kind, interpolated and turned along its flight.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { POOL_SIZE, type ProjectileKind, type Projectiles } from '../combat/Projectiles';
+import { POOL_SIZE, type Projectile, type ProjectileKind, type Projectiles } from '../combat/Projectiles';
 import { SIM_DT } from '../core/constants';
 import { EnergyParticles } from './EnergyParticles';
 import { blockRock } from './faceted';
@@ -47,6 +47,8 @@ const BLINK_RATE = 8;
 
 export class ProjectileView {
   readonly root = new THREE.Group();
+  private readonly projectiles: readonly Projectile[];
+  private remoteKinds = 0;
   private readonly meshes = new Map<string, THREE.InstancedMesh>();
   private readonly ball = new THREE.SphereGeometry(1, 8, 6);
   private readonly strand = strandGeometry();
@@ -59,7 +61,9 @@ export class ProjectileView {
   private readonly sheet = new THREE.PlaneGeometry(1.2, 1.6).rotateX(-Math.PI / 2); // lies flat, normal up
   private readonly tinted = new Map<number, THREE.MeshBasicMaterial>();
 
-  constructor(private readonly projectiles: Projectiles, private readonly tuning: VfxTuning) {}
+  constructor(projectiles: Projectiles, private readonly tuning: VfxTuning, remote?: Projectiles) {
+    this.projectiles = remote ? [...projectiles.all, ...remote.all] : projectiles.all;
+  }
 
   update(alpha: number): void {
     if (this.lights.parent !== this.root) this.root.add(this.lights);
@@ -67,7 +71,7 @@ export class ProjectileView {
     this.lights.count = 0;
     this.energy?.clear();
     for (const mesh of this.meshes.values()) mesh.count = 0;
-    for (const p of this.projectiles.all) {
+    for (const p of this.projectiles) {
       if (!p.alive || p.kind.look === 'hidden') continue;
       _position.lerpVectors(p.previous, p.position, alpha);
       const speed = p.velocity.length();
@@ -94,6 +98,10 @@ export class ProjectileView {
         energyJet(this.energy, _position, _dir,
           length, radius, age + p.serial, electric);
         continue;
+      }
+      if (p.visualOnly && !this.meshes.has(p.kind.id)) {
+        if (this.remoteKinds >= 64) continue;
+        this.remoteKinds++;
       }
       const mesh = this.meshFor(p.kind);
       if (speed > 0) _quat.setFromUnitVectors(Z_AXIS, _dir.copy(p.velocity).divideScalar(speed));

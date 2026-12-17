@@ -1,8 +1,11 @@
 import { wrapAngle } from '../core/math';
 import type { MotorSnapshot } from '../movement/types';
+import type { PracticeCommand } from './dummyProtocol';
+import type { LobbyEffects } from './LobbyEffects';
+import type { SharedPractice } from './SharedPractice';
 import type { RemoteFighters } from './RemoteFighters';
 import {
-  LOBBY_FULL, LOBBY_PATH, MAX_PLAYERS, UPDATE_INTERVAL_MS,
+  MAX_COMMANDS, LOBBY_FULL, LOBBY_PATH, MAX_PLAYERS, UPDATE_INTERVAL_MS,
   type FighterState, type LobbyMessage, type Vec3,
 } from './protocol';
 import './lobby.css';
@@ -33,11 +36,21 @@ export class LobbyClient {
   private retries = 0;
   private nextUpdate = 0;
   private lastUpdate = '';
+  private lastPractice = '';
+  private id: string | null = null;
+  private host: string | null = null;
+  private readonly commands: PracticeCommand[] = [];
   private readonly peers = new Set<string>();
   private readonly status = document.createElement('span');
   private readonly retry = document.createElement('button');
 
-  constructor(ui: HTMLElement, private readonly url: URL, private readonly remotes: RemoteFighters) {
+  constructor(
+    ui: HTMLElement,
+    private readonly url: URL,
+    private readonly remotes: RemoteFighters,
+    private readonly practice: SharedPractice,
+    private readonly effects: LobbyEffects,
+  ) {
     const panel = document.createElement('div');
     panel.className = 'lobby-status';
     this.status.setAttribute('role', 'status');
@@ -46,6 +59,7 @@ export class LobbyClient {
     this.retry.addEventListener('click', () => this.connect());
     panel.append(this.status, this.retry);
     ui.append(panel);
+    document.addEventListener('visibilitychange', () => this.publishVisibility());
     window.addEventListener('pagehide', () => this.disconnect());
     window.addEventListener('pageshow', (event) => {
       if (event.persisted) this.connect();
@@ -53,14 +67,30 @@ export class LobbyClient {
     this.connect();
   }
 
-  publish(fighter: string, form: string | null, snapshot: MotorSnapshot): void {
+  fighterChanged(): void { this.effects.fighterChanged(); }
+
+  practiceCommand(command: PracticeCommand): void {
+    if (!this.joined || this.host === this.id) this.practice.apply(command);
+    else if (this.commands.length < MAX_COMMANDS * 2) {
+      if (command.type === 'effect') {
+        const pending = this.commands.findIndex((entry) =>
+          entry.type === 'effect' && entry.id === command.id && entry.effect.kind === command.effect.kind,
+        );
+        if (pending !== -1) this.commands.splice(pending, 1);
+      }
+      this.commands.push(command);
+    }
+  }
+
+  publish(fighter: string, form: string | null, snapshot: MotorSnapshot, radius: number, height: number): void {
     const socket = this.socket;
     if (!this.joined || socket?.readyState !== WebSocket.OPEN || socket.bufferedAmount > 0) return;
     const now = performance.now();
     if (now < this.nextUpdate) return;
     this.nextUpdate = now + UPDATE_INTERVAL_MS;
     const state: FighterState = {
-      fighter, form,
+      fighter, form, radius, height,
+      aim: roundVector(snapshot.aimDir.toArray()),
       position: roundVector(snapshot.position.toArray()),
       velocity: roundVector(snapshot.velocity.toArray()),
       yaw: Math.round(wrapAngle(snapshot.facingYaw) * 1000) / 1000,
@@ -71,9 +101,27 @@ export class LobbyClient {
       attach: snapshot.attachPoint ? roundVector(snapshot.attachPoint.toArray()) : null,
     };
     const encoded = JSON.stringify(state);
-    if (encoded === this.lastUpdate) return;
-    socket.send(encoded);
+    const practice = this.host === this.id ? this.practice.capture() : undefined;
+    const practiceEncoded = practice ? JSON.stringify(practice) : '';
+    const effects = this.effects.drain();
+    const commands = this.commands.length ? this.commands.splice(0, MAX_COMMANDS) : undefined;
+    const stateChanged = encoded !== this.lastUpdate;
+    const practiceChanged = practiceEncoded !== this.lastPractice;
+    if (!stateChanged && !practiceChanged && !effects && !commands) return;
+    socket.send(JSON.stringify({
+      state: stateChanged ? state : undefined,
+      practice: practiceChanged ? practice : undefined,
+      effects, commands,
+    }));
     this.lastUpdate = encoded;
+    this.lastPractice = practiceEncoded;
+  }
+
+  private publishVisibility(): void {
+    const socket = this.socket;
+    if (!this.joined || socket?.readyState !== WebSocket.OPEN) return;
+    const practice = this.host === this.id ? this.practice.capture() : undefined;
+    socket.send(JSON.stringify({ visible: !document.hidden, practice }));
   }
 
   private connect(): void {
@@ -103,9 +151,14 @@ export class LobbyClient {
     window.clearTimeout(this.timer);
     const socket = this.socket;
     this.socket = null;
-    socket?.close();
+    socket?.close(1000);
     this.joined = false;
     this.lastUpdate = '';
+    this.lastPractice = '';
+    this.commands.length = 0;
+    this.id = this.host = null;
+    this.practice.setFollowing(null);
+    this.effects.setConnected(false);
     this.nextUpdate = 0;
     this.peers.clear();
     this.remotes.clear();
@@ -116,6 +169,11 @@ export class LobbyClient {
       case 'welcome':
         window.clearTimeout(this.timer);
         this.joined = true;
+        this.id = message.id;
+        this.setHost(message.host);
+        if (message.practice && message.host !== this.id) this.practice.receive(message.practice);
+        this.effects.setConnected(true);
+        this.publishVisibility();
         this.retries = 0;
         for (const player of message.players) {
           this.peers.add(player.id);
@@ -125,15 +183,40 @@ export class LobbyClient {
       case 'join':
         this.peers.add(message.player.id);
         break;
-      case 'state':
-        this.remotes.receive(message.player);
+      case 'state': {
+        const { id, state } = message.player;
+        this.remotes.receive({ id, state });
+        if (message.effects) this.effects.receive(id, message.effects);
+        return;
+      }
+      case 'practice':
+        if (this.host !== this.id) this.practice.receive(message.state);
+        return;
+      case 'practiceCommands':
+        if (this.host === this.id) {
+          for (const command of message.commands) this.practice.apply(command, message.source);
+        }
+        return;
+      case 'host':
+        if (message.practice && this.host !== this.id) this.practice.receive(message.practice);
+        this.setHost(message.id);
         return;
       case 'leave':
         this.peers.delete(message.id);
         this.remotes.remove(message.id);
+        this.effects.remove(message.id);
         break;
     }
     this.setStatus(`Lobby · ${this.peers.size + 1}/${MAX_PLAYERS}`);
+  }
+
+  private setHost(host: string | null): void {
+    if (this.host === host) return;
+    this.host = host;
+    if (host === this.id) {
+      this.practice.setFollowing(null);
+      for (const command of this.commands.splice(0)) this.practice.apply(command);
+    } else this.practice.setFollowing((command) => this.practiceCommand(command));
   }
 
   private setStatus(text: string, canRetry = false): void {

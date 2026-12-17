@@ -42,6 +42,7 @@ export interface ProjectileKind {
 
 export interface Projectile {
   alive: boolean;
+  visualOnly?: boolean;
   kind: ProjectileKind;
   ownerId: string;
   age: number;
@@ -74,6 +75,8 @@ export class Projectiles {
     (!!this.sweepOwner && areAllies(this.sweepOwner, candidate)) || (this.sweepKind.spares?.(candidate) ?? false);
   private cursor = 0;
   private serial = 0;
+  onSpawn?: (shot: Projectile) => void;
+  onEnd?: (shot: Projectile) => void;
 
   constructor(
     private readonly physics: PhysicsQueries,
@@ -86,17 +89,23 @@ export class Projectiles {
     return this.kinds.get(kindId)?.splat ?? false;
   }
 
-  spawn(kind: ProjectileKind, origin: Vector3, velocity: Vector3, ownerId: string): Projectile {
+  spawn(
+    kind: ProjectileKind, origin: Vector3, velocity: Vector3, ownerId: string, power = 0, visualOnly = false,
+  ): Projectile {
     const p = this.claim();
-    this.kinds.set(kind.id, kind);
+    this.end(p);
+    if (!visualOnly) this.kinds.set(kind.id, kind);
     p.alive = true;
+    p.visualOnly = visualOnly;
     p.kind = kind;
     p.ownerId = ownerId;
-    p.age = p.power = 0;
+    p.age = 0;
+    p.power = power;
     p.serial = ++this.serial;
     p.position.copy(origin);
     p.previous.copy(origin);
     p.velocity.copy(velocity);
+    if (!visualOnly) this.onSpawn?.(p);
     return p;
   }
 
@@ -107,11 +116,17 @@ export class Projectiles {
   }
 
   clearOwner(ownerId: string): void {
-    for (const p of this.all) if (p.ownerId === ownerId) p.alive = false;
+    for (const p of this.all) if (p.ownerId === ownerId) this.end(p);
   }
 
   clear(): void {
-    for (const p of this.all) p.alive = false;
+    for (const p of this.all) this.end(p);
+  }
+
+  end(p: Projectile): void {
+    if (!p.alive) return;
+    p.alive = false;
+    if (!p.visualOnly) this.onEnd?.(p);
   }
 
   /** A free slot, else the oldest one. */
@@ -135,6 +150,12 @@ export class Projectiles {
     if (p.age > kind.straightTime) velocity.y -= kind.gravity * dt;
     _next.copy(p.position).addScaledVector(velocity, dt);
 
+    if (p.visualOnly) {
+      p.position.copy(_next);
+      if (p.age >= kind.lifetime) this.end(p);
+      return;
+    }
+
     _dir.copy(_next).sub(p.position);
     const length = _dir.length();
     if (length > 0) _dir.divideScalar(length);
@@ -156,7 +177,7 @@ export class Projectiles {
       p.position.addScaledVector(_dir, wall);
       const n = this.world.normal;
       this.events.emit('combat:impact', {
-        kind: kind.id, x: _point.x, y: _point.y, z: _point.z, nx: n.x, ny: n.y, nz: n.z,
+        kind: kind.id, x: _point.x, y: _point.y, z: _point.z, nx: n.x, ny: n.y, nz: n.z, splat: kind.splat,
       });
       if (this.world.collider !== null) {
         this.combat.damageCover(this.world.collider, kind.coverDamage?.(p) ?? kind.hit?.damage ?? 0);
@@ -165,13 +186,13 @@ export class Projectiles {
     } else {
       p.position.copy(_next);
       if (p.age < kind.lifetime) return;
-      p.alive = false;
+      this.end(p);
       kind.onExpire?.(p);
     }
   }
 
   private impact(p: Projectile, normal: Vector3 | null, target: Combatant | null): void {
-    p.alive = false;
+    this.end(p);
     p.kind.onImpact?.(p, p.position, normal, target);
   }
 }

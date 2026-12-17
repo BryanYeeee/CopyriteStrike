@@ -97,7 +97,7 @@ export class ConcussiveBlastAbility implements AbilityModule {
     this.wave.burst(_center, t.shockRadius);
     const { x, y, z } = _center;
     ctx.events.emit('ability:used', {
-      ability: CONCUSSIVE_ID, x, y, z, duration: t.spinDuration,
+      ability: CONCUSSIVE_ID, x, y, z, radius: t.shockRadius, duration: t.spinDuration,
     });
   }
 
