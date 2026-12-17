@@ -47,6 +47,11 @@ export class ActionLayer {
     return !!this.full.def?.spin;
   }
 
+  /** Whether any action is using the figure. */
+  get busy(): boolean {
+    return !!(this.full.def || this.upper.def);
+  }
+
   /** Writes the actions into `pose` and `spin`. */
   apply(pose: Pose, spin: THREE.Quaternion, facingYaw: number, dt: number): void {
     this.run(this.full, pose, spin, facingYaw, dt);

@@ -2,7 +2,7 @@
 // state's, else the usual. Pure.
 import type { AbilityModule, HintAction } from './types';
 
-const USUAL: Record<HintAction, string> = { sprintDodge: 'Sprint / Roll', slide: 'Slide' };
+const USUAL: Record<HintAction, string> = { sprintDodge: 'Sprint / Roll', slide: 'Slide', jump: '' };
 
 export function resolveHint(
   action: HintAction,

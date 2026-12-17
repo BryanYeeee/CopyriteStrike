@@ -33,7 +33,7 @@ export function computeAim(
     out.distance = level.distance;
     out.collider = level.collider;
   }
-  const sight = combat.sightDistance(out.origin, out.dir, out.distance);
+  const sight = combat.sightDistance(out.origin, out.dir, out.distance, selfId);
   if (sight < out.distance) out.collider = null;
   out.distance = sight;
   if (combat.raycast(out.origin, out.dir, out.distance, selfId, body)) {

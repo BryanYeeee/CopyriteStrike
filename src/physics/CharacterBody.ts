@@ -168,6 +168,7 @@ export class CharacterBody {
       _origin, IDENTITY, DOWN, this.probeShape, 0, travel, true, undefined, GROUPS,
     );
     if (!hit) return false;
+    out.collider = hit.collider.handle;
     out.distance = hit.time_of_impact;
     out.normal.set(hit.normal1.x, hit.normal1.y, hit.normal1.z);
     return true;

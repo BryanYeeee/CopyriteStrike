@@ -73,6 +73,7 @@ export class Projectiles {
   private sweepOwner?: Combatant;
   private readonly spares = (candidate: Combatant): boolean =>
     (!!this.sweepOwner && areAllies(this.sweepOwner, candidate)) || (this.sweepKind.spares?.(candidate) ?? false);
+  private readonly cover = { kind: '', point: new Vector3(), dir: new Vector3() };
   private cursor = 0;
   private serial = 0;
   onSpawn?: (shot: Projectile) => void;
@@ -180,7 +181,10 @@ export class Projectiles {
         kind: kind.id, x: _point.x, y: _point.y, z: _point.z, nx: n.x, ny: n.y, nz: n.z, splat: kind.splat,
       });
       if (this.world.collider !== null) {
-        this.combat.damageCover(this.world.collider, kind.coverDamage?.(p) ?? kind.hit?.damage ?? 0);
+        this.cover.kind = kind.id;
+        this.cover.point.copy(_point);
+        this.cover.dir.copy(_dir);
+        this.combat.damageCover(this.world.collider, kind.coverDamage?.(p) ?? kind.hit?.damage ?? 0, this.cover);
       }
       this.impact(p, n, null);
     } else {

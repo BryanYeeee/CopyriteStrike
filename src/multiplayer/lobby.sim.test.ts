@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { InstancedMesh, Quaternion, Scene, Vector3 } from 'three';
+import { InstancedBufferGeometry, InstancedMesh, Mesh, Quaternion, Scene, Vector3 } from 'three';
 import { beforeAll, expect, it } from 'vitest';
 import { CombatWorld } from '../combat/CombatWorld';
 import { TrainingDummy } from '../combat/dummy/TrainingDummy';
@@ -8,6 +8,7 @@ import { TuningStore } from '../config/TuningStore';
 import { SIM_DT } from '../core/constants';
 import { EventBus } from '../core/EventBus';
 import type { GameEvents } from '../core/events';
+import { fourAvatar } from '../fighters/4v4t4r/definition';
 import { spidass } from '../fighters/spidass/definition';
 import { CharacterBody } from '../physics/CharacterBody';
 import { Layer } from '../physics/collisionGroups';
@@ -130,4 +131,50 @@ it('draws a peer’s electric web on its presenter and removes its scene objects
   expect(visibleInstances()).toBeGreaterThan(before);
   remotes.remove('peer');
   expect(scene.children).toHaveLength(0);
+});
+
+it('draws the reworked Avatar fire ring and a negative-diagonal wind slash', () => {
+  const physics = new PhysicsWorld();
+  const scene = new Scene();
+  const { vfx } = registerCommonSections(new TuningStore(), { debugUrl: false });
+  const remotes = new RemoteFighters(scene, physics, vfx, [fourAvatar]);
+  remotes.receive({
+    id: 'avatar',
+    state: {
+      fighter: fourAvatar.id, form: null, position: [0, 0, 0], velocity: [0, 0, 0], yaw: 0,
+      pose: 'idle', state: 'ground', progress: 0, grounded: true, attach: null, aim: [0, 0, -1],
+      radius: fourAvatar.body.radius, height: fourAvatar.body.standingHeight,
+    },
+  });
+  const update = decodeLobbyUpdate(JSON.stringify({ effects: [
+    { type: 'ability:ring', payload: {
+      x: 0, y: 0, z: 0, start: 1, reach: 6, duration: 0.5, width: 1, height: 1, grain: 1,
+    } },
+    { type: 'shot', serial: 1, kind: {
+      id: '4v4t4r.slash', radius: 0.3, look: 'hidden', gravity: 0, straightTime: 1, lifetime: 1, splat: false,
+    }, position: [0, 1, 0], velocity: [0, 0, -10], power: -1 },
+  ] }));
+  const [ring, blade] = update?.effects ?? [];
+  expect(ring?.type).toBe('ability:ring');
+  expect(blade).toMatchObject({ type: 'shot', power: -1 });
+  if (ring?.type !== 'ability:ring' || blade?.type !== 'shot') throw new Error('Expected presentation effects');
+  remotes.effect('avatar', ring);
+  remotes.projectile('avatar', blade.kind.id, {
+    kind: { ...blade.kind, id: 'remote:4v4t4r.slash', hit: null },
+    alive: true, serial: 1, age: 0.1, power: blade.power, ownerId: 'avatar',
+    position: new Vector3(...blade.position), previous: new Vector3(...blade.position),
+    velocity: new Vector3(...blade.velocity),
+  });
+  remotes.update(0.1);
+  let blades = 0;
+  let particles = 0;
+  scene.traverseVisible((object) => {
+    if (object instanceof InstancedMesh) blades += object.count;
+    if (object instanceof Mesh && object.geometry instanceof InstancedBufferGeometry) {
+      particles += object.geometry.instanceCount;
+    }
+  });
+  expect(blades).toBe(1);
+  expect(particles).toBeGreaterThan(0);
+  remotes.clear();
 });

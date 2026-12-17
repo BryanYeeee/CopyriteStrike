@@ -4,8 +4,7 @@
 [data-live-theme="avatar-air"] .gh-decor-edge .av-air,
 [data-live-theme="avatar-fire"] .gh-decor-edge .av-fire,
 [data-live-theme="avatar-water"] .gh-decor-edge .av-water,
-[data-live-theme="avatar-earth"] .gh-decor-edge .av-earth,
-[data-live-theme="avatar-metal"] .gh-decor-edge .av-metal {
+[data-live-theme="avatar-earth"] .gh-decor-edge .av-earth {
   display: inline;
 }
 [data-live-theme="avatar-fire"] .gh-decor-edge {
@@ -22,3 +21,51 @@
   border: 0;
   accent-color: var(--tint, var(--accent));
 }
+
+[data-live-theme="avatar-state"] .gh-decor-edge .av-state {
+  display: inline;
+}
+[data-live-theme="avatar-state"] .gh-decor-edge {
+  filter: drop-shadow(0 0 4px #fff3c4);
+}
+[data-live-theme="avatar-state"] .gh-decor-edge .av-rail {
+  stroke: #fff;
+  stroke-width: 2px;
+}
+.av-gem-air { fill: #ffbe63; }
+.av-gem-water { fill: #55b9fa; }
+.av-gem-earth { fill: #76ba69; }
+.av-gem-fire { fill: #ff5145; }
+
+/* Element pictures: one element's, or all four in the Avatar State. */
+.av-art {
+  display: none;
+}
+[data-live-theme="avatar-air"] .av-art-air,
+[data-live-theme="avatar-water"] .av-art-water,
+[data-live-theme="avatar-earth"] .av-art-earth,
+[data-live-theme="avatar-fire"] .av-art-fire,
+[data-live-theme="avatar-state"] .av-art-state {
+  display: inline;
+}
+.gh-decor .av-art path {
+  stroke: var(--ink);
+  stroke-width: 1.5px;
+}
+.av-is-air { fill: #eef8ff; }
+.av-is-water { fill: #55b9fa; }
+.av-is-earth { fill: #a98a62; }
+.av-is-fire { fill: #ff5145; }
+.av-is-fire .av-core { fill: #ffc23d; }
+/* The edge pictures reach past the corner's own fade. */
+[data-live-theme^="avatar-"] .gh-decor-corner {
+  mask-image: none;
+  opacity: 1;
+}
+
+/* Avatar State: one tile for each element instead of a row of gold. */
+[data-live-theme="avatar-state"] .gh-ability:nth-of-type(1) .gh-slot { background: var(--halftone), #e8a13c; }
+[data-live-theme="avatar-state"] .gh-ability:nth-of-type(2) .gh-slot { background: var(--halftone), #2f8fe0; }
+[data-live-theme="avatar-state"] .gh-ability:nth-of-type(3) .gh-slot { background: var(--halftone), #4f9a47; }
+[data-live-theme="avatar-state"] .gh-ability:nth-of-type(4) .gh-slot { background: var(--halftone), #e0392f; }
+[data-live-theme="avatar-state"] .gh-ability .gh-icon svg { stroke: #fff; }

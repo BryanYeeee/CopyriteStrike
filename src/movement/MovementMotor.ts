@@ -20,7 +20,7 @@ export class MovementMotor implements MotorApi, MotorContext {
   facingYaw = 0;
   private faceRequest: number | null = null;
   readonly ground: GroundInfo = {
-    grounded: false, normal: new Vector3(0, 1, 0), slopeDeg: 0,
+    grounded: false, normal: new Vector3(0, 1, 0), collider: null, slopeDeg: 0,
     justLanded: false, leftGround: false, impactSpeed: 0, timeSinceGrounded: 0,
   };
   readonly wall: WallInfo = { touching: false, normal: new Vector3(0, 0, 1), timeSinceTouch: Infinity };
@@ -268,6 +268,7 @@ export class MovementMotor implements MotorApi, MotorContext {
       g.normal.set(0, 1, 0);
       if (!was) this.measuredVy = this.character.applied.y / dt;
     }
+    g.collider = g.grounded ? this.probeHit.collider : null;
     g.slopeDeg = MathUtils.radToDeg(Math.acos(Math.min(1, g.normal.y)));
     g.justLanded = g.grounded && !was;
     g.leftGround = !g.grounded && was;
@@ -284,6 +285,7 @@ export class MovementMotor implements MotorApi, MotorContext {
     s.stateProgress = this.current.progress?.(this) ?? 0;
     s.timeInState = this.timeInState;
     s.grounded = this.ground.grounded;
+    s.groundCollider = this.ground.collider;
     s.slopeDeg = this.ground.slopeDeg;
     s.profile = this.character.profile;
     s.headBlocked = this.headBlocked;

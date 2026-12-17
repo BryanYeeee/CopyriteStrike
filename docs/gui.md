@@ -374,6 +374,9 @@ interface AbilityStatus {
 
 ## 4V4T4R HUD
 
-The fighter supplies a live theme key. The local HUD updates its accent and selects a border design when that key changes. The mouse shows wind reserve or a charging fireball. The tray shows the selected technique, remaining reveal and G44NG time, and current element. Fighter cards still get their percent from the roster.
+- **Themes:** `avatar-air`, `avatar-water`, `avatar-earth`, `avatar-fire` and `avatar-state`. Each sets the accent, the border art and the element pictures (`fighters/4v4t4r/hudArt.ts`), which run down the screen edges, clear of the panels. Avatar State shows all four, and colours its four tiles one per element.
+- **Tray:** 1 the element, with a small icon of the next one (the previous while Ctrl is held) · 2 the technique · 3 the stance · 4 Avatar State. Tiles have a fixed width. Charge bars show a tile's `progress`.
+- **Mouse:** captions follow element and stance. In Avatar State they read Elements (with ring ammo) and Rebuild.
+- **Keyboard:** jet fuel draws as a bar under Space in Air (`jumpMeter`). Avatar State captions Space "Fly up" and Ctrl "Fly down".
 
-Soul vision uses an actor-only mask composited over the arena. It reads current team membership and follows the camera frustum. Ally silhouettes use white edges and opponent silhouettes use red edges.
+Soul sight draws an actor-only mask over the arena, with enemies behind smoke filled in.

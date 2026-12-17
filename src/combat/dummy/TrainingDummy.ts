@@ -53,6 +53,8 @@ export class TrainingDummy implements Combatant {
   hitstun = 0;
   hitstop = 0;
   effect: string | undefined;
+  /** Coming down from a slam: it will stick where it lands. */
+  private stick = false;
   /** Downward speed of the latest touchdown, for presentation (m/s). */
   landedSpeed = 0;
   private readonly body: CharacterBody;
@@ -95,8 +97,15 @@ export class TrainingDummy implements Combatant {
     return this.tuning.dummyWeight;
   }
 
-  launch(velocity: Vector3, hitstun: number, hitstop: number, effect?: string): void {
-    this.onMotion?.({ type: 'launch', velocity: velocity.toArray(), hitstun, hitstop, effect });
+  launch(velocity: Vector3, hitstun: number, hitstop: number, effect?: string, landing?: 'stick'): void {
+    this.onMotion?.({ type: 'launch', velocity: velocity.toArray(), hitstun, hitstop, effect, landing });
+    if (this.reel?.pinned) {
+      this.hitstun = hitstun;
+      this.hitstop = hitstop;
+      this.effect = effect;
+      return;
+    }
+    this.stick = landing === 'stick';
     this.velocity.copy(velocity);
     this.hitstun = hitstun;
     this.hitstop = hitstop;
@@ -107,6 +116,7 @@ export class TrainingDummy implements Combatant {
 
   push(dv: Vector3): void {
     this.onMotion?.({ type: 'push', velocity: dv.toArray() });
+    if (this.reel?.pinned) return;
     this.velocity.add(dv);
     this.reel = null;
     if (dv.y > 0) this.grounded = false;
@@ -116,6 +126,7 @@ export class TrainingDummy implements Combatant {
     this.damage = 0;
     this.resetCount++;
     this.hitstun = this.hitstop = this.landedSpeed = 0;
+    this.stick = false;
     this.tether = null;
     this.reel = null;
     this.effect = undefined;
@@ -130,7 +141,7 @@ export class TrainingDummy implements Combatant {
     return {
       position: this.position.toArray(), velocity: this.velocity.toArray(), percent: this.percent,
       grounded: this.grounded, hitstun: this.hitstun, hitstop: this.hitstop,
-      landedSpeed: this.landedSpeed, effect: this.effect ?? null, reset: this.resetCount,
+      landedSpeed: this.landedSpeed, effect: this.effect ?? null, reset: this.resetCount, stick: this.stick,
     };
   }
 
@@ -148,6 +159,7 @@ export class TrainingDummy implements Combatant {
     this.hitstop = state.hitstop;
     this.landedSpeed = state.landedSpeed;
     this.effect = state.effect ?? undefined;
+    this.stick = state.stick ?? false;
     if (reset) {
       this.tether = this.reel = null;
       this.events.emit('combat:reset', { target: this.id });
@@ -168,7 +180,7 @@ export class TrainingDummy implements Combatant {
         this.push(_offset.fromArray(motion.velocity));
         break;
       case 'launch':
-        this.launch(_offset.fromArray(motion.velocity), motion.hitstun, motion.hitstop, motion.effect);
+        this.launch(_offset.fromArray(motion.velocity), motion.hitstun, motion.hitstop, motion.effect, motion.landing);
         break;
     }
   }
@@ -220,20 +232,35 @@ export class TrainingDummy implements Combatant {
 
   /** Straight to the point, then a small hop so it hangs there for a follow-up. */
   private reelIn(reel: Reel, dt: number): void {
-    reel.timeLeft -= dt;
     this.grounded = false;
+    if (reel.pinned) {
+      this.hitstun = Math.max(0, this.hitstun - dt);
+      this.velocity.set(0, 0, 0);
+      reel.hold! -= dt;
+      if (reel.hold! <= 0) this.release(reel);
+      return;
+    }
+    reel.timeLeft -= dt;
     _offset.copy(reel.point).sub(this.position);
     const distance = _offset.length();
     const arrives = distance <= reel.speed * dt;
     if (arrives || reel.timeLeft <= 0) {
       if (arrives) this.body.move(_offset, false, false);
-      this.velocity.set(0, reel.popUp, 0);
-      this.hitstun = reel.stun;
-      this.reel = null;
+      if ((reel.hold ?? 0) > 0) {
+        reel.pinned = true;
+        this.velocity.set(0, 0, 0);
+      } else this.release(reel);
       return;
     }
     this.velocity.copy(_offset).multiplyScalar(reel.speed / distance);
     this.body.move(_move.copy(this.velocity).multiplyScalar(dt), false, false);
+  }
+
+  private release(reel: Reel): void {
+    reel.pinned = false;
+    this.velocity.set(0, reel.popUp, 0);
+    this.hitstun = reel.stun;
+    this.reel = null;
   }
 
   private accelerate(dt: number): void {
@@ -275,6 +302,13 @@ export class TrainingDummy implements Combatant {
       const n = this.body.normals[i]!;
       const into = v.dot(n);
       if (into >= 0) continue;
+      if (this.stick && n.y > 0.5) {
+        this.stick = false;
+        v.set(0, 0, 0);
+        const { x, y, z } = this.position;
+        this.events.emit('combat:slammed', { target: this.id, x, y, z });
+        return;
+      }
       const bounces = this.hitstun > 0 && -into * dummyBounce >= dummyBounceMinSpeed;
       v.addScaledVector(n, -into * (bounces ? 1 + dummyBounce : 1));
     }

@@ -6,7 +6,7 @@ import { CombatEffects, type CombatEffectsView, type TimedEffect } from './Comba
 import { angleToPoint, pointCapsuleDistance, rayCapsule } from './hitTests';
 import { hitstop, hitstun, launchSpeed, launchVelocity, MAX_PERCENT } from './knockback';
 import type { CombatTuning } from './tuning';
-import type { Combatant, CombatHit, CombatIdentity, HitSpec } from './types';
+import type { Combatant, CombatHit, CombatIdentity, HitSpec, CoverHit } from './types';
 
 const _a = new Vector3();
 const _b = new Vector3();
@@ -34,27 +34,31 @@ export class CombatWorld {
   private readonly list: Combatant[] = [];
   private readonly effects = new CombatEffects();
   relayEffect?: (targetId: string, effect: TimedEffect) => boolean;
-  private readonly breakables = new Map<number, (damage: number) => void>();
+  private readonly breakables = new Map<number, (damage: number, hit?: CoverHit) => void>();
 
-  registerBreakable(handle: number, hit: (damage: number) => void): () => void {
+  registerBreakable(handle: number, hit: (damage: number, info?: CoverHit) => void): () => void {
     this.breakables.set(handle, hit);
     return () => this.breakables.delete(handle);
   }
 
-  damageCover(handle: number, damage: number): void {
-    if (damage > 0) this.breakables.get(handle)?.(damage);
+  damageCover(handle: number, damage: number, info?: CoverHit): void {
+    if (damage > 0) this.breakables.get(handle)?.(damage, info);
   }
 
-  private readonly sightBlockers = new Set<(origin: Vector3, dir: Vector3, max: number) => number>();
+  private readonly sightBlockers = new Map<(origin: Vector3, dir: Vector3, max: number) => number, string | undefined>();
 
-  addSightBlocker(blocker: (origin: Vector3, dir: Vector3, max: number) => number): () => void {
-    this.sightBlockers.add(blocker);
+  addSightBlocker(
+    blocker: (origin: Vector3, dir: Vector3, max: number) => number, ownerId?: string,
+  ): () => void {
+    this.sightBlockers.set(blocker, ownerId);
     return () => this.sightBlockers.delete(blocker);
   }
 
-  sightDistance(origin: Vector3, dir: Vector3, max: number): number {
+  sightDistance(origin: Vector3, dir: Vector3, max: number, viewerId?: string): number {
     let distance = max;
-    for (const blocker of this.sightBlockers) distance = Math.min(distance, blocker(origin, dir, distance));
+    for (const [blocker, owner] of this.sightBlockers) {
+      if (owner === undefined || owner !== viewerId) distance = Math.min(distance, blocker(origin, dir, distance));
+    }
     return distance;
   }
 
@@ -188,6 +192,11 @@ export class CombatWorld {
   private readonly adjustedHit: HitSpec = { damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: 0 };
 
   /** `dir` is the way the hit travels; `at` is where it landed. */
+  /** The `HitSpec.stun` that makes a launch at `speed` last `seconds` of hitstun in all. */
+  stunFor(seconds: number, speed: number): number {
+    return seconds - speed * this.tuning.hitstunPerSpeed;
+  }
+
   dealHit(
     target: Combatant, spec: HitSpec, dir: Vector3, source: string, ability: string, at: Vector3,
   ): void {
@@ -212,6 +221,7 @@ export class CombatWorld {
       hitstun(speed, t.hitstunPerSpeed, spec.stun),
       hitstop(damage, t.hitstopBase, t.hitstopPerDamage),
       spec.effect,
+      spec.landing,
     );
     this.events.emit('combat:hit', {
       source, target: target.id, ability, damage, percent: target.percent,

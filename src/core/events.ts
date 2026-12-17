@@ -19,6 +19,10 @@ export interface GameEvents {
     /** A charge, 0..1 (the dinosaur's smash jump). */
     charge?: number;
   };
+  'ability:ring': {
+    x: number; y: number; z: number; start: number; reach: number; duration: number;
+    width: number; height: number; grain: number; limit?: number;
+  };
   'ability:charging': { ability: string; active: boolean };
   'ability:attached': { ability: string; anchorId?: string; speed: number };
   'ability:released': { ability: string; anchorId?: string; speed: number };
@@ -32,6 +36,7 @@ export interface GameEvents {
   };
   'combat:explosion': { x: number; y: number; z: number; radius: number; particlesOnly?: boolean };
   'combat:reset': { target: string };
+  'combat:slammed': { target: string; x: number; y: number; z: number };
   'training:resetDummy': void;
   'tuning:changed': { section: string; key: string; value: TuningValue };
   'debug:respawn': void;

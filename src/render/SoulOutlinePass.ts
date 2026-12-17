@@ -1,5 +1,5 @@
 import {
-  Color, Mesh, MeshBasicMaterial, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial,
+  Color, Mesh, MeshBasicMaterial, NoBlending, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial,
   SkinnedMesh, Vector2, WebGLRenderTarget, type Camera, type Object3D, type WebGLRenderer,
 } from 'three';
 
@@ -20,7 +20,9 @@ uniform vec2 pixel;
 varying vec2 uvMask;
 void main() {
   vec4 center = texture2D(mask, uvMask);
-  if (center.a > 0.5) discard;
+  // A lower alpha in the mask marks an actor to fill.
+  if (center.a > 0.9) discard;
+  if (center.a > 0.5) { gl_FragColor = vec4(center.rgb, 0.4); return; }
   vec4 edge = vec4(0.0);
   for (int y = -1; y <= 1; ++y) {
     for (int x = -1; x <= 1; ++x) {
@@ -40,6 +42,9 @@ export class SoulOutlinePass {
   private readonly screenCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly ally = new MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
   private readonly enemy = new MeshBasicMaterial({ color: 0xff2525, toneMapped: false });
+  private readonly filled = new MeshBasicMaterial({
+    color: 0xff2525, opacity: 0.7, transparent: true, blending: NoBlending, toneMapped: false,
+  });
   private readonly size = new Vector2();
   private readonly clear = new Color();
   private readonly target = new WebGLRenderTarget(1, 1);
@@ -76,13 +81,13 @@ export class SoulOutlinePass {
     this.actors.delete(root);
   }
 
-  classify(root: Object3D, team: 'ally' | 'enemy' | null): void {
+  classify(root: Object3D, team: 'ally' | 'enemy' | null, fill = false): void {
     const actor = this.actors.get(root);
     if (!actor) return;
     for (const { original, proxy } of actor.meshes) {
       proxy.visible = team !== null && original.visible;
       if (!proxy.visible) continue;
-      proxy.material = team === 'ally' ? this.ally : this.enemy;
+      proxy.material = team === 'ally' ? this.ally : fill ? this.filled : this.enemy;
       proxy.matrix.copy(original.matrixWorld);
     }
   }
@@ -123,5 +128,6 @@ export class SoulOutlinePass {
     this.plane.material.dispose();
     this.ally.dispose();
     this.enemy.dispose();
+    this.filled.dispose();
   }
 }

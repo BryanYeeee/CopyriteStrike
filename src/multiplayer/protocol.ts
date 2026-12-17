@@ -92,7 +92,8 @@ function dummyState(value: unknown): value is DummyState {
   return record(value) && vector(value.position, 10_000) && vector(value.velocity, 1_000) &&
     range(value.percent, 0, 999) && typeof value.grounded === 'boolean' &&
     range(value.hitstun, 0, 120) && range(value.hitstop, -1, 120) && range(value.landedSpeed, 0, 1_000) &&
-    (value.effect === null || label(value.effect)) && range(value.reset, 0, Number.MAX_SAFE_INTEGER);
+    (value.effect === null || label(value.effect)) && range(value.reset, 0, Number.MAX_SAFE_INTEGER) &&
+    (value.stick === undefined || typeof value.stick === 'boolean');
 }
 
 function practiceState(value: unknown): value is PracticeState {
@@ -115,7 +116,8 @@ function command(value: unknown): value is PracticeCommand {
   if (motion.type === 'percent') return bounded(motion.delta, 999);
   if (!vector(motion.velocity, 1_000)) return false;
   return motion.type === 'push' || (motion.type === 'launch' &&
-    range(motion.hitstun, 0, 120) && range(motion.hitstop, 0, 120) && optional(motion.effect, label));
+    range(motion.hitstun, 0, 120) && range(motion.hitstop, 0, 120) && optional(motion.effect, label) &&
+    (motion.landing === undefined || motion.landing === 'stick'));
 }
 
 function effect(value: unknown): value is LobbyEffect {
@@ -124,7 +126,7 @@ function effect(value: unknown): value is LobbyEffect {
   if (value.type === 'shot') {
     const { kind } = value;
     return range(value.serial, 1, Number.MAX_SAFE_INTEGER) && vector(value.position, 10_000) &&
-      vector(value.velocity, 1_000) && range(value.power, 0, 10) && record(kind) && label(kind.id) &&
+      vector(value.velocity, 1_000) && bounded(value.power, 10) && record(kind) && label(kind.id) &&
       range(kind.radius, 0, 32) && range(kind.straightTime, 0, 120) && bounded(kind.gravity, 1_000) &&
       range(kind.lifetime, 0, 120) && typeof kind.splat === 'boolean' &&
       (kind.look === undefined || ['sheet', 'hidden', 'burst', 'water', 'rock', 'flame', 'bolt'].some((look) => look === kind.look)) &&
@@ -141,6 +143,11 @@ function effect(value: unknown): value is LobbyEffect {
         (p.radius === undefined || range(p.radius, 0, 200)) &&
         (p.ability !== '4v4t4r.element' || ['air', 'water', 'earth', 'fire'].some((element) => element === p.variant)) &&
         (p.duration === undefined || range(p.duration, 0, 120)) && (p.charge === undefined || range(p.charge, 0, 1));
+    case 'ability:ring':
+      return point(p) && range(p.start, 0, 500) && range(p.reach, 0, 500) && range(p.duration, 0.001, 120) &&
+        range(p.width, 0, 100) && range(p.height, 0, 100) && range(p.grain, 0, 100) &&
+        (p.limit === undefined || range(p.limit, 0, 500));
+    case 'combat:slammed': return point(p) && label(p.target);
     case 'ability:charging': return label(p.ability) && typeof p.active === 'boolean';
     case 'ability:attached':
     case 'ability:released': return label(p.ability) && optional(p.anchorId, label) && bounded(p.speed, 1_000);

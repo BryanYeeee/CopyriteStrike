@@ -23,6 +23,9 @@ interface Slot {
   ring: SVGCircleElement;
   hold: HTMLElement;
   tint: string;
+  sub: HTMLElement;
+  subShapes: string;
+  charge: HTMLProgressElement;
   /** The timer at its first reading, for the ring. */
   timerStart: number;
   timerShown: string;
@@ -69,13 +72,20 @@ export class AbilityTray {
       const key = document.createElement('kbd');
       key.className = 'gh-minikey';
       key.textContent = source.key;
-      square.append(icon, ringBox, timer, sweep, key, hold);
+      const sub = document.createElement('div');
+      sub.className = 'gh-sub';
+      sub.hidden = true;
+      const charge = document.createElement('progress');
+      charge.className = 'gh-charge';
+      charge.max = 1;
+      charge.hidden = true;
+      square.append(icon, ringBox, timer, sweep, key, hold, sub, charge);
       const name = document.createElement('span');
       name.textContent = '—';
       element.append(square, name);
       this.element.append(element);
       return {
-        source, element, square, name, sweep, icon, shapes, timer, ring, hold, tint: '',
+        source, element, square, name, sweep, icon, shapes, timer, ring, hold, tint: '', sub, subShapes: '', charge,
         timerStart: 0, timerShown: '', label: null, degrees: 0, active: false,
       };
     });
@@ -121,6 +131,15 @@ export class AbilityTray {
       if (tint) slot.square.style.setProperty('--tint', tint);
       else slot.square.style.removeProperty('--tint');
     }
+    const sub = status.sub ?? '';
+    if (sub !== slot.subShapes) {
+      slot.subShapes = sub;
+      slot.sub.innerHTML = iconSvg(sub);
+      slot.sub.hidden = !sub;
+    }
+    const { progress } = status;
+    if (slot.charge.hidden !== (progress === undefined)) slot.charge.hidden = progress === undefined;
+    if (progress !== undefined && slot.charge.value !== progress) slot.charge.value = progress;
     const running = status.timer !== undefined && status.timer > 0;
     const digits = running ? String(Math.ceil(status.timer!)) : '';
     if (running && slot.timerStart === 0) slot.timerStart = status.timer!;

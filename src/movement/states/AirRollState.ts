@@ -36,7 +36,8 @@ export class AirRollState implements MovementState {
   }
 
   update(ctx: MotorContext, dt: number): void {
-    const jump = ctx.airJumpsLeft > 0 && ctx.intents.peek('jump', ctx.tuning.air.jumpBufferTime);
+    const jump = ctx.airJumpsLeft > 0 && !ctx.tuning.holdAirJumps &&
+      ctx.intents.peek('jump', ctx.tuning.air.jumpBufferTime);
     if (jump || ctx.timeInState >= this.duration - 1e-9) {
       ctx.transition('air'); // which consumes the jump
       return;
