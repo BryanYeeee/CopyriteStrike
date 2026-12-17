@@ -1,8 +1,10 @@
 import { DurableObject } from 'cloudflare:workers';
 import {
-  decodeFighterState, LOBBY_FULL, LOBBY_PATH, MAX_PLAYERS, MAX_UPDATE_LENGTH,
+  decodeLobbyUpdate, LOBBY_FULL, LOBBY_PATH, MAX_PLAYERS, MAX_UPDATE_LENGTH,
   type LobbyMessage, type LobbyPlayer,
 } from '../src/multiplayer/protocol';
+import type { PracticeState } from '../src/multiplayer/dummyProtocol';
+import { rememberLook } from '../src/multiplayer/effectProtocol';
 
 interface Env {
   LOBBY: DurableObjectNamespace<Lobby>;
@@ -11,6 +13,9 @@ interface Env {
 
 interface Connection {
   player: LobbyPlayer;
+  joinedAt: number;
+  visible: boolean;
+  practice?: PracticeState;
   tokens: number;
   lastMessageAt: number;
 }
@@ -45,10 +50,15 @@ export class Lobby extends DurableObject<Env> {
 
     const player: LobbyPlayer = { id: crypto.randomUUID(), state: null };
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ player, tokens: BURST, lastMessageAt: Date.now() } satisfies Connection);
+    const now = Date.now();
+    const joinedAt = Math.max(now, ...sockets.map((socket) => this.connection(socket).joinedAt + 1));
+    server.serializeAttachment({ player, joinedAt, visible: false, tokens: BURST, lastMessageAt: now } satisfies Connection);
+    const host = this.host(sockets);
     this.send(server, {
       type: 'welcome',
       id: player.id,
+      host: host?.connection.player.id ?? player.id,
+      practice: host?.connection.practice,
       players: sockets.map((socket) => this.connection(socket).player),
     });
     this.broadcast({ type: 'join', player }, server);
@@ -62,32 +72,76 @@ export class Lobby extends DurableObject<Env> {
     }
 
     const connection = this.connection(socket);
+    const sockets = this.openSockets();
+    const previous = this.host(sockets);
     const now = Date.now();
     const tokens = Math.min(BURST, connection.tokens + Math.max(0, now - connection.lastMessageAt) / REFILL_MS);
     if (tokens < 1) {
       socket.close(1008, 'Too many lobby updates');
       return;
     }
-    const state = decodeFighterState(message);
-    if (!state) {
+    const update = decodeLobbyUpdate(message);
+    if (!update) {
       socket.close(1008, 'Invalid lobby update');
       return;
     }
 
     connection.tokens = tokens - 1;
     connection.lastMessageAt = now;
-    connection.player.state = state;
+    const { state, effects, practice, commands, visible } = update;
+    if (state) {
+      if (connection.player.state?.fighter !== state.fighter) connection.player.look = [];
+      connection.player.state = state;
+    }
+    if (effects) {
+      connection.player.look = effects.reduce(rememberLook, connection.player.look ?? []);
+    }
+    const wasHost = previous?.socket === socket;
+    if (wasHost && practice) connection.practice = practice;
+    if (visible !== undefined) connection.visible = visible;
     socket.serializeAttachment(connection);
-    this.broadcast({ type: 'state', player: connection.player }, socket);
+    const host = visible === undefined ? previous : this.host(sockets);
+    if (host && previous && host.socket !== previous.socket) {
+      this.transferPractice(host, wasHost ? connection.practice : previous.connection.practice);
+    } else if (wasHost && practice) {
+      this.broadcast({ type: 'practice', state: practice }, socket);
+    }
+    if (state || effects?.length) {
+      this.broadcast({ type: 'state', player: connection.player, effects }, socket);
+    }
+    if (host && host.socket !== socket && commands?.length) {
+      this.send(host.socket, { type: 'practiceCommands', source: connection.player.id, commands });
+    }
   }
 
-  override webSocketClose(socket: WebSocket, code: number, reason: string): void {
-    if (socket.readyState !== WebSocket.CLOSED && code !== 1006) socket.close(code, reason);
+  override webSocketClose(socket: WebSocket): void {
+    const sockets = this.openSockets().filter((peer) => peer !== socket);
+    const previous = this.host([...sockets, socket]);
+    const host = this.host(sockets);
+    if (host && previous?.socket === socket) this.transferPractice(host, previous.connection.practice);
     this.broadcast({ type: 'leave', id: this.connection(socket).player.id }, socket);
+    if (socket.readyState !== WebSocket.CLOSED) socket.close();
+  }
+
+  private host(sockets: WebSocket[]): { socket: WebSocket; connection: Connection } | undefined {
+    return sockets.map((socket) => ({ socket, connection: this.connection(socket) })).sort((a, b) =>
+      Number(b.connection.visible) - Number(a.connection.visible) ||
+      a.connection.joinedAt - b.connection.joinedAt ||
+      a.connection.player.id.localeCompare(b.connection.player.id),
+    )[0];
+  }
+
+  private transferPractice(host: { socket: WebSocket; connection: Connection }, practice?: PracticeState): void {
+    host.connection.practice = practice;
+    host.socket.serializeAttachment(host.connection);
+    this.broadcast({ type: 'host', id: host.connection.player.id, practice });
   }
 
   private connection(socket: WebSocket): Connection {
-    return socket.deserializeAttachment() as Connection;
+    const connection = socket.deserializeAttachment() as Connection;
+    connection.joinedAt ??= connection.lastMessageAt;
+    connection.visible ??= true;
+    return connection;
   }
 
   private openSockets(): WebSocket[] {
@@ -98,7 +152,7 @@ export class Lobby extends DurableObject<Env> {
     socket.send(JSON.stringify(message));
   }
 
-  private broadcast(message: LobbyMessage, except: WebSocket): void {
+  private broadcast(message: LobbyMessage, except?: WebSocket): void {
     const encoded = JSON.stringify(message);
     for (const socket of this.openSockets()) {
       if (socket !== except) socket.send(encoded);

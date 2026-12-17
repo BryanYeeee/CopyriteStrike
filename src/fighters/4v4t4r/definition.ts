@@ -5,6 +5,7 @@ import { AvatarStateAbility } from './avatar/AvatarStateAbility';
 import { ElementMotion } from './ElementMotion';
 import { ELEMENT_TINT, ElementSelection } from './ElementSelection';
 import { FourAvatarPresenter } from './FourAvatarPresenter';
+import { RemoteElementEffects } from './RemoteElementEffects';
 import { AVATAR_DECOR } from './hud';
 import { WaterField } from './water/WaterField';
 import { EarthField } from './earth/EarthField';
@@ -46,4 +47,5 @@ export const fourAvatar: FighterDefinition = {
   passives: [() => new WaterField(), () => new EarthField(), () => new ElementMotion(), () => new SoulSight()],
   createPortraitSubject: (height) => createPortraitSubject(avatarParts(), GOLD, height),
   createPresenter: (ctx) => new FourAvatarPresenter(ctx),
+  createRemoteEffects: (ctx) => new RemoteElementEffects(ctx),
 };

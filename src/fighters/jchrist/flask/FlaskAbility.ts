@@ -114,7 +114,7 @@ export class FlaskAbility implements AbilityModule {
 
   reset(): void {
     for (const f of this.flying) {
-      if (f.projectile?.serial === f.serial) f.projectile.alive = false;
+      if (f.projectile?.serial === f.serial) this.context.projectiles.end(f.projectile);
       f.projectile = null;
     }
     this.phase = 'ready';

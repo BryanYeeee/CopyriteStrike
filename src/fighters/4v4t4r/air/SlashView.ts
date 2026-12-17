@@ -3,7 +3,7 @@ import {
   AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, Group, InstancedMesh, Matrix4, MeshBasicMaterial,
   Vector3,
 } from 'three';
-import type { Projectiles } from '../../../combat/Projectiles';
+import type { Projectile, Projectiles } from '../../../combat/Projectiles';
 import { SLASH_KIND } from './SlashMove';
 
 const BLADES = 24;
@@ -52,9 +52,13 @@ export class SlashView {
   }
 
   update(projectiles: Projectiles): void {
+    this.updateShots(projectiles.all, SLASH_KIND);
+  }
+
+  updateShots(shots: Iterable<Projectile>, kind: string): void {
     this.mesh.count = 0;
-    for (const p of projectiles.all) {
-      if (!p.alive || p.kind.id !== SLASH_KIND || this.mesh.count >= BLADES) continue;
+    for (const p of shots) {
+      if (!p.alive || p.kind.id !== kind || this.mesh.count >= BLADES) continue;
       forward.copy(p.velocity).normalize();
       right.crossVectors(forward, UP);
       if (right.lengthSq() < 1e-6) right.set(1, 0, 0);
@@ -72,6 +76,13 @@ export class SlashView {
       this.mesh.setMatrixAt(this.mesh.count++, matrix.setPosition(p.position));
     }
     this.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  dispose(): void {
+    this.root.removeFromParent();
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+    this.mesh.dispose();
   }
 
   reset(): void {

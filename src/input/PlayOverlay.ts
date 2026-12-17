@@ -49,7 +49,7 @@ export class PlayOverlay {
           <button type="button" class="play-start"></button>
           <button type="button" class="play-fullscreen">Fullscreen + keyboard lock</button>
         </div>
-        <p class="play-hint">Press Esc during a match to return here. Switching fighters resets the round in place.</p>
+        <p class="play-hint">Press Esc during a match to return here.</p>
         <p class="play-note">Windows Sticky Keys opens after five Shift taps. Turn its shortcut off in
           Settings → Accessibility → Keyboard → Sticky keys.</p>
       </section>`;
@@ -160,9 +160,9 @@ export class PlayOverlay {
   private play(): void {
     if (this.selectedId !== this.currentFighterId) {
       if (!this.onPickFighter(this.selectedId)) {
-        this.status.textContent = 'Could not save your fighter choice. Check browser storage permissions and try again.';
+        this.status.textContent = 'Could not switch fighters.';
+        return;
       }
-      return;
     }
     this.input.requestLock();
   }

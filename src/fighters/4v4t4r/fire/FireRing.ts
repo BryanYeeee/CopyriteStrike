@@ -70,6 +70,13 @@ export class FireRing {
     if (already) for (const id of already) this.struck.add(id);
     this.curtain.reset();
     this.sweep(ctx, t);
+    const { x, y, z } = this.center;
+    ctx.events.emit('ability:ring', {
+      x, y, z, start: this.from ?? t.clapStart, reach: this.reach(t),
+      duration: this.time(t), width: this.thickness(t), height: this.height(t),
+      grain: this.shape.grain * (1 + this.power * 0.2),
+      limit: Number.isFinite(this.limit) ? this.limit : undefined,
+    });
   }
 
   tick(ctx: AbilityContext, t: FireTuning, dt: number): void {
@@ -110,9 +117,13 @@ export class FireRing {
 
   private radius(t: FireTuning): number {
     const share = Math.min(1, (this.age ?? 0) / this.time(t));
-    const reach = this.shape.radius(t) * (1 + this.power * this.boost) + this.extra;
+    const reach = this.reach(t);
     const start = this.from ?? t.clapStart;
     return start + (reach - start) * share;
+  }
+
+  private reach(t: FireTuning): number {
+    return this.shape.radius(t) * (1 + this.power * this.boost) + this.extra;
   }
 
   private sweep(ctx: AbilityContext, t: FireTuning): void {

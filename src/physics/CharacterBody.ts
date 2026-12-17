@@ -29,6 +29,7 @@ const MAX_COLLISIONS = 8;
 const IDENTITY = new Quaternion();
 const DOWN = new Vector3(0, -1, 0);
 const GROUPS = interactionGroups(Layer.CHARACTER, SOLIDS);
+const PLAYER_GROUPS = interactionGroups(Layer.CHARACTER, SOLIDS | Layer.REMOTE_PLAYER);
 const _origin = new Vector3();
 
 export class CharacterBody {
@@ -54,6 +55,7 @@ export class CharacterBody {
     private readonly world: PhysicsWorld,
     private readonly base: BodyDimensions,
     private readonly tuning: KccTuning,
+    private readonly blocksOnPlayers = false,
   ) {
     this.dims = { ...base };
     const { radius, standingHeight } = base;
@@ -94,7 +96,7 @@ export class CharacterBody {
     if (autostep && tuning.stepHeight > 0) {
       controller.enableAutostep(tuning.stepHeight, MIN_STEP_WIDTH, false);
     } else controller.disableAutostep();
-    controller.computeColliderMovement(this.collider, desired, undefined, GROUPS);
+    controller.computeColliderMovement(this.collider, desired, undefined, this.movementGroups);
     const movement = controller.computedMovement();
     this.applied.set(movement.x, movement.y, movement.z);
 
@@ -112,6 +114,8 @@ export class CharacterBody {
     this.sync();
   }
 
+  private get movementGroups(): number { return this.blocksOnPlayers ? PLAYER_GROUPS : GROUPS; }
+
   /** Call `canStand` first when going from low to standing. */
   setProfile(profile: Profile): void {
     if (profile === this.profile) return;
@@ -125,7 +129,7 @@ export class CharacterBody {
   canStand(): boolean {
     _origin.copy(this.position).y += this.dimensions.standingHeight / 2;
     return !this.world.raw.intersectionWithShape(
-      _origin, IDENTITY, this.standingShape, undefined, GROUPS,
+      _origin, IDENTITY, this.standingShape, undefined, this.movementGroups,
     );
   }
 
@@ -133,7 +137,7 @@ export class CharacterBody {
   fits(dims: Readonly<BodyDimensions>): boolean {
     _origin.copy(this.position).y += dims.standingHeight / 2;
     const shape = new RAPIER.Capsule(dims.standingHeight / 2 - dims.radius, dims.radius - 0.01);
-    return !this.world.raw.intersectionWithShape(_origin, IDENTITY, shape, undefined, GROUPS);
+    return !this.world.raw.intersectionWithShape(_origin, IDENTITY, shape, undefined, this.movementGroups);
   }
 
   /** Changes the body's size, feet fixed. Test with `fits` first. Null restores the definition's. */

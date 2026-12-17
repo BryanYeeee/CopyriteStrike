@@ -55,7 +55,7 @@ export class EarthField implements AbilityModule {
         const y = Math.max(0, Math.abs(local.y) - this.walls.height(wall) / 2);
         const z = Math.max(0, Math.abs(local.z) - t.wallThickness / 2);
         if (Math.hypot(x, y, z) > NEAR_MISS) continue;
-        p.alive = false;
+        ctx.projectiles.end(p);
         toWall.copy(p.velocity).normalize();
         this.walls.onBurn(wall, toWall);
         break;

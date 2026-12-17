@@ -95,8 +95,7 @@ export class Halo {
     this.context = ctx;
     this.lips(ctx);
     dir.copy(ctx.aim.point).sub(mouth).normalize();
-    const ball = ctx.projectiles.spawn(this.breath, mouth, dir.multiplyScalar(this.tuning.mouthSpeed), ctx.self.id);
-    ball.power = charge;
+    ctx.projectiles.spawn(this.breath, mouth, dir.multiplyScalar(this.tuning.mouthSpeed), ctx.self.id, charge);
     this.spend();
   }
 

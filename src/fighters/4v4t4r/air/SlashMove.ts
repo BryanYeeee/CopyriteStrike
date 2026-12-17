@@ -93,9 +93,7 @@ export class SlashMove implements ElementMove {
     this.wait = 1 / this.tuning.slashRate;
     shotDirection(ctx, from, dir, side);
     this.follow(ctx, side);
-    const blade = ctx.projectiles.spawn(this.kind, from, dir.multiplyScalar(this.tuning.slashSpeed), ctx.self.id);
-    // Which diagonal it is.
-    blade.power = side;
+    ctx.projectiles.spawn(this.kind, from, dir.multiplyScalar(this.tuning.slashSpeed), ctx.self.id, side);
     ctx.events.emit('ability:used', { ability: '4v4t4r.primary', variant: side === 1 ? 'slashDown' : 'slashUp' });
   }
 

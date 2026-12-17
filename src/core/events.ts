@@ -13,11 +13,15 @@ export interface GameEvents {
   'movement:rollEnded': { dir: { x: number; z: number } };
   /** Every move announces itself; x/y/z is an end or target point. */
   'ability:used': {
-    ability: string; variant?: string; hand?: 'L' | 'R'; x?: number; y?: number; z?: number;
+    ability: string; variant?: string; hand?: 'L' | 'R'; x?: number; y?: number; z?: number; radius?: number;
     /** Seconds the move's animation should last. */
     duration?: number;
     /** A charge, 0..1 (the dinosaur's smash jump). */
     charge?: number;
+  };
+  'ability:ring': {
+    x: number; y: number; z: number; start: number; reach: number; duration: number;
+    width: number; height: number; grain: number; limit?: number;
   };
   'ability:charging': { ability: string; active: boolean };
   'ability:attached': { ability: string; anchorId?: string; speed: number };
@@ -28,7 +32,7 @@ export interface GameEvents {
   };
   /** A projectile hit the world. */
   'combat:impact': {
-    kind: string; x: number; y: number; z: number; nx: number; ny: number; nz: number;
+    kind: string; x: number; y: number; z: number; nx: number; ny: number; nz: number; splat?: boolean;
   };
   'combat:explosion': { x: number; y: number; z: number; radius: number; particlesOnly?: boolean };
   'combat:reset': { target: string };

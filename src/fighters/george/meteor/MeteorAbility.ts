@@ -221,7 +221,7 @@ export class MeteorAbility implements AbilityModule {
       ctx.combat.dealHit(c, hit, _dir, ctx.self.id, METEOR_ID, _centre);
     });
     ctx.events.emit('ability:used', {
-      ability: METEOR_ID, variant: 'impact', x: point.x, y: point.y, z: point.z,
+      ability: METEOR_ID, variant: 'impact', x: point.x, y: point.y, z: point.z, radius,
     });
     ctx.events.emit('combat:explosion', { x: point.x, y: point.y, z: point.z, radius });
   }
