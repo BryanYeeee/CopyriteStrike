@@ -24,7 +24,7 @@ Character 02. Phase 7 reworks J Christ's look, his book and flask play, Breakdan
 | RMB | throw the flask (holy or wine) (§5) | ground: spinning top (§9.5) · air: vertical front-flip spin |
 | 1 | Surf Mode for 20 s; again: get off (§8) | ground: Sword Throw and superman dive (§9.7) · air: Holy Slam (§9.6) |
 | 2 | Water to Wine: toss, clap, catch (§5.2) | same |
-| 3 hold | Breakdance on the ground; in the air, a T-pose spin into the windmill on landing (§7) | Toss and Pound (§9.8) |
+| 3 hold | Breakdance on the ground; in the air, a T-pose spin into the windmill on landing (§7) | Toss (§9.8) |
 | 4 | Ascend and draw the sword (§9) | stow the sword |
 | Space (2nd) | cloud jump with wings (§4.3) | sword mode jumps higher (§9.3); a sprint jump charges orbs |
 
@@ -294,7 +294,7 @@ Additions to `actionRules.ts` (§3 of the old kit for the rest):
 | Entry | Blocks | Runs |
 |---|---|---|
 | `toggle` | `flask` | for `toggleAnimTime` after a Water to Wine press |
-| `swordSpecial` | `*` | Holy Slam, Sword Throw and dive, Toss and Pound, from start to the end of their landing |
+| `swordSpecial` | `*` | Holy Slam and strike, Sword Throw and dive, Toss, from start to the end of their landing |
 - `sword` keeps blocking `book`, `flask`, `breakdance` and `surf`.
 - The three sword states refuse interruption (`canBeInterrupted` false) until their landing phase, and ignore jump, dodge and slide intents except as stated.
 - `busy` stays `['roll', 'airRoll']`.
@@ -328,7 +328,7 @@ Sim tests (the existing harness) per task:
 - **Book:** the loop's far point lies `bookReach` along the aim (level and pitched); the outward leg ends near the throw point; floor contact skims (no `back`, height held); a wall stops it with zero velocity and no reflected component; hold stops it at the far point; the platform appears only when nothing overlaps it, supports a character, grows with blessing and vanishes on release and respawn; a holy flask crossing the disc bursts there and grows it, capped; a wine flask raises the spin, capped; catching resets both.
 - **Flask:** the fountain hits a target 4 m above the burst point inside the radius and misses one outside it; the toggle blocks a flask throw for `toggleAnimTime`.
 - **Breakdance:** starts in the air; the spin angle is continuous across landing; the sweep hits a target the pages miss, once per rehit; pages from the hovering book come faster with a faster book and are bigger with blessing.
-- **Sword:** the profile swaps on draw and back on stow and respawn; a sprint jump gets the boost and the orbs, which pop on landing and survive an air flip; a held LMB loops 1→2→3→1 with strokes getting shorter; stroke 3 on the ground spawns the slam line that hits each target once and stops at a wall; the top's speed ramps; flips hit in the vertical plane only; the Slam scales with `airCharge` and orbs; the throw-dive catches the sword and never teleports (wall and timeout cases); the Pound's catch happens at the apex and its ring is shorter than the slam line.
+- **Sword:** the profile swaps on draw and back on stow and respawn; a sprint jump gets the boost and the orbs, which pop on landing and survive an air flip; a held LMB loops 1→2→3→1 with strokes getting shorter; stroke 3 on the ground spawns the slam line that hits each target once and stops at a wall; the top's speed ramps; flips hit in the vertical plane only; the Slam scales with `airCharge` and orbs; the throw-dive catches the sword and never teleports (wall and timeout cases); the Toss throws him up (a third jump in the air) and no longer pounds; a strike pressed mid-toss waits and fires.
 - **Other fighters:** Spidass, George and 4V4T4R sims pass unchanged.
 
 Presentation tests in the style of the existing pose tests: prayer palms meet; the welcoming arms are near horizontal; the windmill's body roll follows the spin angle; the backflip returns him to the deck.
