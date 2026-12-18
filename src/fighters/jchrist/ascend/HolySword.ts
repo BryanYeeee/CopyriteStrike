@@ -47,7 +47,7 @@ export interface SwordClock {
 
 export class HolySword implements SwordClock {
   readonly chop: AbilityStatus = { label: 'Chop', active: false, cooldown: 0, icon: JCHRIST_ICONS.sword };
-  readonly spin: AbilityStatus = { label: 'Hold Spin', active: false, cooldown: 0, icon: JCHRIST_ICONS.spin };
+  readonly spin: AbilityStatus = { label: 'Spin', active: false, cooldown: 0, icon: JCHRIST_ICONS.spin };
   drawLeft = 0;
   /** LMB is held (or a stroke is running) with the sword drawn: he trudges. */
   holding = false;
@@ -172,7 +172,7 @@ export class HolySword implements SwordClock {
     // The first stroke out of a sprint hangs longer and lands harder.
     this.sprintStrike = this.stage === 0 && this.ctx.motor.snapshot.pose === 'sprint';
     this.stage++;
-    this.chop.label = LABELS[this.stage]!;
+    this.chop.label = LABELS[this.stage]! + (this.speed > 1.05 ? ` ×${this.speed.toFixed(1)}` : '');
     this.strokeTime = 0;
     this.duration = this.t.chopTime * STAGE_FACTOR[this.stage - 1]! / this.speed * (this.sprintStrike ? this.look.sprintChopSpeed : 1);
     this.ctx.events.emit('ability:used', {

@@ -57,7 +57,7 @@ describe('J Christ slots', () => {
     expect(sim.motor.snapshot.stateId).not.toBe(BREAKDANCE_STATE);
     // 1 throws the sword and dives after it now: in the air he is offered the Slam.
     expect(['Throw', 'Slam']).toContain(sim.fighter.abilityStatus('d1')?.label);
-    expect(sim.fighter.abilityStatus('d3')?.label).toBe('Pound');
+    expect(sim.fighter.abilityStatus('d3')?.label).toBe('Toss');
   });
 
   it('gives the sword its bigger defaults', () => {

@@ -68,7 +68,7 @@ export class AscendAbility implements AbilityModule {
   private readonly shown: AbilityStatus = { label: 'Ascend', cooldown: 0, active: false };
   /** Tray entries for the keys the sword takes over (labels only; the moves come later). */
   private readonly throwOrSlam: AbilityStatus = { label: 'Throw', cooldown: 0, active: false, icon: JCHRIST_ICONS.sword };
-  private readonly pound: AbilityStatus = { label: 'Pound', cooldown: 0, active: false, icon: JCHRIST_ICONS.sword };
+  private readonly pound: AbilityStatus = { label: 'Toss', cooldown: 0, active: false, icon: JCHRIST_ICONS.sword };
   private grounded = true;
   private swordTuning!: SwordTuning;
   private swordSet!: ReturnType<typeof createSwordSet>;
@@ -226,6 +226,7 @@ export class AscendAbility implements AbilityModule {
       this.throwOrSlam.cooldown = this.grounded ? this.throwCooldown.share : 0;
       return this.throwOrSlam;
     }
+    if (slot === 'secondary') this.sword.spin.label = this.grounded ? 'Spin' : 'Flip';
     return slot === 'primary' ? this.sword.chop : slot === 'secondary' ? this.sword.spin
       : slot === 'd3' ? this.poundTray() : null;
   }
@@ -246,7 +247,8 @@ export class AscendAbility implements AbilityModule {
   statusTag(): string | null {
     if (!this.shown.active) return null;
     if (this.motorState === SLAM_STATE) return 'HOLY SLAM';
-    if (this.motorState === POUND_STATE) return 'POUND';
+    if (this.motorState === POUND_STATE) return 'TOSS';
+    if (this.motorState === DIVE_STATE) return 'DIVE';
     if (this.sword.spin.active) return 'SPINNING';
     if (this.charge.orbs) return 'CHARGED';
     return this.state.rising ? 'ASCENDING' : 'HOLY SWORD';

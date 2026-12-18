@@ -188,13 +188,15 @@ _Deviation: `toggleAnimTime` now blocks a flask throw for 0.6 s after 2, so two 
 
 ⏸ **Checkpoint 4: the full sword kit.** Try: sprint jump → RMB flips → 1 slam with orbs; 1 throw-dive across the arena; 3 on the ground and in the air; 4 to stow.
 
-### [ ] T101 — HUD
+### [x] T101 — HUD
 **Read:** §12; gui.md (tray, tags, hints).
 **Scope:** the swapped tray, the sword-mode labels and icons for 1, 3 and 4, the combo speed, the book's blessing label and tint, the new tags and hints.
 
 **Tests:** labels per context; DOM writes only on change.
 
 **Done when:** the tray always says what 1, 3, 4, LMB and RMB will do right now.
+
+_Deviations: 3 reads "Toss" and its tag is TOSS (the pound was removed at Checkpoint 4); RMB reads "Spin"/"Flip" by context; the book's burgundy tint uses the wine tint; the air-spin Shift/Ctrl "Locked" hint is not shown (hints come from movement states only)._
 
 ### [ ] T102 — Look and animation polish
 **Read:** §11; visual-direction.md (performance budget).

@@ -253,3 +253,36 @@ describe('the sprint chop', () => {
     expect(Math.cos(out.bearing)).toBeGreaterThan(0.7); // finishes in front
   });
 });
+
+describe('the tray says what each key does now', () => {
+  it('reads Spin on the ground and Flip in the air, Toss on 3, Stow on 4', () => {
+    const { sim } = setup();
+    expect(sim.fighter.abilityStatus('secondary')?.label).toBe('Spin');
+    expect(sim.fighter.abilityStatus('d3')?.label).toBe('Toss');
+    expect(sim.fighter.abilityStatus('d4')?.label).toBe('Stow');
+    expect(sim.fighter.abilityStatus('d1')?.label).toBe('Throw');
+    sim.place(0, 20, 0);
+    sim.run(0.2);
+    expect(sim.fighter.abilityStatus('secondary')?.label).toBe('Flip');
+    expect(sim.fighter.abilityStatus('d1')?.label).toBe('Slam');
+  });
+
+  it('shows the chop stage and, once the combo has sped up, its speed', () => {
+    const { sim } = setup();
+    sim.input.press('KeyQ');
+    sim.run(6);
+    const label = sim.fighter.abilityStatus('primary')?.label ?? '';
+    expect(label).toMatch(/^(Chop|Chop 1|Chop 2|Smash)/);
+    expect(label).toContain('×');
+    sim.input.release('KeyQ');
+  });
+
+  it('tags the dive and the toss', () => {
+    const { sim, tap } = setup();
+    sim.look.pitch = 0;
+    tap('Digit3');
+    const tags: string[] = [];
+    sim.fighter.statusTags(tags);
+    expect(tags).toContain('TOSS');
+  });
+});

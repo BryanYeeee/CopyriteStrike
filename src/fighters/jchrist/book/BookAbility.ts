@@ -12,6 +12,7 @@ import { TemporaryBox } from '../../../physics/TemporaryBox';
 import { Book, BOOK_ABILITY, type BookPhase } from './Book';
 import { discRadius } from './disc';
 import { bookSection, type BookTuning } from './tuning';
+import { WINE_TINT } from '../flask/WaterToWineAbility';
 
 export const BOOK_ID = BOOK_ABILITY;
 /** The gate entry that holds from the throw until the catch. */
@@ -243,7 +244,11 @@ export class BookAbility implements AbilityModule {
 
   private refreshStatus(): void {
     const phase = this.book.phase;
-    this.shown.label = phase === 'out' || phase === 'hover' ? 'Recall' : phase === 'back' ? 'Returning' : 'Book';
+    const out = phase === 'out' || phase === 'hover';
+    // While it stays out the label counts its blessings; wine's spin boost tints the tile burgundy.
+    const blessed = phase === 'hover' && this.book.blessing > 0 ? `Hover ×${this.book.blessing}` : null;
+    this.shown.label = blessed ?? (out ? 'Recall' : phase === 'back' ? 'Returning' : 'Book');
+    this.shown.tint = out && this.book.wineBoost > 0 ? WINE_TINT : undefined;
     this.shown.active = phase === 'out' || phase === 'hover';
   }
 }
