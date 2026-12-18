@@ -1,7 +1,8 @@
-// The thrown book (docs/j-christ-kit.md §6): pure sim, a phase machine, no teleports.
-//   held ──throw──▶ out ──(time, a wall, recall)──▶ back ──(near the catch point)──▶ held
-// While `keep` is set, the end of the outward leg (or a return in progress) stops it where it is
-// and it hovers, spinning fast with a wide hit area, until `keep` is cleared.
+// The thrown book (docs/characters/j-christ.md §6): pure sim, a phase machine, no teleports.
+//   held ──throw──▶ out ──(a full loop, a wall, recall)──▶ back ──(near the catch point)──▶ held
+// Out, it flies a circle that starts to his right and turns left through the aim: the far point
+// is `bookReach` ahead. It skims floors and ceilings and stops dead at walls. While `keep` is set,
+// the end of the outward leg (or a return in progress) stops it where it is and it hovers.
 import { MathUtils, Vector3 } from 'three';
 import type { CombatWorld } from '../../../combat/CombatWorld';
 import { distanceToSegment } from '../../../combat/hitTests';
@@ -9,18 +10,22 @@ import type { Combatant, HitSpec } from '../../../combat/types';
 import { moveToward } from '../../../core/math';
 import { SOLIDS } from '../../../physics/collisionGroups';
 import { createHit, type PhysicsQueries } from '../../../physics/PhysicsWorld';
+import { discOverlaps, discRadius, MODEL_HALF_WIDTH } from './disc';
 import type { BookTuning } from './tuning';
 
 export type BookPhase = 'held' | 'out' | 'hover' | 'back';
 export const BOOK_ABILITY = 'jchrist.book';
 
 const UP = new Vector3(0, 1, 0);
+const DOWN = new Vector3(0, -1, 0);
+const TAU = Math.PI * 2;
 /** The speed-up never goes past this many doublings. */
 const MAX_DOUBLINGS = 6;
 const _dir = new Vector3();
 const _want = new Vector3();
 const _axis = new Vector3();
 const _next = new Vector3();
+const _normal = new Vector3();
 
 export class Book {
   phase: BookPhase = 'held';
@@ -37,7 +42,13 @@ export class Book {
   spinRate = 0;
   private hoverClock = 0;
   private phaseTime = 0;
+  /** The loop's turning axis, and how far round it has gone (rad). */
+  private readonly axis = new Vector3(0, 1, 0);
+  private turned = 0;
+  /** A wall stopped it: the way home starts from rest. */
+  private restart = false;
   private readonly world = createHit();
+  private readonly surface = createHit();
   private readonly touched: Combatant[] = [];
   private readonly hit: HitSpec = { damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: 0 };
   private readonly catchPoint = new Vector3();
@@ -50,15 +61,30 @@ export class Book {
     private readonly combat: CombatWorld,
   ) {}
 
-  throw(origin: Vector3, direction: Vector3): void {
+  /** The sphere it collides with: as wide as the book, so a huge one still fits a corridor. */
+  get collisionRadius(): number {
+    return MODEL_HALF_WIDTH * this.scale;
+  }
+
+  /** `aim` is where he is aiming (pitch included); `right` is his right, horizontal. */
+  throw(origin: Vector3, aim: Vector3, right: Vector3): void {
+    const yaw = MathUtils.degToRad(this.tuning.bookLaunchYaw);
     this.phase = 'out';
     this.phaseTime = this.flightTime = 0;
     this.scale = 1;
     this.spinAngle = 0;
+    this.turned = 0;
+    this.restart = false;
     this.touched.length = 0;
     this.position.copy(origin);
     this.previous.copy(origin);
-    this.velocity.copy(direction).normalize().multiplyScalar(this.tuning.bookSpeed);
+    _dir.copy(aim).normalize();
+    // It leaves toward his right, then turns left through the aim, in the plane of the two.
+    this.velocity.copy(_dir).multiplyScalar(Math.cos(yaw)).addScaledVector(right, Math.sin(yaw));
+    this.velocity.normalize().multiplyScalar(this.tuning.bookSpeed);
+    this.axis.crossVectors(right, _dir);
+    if (this.axis.lengthSq() < 1e-8) this.axis.copy(UP);
+    this.axis.normalize();
   }
 
   /** Sends it home early. Only meaningful while it is out. */
@@ -71,6 +97,7 @@ export class Book {
     this.scale = 1;
     this.keep = false;
     this.spinRate = 0;
+    this.restart = false;
     this.velocity.set(0, 0, 0);
     this.touched.length = 0;
   }
@@ -91,36 +118,73 @@ export class Book {
     this.spinRate = (hovering ? this.tuning.bookHoverSpin : this.tuning.bookSpin) * Math.PI * 2;
     this.spinAngle += this.spinRate * dt;
 
+    const t = this.tuning;
+    // A sphere that holds the whole disc; each candidate is then tested against the disc itself.
     this.combat.forEachInRadius(
-      this.position, this.tuning.bookRadius * this.scale * (hovering ? this.tuning.bookHoverRadius : 1),
+      this.position, Math.hypot(discRadius(this.scale, t.bookLength), t.bookRadius * this.scale),
       ownerId, this.touch,
     );
     if (this.phase === 'back' &&
       distanceToSegment(this.catchPoint, this.previous, this.position) <= this.tuning.bookCatchRadius) {
       this.phase = 'held';
       this.scale = 1;
+      this.restart = false;
       return true;
     }
     return false;
   }
 
+  /** The loop: turn the velocity about the plane's normal, one full circle, then it is home. */
   private fly(dt: number): void {
     const t = this.tuning;
-    this.velocity.applyAxisAngle(UP, MathUtils.degToRad(t.bookCurve) * dt);
-    this.velocity.setLength(t.bookSpeed);
+    const turn = Math.min((t.bookSpeed / (t.bookReach / 2)) * dt, TAU - this.turned);
+    this.turned += turn;
+    this.velocity.applyAxisAngle(this.axis, turn).setLength(t.bookSpeed);
     this.scale = moveToward(this.scale, t.bookMaxScale, (t.bookMaxScale - 1) / Math.max(t.bookGrowTime, 0.01) * dt);
 
     const length = t.bookSpeed * dt;
     _dir.copy(this.velocity).normalize();
-    const radius = t.bookRadius * this.scale;
+    const radius = this.collisionRadius;
     if (this.physics.castSphere(this.position, radius, _dir, length, SOLIDS, this.world)) {
       if (this.world.collider !== null) this.combat.damageCover(this.world.collider, t.bookDamage);
-      this.position.addScaledVector(_dir, Math.max(0, this.world.distance));
-      this.endOut();
-    } else {
-      this.position.add(_next.copy(this.velocity).multiplyScalar(dt));
-      if (this.phaseTime >= t.bookOutTime) this.endOut();
+      const distance = Math.max(0, this.world.distance);
+      this.position.addScaledVector(_dir, distance);
+      _normal.copy(this.world.normal);
+      if (Math.abs(_normal.y) > 0.5) this.skimSurface(_normal, length - distance, radius);
+      else {
+        this.stop();
+        return;
+      }
+    } else this.position.add(_next.copy(this.velocity).multiplyScalar(dt));
+    if (this.turned >= TAU - 1e-6) this.endOut();
+    // Held out: it stops at the far point, or where it is if already past it.
+    else if (this.keep && this.turned >= Math.PI - 1e-6) this.toHover();
+  }
+
+  /**
+   * A floor or ceiling does not stop it or bounce it: it is held its radius off the surface, the
+   * part of its velocity into the surface is dropped, and the loop goes on turning about the
+   * world's up axis.
+   */
+  private skimSurface(normal: Vector3, remaining: number, radius: number): void {
+    const floor = normal.y > 0;
+    if (this.physics.raycast(this.position, floor ? DOWN : UP, radius + 1, SOLIDS, this.surface)) {
+      const surfaceY = this.position.y + (floor ? -this.surface.distance : this.surface.distance);
+      this.position.y = floor ? surfaceY + radius : surfaceY - radius;
     }
+    const into = this.velocity.dot(normal);
+    if (into < 0) this.velocity.addScaledVector(normal, -into);
+    if (this.velocity.lengthSq() < 1e-8) this.velocity.set(0, 0, -1);
+    this.velocity.setLength(this.tuning.bookSpeed);
+    this.axis.copy(UP);
+    if (remaining > 0) this.position.addScaledVector(_dir.copy(this.velocity).normalize(), remaining);
+  }
+
+  /** A wall: dead stop where it touched. Hover if asked to stay out, else home from rest. */
+  private stop(): void {
+    this.velocity.set(0, 0, 0);
+    this.restart = true;
+    this.endOut();
   }
 
   /** Steers toward the catch point in an arc, ignoring the world. */
@@ -128,6 +192,8 @@ export class Book {
     const t = this.tuning;
     const late = Math.min(MAX_DOUBLINGS, Math.max(0, this.phaseTime - t.bookReturnTime));
     const boost = 2 ** late;
+    // After a wall it leaves from rest, reaching full speed over `bookRestartTime`.
+    const ramp = this.restart ? MathUtils.clamp(this.phaseTime / Math.max(t.bookRestartTime, 1e-3), 0, 1) : 1;
     _want.copy(this.catchPoint).sub(this.position);
     const distance = _want.length();
     if (distance > 1e-6) _want.divideScalar(distance);
@@ -144,7 +210,7 @@ export class Book {
       if (_axis.lengthSq() < 1e-8) _axis.copy(UP);
       _dir.applyAxisAngle(_axis.normalize(), limit);
     }
-    this.velocity.copy(_dir).multiplyScalar(t.bookReturnSpeed * boost);
+    this.velocity.copy(_dir).multiplyScalar(t.bookReturnSpeed * boost * ramp);
     this.position.addScaledVector(this.velocity, dt);
 
     const target = 1 + (t.bookMaxScale - 1) *
@@ -187,8 +253,12 @@ export class Book {
 
   private strike(c: Combatant): void {
     if (this.touched.includes(c)) return;
-    this.touched.push(c);
     const t = this.tuning;
+    const { x, y, z } = this.position;
+    const radius = discRadius(this.scale, t.bookLength);
+    if (!discOverlaps(x, y, z, radius, t.bookRadius * this.scale,
+      c.position.x, c.position.y, c.position.z, c.height, c.radius)) return;
+    this.touched.push(c);
     const out = this.phase === 'out';
     const hover = this.phase === 'hover';
     const h = this.hit;

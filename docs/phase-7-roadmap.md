@@ -72,7 +72,7 @@ _Deviation: `toggleAnimTime` now blocks a flask throw for 0.6 s after 2, so two 
 - Throw both bottles at the dummy on the ground and when it's airborne above the burst.
 - Press 2 standing, running, in the air and right after a throw.
 
-### [ ] T91 — The loop throw
+### [x] T91 — The loop throw
 **Read:** §6.1, §6.3, §6.4; j-christ-kit.md §6.
 **Scope:**
 - The launch to the right, the circular path in the aim plane, the derived outward time; remove `bookCurve` and `bookOutTime`.
@@ -82,6 +82,7 @@ _Deviation: `toggleAnimTime` now blocks a flask throw for 0.6 s after 2, so two 
 **Tests:** §13 "Book" (loop, skim and wall items).
 
 **Done when:** a tap throws a huge, long book out to his right in a circle whose far point is where he aims, aimed level, up or down; it slides along the floor and stops dead at walls, never bouncing.
+*Deviation: held LMB already stops the loop at its far point (§6.2's rule), so the old hold and Breakdance tests still mean something; `bookHoverRadius` is gone with the disc (hover still uses `bookHoverRehit` until T92). Not play-tested.*
 
 ### [ ] T92 — The hovering book: platform, blessing and wine
 **Read:** §6.2–6.4.

@@ -25,6 +25,7 @@ const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const _origin = new THREE.Vector3();
 const _dir = new THREE.Vector3();
 const _chest = new THREE.Vector3();
+const _right = new THREE.Vector3();
 const _pos = new THREE.Vector3();
 const _quat = new THREE.Quaternion();
 const _flat = new THREE.Quaternion().setFromAxisAngle(X_AXIS, Math.PI / 2); // cover up
@@ -121,11 +122,15 @@ export class BookAbility implements AbilityModule {
     const phase = this.book.phase;
     if (this.snapProps) {
       props.reset();
+      props.book.content.scale.set(1, 1, 1);
       this.shownPhase = phase;
       this.snapProps = false;
     }
     if (phase !== this.shownPhase) {
-      if (phase === 'held') props.holdBook(CATCH_BLEND);
+      if (phase === 'held') {
+        props.holdBook(CATCH_BLEND);
+        props.book.content.scale.set(1, 1, 1);
+      }
       else if (this.shownPhase === 'held') props.book.free(THROW_BLEND);
       this.shownPhase = phase;
     }
@@ -136,6 +141,8 @@ export class BookAbility implements AbilityModule {
     _spin.setFromAxisAngle(Y_AXIS, angle);
     _quat.copy(_spin).multiply(_flat);
     props.book.place(_pos, _quat, this.book.scale);
+    // Long, not wide: the long axis stretches by `bookLength`.
+    props.book.content.scale.set(1, this.tuning.bookLength, 1);
   }
 
   dispose(): void {}
@@ -143,7 +150,11 @@ export class BookAbility implements AbilityModule {
   private throw(ctx: AbilityContext): void {
     const { position, facingYaw } = ctx.motor.snapshot;
     handPoint(position, facingYaw, ctx.def.body.standingHeight, 'L', _origin);
-    this.book.throw(_origin, towardAim(ctx, _origin, _dir));
+    towardAim(ctx, _origin, _dir);
+    // His right, level with the ground: the loop starts out that way.
+    const yaw = _dir.x * _dir.x + _dir.z * _dir.z > 1e-6 ? aimYaw(ctx) : facingYaw;
+    _right.set(Math.cos(yaw), 0, -Math.sin(yaw));
+    this.book.throw(_origin, _dir, _right);
     ctx.gate.begin(BOOK_OUT);
     this.downTime = 0;
     this.holdMode = false;
