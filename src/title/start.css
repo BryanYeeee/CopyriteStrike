@@ -1,0 +1,93 @@
+.title-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: radial-gradient(ellipse at center, #09050655, transparent 65%),
+    url('/arena.jpg') center / cover #110d0e;
+  color: #fff5e9;
+  text-align: center;
+  text-transform: uppercase;
+}
+.title-screen img {
+  width: min(31vh, 50vw);
+  margin-top: 6vh;
+  filter: drop-shadow(0 0 2vh #e838233d);
+}
+.title-screen h1 {
+  margin: -1vh 0 0;
+  font: normal min(12vh, 16vw)/1 'Times New Roman', serif;
+  letter-spacing: -.045em;
+  text-shadow: 0 3px 5px black, 0 0 .14em #ffab815c;
+}
+.title-screen h1 span {
+  display: block;
+  margin-top: .1em;
+  padding: .24em 0 0 .85em;
+  border-top: 1px solid #ffcfb4;
+  box-shadow: inset 0 3px #e3725255;
+  font-size: .42em;
+  letter-spacing: .85em;
+}
+.title-screen nav { margin-top: 9vh; }
+.title-screen button {
+  display: block;
+  width: min(90vw, 22em);
+  margin: auto;
+  padding: 0 0 0 .16em;
+  border: none;
+  background: transparent;
+  color: #d7cbc7;
+  cursor: pointer;
+  font: 500 clamp(13px, 2.25vh, 26px)/2.7 Arial, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .16em;
+  text-shadow: 0 2px 4px black;
+}
+.title-screen button[hidden] { display: none; }
+.title-screen button:focus {
+  outline: none;
+  color: white;
+  background: linear-gradient(90deg, transparent, #ff9976, transparent) center top / 100% 1px no-repeat,
+    linear-gradient(90deg, transparent, #ff9976, transparent) center bottom / 100% 1px no-repeat,
+    linear-gradient(90deg, transparent, #b3281b99, transparent);
+  text-shadow: 0 0 .6em #ff754c;
+}
+.title-screen button:focus::before,
+.title-screen button:focus::after {
+  content: '◆';
+  margin: 0 1.6em;
+  color: #ffab83;
+  font-size: .6em;
+  vertical-align: middle;
+}
+.title-screen footer {
+  position: absolute;
+  bottom: 4vh;
+  font: 12px Georgia, serif;
+  letter-spacing: .18em;
+  color: #d2beb5;
+}
+.title-screen dialog {
+  background: #160f10f5;
+  color: inherit;
+  border: 1px solid #a4513c;
+  padding: 1em;
+  max-width: 88vw;
+}
+.title-screen dialog::backdrop { background: #000a; backdrop-filter: blur(6px); }
+.title-screen h2 { font: normal 2em Georgia, serif; letter-spacing: .12em; }
+.title-screen dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: .85em;
+  text-transform: none;
+  text-align: left;
+  padding: 0 4% 1em;
+}
+.title-screen dd { margin: 0; text-align: right; color: #ffb28e; }
+@media (max-height: 500px) {
+  .title-screen nav { margin-top: 4vh; }
+  .title-screen footer { display: none; }
+}
