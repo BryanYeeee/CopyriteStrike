@@ -20,6 +20,7 @@ export const swordSection = defineSection({
     spinWobble: num('Spin wobble', 8, 0, 25, 0.5, 'deg', { hint: 'Looks only' }),
     flipRate: num('Flip speed', 1.5, 0.5, 6, 0.1, 'rev/s'),
     flipRateMax: num('Flip top speed', 3, 0.5, 8, 0.1, 'rev/s'),
+    flipDownSpeed: num('Flip dive speed', 28, 5, 60, 1, 'm/s', { hint: 'Shift while flipping drives him down' }),
     flipGravity: num('Flip gravity', 0.85, 0.2, 1.5, 0.05, '×'),
     flipBlendTime: num('Top to flip blend', 0.2, 0.02, 1, 0.01, 's'),
     flipDamage: num('Flip damage', 5, 0, 30, 0.5, '%'),

@@ -168,7 +168,9 @@ export class HolySword implements SwordClock {
   private beginChop(): void {
     this.queued--;
     this.chop.active = true;
-    this.stage++;
+    // The first stroke out of a sprint is the heavy one: the third stroke's swing, slam and line.
+    if (this.stage === 0 && this.ctx.motor.snapshot.pose === 'sprint') this.stage = 3;
+    else this.stage++;
     this.chop.label = LABELS[this.stage]!;
     this.strokeTime = 0;
     this.duration = this.t.chopTime * STAGE_FACTOR[this.stage - 1]! / this.speed;

@@ -46,6 +46,7 @@ export class AscendAbility implements AbilityModule {
   private slammed = false;
   private thrown!: ThrownSword;
   private poundState!: SwordPoundState;
+  private readonly blank: AbilityStatus = { label: '-', cooldown: 0, active: false };
   private dive!: SwordDiveState;
   private throwSprint = false;
   private slamStarted = false;
@@ -146,8 +147,15 @@ export class AscendAbility implements AbilityModule {
       ctx.buttons.claim('secondary');
       // Surf and Breakdance come later in the module order and never see these presses.
       ctx.buttons.claim('d1');
+      ctx.buttons.claim('d2'); // Water to Wine is blanked while the sword is out
       ctx.buttons.claim('d3');
       this.grounded = ctx.motor.snapshot.grounded;
+      // Shift while flipping is no roll: it drives him downward instead.
+      if (this.sword.spin.active && !ctx.motor.snapshot.grounded && ctx.intents.consume('dodge', 0.2)) {
+        const vy = ctx.motor.snapshot.velocity.y;
+        const dive = this.swordTuning.flipDownSpeed;
+        if (vy > -dive) ctx.motor.addVelocity(_boost.set(0, -dive - vy, 0));
+      }
       this.slamStarted = false;
       this.updateSlam(ctx, inState);
       this.updateThrow(ctx);
@@ -207,6 +215,7 @@ export class AscendAbility implements AbilityModule {
 
   slotStatus(slot: AbilitySlot): Readonly<AbilityStatus> | null {
     if (!this.shown.active) return null;
+    if (slot === 'd2') return this.blank;
     if (slot === 'd1') {
       this.throwOrSlam.label = this.grounded ? 'Throw' : 'Slam';
       this.throwOrSlam.cooldown = this.grounded ? this.throwCooldown.share : 0;

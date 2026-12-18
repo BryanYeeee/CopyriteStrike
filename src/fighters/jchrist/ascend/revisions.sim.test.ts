@@ -176,3 +176,51 @@ describe('revisions', () => {
     expect(poses.has('jchrist.swordSlamKneel')).toBe(false);
   });
 });
+
+describe('sprint swing, air toss, flip dive, blank slot', () => {
+  it('the first stroke out of a sprint is the heavy slam with the line', () => {
+    const { sim, module } = setup();
+    sim.look.pitch = 0;
+    sim.hold('move.forward');
+    sim.hold('sprintDodge');
+    sim.run(2);
+    sim.input.press('KeyQ');
+    sim.step();
+    sim.input.release('KeyQ');
+    sim.run(1.5);
+    expect(module.line.length).toBeGreaterThan(0);
+  });
+
+  it('3 in the air still sends him forward', () => {
+    const { sim, tap } = setup();
+    sim.look.pitch = 0;
+    sim.place(0, 15, 0);
+    sim.step();
+    tap('Digit3');
+    sim.run(0.4);
+    expect(sim.motor.snapshot.position.z).toBeLessThan(-1.5);
+  });
+
+  it('Shift while flipping drives him down instead of rolling', () => {
+    const { sim } = setup();
+    sim.place(0, 30, 0);
+    sim.input.press('KeyE');
+    sim.run(0.6);
+    sim.input.press('ShiftLeft');
+    sim.step();
+    sim.input.release('ShiftLeft');
+    let rolled = false;
+    let fastest = 0;
+    sim.run(0.5, () => {
+      if (sim.motor.snapshot.stateId === 'airRoll') rolled = true;
+      fastest = Math.max(fastest, -sim.motor.velocity.y);
+    });
+    expect(rolled).toBe(false);
+    expect(fastest).toBeGreaterThan(20);
+  });
+
+  it('blanks Water to Wine while the sword is out', () => {
+    const { sim } = setup();
+    expect(sim.fighter.abilityStatus('d2')?.label).toBe('-');
+  });
+});

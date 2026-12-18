@@ -76,6 +76,8 @@ export class SwordPoundState implements MovementState {
       ctx.velocity.z = -Math.cos(this.facing) * t.poundForward;
     } else {
       ctx.velocity.y = Math.max(ctx.velocity.y, t.poundAirHop);
+      ctx.velocity.x = -Math.sin(this.facing) * t.poundForward;
+      ctx.velocity.z = -Math.cos(this.facing) * t.poundForward;
     }
     this.apex = Math.max(0.05, ctx.velocity.y / Math.max(ctx.tuning.air.gravity, 1e-3));
   }
