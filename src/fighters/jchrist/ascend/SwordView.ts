@@ -10,7 +10,8 @@ import { SpinCloud } from '../vfx/SpinCloud';
 import { SwordOrbs } from '../vfx/SwordOrbs';
 import { CHOP_ID, DRAW_TIME, SWORD_ID } from './HolySword';
 import { ORBS_ID } from './SwordCharge';
-import { brace, CARRY, CHARGE, GUARD, sampleSwing, SLAM_DIVE, SLAM_KNEEL, SPIN, SwordPose } from './swordSwing';
+import { brace, CARRY, CHARGE, GUARD, sampleSwing, SLAM_DIVE, SLAM_KNEEL, SPIN, SwordPose, THROW } from './swordSwing';
+import type { ThrownView } from './ThrownSword';
 import { SLAM_IMPACT_ID } from './slamImpact';
 import { heavyPhase, heft, type Heft } from './swordHeft';
 import { SwordTrail } from './SwordTrail';
@@ -105,6 +106,9 @@ export class SwordView {
   private slam: 'hang' | 'dive' | 'kneel' | null = null;
   private diveW = 0;
   private kneelW = 0;
+  private throwW = 0;
+  private thrown: ThrownView | null = null;
+  private windup = false;
   private readonly impactFx = new SlamImpactFx();
   private readonly cloud = new SpinCloud();
   private readonly feet = new THREE.Vector3();
@@ -130,6 +134,11 @@ export class SwordView {
     this.charging = charging;
     this.airCharge = airCharge;
     if (orbs !== this.orbs.wanted) this.orbs.set(orbs);
+  }
+
+  setThrown(view: ThrownView, windup: boolean): void {
+    this.thrown = view;
+    this.windup = windup;
   }
 
   setSlamPhase(phase: 'hang' | 'dive' | 'kneel' | null): void {
@@ -222,6 +231,7 @@ export class SwordView {
     this.chargeW = damp(this.chargeW, (free && this.charging) || this.slam === 'hang' ? 1 : 0, 14, dt);
     this.diveW = damp(this.diveW, this.slam === 'dive' ? 1 : 0, 18, dt);
     this.kneelW = damp(this.kneelW, this.slam === 'kneel' ? 1 : 0, 16, dt);
+    this.throwW = damp(this.throwW, this.windup ? 1 : 0, 22, dt);
     this.holdW = damp(this.holdW, free && clock?.holding ? 1 : 0, 10, dt);
     this.carryW = damp(this.carryW, free && sprinting && !this.charging ? 1 : 0, 12, dt);
     if (this.stroke) {
@@ -245,7 +255,8 @@ export class SwordView {
     if (this.chargeW > 0.001) this.current.blend(this.current, CHARGE, this.chargeW);
     if (this.diveW > 0.001) this.current.blend(this.current, SLAM_DIVE, this.diveW);
     if (this.kneelW > 0.001) this.current.blend(this.current, SLAM_KNEEL, this.kneelW);
-    if (this.stroke || this.holdW > 0.001 || this.spinWeight > 0.001 || this.carryW > 0.001 || this.chargeW > 0.001 || this.diveW > 0.001 || this.kneelW > 0.001) {
+    if (this.throwW > 0.001) this.current.blend(this.current, THROW, this.throwW);
+    if (this.stroke || this.holdW > 0.001 || this.spinWeight > 0.001 || this.carryW > 0.001 || this.chargeW > 0.001 || this.diveW > 0.001 || this.kneelW > 0.001 || this.throwW > 0.001) {
       brace(pose, this.current, planted);
       addJoint(pose, 'scarf1', -0.66 * this.spinWeight);
       this.trailLegs(pose);
@@ -340,6 +351,13 @@ export class SwordView {
     this.props.swordTime = time;
     this.props.swordCharge = this.chargeW * this.airCharge;
 
+    if (this.thrown?.away) {
+      // The sword is in the air: it flies point first, and his hands are empty.
+      _blade.setFromUnitVectors(UP, this.thrown.direction);
+      _blade.multiply(_roll.setFromAxisAngle(UP, this.thrown.roll));
+      cross.place(this.thrown.position, _blade);
+      return;
+    }
     const { bearing, roll, x, y, z } = this.current;
     rig.root.getWorldQuaternion(_rot);
     rig.socketFrame('chest', _grip, _chest);

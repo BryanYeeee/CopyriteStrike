@@ -82,6 +82,12 @@ export class HolySword implements SwordClock {
     return 1 + (this.look.chopSpeedMax - 1) * this.ramp;
   }
 
+  /** The sword has left his hands: whatever stroke or spin was running ends. */
+  cancel(): void {
+    if (this.spin.active || this.chop.active) this.signal('ready');
+    this.clear();
+  }
+
   equip(): void {
     this.drawLeft = DRAW_TIME;
     this.signal('draw');

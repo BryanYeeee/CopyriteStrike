@@ -11,6 +11,12 @@ import { HolySword } from './HolySword';
 import { SlamLine } from './SlamLine';
 import { SLAM_STATE, SwordSlamState } from './SwordSlamState';
 import { SLAM_IMPACT_ID, slamImpact } from './slamImpact';
+import { DIVE_STATE, SwordDiveState } from './SwordDiveState';
+import { THROW_ID, ThrownSword } from './ThrownSword';
+import { towardAim } from '../aiming';
+import { areAllies } from '../../../combat/CombatWorld';
+import { chestOf } from '../../../combat/hitTests';
+import type { Combatant, HitSpec } from '../../../combat/types';
 import { ORBS_ID, SwordCharge } from './SwordCharge';
 import { createHeldSet, createSpinSet, createSwordSet } from './swordSet';
 import { swordSection, type SwordTuning } from './swordTuning';
@@ -20,6 +26,9 @@ export const ASCEND_ID = 'jchrist.ascend';
 /** The gate entry, from entry until recovery starts. */
 export const ASCEND_ACTION = 'ascend';
 const _boost = new Vector3();
+const _origin = new Vector3();
+const _aim = new Vector3();
+const _chest = new Vector3();
 
 export class AscendAbility implements AbilityModule {
   readonly id = ASCEND_ID;
@@ -32,6 +41,12 @@ export class AscendAbility implements AbilityModule {
   private slam!: SwordSlamState;
   /** One Holy Slam per airtime. */
   private slammed = false;
+  private thrown!: ThrownSword;
+  private readonly throwCooldown = new Cooldown();
+  private windup = 0;
+  private diveWait = 0;
+  private readonly diveStruck = new Set<Combatant>();
+  private readonly diveSpec: HitSpec = { damage: 0, baseKnockback: 8, knockbackGrowth: 4, launchAngle: 35 };
   private motorState = '';
   private slamCharge = 0;
   private slamOrbs = false;
@@ -80,11 +95,15 @@ export class AscendAbility implements AbilityModule {
     ctx.motor.registerState(this.state);
     this.slam = new SwordSlamState(this.swordTuning);
     ctx.motor.registerState(this.slam);
+    this.thrown = new ThrownSword(ctx, this.swordTuning);
+    ctx.motor.registerState(new SwordDiveState(this.swordTuning, this.thrown));
   }
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
     this.cooldown.tick(dt);
     this.line.tick(dt);
+    this.thrown.tick(dt);
+    this.throwCooldown.tick(dt);
     this.motorState = ctx.motor.snapshot.stateId;
     const inState = ctx.motor.snapshot.stateId === ASCEND_STATE;
     // The gate entry lasts while he gathers and rises, and no longer.
@@ -117,7 +136,9 @@ export class AscendAbility implements AbilityModule {
       ctx.buttons.claim('d3');
       this.grounded = ctx.motor.snapshot.grounded;
       this.updateSlam(ctx, inState);
-      this.sword.update(dt);
+      this.updateThrow(ctx, dt);
+      if (this.thrown.away || this.windup > 0) this.sword.cancel();
+      else this.sword.update(dt);
       if (this.profiled) {
         const wanted = this.sword.spin.active ? this.spinSet : this.sword.holding ? this.heldSet : this.swordSet;
         if (wanted !== this.setNow) {
@@ -141,12 +162,15 @@ export class AscendAbility implements AbilityModule {
     if (props) props.swordClock = this.sword;
     const host = presenter as Partial<SwordHost>;
     host.setSwordCharge?.(this.shown.active && this.charge.charging, this.charge.airCharge, this.charge.orbs);
+    host.setThrownSword?.(this.thrown, this.windup > 0);
     host.setSlamPhase?.(this.shown.active && this.motorState === SLAM_STATE ? this.slam.phase : null);
     host.setSlamLine?.(this.line, this.swordTuning.slamLineSpeed);
   }
 
   reset(): void {
     this.charge.reset();
+    this.thrown.reset();
+    this.windup = this.diveWait = 0;
     this.line.reset();
     if (this.profiled) {
       this.profiled = false;
@@ -163,6 +187,7 @@ export class AscendAbility implements AbilityModule {
     if (!this.shown.active) return null;
     if (slot === 'd1') {
       this.throwOrSlam.label = this.grounded ? 'Throw' : 'Slam';
+      this.throwOrSlam.cooldown = this.grounded ? this.throwCooldown.share : 0;
       return this.throwOrSlam;
     }
     return slot === 'primary' ? this.sword.chop : slot === 'secondary' ? this.sword.spin
@@ -187,6 +212,50 @@ export class AscendAbility implements AbilityModule {
 
   dispose(): void {
     this.offs.forEach((off) => off());
+  }
+
+  /**
+   * 1 on the ground: the Sword Throw and the superman dive after it. A short windup, the throw, then
+   * `diveDelay` later he flies at the sword. A dive that fails sends the sword home.
+   */
+  private updateThrow(ctx: AbilityContext, dt: number): void {
+    const t = this.swordTuning;
+    const snap = ctx.motor.snapshot;
+    const free = snap.stateId !== SLAM_STATE && snap.stateId !== DIVE_STATE && ctx.gate.isRunning('sword');
+    if (free && snap.grounded && !this.thrown.away && this.windup <= 0 && this.throwCooldown.ready &&
+      ctx.buttons.raw('d1').pressed) {
+      this.windup = Math.max(t.throwWindup, 1e-3);
+      ctx.events.emit('ability:used', { ability: THROW_ID, variant: 'windup', duration: t.throwWindup });
+    }
+    if (this.windup > 0 && (this.windup -= dt) <= 0) {
+      this.windup = 0;
+      chestOf(ctx.self, _origin);
+      towardAim(ctx, _origin, _aim);
+      this.thrown.throwFrom(_origin, _aim);
+      this.diveStruck.clear();
+      this.diveWait = t.diveDelay;
+      this.throwCooldown.start(t.swordThrowCooldown);
+      ctx.events.emit('ability:used', { ability: THROW_ID, variant: 'throw' });
+    }
+    if (this.diveWait > 0 && (this.diveWait -= dt) <= 0) {
+      this.diveWait = 0;
+      if (this.thrown.away) ctx.motor.requestState(DIVE_STATE);
+    }
+    if (snap.stateId === DIVE_STATE) this.diveHits(ctx);
+    else if (this.diveWait <= 0 && this.thrown.phase === 'hang') this.thrown.recall(); // nobody is coming for it
+  }
+
+  /** His body hits each target in his path once. */
+  private diveHits(ctx: AbilityContext): void {
+    chestOf(ctx.self, _origin);
+    ctx.combat.forEachInRadius(_origin, 1.1, ctx.self.id, (target) => {
+      if (areAllies(ctx.self, target) || this.diveStruck.has(target)) return;
+      this.diveStruck.add(target);
+      this.diveSpec.damage = this.swordTuning.diveDamage;
+      _aim.copy(ctx.motor.snapshot.velocity).normalize();
+      chestOf(target, _chest);
+      ctx.combat.dealHit(target, this.diveSpec, _aim, ctx.self.id, THROW_ID, _chest);
+    });
   }
 
   /** 1 in the air: the Holy Slam. Its impact is dealt here, once the state reports it. */

@@ -166,13 +166,15 @@ _Deviation: `toggleAnimTime` now blocks a flask throw for 0.6 s after 2, so two 
 
 *Deviation:* no camera shake (the existing hitstop applies). The dive's light trail is a cone above him, not a particle stream.
 
-### [ ] T99 — Sword Throw and superman dive
+### [x] T99 — Sword Throw and superman dive
 **Read:** §9.7.
 **Scope:** `ascend/ThrownSword.ts`; `jchrist.swordDive`; the catch; both failsafes; the cooldown; replace the inert ground-1 handler.
 
 **Tests:** §13 "Sword" (throw-dive items).
 
 **Done when:** 1 on the ground spears the sword ahead and he superman-dives after it and catches it, hitting everything on the way.
+
+*Deviation:* the wall failsafe is only reachable sideways (the sword stops at a wall, so a head-on dive catches it there); it is covered by the shared recall path and the timeout test. The sword snaps into his hands on the catch (no blend).
 
 ### [ ] T100 — Toss and Pound
 **Read:** §9.8.

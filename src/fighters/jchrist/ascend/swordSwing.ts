@@ -38,6 +38,8 @@ export const CHARGE = new SwordPose(Math.PI, -1.25, 0.99, 0.02, 0.72, 0.3, 0, 0.
 export const SLAM_DIVE = new SwordPose(0, -1.4, 0.2, 0, 0.25, -0.55, 0, -0.5, 0.1, 0);
 /** Holy Slam kneel: the point driven into the ground in front, both hands on the hilt, head bowed. */
 export const SLAM_KNEEL = new SwordPose(0, -1.45, 0.2, 0, -0.1, -0.5, 0, -0.5, 0.2, 0);
+/** Throw windup: both hands cock the sword back over the right shoulder like a javelin. */
+export const THROW = new SwordPose(2.9, 0.55, 0.2, 0.25, 0.3, 0.1, -0.7, 0.2, 0.1, 0);
 export const SPIN = new SwordPose(0, 0, 0, 0, 0, -0.47, 0, -0.13, 0.36, 0);
 // Coil, then catch the weight on the opposite side. The reverse cut starts low.
 const LOAD = [

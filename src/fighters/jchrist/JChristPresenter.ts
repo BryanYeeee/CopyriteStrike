@@ -16,6 +16,7 @@ import type { WaterToWineTuning } from './flask/tuning';
 import { WATER_TO_WINE_ID } from './flask/WaterToWineAbility';
 import type { PropHost, SwordHost, WindmillHost } from './propHost';
 import type { SlamLineView } from './vfx/SlamLineFx';
+import type { ThrownView } from './ascend/ThrownSword';
 import { JChristProps } from './JChristProps';
 import { JCHRIST_COLORS, jchristParts } from './look';
 import { JCHRIST_POSES } from './poses';
@@ -205,6 +206,10 @@ export class JChristPresenter implements CharacterPresenter, PropHost, WindmillH
 
   setSwordCharge(charging: boolean, airCharge: number, orbs: boolean): void {
     this.sword.setCharge(charging, airCharge, orbs);
+  }
+
+  setThrownSword(view: ThrownView, windup: boolean): void {
+    this.sword.setThrown(view, windup);
   }
 
   setSlamPhase(phase: 'hang' | 'dive' | 'kneel' | null): void {

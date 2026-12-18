@@ -31,7 +31,18 @@ const kneel: PoseFn = (pose) => {
   pose.drop = 0.5;
 };
 
+/** The superman dive: body flat, both arms forward, legs together. */
+const superman: PoseFn = (pose) => {
+  arms(pose, 3.0, 3.0, 0.08, 0.05);
+  legs(pose, 0.05, -0.1, 0.05, -0.1, false, 0.01);
+  setJoint(pose, 'spine', -0.1);
+  setJoint(pose, 'head', 0.7);
+  pose.pitch = -1.35;
+  pose.drop = 0.2;
+};
+
 export const SLAM_POSES: Record<string, PoseFn> = {
+  'jchrist.swordDive': superman,
   'jchrist.swordSlamHang': hang,
   'jchrist.swordSlamDive': dive,
   'jchrist.swordSlamKneel': kneel,
