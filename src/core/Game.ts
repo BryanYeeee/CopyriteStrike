@@ -112,7 +112,8 @@ export class Game {
     );
     combat.add(fighter);
     let presenter = def.createPresenter({ def, events, tuning: fighter.motor.baseTuning, store });
-    scene.add(presenter.root, ...fighter.visuals);
+    scene.add(renderer.select.subject, ...fighter.visuals);
+    renderer.select.subject.add(presenter.root);
 
     const camera = new ThirdPersonCamera(renderer.camera, tuning.camera, physics, {
       runSpeed: () => fighter.motor.tuning.ground.runSpeed,
@@ -428,7 +429,8 @@ export class Game {
       const previousDef = def;
       const previousFighter = fighter;
       const previousPresenter = presenter;
-      scene.remove(previousPresenter.root, ...previousFighter.visuals);
+      renderer.select.subject.remove(previousPresenter.root);
+      scene.remove(...previousFighter.visuals);
       previousPresenter.dispose();
       previousFighter.dispose();
       store.unregisterOwner(previousDef.id);
@@ -444,7 +446,8 @@ export class Game {
       combat.add(fighter);
       shownForm = fighter.form();
       presenter = def.createPresenter({ def, events, tuning: fighter.motor.baseTuning, store });
-      scene.add(presenter.root, ...fighter.visuals);
+      renderer.select.subject.add(presenter.root);
+      scene.add(...fighter.visuals);
       presenter.update(fighter.motor.interpolate(1), 1);
       overlay.setCurrentFighter(def.id);
       characterWheel.setCurrentFighter(def.id);
@@ -471,7 +474,7 @@ export class Game {
         camera.applyLook(input.mouseDelta.x, input.mouseDelta.y, frameDt);
       },
       fixedUpdate: (dt) => {
-        const frame = input.sampleTick(camera.yaw, camera.pitch, renderer.camera.position);
+        const frame = input.sampleTick(camera.yaw, camera.pitch, camera.aimPosition);
         physics.flushEdits();
         if (remotes) physics.step();
         combat.tickEffects(dt);
@@ -501,7 +504,7 @@ export class Game {
         shots.update(alpha);
         splats.update(frameDt);
         blasts.update(frameDt);
-        camera.update(snap, frameDt);
+        camera.update(snap, frameDt, characterWheel.open);
         if (fighting) for (const view of enemies) view.protectCamera(renderer.camera.position, snap.position);
         environment.update(renderer.camera);
         drawMotorDebug(debugDraw, fighter, snap);
@@ -516,8 +519,8 @@ export class Game {
         }
         gameHud.update(frameDt);
         graph.update(frameDt);
-        renderer.render(scene);
-        if (fighter.revealsCombatants) {
+        renderer.render(scene, camera.backdropOffset);
+        if (!camera.backdropOffset && fighter.revealsCombatants) {
           outline ??= new SoulOutlinePass();
           if (fighting) for (const view of enemies) {
             outline.track(view.root);
