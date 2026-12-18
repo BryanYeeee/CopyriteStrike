@@ -6,8 +6,12 @@ export interface PropHost {
 }
 
 /** Ascend tells the presenter about the overhead charge and the orbs. */
+import type { SlamLineView } from './vfx/SlamLineFx';
+
 export interface SwordHost {
   setSwordCharge(charging: boolean, airCharge: number, orbs: boolean): void;
+  /** The slam line, so its effect can race along it. */
+  setSlamLine(line: SlamLineView, speed: number): void;
 }
 
 /** Breakdance gives the presenter the sim's spin angle, so the body and the pages agree. */

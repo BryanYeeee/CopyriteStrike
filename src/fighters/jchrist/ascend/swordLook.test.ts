@@ -47,3 +47,22 @@ describe('carry and charge poses', () => {
     expect(mix.bearing).toBeCloseTo(CARRY.bearing);
   });
 });
+
+describe('slam line effect', () => {
+  it('shows the crack and bursts while the line runs, and fades out after it ends', async () => {
+    const { Vector3, Group } = await import('three');
+    const { SlamLineFx } = await import('../vfx/SlamLineFx');
+    const fx = new SlamLineFx();
+    const scene = new Group();
+    const line = { active: true, origin: new Vector3(0, 0, -2.5), head: new Vector3(0, 0, -9), travelled: 6.5, sinceEnd: Infinity };
+    fx.update(scene, line, 30);
+    expect(fx.root.visible).toBe(true);
+    expect(fx.root.parent).toBe(scene);
+    expect(fx.root.children.filter((c) => c.visible).length).toBeGreaterThan(3);
+    line.active = false;
+    line.sinceEnd = 5;
+    fx.update(scene, line, 30);
+    expect(fx.root.visible).toBe(false);
+    fx.dispose();
+  });
+});

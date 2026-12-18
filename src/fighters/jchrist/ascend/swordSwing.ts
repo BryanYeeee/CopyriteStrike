@@ -37,14 +37,14 @@ export const CHARGE = new SwordPose(Math.PI, -0.8, 0.2, 0.02, 0.62, -0.05, 0, -0
 export const SPIN = new SwordPose(0, 0, 0, 0, 0, -0.47, 0, -0.13, 0.36, 0);
 // Coil, then catch the weight on the opposite side. The reverse cut starts low.
 const LOAD = [
-  new SwordPose(-2.38, 0.66, 0.51, -0.11, 0.26, -0.42, 1.62, 0.06, 0.46, 1),
+  new SwordPose(-2.38, 0.74, 0.51, -0.11, 0.3, -0.42, 1.78, 0.1, 0.6, 1),
   new SwordPose(2.36, -0.19, 0.34, 0.12, -0.16, -0.42, -1.67, -0.28, 0.56, 1),
-  new SwordPose(-0.48, 2.26, 1.23, 0.05, 0.64, -0.28, 0.76, 0.22, 0.26, 1),
+  new SwordPose(-0.48, 2.4, 1.23, 0.05, 0.7, -0.28, 0.76, 0.3, 0.12, 1),
 ];
 const FINISH = [
-  new SwordPose(2.21, -0.21, 0.32, 0.14, -0.16, -0.43, -1.49, -0.36, 0.56, 1),
+  new SwordPose(2.21, -0.3, 0.32, 0.14, -0.2, -0.43, -1.7, -0.4, 0.72, 1),
   new SwordPose(-2.18, 0.72, 0.52, -0.13, 0.23, -0.44, 1.54, 0.04, 0.35, 1),
-  new SwordPose(0.23, -0.31, 1.22, -0.09, -0.16, -0.49, -0.52, -0.65, 0.62, 1),
+  new SwordPose(0.23, -0.31, 1.22, -0.09, -0.16, -0.49, -0.52, -0.65, 0.88, 1),
 ];
 
 function ease(t: number): number {

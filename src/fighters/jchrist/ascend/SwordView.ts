@@ -4,6 +4,7 @@ import type { GameEvents } from '../../../core/events';
 import { addJoint, type Pose } from '../../../presentation/pose';
 import type { ProceduralRig } from '../../../presentation/ProceduralRig';
 import type { JChristProps } from '../JChristProps';
+import { SlamLineFx, type SlamLineView } from '../vfx/SlamLineFx';
 import { SwordOrbs } from '../vfx/SwordOrbs';
 import { CHOP_ID, DRAW_TIME, SWORD_ID } from './HolySword';
 import { ORBS_ID } from './SwordCharge';
@@ -90,6 +91,9 @@ export class SwordView {
   private charging = false;
   private airCharge = 0;
   private readonly orbs = new SwordOrbs();
+  private readonly lineFx = new SlamLineFx();
+  private line: SlamLineView | null = null;
+  private lineSpeed = 30;
   private orbsMounted = false;
 
   constructor(
@@ -103,6 +107,11 @@ export class SwordView {
     this.charging = charging;
     this.airCharge = airCharge;
     if (orbs !== this.orbs.wanted) this.orbs.set(orbs);
+  }
+
+  setLine(line: SlamLineView, speed: number): void {
+    this.line = line;
+    this.lineSpeed = speed;
   }
 
   onMove({ ability, variant, duration }: GameEvents['ability:used']): void {
@@ -292,6 +301,7 @@ export class SwordView {
   }
 
   afterProps(scene: THREE.Object3D | null, dt: number): void {
+    if (this.line) this.lineFx.update(scene, this.line, this.lineSpeed);
     if (this.cutting && scene && this.trail.mesh.parent !== scene) scene.add(this.trail.mesh);
     this.trail.update(dt, this.cutting, this.props.board.blade.root, this.props.swordLength);
   }
@@ -299,5 +309,6 @@ export class SwordView {
   dispose(): void {
     this.trail.dispose();
     this.orbs.dispose();
+    this.lineFx.dispose();
   }
 }

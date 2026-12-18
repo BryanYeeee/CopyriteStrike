@@ -3,6 +3,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { TrainingDummy } from '../../../combat/dummy/TrainingDummy';
 import { box, createSim, testLevel } from '../../../movement/testHarness';
 import { jchrist } from '../definition';
+import { SLAM_LINE_ID } from './SlamLine';
+import { ORBS_ID } from './SwordCharge';
 
 beforeAll(async () => { await RAPIER.init(); });
 
@@ -24,7 +26,9 @@ function setup(wall = false) {
   tap('Digit4');
   sim.run(8); // up high and hanging, then down
   const moves: string[] = [];
-  sim.events.on('ability:used', ({ ability, variant }) => moves.push(variant ?? ability));
+  sim.events.on('ability:used', ({ ability, variant }) => {
+    if (ability !== SLAM_LINE_ID && ability !== ORBS_ID) moves.push(variant ?? ability);
+  });
   return { sim, tap, moves, enemy };
 }
 
@@ -68,11 +72,13 @@ describe('holy sword', () => {
     expect(front.percent).toBe(0);
     sim.run(2);
     expect(moves).toEqual(['chop1', 'chop2', 'chop3']);
-    expect(hits).toHaveLength(3);
+    // The third stroke's slam line runs on to the dummy at the far end, once.
+    expect(hits).toHaveLength(4);
     expect(hits[2]).toBeGreaterThan(hits[0]!);
     expect(front.percent).toBeGreaterThan(0);
-    expect(back.percent + far.percent + friend.percent).toBe(0);
-    sim.input.press('KeyQ');
+    expect(far.percent).toBeGreaterThan(0);
+    expect(back.percent + friend.percent).toBe(0);
+    tap('KeyQ');
     sim.run(1.5);
     expect(moves.slice(3)).toEqual(['chop1']);
   });

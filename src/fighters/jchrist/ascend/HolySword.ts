@@ -8,6 +8,8 @@ import { createHit } from '../../../physics/PhysicsWorld';
 import type { AbilityContext, AbilityStatus } from '../../types';
 import { aimYaw } from '../aiming';
 import { JCHRIST_ICONS } from '../icons';
+import { SLAM_LINE_ID, type SlamLine } from './SlamLine';
+import type { SwordTuning } from './swordTuning';
 import type { AscendTuning } from './tuning';
 
 export const SWORD_ID = 'jchrist.sword';
@@ -24,6 +26,9 @@ const _origin = new Vector3();
 const _target = new Vector3();
 const _dir = new Vector3();
 const _wall = createHit();
+const _tip = new Vector3();
+/** How far ahead of him the third stroke bites the ground (m). */
+const SLAM_REACH = 2.5;
 
 /** Local presentation follows fixed-step time even in slow motion or hitstop. */
 export interface SwordClock {
@@ -45,8 +50,20 @@ export class HolySword implements SwordClock {
   private readonly lastPass = new Map<Combatant, number>();
   private readonly hit: HitSpec = { damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: 0 };
   private yaw = 0;
+  /** 0..1 over `chopRampTime` while LMB is held: how far the combo has sped up. */
+  ramp = 0;
+  private readonly hitNow = new Set<Combatant>();
+  private readonly impactHit: HitSpec = { damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: 0 };
 
-  constructor(private readonly ctx: AbilityContext, private readonly t: AscendTuning) {}
+  constructor(
+    private readonly ctx: AbilityContext, private readonly t: AscendTuning,
+    private readonly look: SwordTuning, private readonly line: SlamLine,
+  ) {}
+
+  /** Chop speed now: 1 up to `chopSpeedMax`. */
+  get speed(): number {
+    return 1 + (this.look.chopSpeedMax - 1) * this.ramp;
+  }
 
   equip(): void {
     this.drawLeft = DRAW_TIME;
@@ -70,6 +87,8 @@ export class HolySword implements SwordClock {
       this.clear();
       this.signal('ready');
     }
+    const holding = buttons.raw('primary').held;
+    if (holding && !this.spin.active) this.ramp = Math.min(1, this.ramp + dt / Math.max(this.look.chopRampTime, 1e-3));
     if (buttons.raw('primary').pressed && !this.spin.active && this.stage + this.queued < 3) {
       this.queued++;
     }
@@ -104,7 +123,12 @@ export class HolySword implements SwordClock {
     if (before < contact && this.strokeTime >= contact) this.strike();
     if (this.strokeTime >= this.duration) {
       this.chop.active = false;
-      if (this.stage === 3) this.clear();
+      // Held, the combo goes on: 1, 2, 3, then round to 1 again at the speed it has reached.
+      if (holding && !this.spin.active) {
+        if (this.stage === 3) this.stage = 0;
+        this.queued = Math.max(this.queued, 1);
+        this.grace = this.t.comboWindow;
+      } else if (this.stage === 3) this.clear();
       else this.grace = this.t.comboWindow;
     }
   }
@@ -115,7 +139,7 @@ export class HolySword implements SwordClock {
     this.stage++;
     this.chop.label = LABELS[this.stage]!;
     this.strokeTime = 0;
-    this.duration = this.t.chopTime * (this.stage === 3 ? 1.32 : 1);
+    this.duration = this.t.chopTime * (this.stage === 3 ? 1.32 : 1) / this.speed;
     this.ctx.events.emit('ability:used', {
       ability: CHOP_ID, variant: CHOPS[this.stage - 1], duration: this.duration,
     });
@@ -126,7 +150,7 @@ export class HolySword implements SwordClock {
   }
 
   private clear(): void {
-    this.stage = this.queued = this.turns = this.grace = 0;
+    this.stage = this.queued = this.turns = this.grace = this.ramp = 0;
     this.chop.active = this.spin.active = false;
     this.chop.label = LABELS[0]!;
     this.lastPass.clear();
@@ -141,8 +165,38 @@ export class HolySword implements SwordClock {
     hit.knockbackGrowth = final ? t.finisherGrowth : 0;
     hit.launchAngle = final ? 43 : 20;
     chestOf(self, _origin);
+    this.hitNow.clear();
     combat.forEachInRadius(_origin, t.swordReach, self.id, this.contact);
+    if (final && !this.spin.active && this.ctx.motor.snapshot.grounded) this.slamGround();
   }
+
+  /** Stroke 3 on the ground: an impact where the blade bites, and the line running on from it. */
+  private slamGround(): void {
+    const { self, combat, events } = this.ctx;
+    const { look, impactHit } = this;
+    _tip.copy(self.position);
+    _tip.x -= Math.sin(this.yaw) * SLAM_REACH;
+    _tip.z -= Math.cos(this.yaw) * SLAM_REACH;
+    impactHit.damage = look.slamImpactDamage;
+    impactHit.baseKnockback = this.t.finisherLaunch;
+    impactHit.knockbackGrowth = this.t.finisherGrowth;
+    impactHit.launchAngle = 50;
+    this.impactPoint = _tip;
+    combat.forEachInRadius(_tip, look.slamImpactRadius, self.id, this.impactContact);
+    events.emit('ability:used', { ability: SLAM_LINE_ID, variant: 'impact', x: _tip.x, y: _tip.y, z: _tip.z, radius: look.slamImpactRadius });
+    this.line.start(_tip, this.yaw, this.hitNow);
+  }
+
+  private impactPoint = _tip;
+  private readonly impactContact = (target: Combatant): void => {
+    const { self, combat } = this.ctx;
+    if (areAllies(self, target) || this.hitNow.has(target)) return;
+    this.hitNow.add(target);
+    chestOf(target, _target);
+    _dir.subVectors(_target, this.impactPoint).setY(0.4);
+    if (_dir.lengthSq() < 1e-6) _dir.set(-Math.sin(this.yaw), 0.4, -Math.cos(this.yaw));
+    combat.dealHit(target, this.impactHit, _dir.normalize(), self.id, SLAM_LINE_ID, _target);
+  };
 
   private readonly contact = (target: Combatant): void => {
     const { self, physics, combat } = this.ctx;
@@ -162,6 +216,7 @@ export class HolySword implements SwordClock {
     const distance = _dir.length();
     if (distance > 0 && physics.raycast(_origin, _dir.normalize(), distance, SOLIDS, _wall)) return;
     if (spinning) this.lastPass.set(target, this.turns);
+    this.hitNow.add(target);
     combat.dealHit(target, this.hit, _dir, self.id, spinning ? SWORD_ID : CHOP_ID, _target);
   };
 }

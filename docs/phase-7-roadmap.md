@@ -134,7 +134,7 @@ _Deviation: `toggleAnimTime` now blocks a flask throw for 0.6 s after 2, so two 
 
 *Deviation:* the carry's occasional tip sparks are not built. With the §9.9 values a drawn Ascend now rises about 40 m and takes about 5.5 s to land (tests wait 8 s after drawing).
 
-### [ ] T96 — The heavy combo and the slam line
+### [x] T96 — The heavy combo and the slam line
 **Read:** §9.4.
 **Scope:** the held loop and its ramp; the three exaggerated strokes; the grounded stroke-3 impact and the slam line with its VFX.
 
@@ -143,6 +143,8 @@ _Deviation: `toggleAnimTime` now blocks a flask throw for 0.6 s after 2, so two 
 **Done when:** holding LMB chains heavy chops that speed up; each third stroke slams the ground and sends a gold line straight ahead that launches the dummy.
 
 ⏸ **Checkpoint 3: sword feel.** Try: draw with 4, sprint, sprint-jump for orbs, hold LMB on the dummy, chop in the air.
+
+*Deviation:* the slam line is a fighter-local sim entity (`ascend/SlamLine.ts`, like the book), not a pooled projectile kind: a projectile ends on its first hit, and the line must run on through every target. Camera shake on the slam is not added (the existing hitstop applies). A rise under 0.7 m is climbed; higher stops the line.
 
 ### [ ] T97 — Spinning top and air flips
 **Read:** §9.5.

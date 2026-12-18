@@ -8,6 +8,7 @@ import { JCHRIST_ICONS } from '../icons';
 import { Cooldown } from '../../Cooldown';
 import { AscendState, ASCEND_STATE } from './AscendState';
 import { HolySword } from './HolySword';
+import { SlamLine } from './SlamLine';
 import { ORBS_ID, SwordCharge } from './SwordCharge';
 import { createSwordSet } from './swordSet';
 import { swordSection, type SwordTuning } from './swordTuning';
@@ -22,6 +23,8 @@ export class AscendAbility implements AbilityModule {
   readonly id = ASCEND_ID;
   readonly icon = JCHRIST_ICONS.ascend;
   private sword!: HolySword;
+  /** The slam line runs on after a stow: it belongs to the module, not to the drawn sword. */
+  line!: SlamLine;
   private tuning!: AscendTuning;
   private state!: AscendState;
   private readonly cooldown = new Cooldown();
@@ -58,13 +61,15 @@ export class AscendAbility implements AbilityModule {
         if (this.shown.active && this.charge.landed()) ctx.events.emit('ability:used', { ability: ORBS_ID, variant: 'orbsPop' });
       }),
     ];
-    this.sword = new HolySword(ctx, this.tuning);
+    this.line = new SlamLine(ctx, this.swordTuning);
+    this.sword = new HolySword(ctx, this.tuning, this.swordTuning, this.line);
     this.state = new AscendState(this.tuning);
     ctx.motor.registerState(this.state);
   }
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
     this.cooldown.tick(dt);
+    this.line.tick(dt);
     const inState = ctx.motor.snapshot.stateId === ASCEND_STATE;
     // The gate entry lasts while he gathers and rises, and no longer.
     if (ctx.gate.isRunning(ASCEND_ACTION) && !(inState && this.state.rising)) {
@@ -110,11 +115,14 @@ export class AscendAbility implements AbilityModule {
   present({ presenter }: PresentContext): void {
     const props = (presenter as Partial<PropHost>).props;
     if (props) props.swordClock = this.sword;
-    (presenter as Partial<SwordHost>).setSwordCharge?.(this.shown.active && this.charge.charging, this.charge.airCharge, this.charge.orbs);
+    const host = presenter as Partial<SwordHost>;
+    host.setSwordCharge?.(this.shown.active && this.charge.charging, this.charge.airCharge, this.charge.orbs);
+    host.setSlamLine?.(this.line, this.swordTuning.slamLineSpeed);
   }
 
   reset(): void {
     this.charge.reset();
+    this.line.reset();
     if (this.profiled) {
       this.profiled = false;
       this.motor.useTuning(null); // a respawn drops the sword's jumps with the sword
