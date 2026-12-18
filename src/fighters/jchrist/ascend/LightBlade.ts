@@ -71,15 +71,16 @@ export class LightBlade {
     this.root.add(this.edge, this.halo);
   }
 
-  update(growth: number, length: number, time: number): void {
+  /** `charge` 0..1 burns it brighter and a little wider. */
+  update(growth: number, length: number, time: number, charge = 0): void {
     const width = THREE.MathUtils.smoothstep(growth, 0.12, 0.92);
     this.edge.morphTargetInfluences![0] = width;
     this.edge.scale.y = this.halo.scale.y = length;
     this.material.color.copy(WOOD).lerp(HOT, Math.min(1, growth * 4)).lerp(LIGHT, width);
     this.halo.visible = growth > 0;
-    this.halo.scale.x = 0.25 + 0.75 * width;
+    this.halo.scale.x = (0.25 + 0.75 * width) * (1 + 0.35 * charge);
     this.halo.material.uniforms.bladeLength!.value = length;
-    this.halo.material.uniforms.glow!.value = Math.min(1, growth * 4) * (0.75 + 0.05 * Math.sin(time * 6));
+    this.halo.material.uniforms.glow!.value = Math.min(1, growth * 4) * (0.75 + 0.05 * Math.sin(time * 6) + 0.6 * charge);
   }
 
   dispose(): void {

@@ -47,7 +47,7 @@ describe('J Christ slots', () => {
   it('never surfs or breakdances on 1 and 3 while the sword is drawn', () => {
     const { sim, surf, tap } = setup();
     tap('Digit4');
-    sim.run(5);
+    sim.run(8);
     expect(sim.motor.snapshot.grounded).toBe(true);
     tap('Digit1');
     sim.input.press('Digit3');

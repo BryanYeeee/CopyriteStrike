@@ -2,17 +2,21 @@
 // While it is drawn, 1 and 3 are the sword's (Throw or Slam, and Pound): inert until their tasks.
 import type { ButtonState } from '../../../input/actions';
 import type { AbilityContext, AbilityModule, AbilitySlot, AbilityStatus, PresentContext } from '../../types';
-import type { PropHost } from '../propHost';
+import { Vector3 } from 'three';
+import type { PropHost, SwordHost } from '../propHost';
 import { JCHRIST_ICONS } from '../icons';
 import { Cooldown } from '../../Cooldown';
 import { AscendState, ASCEND_STATE } from './AscendState';
 import { HolySword } from './HolySword';
-import { swordSection } from './swordTuning';
+import { ORBS_ID, SwordCharge } from './SwordCharge';
+import { createSwordSet } from './swordSet';
+import { swordSection, type SwordTuning } from './swordTuning';
 import { ascendSection, type AscendTuning } from './tuning';
 
 export const ASCEND_ID = 'jchrist.ascend';
 /** The gate entry, from entry until recovery starts. */
 export const ASCEND_ACTION = 'ascend';
+const _boost = new Vector3();
 
 export class AscendAbility implements AbilityModule {
   readonly id = ASCEND_ID;
@@ -26,10 +30,34 @@ export class AscendAbility implements AbilityModule {
   private readonly throwOrSlam: AbilityStatus = { label: 'Throw', cooldown: 0, active: false, icon: JCHRIST_ICONS.sword };
   private readonly pound: AbilityStatus = { label: 'Pound', cooldown: 0, active: false, icon: JCHRIST_ICONS.sword };
   private grounded = true;
+  private swordTuning!: SwordTuning;
+  private swordSet!: ReturnType<typeof createSwordSet>;
+  private profiled = false;
+  private lastPose = 'idle';
+  private offs: (() => void)[] = [];
+  /** The air charge and the orbs. */
+  charge!: SwordCharge;
+  private motor!: AbilityContext['motor'];
 
   init(ctx: AbilityContext): void {
     this.tuning = ctx.tuning.register(ascendSection, { owner: ctx.def.id });
-    ctx.tuning.register(swordSection, { owner: ctx.def.id });
+    this.swordTuning = ctx.tuning.register(swordSection, { owner: ctx.def.id });
+    this.swordSet = createSwordSet(ctx.movement, this.swordTuning);
+    this.charge = new SwordCharge(this.swordTuning);
+    this.motor = ctx.motor;
+    this.offs = [
+      ctx.events.on('movement:jumped', ({ kind }) => {
+        if (!this.shown.active || (kind !== 'ground' && kind !== 'buffered' && kind !== 'coyote')) return;
+        const v = ctx.motor.snapshot.velocity;
+        if (this.charge.jumped(this.lastPose === 'sprint', Math.hypot(v.x, v.z), ctx.motor.tuning.ground.sprintSpeed)) {
+          ctx.motor.addVelocity(_boost.set(0, this.swordTuning.swordSprintBoost, 0));
+          ctx.events.emit('ability:used', { ability: ORBS_ID, variant: 'orbs' });
+        }
+      }),
+      ctx.events.on('movement:landed', () => {
+        if (this.shown.active && this.charge.landed()) ctx.events.emit('ability:used', { ability: ORBS_ID, variant: 'orbsPop' });
+      }),
+    ];
     this.sword = new HolySword(ctx, this.tuning);
     this.state = new AscendState(this.tuning);
     ctx.motor.registerState(this.state);
@@ -45,11 +73,13 @@ export class AscendAbility implements AbilityModule {
     if (button.pressed && this.shown.active) {
       if (inState && this.state.rising) this.state.endRise();
       ctx.gate.end('sword');
+      this.useProfile(ctx, false);
       this.reset();
     } else if (button.pressed && !inState && this.cooldown.ready && ctx.gate.allows(ASCEND_ACTION)) {
       ctx.gate.begin(ASCEND_ACTION);
       ctx.gate.begin('sword');
       ctx.motor.requestState(ASCEND_STATE);
+      this.useProfile(ctx, true);
       this.cooldown.start(this.tuning.ascendCooldown);
       ctx.events.emit('ability:used', { ability: ASCEND_ID });
       this.shown.active = true;
@@ -66,6 +96,11 @@ export class AscendAbility implements AbilityModule {
       ctx.buttons.claim('d3');
       this.grounded = ctx.motor.snapshot.grounded;
       this.sword.update(dt);
+      const snap = ctx.motor.snapshot;
+      const busy = this.sword.chop.active || this.sword.spin.active;
+      // Charges in plain falling or jumping only: not while rising, chopping, spinning or in a special.
+      this.charge.tick(dt, !snap.grounded, snap.stateId === 'air' && !busy, busy);
+      this.lastPose = snap.pose;
       // A launch interrupts the attack, but the cross is still in use.
       if (!ctx.gate.isRunning('sword')) ctx.gate.begin('sword');
     }
@@ -75,9 +110,15 @@ export class AscendAbility implements AbilityModule {
   present({ presenter }: PresentContext): void {
     const props = (presenter as Partial<PropHost>).props;
     if (props) props.swordClock = this.sword;
+    (presenter as Partial<SwordHost>).setSwordCharge?.(this.shown.active && this.charge.charging, this.charge.airCharge, this.charge.orbs);
   }
 
   reset(): void {
+    this.charge.reset();
+    if (this.profiled) {
+      this.profiled = false;
+      this.motor.useTuning(null); // a respawn drops the sword's jumps with the sword
+    }
     if (this.shown.active) this.sword.stow();
     this.shown.active = false;
     this.shown.label = 'Ascend';
@@ -106,8 +147,18 @@ export class AscendAbility implements AbilityModule {
   statusTag(): string | null {
     if (!this.shown.active) return null;
     if (this.sword.spin.active) return 'SPINNING';
+    if (this.charge.orbs) return 'CHARGED';
     return this.state.rising ? 'ASCENDING' : 'HOLY SWORD';
   }
 
-  dispose(): void {}
+  dispose(): void {
+    this.offs.forEach((off) => off());
+  }
+
+  /** The sword's movement profile on draw, the fighter's own again on stow or respawn. */
+  private useProfile(ctx: AbilityContext, on: boolean): void {
+    if (on === this.profiled) return;
+    this.profiled = on;
+    ctx.motor.useTuning(on ? this.swordSet : null);
+  }
 }

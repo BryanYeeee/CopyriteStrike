@@ -22,7 +22,7 @@ function setup(wall = false) {
   };
   sim.place(0, 0, 0);
   tap('Digit4');
-  sim.run(5);
+  sim.run(8); // up high and hanging, then down
   const moves: string[] = [];
   sim.events.on('ability:used', ({ ability, variant }) => moves.push(variant ?? ability));
   return { sim, tap, moves, enemy };

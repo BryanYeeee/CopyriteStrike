@@ -4,8 +4,10 @@ import type { GameEvents } from '../../../core/events';
 import { addJoint, type Pose } from '../../../presentation/pose';
 import type { ProceduralRig } from '../../../presentation/ProceduralRig';
 import type { JChristProps } from '../JChristProps';
+import { SwordOrbs } from '../vfx/SwordOrbs';
 import { CHOP_ID, DRAW_TIME, SWORD_ID } from './HolySword';
-import { brace, GUARD, sampleSwing, SPIN, SwordPose } from './swordSwing';
+import { ORBS_ID } from './SwordCharge';
+import { brace, CARRY, CHARGE, GUARD, sampleSwing, SPIN, SwordPose } from './swordSwing';
 import { SwordTrail } from './SwordTrail';
 import type { SwordTuning } from './swordTuning';
 import type { AscendTuning } from './tuning';
@@ -83,6 +85,12 @@ export class SwordView {
   private readonly start = new SwordPose();
   private recovery = 0;
   private spinWeight = 0;
+  private carryW = 0;
+  private chargeW = 0;
+  private charging = false;
+  private airCharge = 0;
+  private readonly orbs = new SwordOrbs();
+  private orbsMounted = false;
 
   constructor(
     private readonly props: JChristProps,
@@ -90,7 +98,18 @@ export class SwordView {
     private readonly look: SwordTuning,
   ) {}
 
+  /** From the sim each frame: the overhead charge pose, how full it is, and the orbs. */
+  setCharge(charging: boolean, airCharge: number, orbs: boolean): void {
+    this.charging = charging;
+    this.airCharge = airCharge;
+    if (orbs !== this.orbs.wanted) this.orbs.set(orbs);
+  }
+
   onMove({ ability, variant, duration }: GameEvents['ability:used']): void {
+    if (ability === ORBS_ID) {
+      if (variant === 'orbsPop') this.orbs.popNow();
+      return;
+    }
     if (ability === CHOP_ID && this.drawn) {
       this.stroke = variant === 'chop3' ? 3 : variant === 'chop2' ? 2 : 1;
       this.duration = duration || this.tuning.chopTime;
@@ -134,7 +153,7 @@ export class SwordView {
   }
 
   /** Brace the shoulders and knees before fitting the hands to the moving hilt. */
-  pose(pose: Pose, dt: number, planted: boolean): void {
+  pose(pose: Pose, dt: number, planted: boolean, sprinting = false): void {
     const clock = this.props.swordClock;
     this.cutting = false;
     if (this.spinning) {
@@ -154,6 +173,9 @@ export class SwordView {
     }
     this.age = clock ? DRAW_TIME - clock.drawLeft : Math.min(DRAW_TIME, this.age + dt);
     this.spinWeight = damp(this.spinWeight, this.spinning ? 1 : 0, 30, dt);
+    const free = !this.stroke && !this.spinning && this.age >= DRAW_TIME;
+    this.chargeW = damp(this.chargeW, free && this.charging ? 1 : 0, 14, dt);
+    this.carryW = damp(this.carryW, free && sprinting && !this.charging ? 1 : 0, 12, dt);
     if (this.stroke) {
       this.elapsed = clock?.strokeTime ?? this.elapsed + dt;
       const phase = this.elapsed / this.duration;
@@ -168,9 +190,22 @@ export class SwordView {
       this.current.blend(this.spinning ? this.start : GUARD, SPIN, this.spinWeight);
       this.cutting = this.spinning;
     }
-    if (this.stroke || this.spinWeight > 0.001) {
+    if (this.carryW > 0.001) this.current.blend(this.current, CARRY, this.carryW);
+    if (this.chargeW > 0.001) this.current.blend(this.current, CHARGE, this.chargeW);
+    if (this.stroke || this.spinWeight > 0.001 || this.carryW > 0.001 || this.chargeW > 0.001) {
       brace(pose, this.current, planted);
       addJoint(pose, 'scarf1', -0.66 * this.spinWeight);
+      this.trailLegs(pose);
+    }
+  }
+
+  /** Knees bent, the shins trailing behind, while he charges overhead. */
+  private trailLegs(pose: Pose): void {
+    const w = this.chargeW;
+    if (w < 0.001) return;
+    for (const side of ['L', 'R'] as const) {
+      addJoint(pose, `thigh${side}`, 0.2 * w);
+      addJoint(pose, `shin${side}`, -1.25 * w);
     }
   }
 
@@ -190,9 +225,17 @@ export class SwordView {
   }
 
   /** Apply after the base pose. Carry the same cross from its back socket into both hands. */
-  update(rig: ProceduralRig, time: number): void {
+  update(rig: ProceduralRig, time: number, frameDt = 1 / 60): void {
     rig.root.rotation.y += this.turn;
-    if (!this.drawn && !this.returning) return;
+    if (!this.orbsMounted) {
+      rig.root.add(this.orbs.root);
+      this.orbsMounted = true;
+    }
+    this.orbs.update(frameDt, time);
+    if (!this.drawn && !this.returning) {
+      this.props.swordCharge = 0;
+      return;
+    }
     const { cross, book, flask } = this.props;
     if (cross.isHeld) cross.free(0.1);
     book.content.visible = !book.isHeld;
@@ -202,6 +245,7 @@ export class SwordView {
     this.props.swordLength = this.tuning.swordReach - 0.7;
     this.props.swordScale = this.look.swordScale;
     this.props.swordTime = time;
+    this.props.swordCharge = this.chargeW * this.airCharge;
 
     const { bearing, roll, x, y, z } = this.current;
     rig.root.getWorldQuaternion(_rot);
@@ -254,5 +298,6 @@ export class SwordView {
 
   dispose(): void {
     this.trail.dispose();
+    this.orbs.dispose();
   }
 }

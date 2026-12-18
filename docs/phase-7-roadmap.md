@@ -121,7 +121,7 @@ _Deviation: `toggleAnimTime` now blocks a flask throw for 0.6 s after 2, so two 
 **Done when:** on 1, a bigger board with a holy ring on the tricks; no arm-up pose when he falls; a sprint jump backflips over the board.
 *Deviation: `props.boardMorph` was only ever set to 0 or null, so the board never actually morphed; T94 now drives it 0→1 through the mount flip and 1→0 on dismount (the board scale and the ring both depend on it). The ring fires at the heavenly 360 and when the mount lands. Not play-tested.*
 
-### [ ] T95 — Sword mode: profile, carry, charge and orbs
+### [x] T95 — Sword mode: profile, carry, charge and orbs
 **Read:** §9.2, §9.3, §9.9.
 **Scope:**
 - `swordSet` on draw and off on stow and respawn; the new Ascend rise values.
@@ -131,6 +131,8 @@ _Deviation: `toggleAnimTime` now blocks a flask throw for 0.6 s after 2, so two 
 **Tests:** §13 "Sword" (profile and orb items); `airCharge` fills over `slamChargeTime` and resets on landing.
 
 **Done when:** with the sword, he sprints dragging it heavily behind him; his jumps go high enough to hold the overhead charge; a sprint jump surrounds him with orbs that vanish when he lands.
+
+*Deviation:* the carry's occasional tip sparks are not built. With the §9.9 values a drawn Ascend now rises about 40 m and takes about 5.5 s to land (tests wait 8 s after drawing).
 
 ### [ ] T96 — The heavy combo and the slam line
 **Read:** §9.4.

@@ -14,7 +14,7 @@ import { FLASK_ID } from './flask/FlaskAbility';
 import { CLAP_AT } from './flask/BottleToss';
 import type { WaterToWineTuning } from './flask/tuning';
 import { WATER_TO_WINE_ID } from './flask/WaterToWineAbility';
-import type { PropHost, WindmillHost } from './propHost';
+import type { PropHost, SwordHost, WindmillHost } from './propHost';
 import { JChristProps } from './JChristProps';
 import { JCHRIST_COLORS, jchristParts } from './look';
 import { JCHRIST_POSES } from './poses';
@@ -42,7 +42,7 @@ const _lean = new THREE.Quaternion();
 const _along = new THREE.Vector3();
 const _across = new THREE.Vector3();
 
-export class JChristPresenter implements CharacterPresenter, PropHost, WindmillHost {
+export class JChristPresenter implements CharacterPresenter, PropHost, WindmillHost, SwordHost {
   private readonly rig = new ProceduralRig(jchristParts(), JCHRIST_COLORS.gold);
   private readonly anim: AnimationTuning;
   private readonly nimbus: CloudRide;
@@ -185,7 +185,7 @@ export class JChristPresenter implements CharacterPresenter, PropHost, WindmillH
     this.props.bookView.setOpen(this.windmill.on && snap.pose !== 'jchrist.breakdanceUp');
     this.counterLean();
     streamMantle(pose, input, snap.velocity.y, anim);
-    this.sword.pose(pose, frameDt, snap.pose === 'idle');
+    this.sword.pose(pose, frameDt, snap.pose === 'idle', snap.pose === 'sprint');
 
     const alpha = 1 - Math.exp(-anim.poseSharpness * frameDt);
     const blend = this.ctx.tuning.slide.slideTransitionTime;
@@ -194,11 +194,15 @@ export class JChristPresenter implements CharacterPresenter, PropHost, WindmillH
     rig.root.scale.set(size, size * (1 - this.squash), size);
     if (snap.pose === 'roll') rig.settle();
     this.updateAura(snap, frameDt);
-    this.sword.update(rig, input.time);
+    this.sword.update(rig, input.time, frameDt);
     this.props.update(frameDt, scene); // after the pose, so they ride it
     this.fx.update(rig, this.props, frameDt, size,
       snap.pose === 'roll' || this.windmill.on || snap.stateId === 'combat.launch' || this.sword.out);
     this.sword.afterProps(scene, frameDt);
+  }
+
+  setSwordCharge(charging: boolean, airCharge: number, orbs: boolean): void {
+    this.sword.setCharge(charging, airCharge, orbs);
   }
 
   setWindmillAngle(angle: number): void {

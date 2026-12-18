@@ -14,6 +14,8 @@ export class JChristProps {
   swordLength = 0;
   swordScale = 1;
   swordTime = 0;
+  /** The blade's air charge, 0..1: it burns brighter as it fills. */
+  swordCharge = 0;
   private prayer = false;
   private readonly bookParts = createBook();
   readonly book = this.bookParts.prop;
@@ -106,7 +108,7 @@ export class JChristProps {
     if (scene) {
       for (const prop of this.props) if (prop.root.parent !== scene) scene.add(prop.root);
     }
-    this.board.setMorph(this.boardMorph ?? 0, this.swordMorph, this.swordLength, this.swordTime, this.swordScale);
+    this.board.setMorph(this.boardMorph ?? 0, this.swordMorph, this.swordLength, this.swordTime, this.swordScale, this.swordCharge);
     this.flask.update(frameDt);
     for (const f of this.flying) f.update(frameDt);
     this.bookView.update(frameDt);
