@@ -4,6 +4,7 @@ import type { GameEvents } from '../../../core/events';
 import { addJoint, type Pose } from '../../../presentation/pose';
 import type { ProceduralRig } from '../../../presentation/ProceduralRig';
 import type { JChristProps } from '../JChristProps';
+import { constrainGrip, gripHand } from './swordArms';
 import { SlamLineFx, type SlamLineView } from '../vfx/SlamLineFx';
 import { SlamImpactFx } from '../vfx/SlamImpactFx';
 import { SpinCloud } from '../vfx/SpinCloud';
@@ -36,12 +37,7 @@ const _chest = new THREE.Quaternion();
 const _left = new THREE.Vector3();
 const _right = new THREE.Vector3();
 const _line = new THREE.Vector3();
-const _arm = new THREE.Vector3();
-const _pole = new THREE.Vector3();
-const _shoulder = new THREE.Vector3();
-const _toHand = new THREE.Vector3();
 
-const PALM = 0.125;
 /** How long the strike's one arc takes when the dive lasts; it hurries on landing. */
 const STRIKE_SWING_TIME = 0.5;
 const FLIP_ROLL = Math.PI / 4;
@@ -55,36 +51,9 @@ const _spinAxis = new THREE.Vector3();
 const _centre = new THREE.Vector3();
 const _turned = new THREE.Vector3();
 
-// Keep both hand targets within arm's reach as the shoulders rotate into the cut.
-function constrainGrip(rig: ProceduralRig, side: 'L' | 'R'): void {
-  rig.jointPosition(`upperArm${side}`, _shoulder);
-  _toHand.copy(_grip).addScaledVector(_axis, side === 'R' ? PALM : -PALM).sub(_shoulder);
-  const reach = 0.67 * rig.root.scale.x;
-  const distance = _toHand.length();
-  if (distance > reach) _grip.addScaledVector(_toHand, reach / distance - 1);
-}
-
 function smooth(k: number): number {
   const x = clamp(k, 0, 1);
   return x * x * (3 - 2 * x);
-}
-
-// Elbows bend down and out. The two segments run shoulder to elbow, then elbow to palm.
-function grip(rig: ProceduralRig, side: 'L' | 'R', weight: number): void {
-  const sign = side === 'R' ? 1 : -1;
-  const upper = 0.32 * rig.root.scale.x;
-  const lower = 0.36 * rig.root.scale.x;
-  rig.jointPosition(`upperArm${side}`, _shoulder);
-  _toHand.copy(_grip).addScaledVector(_axis, sign * PALM).sub(_shoulder);
-  const d = clamp(_toHand.length(), 0.06, upper + lower);
-  const along = (d * d + upper * upper - lower * lower) / (2 * d);
-  _arm.copy(_toHand).normalize();
-  _pole.set(sign, -1, 0.4).applyQuaternion(_chest);
-  _pole.addScaledVector(_arm, -_pole.dot(_arm)).normalize();
-  _arm.multiplyScalar(along).addScaledVector(_pole, Math.sqrt(Math.max(0, upper * upper - along * along)));
-  rig.aim(`upperArm${side}`, _arm, weight);
-  rig.aim(`foreArm${side}`, _toHand.sub(_arm), weight);
-  rig.straighten(`hand${side}`, weight);
 }
 
 export class SwordView {
@@ -418,11 +387,11 @@ export class SwordView {
     _axis.set(0, 1, 0).applyQuaternion(_blade);
     if (progress < 1) this.drawPath(rig, progress);
     if (progress === 1) {
-      constrainGrip(rig, 'L');
-      constrainGrip(rig, 'R');
+      constrainGrip(rig, 'L', _grip, _axis);
+      constrainGrip(rig, 'R', _grip, _axis);
     }
-    grip(rig, 'L', smooth(progress / 0.38));
-    grip(rig, 'R', smooth((progress - 0.55) / 0.43));
+    gripHand(rig, 'L', smooth(progress / 0.38), _grip, _axis, _chest);
+    gripHand(rig, 'R', smooth((progress - 0.55) / 0.43), _grip, _axis, _chest);
     if (progress === 1) {
       // Attach the hilt between the palms. Their separation sets the cutting axis.
       rig.socket('handL', _left);
