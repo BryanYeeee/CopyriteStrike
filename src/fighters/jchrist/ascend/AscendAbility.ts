@@ -9,6 +9,8 @@ import { Cooldown } from '../../Cooldown';
 import { AscendState, ASCEND_STATE } from './AscendState';
 import { HolySword } from './HolySword';
 import { SlamLine } from './SlamLine';
+import { SLAM_STATE, SwordSlamState } from './SwordSlamState';
+import { SLAM_IMPACT_ID, slamImpact } from './slamImpact';
 import { ORBS_ID, SwordCharge } from './SwordCharge';
 import { createHeldSet, createSpinSet, createSwordSet } from './swordSet';
 import { swordSection, type SwordTuning } from './swordTuning';
@@ -27,6 +29,12 @@ export class AscendAbility implements AbilityModule {
   line!: SlamLine;
   private tuning!: AscendTuning;
   private state!: AscendState;
+  private slam!: SwordSlamState;
+  /** One Holy Slam per airtime. */
+  private slammed = false;
+  private motorState = '';
+  private slamCharge = 0;
+  private slamOrbs = false;
   private readonly cooldown = new Cooldown();
   private readonly shown: AbilityStatus = { label: 'Ascend', cooldown: 0, active: false };
   /** Tray entries for the keys the sword takes over (labels only; the moves come later). */
@@ -70,11 +78,14 @@ export class AscendAbility implements AbilityModule {
     this.sword = new HolySword(ctx, this.tuning, this.swordTuning, this.line);
     this.state = new AscendState(this.tuning);
     ctx.motor.registerState(this.state);
+    this.slam = new SwordSlamState(this.swordTuning);
+    ctx.motor.registerState(this.slam);
   }
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
     this.cooldown.tick(dt);
     this.line.tick(dt);
+    this.motorState = ctx.motor.snapshot.stateId;
     const inState = ctx.motor.snapshot.stateId === ASCEND_STATE;
     // The gate entry lasts while he gathers and rises, and no longer.
     if (ctx.gate.isRunning(ASCEND_ACTION) && !(inState && this.state.rising)) {
@@ -105,6 +116,7 @@ export class AscendAbility implements AbilityModule {
       ctx.buttons.claim('d1');
       ctx.buttons.claim('d3');
       this.grounded = ctx.motor.snapshot.grounded;
+      this.updateSlam(ctx, inState);
       this.sword.update(dt);
       if (this.profiled) {
         const wanted = this.sword.spin.active ? this.spinSet : this.sword.holding ? this.heldSet : this.swordSet;
@@ -129,6 +141,7 @@ export class AscendAbility implements AbilityModule {
     if (props) props.swordClock = this.sword;
     const host = presenter as Partial<SwordHost>;
     host.setSwordCharge?.(this.shown.active && this.charge.charging, this.charge.airCharge, this.charge.orbs);
+    host.setSlamPhase?.(this.shown.active && this.motorState === SLAM_STATE ? this.slam.phase : null);
     host.setSlamLine?.(this.line, this.swordTuning.slamLineSpeed);
   }
 
@@ -166,6 +179,7 @@ export class AscendAbility implements AbilityModule {
 
   statusTag(): string | null {
     if (!this.shown.active) return null;
+    if (this.motorState === SLAM_STATE) return 'HOLY SLAM';
     if (this.sword.spin.active) return 'SPINNING';
     if (this.charge.orbs) return 'CHARGED';
     return this.state.rising ? 'ASCENDING' : 'HOLY SWORD';
@@ -173,6 +187,27 @@ export class AscendAbility implements AbilityModule {
 
   dispose(): void {
     this.offs.forEach((off) => off());
+  }
+
+  /** 1 in the air: the Holy Slam. Its impact is dealt here, once the state reports it. */
+  private updateSlam(ctx: AbilityContext, inAscend: boolean): void {
+    const snap = ctx.motor.snapshot;
+    const inSlam = snap.stateId === SLAM_STATE;
+    if (snap.grounded && !inSlam) this.slammed = false;
+    if (!inSlam && !this.slammed && !snap.grounded && ctx.buttons.raw('d1').pressed && ctx.gate.isRunning('sword')) {
+      if (inAscend) {
+        this.state.endRise();
+        this.state.forceRecovery(); // the Slam ends the rise
+      }
+      this.slammed = true;
+      this.slamCharge = this.charge.spend();
+      this.slamOrbs = this.charge.consumeOrbs();
+      ctx.motor.requestState(SLAM_STATE);
+      ctx.events.emit('ability:used', { ability: SLAM_IMPACT_ID, variant: 'start' });
+    }
+    if (inSlam && this.slam.takeImpact()) {
+      slamImpact(ctx, this.swordTuning, this.tuning, this.slam.impactAt, this.slamCharge, this.slamOrbs);
+    }
   }
 
   /** The sword's movement profile on draw, the fighter's own again on stow or respawn. */

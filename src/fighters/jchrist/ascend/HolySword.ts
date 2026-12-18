@@ -8,6 +8,7 @@ import { createHit } from '../../../physics/PhysicsWorld';
 import type { AbilityContext, AbilityStatus } from '../../types';
 import { aimYaw } from '../aiming';
 import { JCHRIST_ICONS } from '../icons';
+import { SLAM_STATE } from './SwordSlamState';
 import { SLAM_LINE_ID, type SlamLine } from './SlamLine';
 import type { SwordTuning } from './swordTuning';
 import type { AscendTuning } from './tuning';
@@ -93,7 +94,7 @@ export class HolySword implements SwordClock {
 
   update(dt: number): void {
     const { buttons, motor, gate, self } = this.ctx;
-    if (!gate.allows('sword') || !gate.isRunning('sword') || motor.snapshot.stateId === 'combat.launch' || self.reel) {
+    if (!gate.allows('sword') || !gate.isRunning('sword') || motor.snapshot.stateId === 'combat.launch' || motor.snapshot.stateId === SLAM_STATE || self.reel) {
       if (this.spin.active || this.chop.active) this.signal('ready');
       this.clear();
       return;

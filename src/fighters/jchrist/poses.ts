@@ -2,6 +2,7 @@
 import { setJoint, type Pose } from '../../presentation/pose';
 import { arms, legs, POSES, type PoseFn } from '../../presentation/poses';
 import { WINDMILL_POSES } from './breakdance/windmillPoses';
+import { SLAM_POSES } from './ascend/slamPoses';
 
 /** Flying: one arm straight up, the other down his side, torso forward about 15°, legs trailing. */
 const soar: PoseFn = (pose) => {
@@ -133,4 +134,5 @@ export const JCHRIST_POSES: Record<string, PoseFn> = {
   'jchrist.surfStance': surfStance,
   'jchrist.rideSprint': rideSprint,
   ...WINDMILL_POSES,
+  ...SLAM_POSES,
 };

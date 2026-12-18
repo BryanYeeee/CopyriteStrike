@@ -50,6 +50,11 @@ export class AscendState implements MovementState {
     return this.phase === 'recovery';
   }
 
+  /** Straight to recovery (the Holy Slam may start in the rise). */
+  forceRecovery(): void {
+    this.startRecovery();
+  }
+
   /** Pressing 1 again: end the rise early, into recovery. */
   endRise(): void {
     if (this.rising) this.endRequested = true;

@@ -10,6 +10,8 @@ import type { SlamLineView } from './vfx/SlamLineFx';
 
 export interface SwordHost {
   setSwordCharge(charging: boolean, airCharge: number, orbs: boolean): void;
+  /** The Holy Slam's phase while he is in it. */
+  setSlamPhase(phase: 'hang' | 'dive' | 'kneel' | null): void;
   /** The slam line, so its effect can race along it. */
   setSlamLine(line: SlamLineView, speed: number): void;
 }

@@ -62,6 +62,13 @@ export class SwordCharge {
     return true;
   }
 
+  /** The charge as it stands, emptied: for a Slam that is about to use it. */
+  spend(): number {
+    const had = this.airCharge;
+    this.airCharge = 0;
+    return had;
+  }
+
   /** A Slam or a Pound takes the orbs for a bigger hit. True if there were any. */
   consumeOrbs(): boolean {
     const had = this.orbs;

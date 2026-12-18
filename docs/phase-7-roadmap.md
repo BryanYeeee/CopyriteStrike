@@ -156,13 +156,15 @@ _Deviation: `toggleAnimTime` now blocks a flask throw for 0.6 s after 2, so two 
 
 *Deviation:* the whole spin, top and flips, uses one `spinSet` (the flips' gravity scale lives in it); the body turn is a quaternion on the rig root (the presenter now sets all three root Euler angles each frame), with the flip pivoting about his middle.
 
-### [ ] T98 — Holy Slam
+### [x] T98 — Holy Slam
 **Read:** §9.6.
 **Scope:** `jchrist.swordSlam` (hang, dive, impact, kneel); charge and orb scaling; the impact VFX; replace the inert air-1 handler.
 
 **Tests:** §13 "Sword" (slam items); one per airtime; it ends Ascend's rise.
 
 **Done when:** 1 in the air drives him into the ground in a kneel with a huge ring; charged and orbed slams hit visibly harder and wider.
+
+*Deviation:* no camera shake (the existing hitstop applies). The dive's light trail is a cone above him, not a particle stream.
 
 ### [ ] T99 — Sword Throw and superman dive
 **Read:** §9.7.

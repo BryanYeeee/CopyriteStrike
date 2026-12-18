@@ -5,11 +5,13 @@ import { addJoint, type Pose } from '../../../presentation/pose';
 import type { ProceduralRig } from '../../../presentation/ProceduralRig';
 import type { JChristProps } from '../JChristProps';
 import { SlamLineFx, type SlamLineView } from '../vfx/SlamLineFx';
+import { SlamImpactFx } from '../vfx/SlamImpactFx';
 import { SpinCloud } from '../vfx/SpinCloud';
 import { SwordOrbs } from '../vfx/SwordOrbs';
 import { CHOP_ID, DRAW_TIME, SWORD_ID } from './HolySword';
 import { ORBS_ID } from './SwordCharge';
-import { brace, CARRY, CHARGE, GUARD, sampleSwing, SPIN, SwordPose } from './swordSwing';
+import { brace, CARRY, CHARGE, GUARD, sampleSwing, SLAM_DIVE, SLAM_KNEEL, SPIN, SwordPose } from './swordSwing';
+import { SLAM_IMPACT_ID } from './slamImpact';
 import { heavyPhase, heft, type Heft } from './swordHeft';
 import { SwordTrail } from './SwordTrail';
 import type { SwordTuning } from './swordTuning';
@@ -100,6 +102,10 @@ export class SwordView {
   private carryW = 0;
   private holdW = 0;
   private blend = 0;
+  private slam: 'hang' | 'dive' | 'kneel' | null = null;
+  private diveW = 0;
+  private kneelW = 0;
+  private readonly impactFx = new SlamImpactFx();
   private readonly cloud = new SpinCloud();
   private readonly feet = new THREE.Vector3();
   private cloudW = 0;
@@ -126,12 +132,20 @@ export class SwordView {
     if (orbs !== this.orbs.wanted) this.orbs.set(orbs);
   }
 
+  setSlamPhase(phase: 'hang' | 'dive' | 'kneel' | null): void {
+    this.slam = phase;
+  }
+
   setLine(line: SlamLineView, speed: number): void {
     this.line = line;
     this.lineSpeed = speed;
   }
 
-  onMove({ ability, variant, duration }: GameEvents['ability:used']): void {
+  onMove({ ability, variant, duration, x, y, z, radius, charge }: GameEvents['ability:used']): void {
+    if (ability === SLAM_IMPACT_ID) {
+      if (variant === 'impact') this.impactFx.play(x ?? 0, y ?? 0, z ?? 0, radius ?? 5, charge ?? 0);
+      return;
+    }
     if (ability === ORBS_ID) {
       if (variant === 'orbsPop') this.orbs.popNow();
       return;
@@ -205,7 +219,9 @@ export class SwordView {
     this.age = clock ? DRAW_TIME - clock.drawLeft : Math.min(DRAW_TIME, this.age + dt);
     this.spinWeight = damp(this.spinWeight, this.spinning ? 1 : 0, 30, dt);
     const free = !this.stroke && !this.spinning && this.age >= DRAW_TIME;
-    this.chargeW = damp(this.chargeW, free && this.charging ? 1 : 0, 14, dt);
+    this.chargeW = damp(this.chargeW, (free && this.charging) || this.slam === 'hang' ? 1 : 0, 14, dt);
+    this.diveW = damp(this.diveW, this.slam === 'dive' ? 1 : 0, 18, dt);
+    this.kneelW = damp(this.kneelW, this.slam === 'kneel' ? 1 : 0, 16, dt);
     this.holdW = damp(this.holdW, free && clock?.holding ? 1 : 0, 10, dt);
     this.carryW = damp(this.carryW, free && sprinting && !this.charging ? 1 : 0, 12, dt);
     if (this.stroke) {
@@ -227,7 +243,9 @@ export class SwordView {
     if (!this.stroke) this.weight.pitch = this.weight.drop = this.weight.bend = 0;
     if (this.carryW > 0.001) this.current.blend(this.current, CARRY, this.carryW);
     if (this.chargeW > 0.001) this.current.blend(this.current, CHARGE, this.chargeW);
-    if (this.stroke || this.holdW > 0.001 || this.spinWeight > 0.001 || this.carryW > 0.001 || this.chargeW > 0.001) {
+    if (this.diveW > 0.001) this.current.blend(this.current, SLAM_DIVE, this.diveW);
+    if (this.kneelW > 0.001) this.current.blend(this.current, SLAM_KNEEL, this.kneelW);
+    if (this.stroke || this.holdW > 0.001 || this.spinWeight > 0.001 || this.carryW > 0.001 || this.chargeW > 0.001 || this.diveW > 0.001 || this.kneelW > 0.001) {
       brace(pose, this.current, planted);
       addJoint(pose, 'scarf1', -0.66 * this.spinWeight);
       this.trailLegs(pose);
@@ -370,6 +388,7 @@ export class SwordView {
     if (this.line) this.lineFx.update(scene, this.line, this.lineSpeed);
     if (this.cutting && scene && this.trail.mesh.parent !== scene) scene.add(this.trail.mesh);
     this.cloud.update(scene, this.feet, this.cloudW, this.turn);
+    this.impactFx.update(scene, dt, this.slam === 'dive', this.feet);
     this.trail.update(dt, this.cutting, this.props.board.blade.root, this.props.swordLength);
   }
 
@@ -378,5 +397,6 @@ export class SwordView {
     this.orbs.dispose();
     this.lineFx.dispose();
     this.cloud.dispose();
+    this.impactFx.dispose();
   }
 }
