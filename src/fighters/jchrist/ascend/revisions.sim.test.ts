@@ -3,8 +3,6 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createSim, testLevel } from '../../../movement/testHarness';
 import { jchrist } from '../definition';
 import { ASCEND_ID, type AscendAbility } from './AscendAbility';
-import { Vector3 } from 'three';
-import { capElevation } from './AscendAbility';
 import { POUND_STATE } from './SwordPoundState';
 import type { SwordTuning } from './swordTuning';
 
@@ -112,15 +110,15 @@ describe('Toss', () => {
 });
 
 describe('revisions', () => {
-  it('caps how high the throw can point, and leaves downward and level aims alone', () => {
-    const up = capElevation(new Vector3(0, 0.95, -0.31).normalize(), 45);
-    expect(Math.asin(up.y)).toBeCloseTo(Math.PI / 4);
-    expect(up.length()).toBeCloseTo(1);
-    expect(up.z).toBeLessThan(0); // still forward
-    const straightUp = capElevation(new Vector3(0, 1, 0), 45);
-    expect(Math.asin(straightUp.y)).toBeCloseTo(Math.PI / 4);
-    const down = new Vector3(0, -0.8, -0.6);
-    expect(capElevation(down.clone(), 45).equals(down)).toBe(true);
+  it('1 throws level and forward even when aiming high', () => {
+    const { sim, tap } = setup();
+    sim.look.pitch = 0.9;
+    const thrown = (sim.fighter.abilityModules.find((m) => m.id === ASCEND_ID) as unknown as { thrown: { position: { y: number; z: number } } }).thrown;
+    tap('Digit1');
+    let peak = 0;
+    sim.run(0.9, () => { peak = Math.max(peak, thrown.position.y); });
+    expect(peak).toBeLessThan(2.5); // chest height, never climbing
+    expect(thrown.position.z).toBeLessThan(-5);
   });
 
   it('a strike pressed during the toss waits for the catch and then slams, however long it takes', () => {

@@ -177,7 +177,9 @@ export class JChristPresenter implements CharacterPresenter, PropHost, WindmillH
     input.cycle = this.windmill.cycle;
     input.bookOut = !this.props.book.isHeld;
     const surfing = this.rider.stance > 0.5 && SURF_STANCE_POSES.includes(snap.pose);
-    const id = surfing ? 'jchrist.surfStance' : goal ? 'jchrist.rideSprint' : snap.pose;
+    // An air roll while flipping with the sword: the flip is the turn, so no tumble on top of it.
+    const flipRoll = snap.pose === 'roll' && this.sword.flipping;
+    const id = surfing ? 'jchrist.surfStance' : goal ? 'jchrist.rideSprint' : flipRoll ? 'fall' : snap.pose;
     const shape = (JCHRIST_POSES as Record<string, PoseFn | undefined>)[id] ?? JCHRIST_POSES.idle;
     shape(pose, input);
     this.lastPose = snap.pose;
@@ -195,7 +197,7 @@ export class JChristPresenter implements CharacterPresenter, PropHost, WindmillH
     const dropAlpha = blend > 0 ? 1 - Math.exp((-4 / blend) * frameDt) : 1;
     rig.apply(pose, alpha, dropAlpha);
     rig.root.scale.set(size, size * (1 - this.squash), size);
-    if (snap.pose === 'roll') rig.settle();
+    if (snap.pose === 'roll' && !flipRoll) rig.settle();
     this.updateAura(snap, frameDt);
     this.sword.update(rig, input.time, frameDt);
     this.props.update(frameDt, scene); // after the pose, so they ride it
@@ -322,9 +324,10 @@ export class JChristPresenter implements CharacterPresenter, PropHost, WindmillH
 
   /** Tumbles and one-shots; a turn that is cut short eases back instead of snapping upright. */
   private spinBody(snap: MotorSnapshot, frameDt: number): void {
-    const turning = this.actions.spinning || snap.pose === 'roll';
+    const rolling = snap.pose === 'roll' && !this.sword.flipping;
+    const turning = this.actions.spinning || rolling;
     _spin.identity();
-    if (snap.pose === 'roll') _spin.setFromAxisAngle(TUMBLE_AXIS, Math.PI * 2 * snap.stateProgress);
+    if (rolling) _spin.setFromAxisAngle(TUMBLE_AXIS, Math.PI * 2 * snap.stateProgress);
     this.actions.apply(this.pose, _spin, snap.facingYaw, frameDt);
     if (turning) this.rig.spin.copy(_spin);
     else this.rig.spin.slerp(IDENTITY, 1 - Math.exp(-this.anim.poseSharpness * frameDt));

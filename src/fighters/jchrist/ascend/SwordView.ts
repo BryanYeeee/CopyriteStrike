@@ -11,7 +11,7 @@ import { SwordOrbs } from '../vfx/SwordOrbs';
 import { CHOP_ID, DRAW_TIME, SWORD_ID } from './HolySword';
 import { ORBS_ID } from './SwordCharge';
 import {
-  brace, CARRY, CHARGE, GUARD, sampleSwing, SLAM_DIVE, SLAM_KNEEL, SPIN, STRIKE_FINISH, STRIKE_LOAD, SwordPose, THROW,
+  brace, CARRY, CHARGE, GUARD, sampleSwing, SLAM_DIVE, SLAM_KNEEL, SPIN, STRIKE_FINISH, SwordPose, THROW,
 } from './swordSwing';
 import type { ThrownView } from './ThrownSword';
 import { SLAM_IMPACT_ID } from './slamImpact';
@@ -108,6 +108,7 @@ export class SwordView {
   private blend = 0;
   private slam: 'hang' | 'dive' | 'kneel' | null = null;
   private strike = false;
+  private swingW = 0;
   private diveW = 0;
   private kneelW = 0;
   private throwW = 0;
@@ -204,6 +205,11 @@ export class SwordView {
     this.props.book.content.visible = this.props.flask.prop.content.visible = true;
   }
 
+  /** Spinning in the air: the vertical flips. */
+  get flipping(): boolean {
+    return this.spinning && this.blend > 0.3;
+  }
+
   /** Drawn, or still on its way back to the strap. */
   get out(): boolean {
     return this.drawn || this.returning;
@@ -236,9 +242,12 @@ export class SwordView {
     this.age = clock ? DRAW_TIME - clock.drawLeft : Math.min(DRAW_TIME, this.age + dt);
     this.spinWeight = damp(this.spinWeight, this.spinning ? 1 : 0, 30, dt);
     const free = !this.stroke && !this.spinning && this.age >= DRAW_TIME;
-    this.chargeW = damp(this.chargeW, (free && this.charging) || this.slam === 'hang' ? 1 : 0, 14, dt);
-    this.diveW = damp(this.diveW, this.slam === 'dive' ? 1 : 0, 18, dt);
-    this.kneelW = damp(this.kneelW, this.slam === 'kneel' ? 1 : 0, 16, dt);
+    // The LMB strike keeps the sword back until it makes one large swing from the charge to the floor.
+    const strikeHold = this.strike && this.slam !== null;
+    this.chargeW = damp(this.chargeW, (free && this.charging) || this.slam === 'hang' || strikeHold ? 1 : 0, 14, dt);
+    this.diveW = damp(this.diveW, this.slam === 'dive' && !this.strike ? 1 : 0, 18, dt);
+    this.kneelW = damp(this.kneelW, this.slam === 'kneel' && !this.strike ? 1 : 0, 16, dt);
+    this.swingW = damp(this.swingW, strikeHold && this.slam !== 'hang' ? 1 : 0, this.slam === 'kneel' ? 26 : 5, dt);
     this.throwW = damp(this.throwW, this.windup ? 1 : 0, 22, dt);
     this.holdW = damp(this.holdW, free && clock?.holding ? 1 : 0, 10, dt);
     this.carryW = damp(this.carryW, free && sprinting && !this.charging ? 1 : 0, 12, dt);
@@ -263,11 +272,16 @@ export class SwordView {
     if (!this.stroke) this.weight.pitch = this.weight.drop = this.weight.bend = 0;
     if (this.carryW > 0.001) this.current.blend(this.current, CARRY, this.carryW);
     if (this.chargeW > 0.001) this.current.blend(this.current, CHARGE, this.chargeW);
-    // The 1 slam stabs straight down; the LMB strike is the third stroke's overhead load and flat slam.
-    if (this.diveW > 0.001) this.current.blend(this.current, this.strike ? STRIKE_LOAD : SLAM_DIVE, this.diveW);
-    if (this.kneelW > 0.001) this.current.blend(this.current, this.strike ? STRIKE_FINISH : SLAM_KNEEL, this.kneelW);
+    // The 1 slam stabs straight down.
+    if (this.diveW > 0.001) this.current.blend(this.current, SLAM_DIVE, this.diveW);
+    if (this.kneelW > 0.001) this.current.blend(this.current, SLAM_KNEEL, this.kneelW);
+    if (this.swingW > 0.001) {
+      // One big arc: up and over from behind his back, down to the floor in front.
+      this.current.blend(this.current, STRIKE_FINISH, this.swingW);
+      this.current.lift += 1.3 * Math.sin(Math.PI * Math.min(1, this.swingW));
+    }
     if (this.throwW > 0.001) this.current.blend(this.current, THROW, this.throwW);
-    if (this.stroke || this.holdW > 0.001 || this.spinWeight > 0.001 || this.carryW > 0.001 || this.chargeW > 0.001 || this.diveW > 0.001 || this.kneelW > 0.001 || this.throwW > 0.001) {
+    if (this.stroke || this.holdW > 0.001 || this.spinWeight > 0.001 || this.carryW > 0.001 || this.chargeW > 0.001 || this.diveW > 0.001 || this.kneelW > 0.001 || this.throwW > 0.001 || this.swingW > 0.001) {
       brace(pose, this.current, planted);
       addJoint(pose, 'scarf1', -0.66 * this.spinWeight);
       this.trailLegs(pose);

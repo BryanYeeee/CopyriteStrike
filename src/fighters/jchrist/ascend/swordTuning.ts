@@ -37,7 +37,6 @@ export const swordSection = defineSection({
     slamOrbBonus: num('Slam orb bonus', 1.5, 1, 4, 0.05, '×', { hint: 'Damage and radius with the orbs' }),
     slamKneel: num('Slam kneel', 0.35, 0.05, 1.5, 0.01, 's'),
     slamKneelLock: num('Slam kneel lock', 0.12, 0, 1, 0.01, 's', { hint: 'Before Jump or Roll can cancel it' }),
-    throwMaxAngle: num('Throw max angle', 45, 0, 89, 1, 'deg', { hint: 'How high it can be thrown' }),
     throwWindup: num('Throw windup', 0.45, 0, 1, 0.01, 's'),
     swordThrowSpeed: num('Throw speed', 45, 10, 120, 1, 'm/s'),
     swordThrowRange: num('Throw range', 16, 3, 40, 0.5, 'm'),

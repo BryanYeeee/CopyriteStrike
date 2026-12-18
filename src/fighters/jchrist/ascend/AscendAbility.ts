@@ -14,7 +14,7 @@ import { SLAM_IMPACT_ID, slamImpact, strikeImpact } from './slamImpact';
 import { DIVE_STATE, SwordDiveState } from './SwordDiveState';
 import { POUND_STATE, SwordPoundState, ThrownPose } from './SwordPoundState';
 import { THROW_ID, ThrownSword } from './ThrownSword';
-import { aimYaw, towardAim } from '../aiming';
+import { aimYaw } from '../aiming';
 import { areAllies } from '../../../combat/CombatWorld';
 import { chestOf } from '../../../combat/hitTests';
 import type { Combatant, HitSpec } from '../../../combat/types';
@@ -29,15 +29,6 @@ export const ASCEND_ACTION = 'ascend';
 const _boost = new Vector3();
 /** The sword's pose in each phase of the Toss. */
 const POUND_VIEW = { windup: null, toss: 'hang', hang: 'hang' } as const;
-/** Limits how far above the horizon a direction points (deg); downward is free. */
-export function capElevation(dir: Vector3, maxDeg: number): Vector3 {
-  const max = Math.sin((maxDeg * Math.PI) / 180);
-  if (dir.y <= max) return dir;
-  const flat = Math.hypot(dir.x, dir.z);
-  const scale = flat > 1e-6 ? Math.sqrt(1 - max * max) / flat : 0;
-  dir.set(dir.x * scale, max, dir.z * scale);
-  return dir;
-}
 const _origin = new Vector3();
 const _aim = new Vector3();
 const _chest = new Vector3();
@@ -281,8 +272,8 @@ export class AscendAbility implements AbilityModule {
     }
     if (inDive && this.dive.takeThrow()) {
       chestOf(ctx.self, _origin);
-      towardAim(ctx, _origin, _aim);
-      capElevation(_aim, t.throwMaxAngle);
+      // 1 goes straight forward along where he faces; 3 is the way up.
+      _aim.set(-Math.sin(aimYaw(ctx)), 0, -Math.cos(aimYaw(ctx)));
       this.thrown.throwFrom(_origin, _aim, this.throwSprint);
       this.diveStruck.clear();
       this.throwCooldown.start(t.swordThrowCooldown);
