@@ -1,7 +1,7 @@
 // Follow camera (docs/movement-system.md §11). Presentation only.
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
 import type { CameraTuning } from '../config/sections/camera';
-import { clamp, damp, lerp } from '../core/math';
+import { angleDelta, clamp, damp, lerp, moveToward } from '../core/math';
 import type { MotorSnapshot } from '../movement/types';
 import { Layer } from '../physics/collisionGroups';
 import { createHit, type PhysicsQueries } from '../physics/PhysicsWorld';
@@ -13,6 +13,8 @@ const DIP_RECOVERY = 14;
 const SCALE_SHARPNESS = 5;
 /** Probe used to keep the look point out of geometry (m). */
 const PIVOT_RADIUS = 0.15;
+const SELECT_FOV = 36;
+const SELECT_ANGLE = Math.PI - 0.28;
 
 const _target = new Vector3();
 const _forward = new Vector3();
@@ -39,6 +41,13 @@ export interface CameraShift {
 }
 
 export class ThirdPersonCamera {
+  /** The aim ray stays on the gameplay camera throughout the selection orbit. */
+  readonly aimPosition = new Vector3();
+  private followFov: number;
+  private readonly offset = new Vector3();
+  private selectProgress = 0;
+  private selectTurn = 0;
+  private selectHeight = 0;
   private readonly shift: CameraShift = { shoulder: 0, up: 0 };
   yaw = 0;
   pitch = -0.15;
@@ -60,7 +69,14 @@ export class ThirdPersonCamera {
     private readonly tuning: CameraTuning,
     private readonly physics: PhysicsQueries,
     private readonly follow: FollowContext,
-  ) {}
+  ) {
+    this.followFov = camera.fov;
+  }
+
+  /** During selection, keep the arena camera clear of walls without cropping the fighter. */
+  get backdropOffset(): Vector3 | null {
+    return this.selectProgress > 0 ? this.offset : null;
+  }
 
   /** Look behind the player, instantly. For spawn and respawn. */
   reset(yaw: number): void {
@@ -102,7 +118,7 @@ export class ThirdPersonCamera {
     this.shakeLeft = c.hitShakeTime;
   }
 
-  update(snap: MotorSnapshot, frameDt: number): void {
+  update(snap: MotorSnapshot, frameDt: number, selecting = false): void {
     const c = this.tuning;
     const speed = Math.hypot(snap.velocity.x, snap.velocity.z);
     const excess = Math.max(0, speed - this.follow.runSpeed());
@@ -132,8 +148,19 @@ export class ThirdPersonCamera {
     this.placeBehind(
       (c.distance + Math.min(c.maxExtraDistance, c.speedDistanceGain * excess)) * this.scale, frameDt,
     );
-    this.updateFov(excess, frameDt);
-    this.applyShake(frameDt);
+    const targetFov = Math.min(c.fovMax, c.fovBase + c.fovSpeedGain * excess);
+    this.followFov = damp(this.followFov, targetFov, c.fovSharpness, frameDt);
+    if (selecting || this.selectProgress > 0) {
+      this.aimPosition.copy(this.camera.position);
+      this.orbit(snap, frameDt, selecting);
+    }
+    if (!this.selectProgress) {
+      this.setFov(this.followFov);
+      this.applyShake(frameDt);
+      this.aimPosition.copy(this.camera.position);
+    } else {
+      this.shakeLeft = 0;
+    }
   }
 
   private applyShake(frameDt: number): void {
@@ -186,13 +213,47 @@ export class ThirdPersonCamera {
     this.distance =
       clear < this.distance ? clear : damp(this.distance, clear, c.collisionRecoverSharpness, frameDt);
     this.camera.position.copy(_look).addScaledVector(_back, this.distance);
-    this.camera.lookAt(_look.addScaledVector(_forward, 0.001));
+    this.camera.lookAt(_target.copy(_look).addScaledVector(_forward, 0.001));
   }
 
-  private updateFov(excess: number, frameDt: number): void {
+  private orbit(snap: MotorSnapshot, dt: number, selecting: boolean): void {
     const c = this.tuning;
-    const target = Math.min(c.fovMax, c.fovBase + c.fovSpeedGain * excess);
-    const fov = damp(this.camera.fov, target, c.fovSharpness, frameDt);
+    const height = this.follow.height(snap.profile);
+    if (!this.selectProgress) {
+      this.selectTurn = 0;
+      this.selectHeight = height;
+    }
+    // Unwrap against the previous turn so crossing +/-PI never reverses a swing.
+    this.selectTurn += angleDelta(this.yaw + this.selectTurn, snap.facingYaw + SELECT_ANGLE);
+    const step = c.selectTime > 0 ? dt / c.selectTime : 1;
+    this.selectProgress = moveToward(this.selectProgress, selecting ? 1 : 0, step);
+    if (!this.selectProgress) return;
+    const t = MathUtils.smoothstep(this.selectProgress, 0, 1);
+    const yaw = this.yaw + this.selectTurn * t;
+    const pitch = lerp(this.pitch, -0.04, t);
+    const cos = Math.cos(pitch);
+    _back.set(Math.sin(yaw) * cos, -Math.sin(pitch), Math.cos(yaw) * cos);
+
+    // A switch can change height substantially on the first frame of the return trip.
+    this.selectHeight = damp(this.selectHeight, height, SCALE_SHARPNESS, dt);
+    const portrait = this.camera.aspect <= 1;
+    _target.copy(snap.position);
+    _target.y += this.selectHeight * 0.66;
+    _look.lerp(_target, t);
+    const distance = lerp(this.distance, this.selectHeight * (portrait ? 2.15 : 1.73), t);
+    this.offset.set(0, 0, 0);
+    if (this.physics.castSphere(_look, c.collisionRadius, _back, distance, Layer.WORLD, this.hit)) {
+      this.offset.copy(_back).multiplyScalar(Math.max(0, this.hit.distance - c.collisionPadding) - distance);
+    }
+    this.camera.position.copy(_look).addScaledVector(_back, distance);
+    this.camera.lookAt(_look.addScaledVector(_back, -0.001));
+    this.setFov(lerp(this.followFov, SELECT_FOV, t));
+    // Leave room on the right without pushing the orbit pivot into a nearby wall.
+    const halfWidth = this.camera.aspect * Math.tan(MathUtils.degToRad(this.camera.fov / 2));
+    if (!portrait) this.camera.rotateY(-Math.atan(0.26 * halfWidth * t));
+  }
+
+  private setFov(fov: number): void {
     if (Math.abs(fov - this.camera.fov) < 1e-3) return;
     this.camera.fov = fov;
     this.camera.updateProjectionMatrix();
