@@ -36,6 +36,8 @@ const _size = new THREE.Vector3();
 const _centre = new THREE.Vector3();
 /** The platform sits this far under the book, so pages leaving the book's centre start clear of it (m). */
 const PLATFORM_GAP = 0.02;
+/** Feet this far under its top still count as on it (m). */
+const PASS_TOLERANCE = 0.05;
 const NO_ROTATION = new THREE.Quaternion();
 
 /** The hovering book's disc, for the flask to test against. */
@@ -49,6 +51,8 @@ export class BookAbility implements AbilityModule {
   private platform!: TemporaryBox;
   /** Side of the platform now in the world (m); 0 when there is none. */
   private placedSide = 0;
+  /** Whether bodies stand on it now: it is only solid to someone whose feet are above it. */
+  private platformSolid = true;
   private facing = 0;
   /** How long LMB has been down since the throw, and whether that made it a hold. */
   private downTime = 0;
@@ -119,6 +123,7 @@ export class BookAbility implements AbilityModule {
       }
     }
     this.updatePlatform(ctx);
+    this.passFromBelow(ctx);
     if (this.facing > 0) ctx.motor.face(aimYaw(ctx));
     this.refreshStatus();
   }
@@ -149,6 +154,18 @@ export class BookAbility implements AbilityModule {
       if (!this.platform.place(_centre, _size, NO_ROTATION)) return;
     }
     this.placedSide = side;
+    this.platformSolid = true; // a new collider starts solid; `passFromBelow` rules on it
+  }
+
+  /** One way: he rises through it from below and lands on top, so it can never trap him as it grows. */
+  private passFromBelow(ctx: AbilityContext): void {
+    if (this.placedSide === 0) return;
+    const top = this.book.position.y - PLATFORM_GAP;
+    const solid = ctx.motor.snapshot.position.y >= top - PASS_TOLERANCE;
+    if (solid === this.platformSolid) return;
+    this.platformSolid = solid;
+    if (solid) this.platform.solid();
+    else this.platform.ghost();
   }
 
   private removePlatform(): void {

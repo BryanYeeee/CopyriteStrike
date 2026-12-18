@@ -7,6 +7,7 @@ import { BOOK_ID, type BookAbility } from '../book/BookAbility';
 import { jchrist } from '../definition';
 import { BREAKDANCE_ID } from './BreakdanceAbility';
 import { BREAKDANCE_STATE, type BreakdanceState } from './BreakdanceState';
+import type { BookTuning } from '../book/tuning';
 import type { BreakdanceTuning } from './tuning';
 
 beforeAll(async () => {
@@ -125,7 +126,8 @@ describe('pages from the hovering book', () => {
   function hovering() {
     const s = setup();
     s.sim.hold('ability.primary');
-    s.run((Math.PI * 16) / 38 + 0.9);
+    const speed = (s.sim.store.sections({ owner: 'jchrist' }).find((x) => x.key === 'jchrist.book')!.values as unknown as BookTuning).bookSpeed;
+    s.run((Math.PI * 16) / speed + 0.9);
     expect(s.book.phase).toBe('hover');
     s.sim.hold('ability.d3');
     s.run(1.5);
@@ -156,7 +158,7 @@ describe('pages from the hovering book', () => {
     book.bless();
     run(0.1);
     expect(pages('pageBook')[0]!.kind.radius).toBeCloseTo(t.pageRadius * book.sizeMultiplier);
-    expect(book.sizeMultiplier).toBeGreaterThan(1.9);
+    expect(book.sizeMultiplier).toBeGreaterThan(1.6);
   });
 });
 

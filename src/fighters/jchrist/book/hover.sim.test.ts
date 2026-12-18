@@ -63,6 +63,19 @@ describe('hovering book', () => {
     expect(solidBelow(6)).toBeGreaterThan(6 + book.position.y - 0.5);
   });
 
+  it('lets him pass up through it from below, but not stand inside it', () => {
+    const { sim, book, hover } = setup();
+    hover();
+    // Directly under it, his head is inside the slab: nothing pushes him.
+    sim.fighter.motor.teleport(new Vector3(book.position.x, 0, book.position.z));
+    sim.run(0.5);
+    expect(sim.motor.position.y).toBeCloseTo(0, 1);
+    // Feet above its top: it is solid again and he stands on it.
+    sim.fighter.motor.teleport(new Vector3(book.position.x, book.position.y + 0.3, book.position.z));
+    sim.run(0.6);
+    expect(sim.motor.position.y).toBeCloseTo(book.position.y - 0.02, 1);
+  });
+
   it('is blessed by holy water and spun up by wine', () => {
     const { sim, book, hover, tuning } = setup();
     hover();
@@ -81,6 +94,7 @@ describe('hovering book', () => {
     sim.run(SIM_DT);
     sim.release('ability.d2');
     sim.run(0.8);
+    sim.look.pitch = 0.2; // wine falls short of a smaller book unless it is lobbed
     sim.hold('ability.secondary');
     sim.run(1.5);
     sim.release('ability.secondary');

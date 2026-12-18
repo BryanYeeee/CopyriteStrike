@@ -47,6 +47,12 @@ export class TemporaryBox {
     this.world.refreshQueries();
   }
 
+  /** Undoes `ghost`: bodies stand on it and bump it again. */
+  solid(): void {
+    this.collider?.setCollisionGroups(interactionGroups(Layer.WORLD, 0xffff));
+    this.world.refreshQueries();
+  }
+
   setRotation(rotation: Quaternion): void {
     this.collider?.setRotation(rotation);
     this.world.refreshQueries();
