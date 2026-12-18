@@ -9,8 +9,10 @@ const WHITE = 0xfff4d6;
 const DUST = 0xc9a86a;
 const RING_LIFE = 0.55;
 const PILLAR_LIFE = 0.6;
-const DUST_COUNT = 24;
-const SPARK_COUNT = 30;
+const DUST_COUNT = 72;
+const SPARK_COUNT = 150;
+const BASE_DUST = 24;
+const BASE_SPARKS = 30;
 const LIFE = 0.9;
 
 function glow(color: number): THREE.MeshBasicMaterial {
@@ -27,7 +29,7 @@ export class SlamImpactFx {
   private readonly puffGeometry = new THREE.SphereGeometry(0.4, 8, 6);
   private readonly sparkGeometry = new THREE.BoxGeometry(0.07, 0.07, 0.3);
   private readonly trailGeometry = new THREE.ConeGeometry(0.35, 1, 10, 1, true).translate(0, -0.5, 0);
-  private readonly rings = [new THREE.Mesh(this.ringGeometry, glow(GOLD)), new THREE.Mesh(this.ringGeometry, glow(WHITE))];
+  private readonly rings = [GOLD, WHITE, GOLD, WHITE].map((c) => new THREE.Mesh(this.ringGeometry, glow(c)));
   private readonly pillar = new THREE.Mesh(this.pillarGeometry, glow(WHITE));
   private readonly trail = new THREE.Mesh(this.trailGeometry, glow(GOLD));
   private readonly puffs: THREE.Mesh[] = [];
@@ -38,6 +40,8 @@ export class SlamImpactFx {
   private readonly at = new THREE.Vector3();
   private trailW = 0;
   private showPillar = true;
+  /** 1 for a plain slam; the LMB strike grows it with the height he fell from. */
+  private drama = 1;
 
   constructor() {
     this.root.add(...this.rings, this.pillar, this.trail);
@@ -57,6 +61,7 @@ export class SlamImpactFx {
   /** `strength` 1 is a plain slam; a charged or orbed one is bigger and brighter. */
   play(x: number, y: number, z: number, radius: number, strength: number, pillar = true): void {
     this.showPillar = pillar;
+    this.drama = pillar ? 1 : 1 + 3.5 * strength;
     this.at.set(x, y, z);
     this.radius = radius;
     this.strength = strength;
@@ -67,7 +72,9 @@ export class SlamImpactFx {
   update(scene: THREE.Object3D | null, dt: number, diving: boolean, feet: THREE.Vector3): void {
     this.trailW += ((diving ? 1 : 0) - this.trailW) * (1 - Math.exp(-20 * dt));
     this.age += dt;
-    const playing = this.age < LIFE;
+    const d = this.drama;
+    const life = LIFE * (1 + 0.45 * (d - 1));
+    const playing = this.age < life;
     this.root.visible = playing || this.trailW > 0.01;
     if (!this.root.visible) return;
     if (scene && this.root.parent !== scene) scene.add(this.root);
@@ -82,10 +89,10 @@ export class SlamImpactFx {
     if (!playing) return;
     const bright = Math.min(1, 0.6 + 0.4 * this.strength);
     this.rings.forEach((ring, i) => {
-      const k = Math.min(1, Math.max(0, this.age - 0.06 * i) / RING_LIFE);
-      ring.visible = k < 1;
+      const k = Math.min(1, Math.max(0, this.age - 0.08 * i) / (RING_LIFE * (1 + 0.3 * (d - 1))));
+      ring.visible = k < 1 && (i < 2 || d > 1.4 * i);
       ring.position.copy(this.at).setY(this.at.y + 0.07);
-      ring.scale.setScalar(Math.max(0.01, this.radius * (1 - (1 - k) ** 3) * (i ? 0.7 : 1)));
+      ring.scale.setScalar(Math.max(0.01, this.radius * (1 + 0.5 * (d - 1)) * (1 - (1 - k) ** 3) * (i ? 1 - 0.15 * i : 1)));
       (ring.material as THREE.MeshBasicMaterial).opacity = bright * (1 - k);
     });
     const pk = Math.min(1, this.age / PILLAR_LIFE);
@@ -94,22 +101,25 @@ export class SlamImpactFx {
     this.pillar.scale.set(1.3 + this.strength * 0.8, (7 + 5 * this.strength) * Math.min(1, pk * 6), 1.3 + this.strength * 0.8);
     (this.pillar.material as THREE.MeshBasicMaterial).opacity = 0.7 * (1 - pk);
     this.puffs.forEach((puff, i) => {
-      const k = Math.min(1, this.age / LIFE);
+      puff.visible = i < BASE_DUST * d;
+      const k = Math.min(1, this.age / life);
       const angle = (i / DUST_COUNT) * Math.PI * 2 + jitter(i, 1) * 0.2;
-      const reach = this.radius * (0.35 + 0.65 * Math.abs(jitter(i, 2))) * (1 - (1 - k) ** 2);
-      puff.position.set(this.at.x + Math.cos(angle) * reach, this.at.y + 0.25 + 0.8 * k, this.at.z + Math.sin(angle) * reach);
-      puff.scale.setScalar(0.8 + 2 * k);
+      const reach = this.radius * (1 + 0.5 * (d - 1)) * (0.35 + 0.65 * Math.abs(jitter(i, 2))) * (1 - (1 - k) ** 2);
+      puff.position.set(this.at.x + Math.cos(angle) * reach, this.at.y + 0.25 + 0.8 * k * d, this.at.z + Math.sin(angle) * reach);
+      puff.scale.setScalar((0.8 + 2 * k) * (1 + 0.5 * (d - 1)));
       (puff.material as THREE.MeshBasicMaterial).opacity = 0.4 * (1 - k);
     });
     this.sparks.forEach((spark, i) => {
+      spark.visible = i < BASE_SPARKS * d;
       const t = this.age;
       const angle = (i / SPARK_COUNT) * Math.PI * 2 + jitter(i, 3);
-      const out = 3 + 6 * Math.abs(jitter(i, 4));
-      const up = 5 + 7 * Math.abs(jitter(i, 5));
+      const out = (3 + 6 * Math.abs(jitter(i, 4))) * (1 + 0.5 * (d - 1));
+      const up = (5 + 7 * Math.abs(jitter(i, 5))) * (1 + 0.7 * (d - 1));
       spark.position.set(this.at.x + Math.cos(angle) * out * t, this.at.y + 0.2 + up * t - 12 * t * t, this.at.z + Math.sin(angle) * out * t);
       spark.rotation.y = -angle;
-      (spark.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - t / LIFE);
-      spark.visible = spark.position.y >= this.at.y;
+      spark.scale.setScalar(1 + 0.6 * (d - 1));
+      (spark.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - t / life);
+      spark.visible = i < BASE_SPARKS * d && spark.position.y >= this.at.y;
     });
   }
 

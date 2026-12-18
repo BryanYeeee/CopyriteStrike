@@ -43,7 +43,9 @@ export function strikeImpact(
     ctx.combat.dealHit(target, spec, _dir.normalize(), ctx.self.id, SLAM_IMPACT_ID, _chest);
   });
   ctx.events.emit('ability:used', {
-    ability: SLAM_IMPACT_ID, variant: 'strikeImpact', x: at.x, y: at.y, z: at.z, radius, charge: Math.min(1, scale / 3),
+    ability: SLAM_IMPACT_ID, variant: 'strikeImpact', x: at.x, y: at.y, z: at.z, radius,
+    // How high he fell, for the show: 0 close to the ground, 1 from 20 m, more beyond that.
+    charge: Math.min(1.6, drop / 20),
   });
   return { struck: struckSet, scale };
 }
