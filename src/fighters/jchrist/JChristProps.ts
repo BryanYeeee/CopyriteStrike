@@ -6,12 +6,15 @@ import type { SurfFeed } from './surf/SurfRider';
 import { CrossBoard } from './CrossBoard';
 import { createBook, createStrap, FlaskProp } from './props';
 
+const PRAYER_BLEND = 0.15;
+
 export class JChristProps {
   readonly backOffset = [0, -0.3, 0.08] as const;
   swordMorph = 0;
   swordLength = 0;
   swordScale = 1;
   swordTime = 0;
+  private prayer = false;
   private readonly bookParts = createBook();
   readonly book = this.bookParts.prop;
   readonly bookView = this.bookParts.view;
@@ -50,6 +53,11 @@ export class JChristProps {
 
   /** The book in his left hand, cover out; blends in from wherever it is. */
   holdBook(blendTime: number): void {
+    if (this.prayer) {
+      // Flat against his chest between the heels of his palms, spine down.
+      this.book.held(this.source, 'chest', { offset: [0, -0.1, -0.2], rotation: [-0.2, 0, 0], blendTime });
+      return;
+    }
     this.book.held(this.source, 'handL', {
       offset: [0, -0.1, -0.06], rotation: [0.2, 0, 0], blendTime,
     });
@@ -57,7 +65,23 @@ export class JChristProps {
 
   /** The flask in his right hand, neck in the fist; blends in from wherever it is. */
   holdFlask(blendTime: number): void {
+    if (this.prayer) {
+      // Hanging at his right hip from a cord.
+      this.flask.prop.held(this.source, 'chest', { offset: [0.3, -0.55, 0.02], blendTime });
+      return;
+    }
     this.flask.prop.held(this.source, 'handR', { offset: [0, -0.14, -0.02], blendTime });
+  }
+
+  /**
+   * Prayer: the book and flask ride his chest and hip instead of his hands. Only a prop that is
+   * in his keeping moves; one in the air is left alone.
+   */
+  setPrayer(on: boolean): void {
+    if (on === this.prayer) return;
+    this.prayer = on;
+    if (this.book.isHeld) this.holdBook(PRAYER_BLEND);
+    if (this.flask.prop.isHeld) this.holdFlask(PRAYER_BLEND);
   }
 
   /** Respawn: everything back where it lives, with no animation. */

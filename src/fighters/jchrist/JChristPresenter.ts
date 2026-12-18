@@ -18,8 +18,12 @@ import { JCHRIST_COLORS, jchristParts } from './look';
 import { JCHRIST_POSES } from './poses';
 import { STANCE_YAW, SurfRider } from './surf/SurfRider';
 import type { SurfTuning } from './surf/tuning';
-import { AscendAura } from './vfx/ascendAura';
-import { CloudEffect, cloudSection } from './vfx/cloud';
+import { cloudSection } from './vfx/cloud';
+import type { CloudRideTuning } from './vfx/rideTuning';
+import { CloudRide } from './vfx/CloudRide';
+import { rideGoal, wingsOnAirJump } from './vfx/rideRules';
+import { cloudRideSection, wingsSection } from './vfx/rideTuning';
+import { Wings } from './vfx/Wings';
 import { SwordView } from './ascend/SwordView';
 import type { AscendTuning } from './ascend/tuning';
 import type { SwordTuning } from './ascend/swordTuning';
@@ -32,14 +36,17 @@ const TUMBLE_AXIS = new THREE.Vector3(-1, 0, 0);
 const _spin = new THREE.Quaternion();
 const _tilt = new THREE.Quaternion();
 const _lean = new THREE.Quaternion();
+const _wingOrigin = new THREE.Vector3();
+const _wingFrame = new THREE.Quaternion();
 const _along = new THREE.Vector3();
 const _across = new THREE.Vector3();
 
 export class JChristPresenter implements CharacterPresenter, PropHost {
   private readonly rig = new ProceduralRig(jchristParts(), JCHRIST_COLORS.gold);
   private readonly anim: AnimationTuning;
-  private readonly cloud: CloudEffect;
-  private readonly aura = new AscendAura();
+  private readonly nimbus: CloudRide;
+  private readonly wings: Wings;
+  private readonly rideTuning: CloudRideTuning;
   private readonly sword: SwordView;
   private readonly ascend: AscendTuning;
   private readonly breakdance: BreakdanceTuning;
@@ -58,7 +65,9 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
 
   constructor(private readonly ctx: PresenterContext) {
     this.anim = ctx.store.register(animationSection, { owner: ctx.def.id });
-    this.cloud = new CloudEffect(ctx.store.register(cloudSection, { owner: ctx.def.id }));
+    this.rideTuning = ctx.store.register(cloudRideSection, { owner: ctx.def.id });
+    this.nimbus = new CloudRide(this.rideTuning, ctx.store.register(cloudSection, { owner: ctx.def.id }));
+    this.wings = new Wings(ctx.store.register(wingsSection, { owner: ctx.def.id }));
     this.props = new JChristProps(this);
     this.ascend = ctx.store.sections({ owner: ctx.def.id }).find((s) => s.key === `${ctx.def.id}.ascend`)!
       .values as unknown as AscendTuning;
@@ -70,7 +79,7 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
     this.surf = ctx.store.sections({ owner: ctx.def.id })
       .find((s) => s.key === `${ctx.def.id}.surf`)!.values as unknown as SurfTuning;
     this.rider = new SurfRider(this.props, this.surf);
-    this.rig.root.add(this.aura.root);
+    this.nimbus.mount(this.rig.root);
     const { events, tuning } = ctx;
     this.unsubscribe = [
       events.on('movement:jumped', ({ kind }) => {
@@ -85,9 +94,10 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
           this.actions.play(JCHRIST_ACTIONS.surfTrick, 0.5);
           return;
         }
-        // No flip: he lifts off a cloud.
+        // No flip: he lifts off a cloud, on wings.
         this.actions.play(JCHRIST_ACTIONS.cloudLift, tuning.air.flipDuration);
-        this.cloud.spawn(this.feet);
+        this.nimbus.spawnJump(this.feet);
+        if (wingsOnAirJump(false, this.sword.out)) this.wings.play();
       }),
       events.on('movement:landed', ({ impactSpeed }) => {
         this.rider.landed();
@@ -125,13 +135,24 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
     this.rider.update(snap, frameDt, this.props.surfFeed, scene0);
     this.surfEdges();
     rig.root.position.copy(snap.position);
-    rig.root.position.y += this.rider.lift;
+    rig.root.position.y += this.rider.lift + this.nimbus.lift;
     rig.root.rotation.y = snap.facingYaw + STANCE_YAW * this.rider.stance;
 
-    // The cloud lives in the world, not on his body: next to him in the scene.
+    // The clouds, halo and wings live in the world, not on his body: next to him in the scene.
     const scene = rig.root.parent;
-    if (scene && this.cloud.root.parent !== scene) scene.add(this.cloud.root);
-    this.cloud.update(frameDt);
+    if (scene && this.nimbus.root.parent !== scene) scene.add(this.nimbus.root, this.wings.root);
+    const goal = rideGoal({
+      pose: snap.pose, speed, minSpeed: this.rideTuning.rideMinSpeed,
+      surfStance: this.rider.stance, swordOut: this.sword.out,
+    });
+    this.nimbus.update({
+      dt: frameDt, time: this.input.time, feet: this.feet, yaw: snap.facingYaw, goal,
+      sprinting: snap.pose === 'sprint', grounded: snap.grounded, height: this.ctx.def.body.standingHeight,
+    });
+    this.props.setPrayer(
+      (snap.pose === 'idle' || snap.pose === 'crouch') && !this.sword.out && this.rider.stance < 0.1 &&
+      !this.actions.busy,
+    );
 
     input.speed = speed;
     input.progress = snap.stateProgress;
@@ -141,8 +162,8 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
     input.phase += ((speed * frameDt) / anim.strideLength) * Math.PI * (backing ? -2 : 2);
     clearPose(pose);
     const surfing = this.rider.stance > 0.5 && ['idle', 'run', 'sprint', 'crouch'].includes(snap.pose);
-    const shape = (JCHRIST_POSES as Record<string, PoseFn | undefined>)[surfing ? 'jchrist.surfStance' : snap.pose] ??
-      JCHRIST_POSES.idle;
+    const id = surfing ? 'jchrist.surfStance' : goal ? (snap.pose === 'sprint' ? 'jchrist.rideSprint' : 'jchrist.ride') : snap.pose;
+    const shape = (JCHRIST_POSES as Record<string, PoseFn | undefined>)[id] ?? JCHRIST_POSES.idle;
     shape(pose, input);
     this.landingBend(frameDt);
     this.tiltBody(snap, speed, frameDt);
@@ -161,6 +182,7 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
     this.updateAura(snap, frameDt);
     this.sword.update(rig, input.time);
     this.props.update(frameDt, scene); // after the pose, so they ride it
+    this.updateWings(frameDt, size);
     this.sword.afterProps(scene, frameDt);
   }
 
@@ -177,8 +199,8 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
     this.sword.dispose();
     this.props.dispose();
     for (const off of this.unsubscribe) off();
-    this.cloud.dispose();
-    this.aura.dispose();
+    this.nimbus.dispose();
+    this.wings.dispose();
     this.rider.dispose();
     this.rig.dispose();
   }
@@ -222,6 +244,13 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
     this.rig.tilt.setFromAxisAngle(Y_AXIS, angle);
   }
 
+  /** Between his shoulder blades, turned with his body. */
+  private updateWings(frameDt: number, size: number): void {
+    this.rig.socket('back', _wingOrigin);
+    this.rig.root.getWorldQuaternion(_wingFrame);
+    this.wings.update(frameDt, _wingOrigin, _wingFrame, size);
+  }
+
   /** Lit while he gathers, full in the Y, fading as he recovers. */
   private updateAura(snap: MotorSnapshot, frameDt: number): void {
     const k = snap.stateProgress;
@@ -229,7 +258,7 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
       : snap.pose === 'jchrist.ascendY' ? 1
       : snap.pose === 'jchrist.ascendRecover' ? 1 - k : 0;
     const strength = this.ascend.ascendAura;
-    this.aura.update(frameDt, Math.min(1, lit * strength), Math.max(0, snap.velocity.y) * 0.3 * strength);
+    this.nimbus.aura.update(frameDt, Math.min(1, lit * strength), Math.max(0, snap.velocity.y) * 0.3 * strength);
   }
 
   private landingBend(frameDt: number): void {

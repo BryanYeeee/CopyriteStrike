@@ -40,7 +40,7 @@
 
 _Deviation: `swordScale` fattens the blade, guard and grip around the reach-derived length (reach 5.5 sets the length; scale 1.5 sets the width), so the sword is not 1.5× longer on top of the new reach. `swordSection` is also registered for remote presenters._
 
-### [ ] T89 — Prayer idle, the nimbus run and wings
+### [x] T89 — Prayer idle, the nimbus run and wings
 **Read:** §3 (files near the limit), §4.
 **Scope:**
 - Move the cloud and aura wiring out of `JChristPresenter` into `vfx/CloudRide.ts` first; share the `CloudEffect` puff geometry and material.
@@ -51,6 +51,8 @@ _Deviation: `swordScale` fattens the blade, guard and grip around the reach-deri
 **Tests:** pose tests (palms meet in prayer; welcoming arms near horizontal); the ride lift is 0 below `rideMinSpeed` and in slide, roll, surf and sword moves; the wings play only on an air jump that isn't a surf trick.
 
 **Done when:** standing, he prays; running, he glides on a little cloud with a halo and open arms; his double jump spreads and flaps wings over the cloud.
+
+_Deviation: the loose feathers and halo are world-space objects on the scene group, and the prayer props use the chest socket at fixed offsets (no hip socket exists). The play-test in the in-app browser was not possible (pointer lock never engages there); the look is checked by pose tests only._
 
 ### [ ] T90 — Bottles, fountains and the Water to Wine toss
 **Read:** §5, §10.

@@ -97,12 +97,55 @@ const surfStance: PoseFn = (pose, { time, speed }) => {
   pose.drop = 0.1;
 };
 
+/** Prayer: palms together at the sternum, elbows near his sides, head bowed (§4.1). */
+export function prayerUpper(pose: Pose, time: number): void {
+  const breath = Math.sin(time * Math.PI * 0.5) * 0.02; // one slow breath every 4 s
+  setJoint(pose, 'upperArmL', 0.3, 0, 0.6);
+  setJoint(pose, 'upperArmR', 0.3, 0, -0.6);
+  setJoint(pose, 'foreArmL', 1.2, 1.4, 0);
+  setJoint(pose, 'foreArmR', 1.2, -1.4, 0);
+  setJoint(pose, 'chest', -0.03 + breath);
+  setJoint(pose, 'head', -0.25 - breath);
+}
+
+/** Standing in prayer. */
+const prayer: PoseFn = (pose, { time }) => {
+  POSES.idle(pose, { phase: 0, speed: 0, time });
+  prayerUpper(pose, time);
+};
+
+/** Crouching in prayer: the core crouch legs under the same arms and head. */
+const prayerCrouch: PoseFn = (pose, input) => {
+  POSES.crouch(pose, input);
+  prayerUpper(pose, input.time);
+};
+
+/** Riding the nimbus: upright, feet together, arms open in welcome (§4.2). */
+function ride(pose: Pose, spread: number, lean: number, time: number): void {
+  legs(pose, 0.06, -0.14, 0.06, -0.14, true, 0.015);
+  setJoint(pose, 'upperArmL', 0, 0, -spread);
+  setJoint(pose, 'upperArmR', 0, 0, spread);
+  setJoint(pose, 'foreArmL', 0.35);
+  setJoint(pose, 'foreArmR', 0.35);
+  setJoint(pose, 'handL', -0.5);
+  setJoint(pose, 'handR', -0.5);
+  setJoint(pose, 'spine', -lean);
+  setJoint(pose, 'head', 0.05 + lean * 0.6);
+  pose.drop = 0.02 + 0.01 * Math.sin(time * 3);
+}
+
+const NIMBUS_SPREAD = Math.PI / 2 - 0.26; // 15° below horizontal
+const rideRun: PoseFn = (pose, { time }) => ride(pose, NIMBUS_SPREAD, 0, time);
+const rideSprint: PoseFn = (pose, { time }) => ride(pose, NIMBUS_SPREAD + 0.17, 0.17, time);
+
 export const JCHRIST_POSES: Record<string, PoseFn> = {
-  ...POSES, run, sprint, jump: soar, doubleJump: soar, fall,
+  ...POSES, idle: prayer, crouch: prayerCrouch, run, sprint, jump: soar, doubleJump: soar, fall,
   'jchrist.ascendGather': ascendGather,
   'jchrist.ascendY': ascendY,
   'jchrist.ascendRecover': ascendRecover,
   'jchrist.surfStance': surfStance,
+  'jchrist.ride': rideRun,
+  'jchrist.rideSprint': rideSprint,
   'jchrist.breakdance': breakdance,
   'jchrist.breakdanceUp': breakdanceUp,
 };

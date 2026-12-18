@@ -128,6 +128,11 @@ export class SwordView {
     this.props.book.content.visible = this.props.flask.prop.content.visible = true;
   }
 
+  /** Drawn, or still on its way back to the strap. */
+  get out(): boolean {
+    return this.drawn || this.returning;
+  }
+
   /** Brace the shoulders and knees before fitting the hands to the moving hilt. */
   pose(pose: Pose, dt: number, planted: boolean): void {
     const clock = this.props.swordClock;
