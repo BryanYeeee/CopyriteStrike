@@ -87,6 +87,8 @@ export interface PortraitSubject {
 
 /** Inline SVG markup for the HUD's decor slots, strokes only; ui/decor.ts sets the viewBoxes. */
 export interface HudDecor {
+  /** Draw the decor large and over the panels, so nothing hides it. */
+  bold?: boolean;
   /** A screen-corner web, drawn for the top-left corner. */
   corner: string;
   /** A strip along a panel's top edge, stretched to its width. */

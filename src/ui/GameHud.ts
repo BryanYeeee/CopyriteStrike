@@ -93,6 +93,8 @@ export class GameHud {
     this.regions['top-centre'].append(this.clock.element);
 
     const popups = new DamagePopups(options.project);
+    const bold = !!local.ui.decor?.bold;
+    this.root.classList.toggle('gh-bold-decor', bold);
     this.root.append(
       ...cornerDecor(local.ui.decor), // behind every panel
       popups.element, ...REGIONS.map((name) => this.regions[name]),
