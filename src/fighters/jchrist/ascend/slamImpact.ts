@@ -43,7 +43,7 @@ export function strikeImpact(
     ctx.combat.dealHit(target, spec, _dir.normalize(), ctx.self.id, SLAM_IMPACT_ID, _chest);
   });
   ctx.events.emit('ability:used', {
-    ability: SLAM_IMPACT_ID, variant: 'impact', x: at.x, y: at.y, z: at.z, radius, charge: Math.min(1, scale / 3),
+    ability: SLAM_IMPACT_ID, variant: 'strikeImpact', x: at.x, y: at.y, z: at.z, radius, charge: Math.min(1, scale / 3),
   });
   return { struck: struckSet, scale };
 }

@@ -29,6 +29,15 @@ export const ASCEND_ACTION = 'ascend';
 const _boost = new Vector3();
 /** The sword's pose in each phase of the Toss. */
 const POUND_VIEW = { windup: null, toss: 'hang', hang: 'hang' } as const;
+/** Limits how far above the horizon a direction points (deg); downward is free. */
+export function capElevation(dir: Vector3, maxDeg: number): Vector3 {
+  const max = Math.sin((maxDeg * Math.PI) / 180);
+  if (dir.y <= max) return dir;
+  const flat = Math.hypot(dir.x, dir.z);
+  const scale = flat > 1e-6 ? Math.sqrt(1 - max * max) / flat : 0;
+  dir.set(dir.x * scale, max, dir.z * scale);
+  return dir;
+}
 const _origin = new Vector3();
 const _aim = new Vector3();
 const _chest = new Vector3();
@@ -49,6 +58,8 @@ export class AscendAbility implements AbilityModule {
   private dive!: SwordDiveState;
   private throwSprint = false;
   private slamStarted = false;
+  private pendingSlam: 'slam' | 'strike' | null = null;
+  private lastMotorState = '';
   private readonly poundCooldown = new Cooldown();
   private readonly poundSword = new ThrownPose();
   private readonly throwCooldown = new Cooldown();
@@ -163,8 +174,11 @@ export class AscendAbility implements AbilityModule {
       const snap = ctx.motor.snapshot;
       const busy = this.sword.chop.active || this.sword.spin.active;
       // Charges in plain falling or jumping only: not while rising, chopping, spinning or in a special.
-      this.charge.tick(dt, !snap.grounded, snap.stateId === 'air' && !busy, busy);
+      // After the toss he flows straight into the charge, with no beat in the guard between.
+      if (this.lastMotorState === POUND_STATE && snap.stateId === 'air') this.charge.prime();
+      this.charge.tick(dt, !snap.grounded, (snap.stateId === 'air' || snap.stateId === 'airRoll') && !busy, busy);
       this.lastPose = snap.pose;
+      this.lastMotorState = snap.stateId;
       // A launch interrupts the attack, but the cross is still in use.
       if (!ctx.gate.isRunning('sword')) ctx.gate.begin('sword');
     }
@@ -180,7 +194,8 @@ export class AscendAbility implements AbilityModule {
       (this.motorState === DIVE_STATE && this.dive.phase === 'windup') ||
       (this.motorState === POUND_STATE && this.poundState.phase === 'windup'));
     host.setSlamPhase?.(!this.shown.active ? null : this.motorState === SLAM_STATE ? this.slam.phase
-      : this.motorState === POUND_STATE ? POUND_VIEW[this.poundState.phase] : null);
+      : this.motorState === POUND_STATE ? POUND_VIEW[this.poundState.phase] : null,
+    this.motorState === SLAM_STATE && this.slam.kind === 'strike');
     host.setSlamLine?.(this.line, this.swordTuning.slamLineSpeed);
   }
 
@@ -267,6 +282,7 @@ export class AscendAbility implements AbilityModule {
     if (inDive && this.dive.takeThrow()) {
       chestOf(ctx.self, _origin);
       towardAim(ctx, _origin, _aim);
+      capElevation(_aim, t.throwMaxAngle);
       this.thrown.throwFrom(_origin, _aim, this.throwSprint);
       this.diveStruck.clear();
       this.throwCooldown.start(t.swordThrowCooldown);
@@ -298,10 +314,18 @@ export class AscendAbility implements AbilityModule {
     const inSlam = snap.stateId === SLAM_STATE;
     if (snap.grounded && !inSlam) this.slammed = false;
     if (inSlam && this.slam.phase === 'hang') ctx.motor.face(aimYaw(ctx));
-    const wants = !inSlam && !this.slammed && !snap.grounded && ctx.gate.isRunning('sword') &&
-      snap.stateId !== DIVE_STATE;
-    const strike = wants && ctx.buttons.raw('primary').pressed;
-    if (strike || (wants && ctx.buttons.raw('d1').pressed)) {
+    if (snap.grounded) this.pendingSlam = null;
+    const open = !inSlam && !this.slammed && !snap.grounded && ctx.gate.isRunning('sword');
+    // Pressed while the toss or the dive still has the sword: it waits, however long that takes.
+    const blocked = snap.stateId === DIVE_STATE || snap.stateId === POUND_STATE || this.thrown.away;
+    if (open) {
+      if (ctx.buttons.raw('primary').pressed) this.pendingSlam = 'strike';
+      else if (ctx.buttons.raw('d1').pressed) this.pendingSlam = 'slam';
+    }
+    const kind = open && !blocked ? this.pendingSlam : null;
+    const strike = kind === 'strike';
+    if (kind) {
+      this.pendingSlam = null;
       if (inAscend) {
         this.state.endRise();
         this.state.forceRecovery(); // the Slam ends the rise

@@ -52,6 +52,9 @@ const FINISH = [
   new SwordPose(-2.18, 0.72, 0.52, -0.13, 0.23, -0.44, 1.54, 0.04, 0.35, 1),
   new SwordPose(0.23, -0.31, 1.22, -0.09, -0.16, -0.49, -0.52, -0.65, 0.88, 1),
 ];
+/** The LMB air strike is the ground combo's third stroke: loaded overhead, then slammed flat in front. */
+export const STRIKE_LOAD = LOAD[2]!;
+export const STRIKE_FINISH = FINISH[2]!;
 
 function ease(t: number): number {
   const x = clamp(t, 0, 1);

@@ -109,6 +109,9 @@ export class SwordSlamState implements MovementState {
   }
 
   pose(): PoseId {
+    if (this.kind === 'strike' && this.phase !== 'hang') {
+      return this.phase === 'dive' ? 'jchrist.swordStrikeDive' : 'jchrist.swordStrikeLand';
+    }
     return this.phase === 'hang' ? 'jchrist.swordSlamHang'
       : this.phase === 'dive' ? 'jchrist.swordSlamDive' : 'jchrist.swordSlamKneel';
   }

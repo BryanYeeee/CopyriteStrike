@@ -41,6 +41,25 @@ const superman: PoseFn = (pose) => {
   pose.drop = 0.2;
 };
 
+/** The strike's dive: the sword raised overhead, body leaning into it. */
+const strikeDive: PoseFn = (pose) => {
+  arms(pose, 2.8, 2.8, 0.15, 0.5);
+  legs(pose, 0.3, -0.5, -0.2, -0.4, false, 0.1);
+  setJoint(pose, 'spine', -0.2);
+  setJoint(pose, 'head', 0.1);
+  pose.pitch = -0.2;
+};
+
+/** The strike's landing, like the ground combo's third stroke: both knees deep, the body pitched over the blow. */
+const strikeLand: PoseFn = (pose) => {
+  arms(pose, 1.2, 1.2, 0.15, 0.4);
+  legs(pose, 1.0, -1.7, 0.8, -1.5, false, 0.2);
+  setJoint(pose, 'spine', -0.5);
+  setJoint(pose, 'chest', -0.2);
+  setJoint(pose, 'head', 0.3);
+  pose.drop = 0.4;
+};
+
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
 /**
@@ -70,6 +89,8 @@ const diveCharge: PoseFn = (pose, { progress = 0 }) => {
 };
 
 export const SLAM_POSES: Record<string, PoseFn> = {
+  'jchrist.swordStrikeDive': strikeDive,
+  'jchrist.swordStrikeLand': strikeLand,
   'jchrist.swordSpearWindup': spearWindup,
   'jchrist.swordDiveCharge': diveCharge,
   'jchrist.swordDive': superman,

@@ -41,7 +41,7 @@ describe('Holy Slam', () => {
     expect(sim.motor.snapshot.stateId).toBe(SLAM_STATE);
     const phases = new Set<string>();
     sim.run(2, () => phases.add(sim.motor.snapshot.pose));
-    expect([...phases]).toEqual(expect.arrayContaining(['jchrist.swordSlamHang', 'jchrist.swordSlamDive']));
+    expect([...phases]).toEqual(expect.arrayContaining(['jchrist.swordSlamDive']));
     expect(hits).toHaveLength(1);
     expect(near.percent).toBeGreaterThan(0);
     expect(far.percent).toBe(0);

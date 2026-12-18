@@ -10,7 +10,9 @@ import { SpinCloud } from '../vfx/SpinCloud';
 import { SwordOrbs } from '../vfx/SwordOrbs';
 import { CHOP_ID, DRAW_TIME, SWORD_ID } from './HolySword';
 import { ORBS_ID } from './SwordCharge';
-import { brace, CARRY, CHARGE, GUARD, sampleSwing, SLAM_DIVE, SLAM_KNEEL, SPIN, SwordPose, THROW } from './swordSwing';
+import {
+  brace, CARRY, CHARGE, GUARD, sampleSwing, SLAM_DIVE, SLAM_KNEEL, SPIN, STRIKE_FINISH, STRIKE_LOAD, SwordPose, THROW,
+} from './swordSwing';
 import type { ThrownView } from './ThrownSword';
 import { SLAM_IMPACT_ID } from './slamImpact';
 import { heavyPhase, heft, type Heft } from './swordHeft';
@@ -105,6 +107,7 @@ export class SwordView {
   private holdW = 0;
   private blend = 0;
   private slam: 'hang' | 'dive' | 'kneel' | null = null;
+  private strike = false;
   private diveW = 0;
   private kneelW = 0;
   private throwW = 0;
@@ -142,8 +145,9 @@ export class SwordView {
     this.windup = windup;
   }
 
-  setSlamPhase(phase: 'hang' | 'dive' | 'kneel' | null): void {
+  setSlamPhase(phase: 'hang' | 'dive' | 'kneel' | null, strike = false): void {
     this.slam = phase;
+    this.strike = strike;
   }
 
   setLine(line: SlamLineView, speed: number): void {
@@ -153,7 +157,10 @@ export class SwordView {
 
   onMove({ ability, variant, duration, x, y, z, radius, charge }: GameEvents['ability:used']): void {
     if (ability === SLAM_IMPACT_ID) {
-      if (variant === 'impact') this.impactFx.play(x ?? 0, y ?? 0, z ?? 0, radius ?? 5, charge ?? 0);
+      // The 1 slam has the column of light; the LMB strike is the ground combo's slam, so it does not.
+      if (variant === 'impact' || variant === 'strikeImpact') {
+        this.impactFx.play(x ?? 0, y ?? 0, z ?? 0, radius ?? 5, charge ?? 0, variant === 'impact');
+      }
       return;
     }
     if (ability === ORBS_ID) {
@@ -256,8 +263,9 @@ export class SwordView {
     if (!this.stroke) this.weight.pitch = this.weight.drop = this.weight.bend = 0;
     if (this.carryW > 0.001) this.current.blend(this.current, CARRY, this.carryW);
     if (this.chargeW > 0.001) this.current.blend(this.current, CHARGE, this.chargeW);
-    if (this.diveW > 0.001) this.current.blend(this.current, SLAM_DIVE, this.diveW);
-    if (this.kneelW > 0.001) this.current.blend(this.current, SLAM_KNEEL, this.kneelW);
+    // The 1 slam stabs straight down; the LMB strike is the third stroke's overhead load and flat slam.
+    if (this.diveW > 0.001) this.current.blend(this.current, this.strike ? STRIKE_LOAD : SLAM_DIVE, this.diveW);
+    if (this.kneelW > 0.001) this.current.blend(this.current, this.strike ? STRIKE_FINISH : SLAM_KNEEL, this.kneelW);
     if (this.throwW > 0.001) this.current.blend(this.current, THROW, this.throwW);
     if (this.stroke || this.holdW > 0.001 || this.spinWeight > 0.001 || this.carryW > 0.001 || this.chargeW > 0.001 || this.diveW > 0.001 || this.kneelW > 0.001 || this.throwW > 0.001) {
       brace(pose, this.current, planted);
@@ -411,7 +419,7 @@ export class SwordView {
     if (this.line) this.lineFx.update(scene, this.line, this.lineSpeed);
     if (this.cutting && scene && this.trail.mesh.parent !== scene) scene.add(this.trail.mesh);
     this.cloud.update(scene, this.feet, this.cloudW, this.turn);
-    this.impactFx.update(scene, dt, this.slam === 'dive', this.feet);
+    this.impactFx.update(scene, dt, this.slam === 'dive' && !this.strike, this.feet);
     this.trail.update(dt, this.cutting, this.props.board.blade.root, this.props.swordLength);
   }
 

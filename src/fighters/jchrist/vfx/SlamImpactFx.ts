@@ -37,6 +37,7 @@ export class SlamImpactFx {
   private strength = 0;
   private readonly at = new THREE.Vector3();
   private trailW = 0;
+  private showPillar = true;
 
   constructor() {
     this.root.add(...this.rings, this.pillar, this.trail);
@@ -54,7 +55,8 @@ export class SlamImpactFx {
   }
 
   /** `strength` 1 is a plain slam; a charged or orbed one is bigger and brighter. */
-  play(x: number, y: number, z: number, radius: number, strength: number): void {
+  play(x: number, y: number, z: number, radius: number, strength: number, pillar = true): void {
+    this.showPillar = pillar;
     this.at.set(x, y, z);
     this.radius = radius;
     this.strength = strength;
@@ -87,7 +89,7 @@ export class SlamImpactFx {
       (ring.material as THREE.MeshBasicMaterial).opacity = bright * (1 - k);
     });
     const pk = Math.min(1, this.age / PILLAR_LIFE);
-    this.pillar.visible = pk < 1;
+    this.pillar.visible = pk < 1 && this.showPillar;
     this.pillar.position.copy(this.at);
     this.pillar.scale.set(1.3 + this.strength * 0.8, (7 + 5 * this.strength) * Math.min(1, pk * 6), 1.3 + this.strength * 0.8);
     (this.pillar.material as THREE.MeshBasicMaterial).opacity = 0.7 * (1 - pk);

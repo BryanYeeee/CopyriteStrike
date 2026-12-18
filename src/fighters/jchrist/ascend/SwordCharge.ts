@@ -46,6 +46,12 @@ export class SwordCharge {
     if (this.charging) this.airCharge = Math.min(1, this.airCharge + dt / Math.max(this.t.slamChargeTime, 1e-3));
   }
 
+  /** Straight into the charge pose, as when a toss ends with the sword overhead. */
+  prime(): void {
+    this.airTime = CHARGE_DELAY;
+    this.charging = true;
+  }
+
   /** A ground jump with sprint held at near sprint speed: the orbs go up. True if they did. */
   jumped(sprinting: boolean, speed: number, sprintSpeed: number): boolean {
     this.sinceJump = 0;

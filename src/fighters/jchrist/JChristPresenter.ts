@@ -212,8 +212,8 @@ export class JChristPresenter implements CharacterPresenter, PropHost, WindmillH
     this.sword.setThrown(view, windup);
   }
 
-  setSlamPhase(phase: 'hang' | 'dive' | 'kneel' | null): void {
-    this.sword.setSlamPhase(phase);
+  setSlamPhase(phase: 'hang' | 'dive' | 'kneel' | null, strike = false): void {
+    this.sword.setSlamPhase(phase, strike);
   }
 
   setSlamLine(line: SlamLineView, speed: number): void {

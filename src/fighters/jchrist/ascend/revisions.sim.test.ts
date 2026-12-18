@@ -3,6 +3,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createSim, testLevel } from '../../../movement/testHarness';
 import { jchrist } from '../definition';
 import { ASCEND_ID, type AscendAbility } from './AscendAbility';
+import { Vector3 } from 'three';
+import { capElevation } from './AscendAbility';
 import { POUND_STATE } from './SwordPoundState';
 import type { SwordTuning } from './swordTuning';
 
@@ -106,5 +108,73 @@ describe('Toss', () => {
     expect(peak).toBeGreaterThan(3);
     expect(fastest).toBeLessThan(30); // no 45 m/s pound
     expect(sim.motor.snapshot.stateId).not.toBe(POUND_STATE);
+  });
+});
+
+describe('revisions', () => {
+  it('caps how high the throw can point, and leaves downward and level aims alone', () => {
+    const up = capElevation(new Vector3(0, 0.95, -0.31).normalize(), 45);
+    expect(Math.asin(up.y)).toBeCloseTo(Math.PI / 4);
+    expect(up.length()).toBeCloseTo(1);
+    expect(up.z).toBeLessThan(0); // still forward
+    const straightUp = capElevation(new Vector3(0, 1, 0), 45);
+    expect(Math.asin(straightUp.y)).toBeCloseTo(Math.PI / 4);
+    const down = new Vector3(0, -0.8, -0.6);
+    expect(capElevation(down.clone(), 45).equals(down)).toBe(true);
+  });
+
+  it('a strike pressed during the toss waits for the catch and then slams, however long it takes', () => {
+    const { sim, tap, module } = setup();
+    sim.look.pitch = 0;
+    tap('Digit3');
+    sim.run(0.3);
+    expect(sim.motor.snapshot.stateId).toBe(POUND_STATE);
+    sim.input.press('KeyQ');
+    sim.step();
+    sim.input.release('KeyQ');
+    const states = new Set<string>();
+    sim.run(4, () => states.add(sim.motor.snapshot.stateId));
+    expect(states.has('jchrist.swordSlam')).toBe(true);
+    expect(module.line.length).toBeGreaterThan(0);
+  });
+
+  it('flows from the toss straight into the charge pose', () => {
+    const { sim, tap, module } = setup();
+    tap('Digit3');
+    let sawAir = false;
+    let gap = 0;
+    sim.run(3, () => {
+      if (sim.motor.snapshot.stateId === 'air' && !sawAir) sawAir = true;
+      if (sawAir && !module.charge.charging && !sim.motor.snapshot.grounded) gap++;
+    });
+    expect(sawAir).toBe(true);
+    expect(gap).toBeLessThanOrEqual(1); // one tick, not the 0.1 s delay
+  });
+
+  it('keeps the charge through an air roll', () => {
+    const { sim, module } = setup();
+    sim.place(0, 20, 0);
+    sim.run(0.5);
+    expect(module.charge.charging).toBe(true);
+    sim.input.press('ShiftLeft');
+    sim.step();
+    sim.input.release('ShiftLeft');
+    let lost = false;
+    sim.run(0.4, () => { if (!module.charge.charging) lost = true; });
+    expect(lost).toBe(false);
+  });
+
+  it('the strike uses the ground third stroke\'s poses and the 1 slam the stab', () => {
+    const { sim } = setup();
+    sim.place(0, 15, 0);
+    sim.step();
+    sim.input.press('KeyQ');
+    sim.step();
+    sim.input.release('KeyQ');
+    const poses = new Set<string>();
+    sim.run(3, () => poses.add(sim.motor.snapshot.pose));
+    expect(poses.has('jchrist.swordStrikeDive')).toBe(true);
+    expect(poses.has('jchrist.swordStrikeLand')).toBe(true);
+    expect(poses.has('jchrist.swordSlamKneel')).toBe(false);
   });
 });
