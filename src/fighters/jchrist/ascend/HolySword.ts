@@ -168,12 +168,12 @@ export class HolySword implements SwordClock {
   private beginChop(): void {
     this.queued--;
     this.chop.active = true;
-    // The first stroke out of a sprint is the heavy one: the third stroke's swing, slam and line.
-    if (this.stage === 0 && this.ctx.motor.snapshot.pose === 'sprint') this.stage = 3;
-    else this.stage++;
+    // The first stroke out of a sprint hangs longer and lands harder.
+    this.sprintStrike = this.stage === 0 && this.ctx.motor.snapshot.pose === 'sprint';
+    this.stage++;
     this.chop.label = LABELS[this.stage]!;
     this.strokeTime = 0;
-    this.duration = this.t.chopTime * STAGE_FACTOR[this.stage - 1]! / this.speed;
+    this.duration = this.t.chopTime * STAGE_FACTOR[this.stage - 1]! / this.speed * (this.sprintStrike ? this.look.sprintChopLag : 1);
     this.ctx.events.emit('ability:used', {
       ability: CHOP_ID, variant: CHOPS[this.stage - 1], duration: this.duration,
     });
@@ -195,8 +195,9 @@ export class HolySword implements SwordClock {
     const { self, combat } = this.ctx;
     const { t, hit } = this;
     const final = this.stage === 3;
-    hit.damage = this.spin.active ? (this.flipping ? this.look.flipDamage : t.spinDamage) : final ? t.finisherDamage : t.chopDamage;
-    hit.baseKnockback = this.spin.active ? t.spinLaunch : final ? t.finisherLaunch : t.chopLaunch;
+    const power = this.sprintStrike && !this.spin.active ? this.look.sprintChopPower : 1;
+    hit.damage = power * (this.spin.active ? (this.flipping ? this.look.flipDamage : t.spinDamage) : final ? t.finisherDamage : t.chopDamage);
+    hit.baseKnockback = power * (this.spin.active ? t.spinLaunch : final ? t.finisherLaunch : t.chopLaunch);
     hit.knockbackGrowth = final ? t.finisherGrowth : 0;
     hit.launchAngle = final ? 43 : 20;
     chestOf(self, _origin);
@@ -222,6 +223,7 @@ export class HolySword implements SwordClock {
     this.line.start(_tip, this.yaw, this.hitNow);
   }
 
+  private sprintStrike = false;
   private impactPoint = _tip;
   private readonly impactContact = (target: Combatant): void => {
     const { self, combat } = this.ctx;

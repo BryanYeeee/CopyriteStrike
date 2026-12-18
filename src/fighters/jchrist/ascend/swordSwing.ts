@@ -55,6 +55,21 @@ const FINISH = [
 /** The LMB air strike is the ground combo's third stroke: loaded overhead, then slammed flat in front. */
 export const STRIKE_FINISH = FINISH[2]!;
 
+/**
+ * The air strike: the blade swings in one vertical plane, from behind his back up over his head and
+ * down in front, never out to the side. `u` 0 is the charge pose, 1 the third stroke's finish.
+ * The pose is `from` with the blade direction replaced by the arc and everything else eased to the finish.
+ */
+export function overTheTop(out: SwordPose, from: SwordPose, u: number): void {
+  const e = ease(u);
+  out.blend(from, STRIKE_FINISH, e);
+  const start = Math.PI - from.lift; // behind and below: past the horizontal on the back side
+  const end = STRIKE_FINISH.lift;
+  const phi = lerp(start, end, e);
+  out.lift = Math.asin(clamp(Math.sin(phi), -1, 1));
+  out.bearing = Math.cos(phi) >= 0 ? STRIKE_FINISH.bearing : Math.PI;
+}
+
 function ease(t: number): number {
   const x = clamp(t, 0, 1);
   return x * x * (3 - 2 * x);

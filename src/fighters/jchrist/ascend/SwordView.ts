@@ -11,7 +11,7 @@ import { SwordOrbs } from '../vfx/SwordOrbs';
 import { CHOP_ID, DRAW_TIME, SWORD_ID } from './HolySword';
 import { ORBS_ID } from './SwordCharge';
 import {
-  brace, CARRY, CHARGE, GUARD, sampleSwing, SLAM_DIVE, SLAM_KNEEL, SPIN, STRIKE_FINISH, SwordPose, THROW,
+  brace, CARRY, CHARGE, GUARD, sampleSwing, SLAM_DIVE, SLAM_KNEEL, SPIN, overTheTop, SwordPose, THROW,
 } from './swordSwing';
 import type { ThrownView } from './ThrownSword';
 import { SLAM_IMPACT_ID } from './slamImpact';
@@ -42,6 +42,8 @@ const _shoulder = new THREE.Vector3();
 const _toHand = new THREE.Vector3();
 
 const PALM = 0.125;
+/** How long the strike's one arc takes when the dive lasts; it hurries on landing. */
+const STRIKE_SWING_TIME = 0.5;
 const FLIP_ROLL = Math.PI / 4;
 const FLIP_AXIS = new THREE.Vector3(-1, 0, 0); // a front flip turns about the left-pointing axis
 const UP = new THREE.Vector3(0, 1, 0);
@@ -109,6 +111,7 @@ export class SwordView {
   private slam: 'hang' | 'dive' | 'kneel' | null = null;
   private strike = false;
   private swingW = 0;
+  private swingU = 0;
   private diveW = 0;
   private kneelW = 0;
   private throwW = 0;
@@ -247,6 +250,8 @@ export class SwordView {
     this.chargeW = damp(this.chargeW, (free && this.charging) || this.slam === 'hang' || strikeHold ? 1 : 0, 14, dt);
     this.diveW = damp(this.diveW, this.slam === 'dive' && !this.strike ? 1 : 0, 18, dt);
     this.kneelW = damp(this.kneelW, this.slam === 'kneel' && !this.strike ? 1 : 0, 16, dt);
+    this.swingU = strikeHold && this.slam !== 'hang'
+      ? Math.min(1, this.swingU + dt / (this.slam === 'kneel' ? 0.1 : STRIKE_SWING_TIME)) : 0;
     this.swingW = damp(this.swingW, strikeHold && this.slam !== 'hang' ? 1 : 0, this.slam === 'kneel' ? 26 : 5, dt);
     this.throwW = damp(this.throwW, this.windup ? 1 : 0, 22, dt);
     this.holdW = damp(this.holdW, free && clock?.holding ? 1 : 0, 10, dt);
@@ -275,11 +280,7 @@ export class SwordView {
     // The 1 slam stabs straight down.
     if (this.diveW > 0.001) this.current.blend(this.current, SLAM_DIVE, this.diveW);
     if (this.kneelW > 0.001) this.current.blend(this.current, SLAM_KNEEL, this.kneelW);
-    if (this.swingW > 0.001) {
-      // One big arc: up and over from behind his back, down to the floor in front.
-      this.current.blend(this.current, STRIKE_FINISH, this.swingW);
-      this.current.lift += 1.3 * Math.sin(Math.PI * Math.min(1, this.swingW));
-    }
+    if (this.swingU > 0.001) overTheTop(this.current, CHARGE, this.swingU); // one arc, back to front over his head
     if (this.throwW > 0.001) this.current.blend(this.current, THROW, this.throwW);
     if (this.stroke || this.holdW > 0.001 || this.spinWeight > 0.001 || this.carryW > 0.001 || this.chargeW > 0.001 || this.diveW > 0.001 || this.kneelW > 0.001 || this.throwW > 0.001 || this.swingW > 0.001) {
       brace(pose, this.current, planted);

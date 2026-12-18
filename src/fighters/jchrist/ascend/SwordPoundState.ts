@@ -67,6 +67,7 @@ export class SwordPoundState implements MovementState {
   private toss(ctx: MotorContext): void {
     const t = this.t;
     const grounded = ctx.ground.grounded;
+    this.fromAir = !grounded;
     this.phase = 'toss';
     this.phaseTime = 0;
     this.tossFrom.copy(ctx.position).setY(ctx.position.y + TOSS_HEIGHT);
@@ -91,13 +92,19 @@ export class SwordPoundState implements MovementState {
       if (this.phaseTime >= t.tossWindup) this.toss(ctx);
     } else if (this.phase === 'toss') {
       ctx.velocity.y -= ctx.tuning.air.gravity * dt;
-      if (ctx.velocity.y <= 0 || ctx.headBlocked) this.hang(ctx);
+      if (ctx.velocity.y <= 0 || ctx.headBlocked) {
+        // In the air it was a third jump: the arc just goes on, no stop at the top.
+        if (this.fromAir) ctx.transition('air');
+        else this.hang(ctx);
+      }
     } else if (this.phase === 'hang') {
       ctx.velocity.set(0, 0, 0);
       // Then the air state takes him, sword overhead, ready to slam.
       if (this.phaseTime >= POUND_HANG) ctx.transition('air');
     }
   }
+
+  private fromAir = false;
 
   private hang(ctx: MotorContext): void {
     this.phase = 'hang';

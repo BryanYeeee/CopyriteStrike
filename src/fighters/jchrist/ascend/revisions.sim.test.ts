@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createSim, testLevel } from '../../../movement/testHarness';
 import { jchrist } from '../definition';
 import { ASCEND_ID, type AscendAbility } from './AscendAbility';
+import { overTheTop, SwordPose } from './swordSwing';
 import { POUND_STATE } from './SwordPoundState';
 import type { SwordTuning } from './swordTuning';
 
@@ -178,17 +179,10 @@ describe('revisions', () => {
 });
 
 describe('sprint swing, air toss, flip dive, blank slot', () => {
-  it('the first stroke out of a sprint is the heavy slam with the line', () => {
-    const { sim, module } = setup();
-    sim.look.pitch = 0;
-    sim.hold('move.forward');
-    sim.hold('sprintDodge');
-    sim.run(2);
-    sim.input.press('KeyQ');
-    sim.step();
-    sim.input.release('KeyQ');
-    sim.run(1.5);
-    expect(module.line.length).toBeGreaterThan(0);
+  it('the sprint chop lag and power are above 1', () => {
+    const { t } = setup();
+    expect(t.sprintChopLag).toBeGreaterThan(1);
+    expect(t.sprintChopPower).toBeGreaterThan(1);
   });
 
   it('3 in the air still sends him forward', () => {
@@ -222,5 +216,24 @@ describe('sprint swing, air toss, flip dive, blank slot', () => {
   it('blanks Water to Wine while the sword is out', () => {
     const { sim } = setup();
     expect(sim.fighter.abilityStatus('d2')?.label).toBe('-');
+  });
+});
+
+describe('over the top', () => {
+  it('the strike arc stays in the vertical plane: behind, overhead, then in front', () => {
+    const from = new SwordPose(Math.PI, -1.25);
+    const out = new SwordPose();
+    overTheTop(out, from, 0);
+    expect(out.bearing).toBeCloseTo(Math.PI);
+    let sawTop = false;
+    for (let u = 0; u <= 1; u += 0.05) {
+      overTheTop(out, from, u);
+      const side = Math.abs(Math.sin(out.bearing));
+      if (out.lift > 1.2) sawTop = true;
+      expect(side).toBeLessThan(0.3); // never out at the side
+    }
+    expect(sawTop).toBe(true);
+    overTheTop(out, from, 1);
+    expect(Math.cos(out.bearing)).toBeGreaterThan(0.9);
   });
 });
