@@ -119,23 +119,26 @@ export class Splash {
     mesh.material.opacity = 0.7 * (1 - b.age / b.puddle) * (b.look.additive ? 0.8 : 1);
   }
 
-  /** Water spews up from the whole puddle at once: each droplet starts at its own spot on the disc. */
+  /**
+   * A fountain: water leaves the whole puddle at once and arcs. The middle goes highest and
+   * nearly straight up; toward the rim the jets are lower and lean outward, so the spray domes
+   * over the puddle and falls around it.
+   */
   private drawSpray(b: Burst, count: number): number {
     const reach = 0.6 * b.radius;
     for (let i = 0; i < DROPLETS; i++) {
       const age = b.age - (i / DROPLETS) * b.spray;
       if (age < 0) continue;
-      const rise = Math.sqrt(2 * GRAVITY * b.height * (0.4 + 0.6 * ((i * 0.618) % 1)));
+      const edge = Math.sqrt((i + 0.5) / DROPLETS); // 0 at the middle, 1 at the rim
+      const luck = (i * 0.618) % 1;
+      const rise = Math.sqrt(2 * GRAVITY * b.height * (0.55 + 0.45 * luck)) * (1 - 0.45 * edge);
       const y = b.origin.y + rise * age - 0.5 * GRAVITY * age * age;
       if (y < b.origin.y) continue; // back in the puddle
       const azimuth = i * GOLDEN;
-      const r = reach * Math.sqrt((i + 0.5) / DROPLETS);
-      // A little drift outward, so the spray bellows instead of standing like pillars.
-      const drift = 0.5 * age;
-      _pos.set(
-        b.origin.x + Math.cos(azimuth) * (r + drift), y, b.origin.z + Math.sin(azimuth) * (r + drift),
-      );
-      const stretch = 1 + Math.min(2.5, Math.abs(rise - GRAVITY * age) * 0.18);
+      const lean = b.radius * (0.1 + 0.55 * edge) * (0.7 + 0.6 * ((i * 0.381) % 1));
+      const out = reach * edge + lean * age;
+      _pos.set(b.origin.x + Math.cos(azimuth) * out, y, b.origin.z + Math.sin(azimuth) * out);
+      const stretch = 1 + Math.min(1.2, Math.abs(rise - GRAVITY * age) * 0.07);
       const size = b.look.size * (0.7 + 0.5 * ((i * 0.7) % 1));
       this.place(count++, size, size * stretch, b.look.color);
     }
