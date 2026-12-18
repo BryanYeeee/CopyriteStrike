@@ -153,7 +153,8 @@ export class HolySword implements SwordClock {
       motor.addGroundMove(-Math.sin(this.yaw) * step, -Math.cos(this.yaw) * step);
     }
     if (before < contact && this.strokeTime >= contact) this.strike();
-    if (this.strokeTime >= this.duration) {
+    // The sprint uppercut is quick, but he is left hanging after it.
+    if (this.strokeTime >= this.duration + (this.sprintStrike ? this.look.sprintChopLag : 0)) {
       this.chop.active = false;
       // Held, the combo goes on: 1, 2, 3, then round to 1 again at the speed it has reached.
       if (holding && !this.spin.active) {
@@ -173,7 +174,7 @@ export class HolySword implements SwordClock {
     this.stage++;
     this.chop.label = LABELS[this.stage]!;
     this.strokeTime = 0;
-    this.duration = this.t.chopTime * STAGE_FACTOR[this.stage - 1]! / this.speed * (this.sprintStrike ? this.look.sprintChopLag : 1);
+    this.duration = this.t.chopTime * STAGE_FACTOR[this.stage - 1]! / this.speed * (this.sprintStrike ? this.look.sprintChopSpeed : 1);
     this.ctx.events.emit('ability:used', {
       ability: CHOP_ID, variant: this.sprintStrike ? 'chop4' : CHOPS[this.stage - 1], duration: this.duration,
     });

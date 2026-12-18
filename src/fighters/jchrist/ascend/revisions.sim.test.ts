@@ -181,7 +181,8 @@ describe('revisions', () => {
 describe('sprint swing, air toss, flip dive, blank slot', () => {
   it('the sprint chop lag and power are above 1', () => {
     const { t } = setup();
-    expect(t.sprintChopLag).toBeGreaterThan(1);
+    expect(t.sprintChopSpeed).toBeLessThan(1);
+    expect(t.sprintChopLag).toBeGreaterThan(0);
     expect(t.sprintChopPower).toBeGreaterThan(1);
   });
 
