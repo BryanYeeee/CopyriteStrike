@@ -5,9 +5,9 @@
 import * as THREE from 'three';
 import type { FlaskTuning } from '../flask/tuning';
 
-/** Bursts alive at once; a new one recycles the oldest. */
-const BURSTS = 3;
-const DROPLETS = 56;
+/** Bursts alive at once: holding RMB throws a flask every 0.2 s, and each burst lives about 2 s. */
+const BURSTS = 12;
+const DROPLETS = 40;
 const GRAVITY = 14;
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 
