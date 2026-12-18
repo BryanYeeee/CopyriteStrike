@@ -10,6 +10,7 @@ import { aimYaw, handPoint, towardAim } from '../aiming';
 import type { PropHost } from '../propHost';
 import { Splash } from '../vfx/Splash';
 import { flaskKind } from './flaskKind';
+import { fountainDistance, inInnerHalf, type Column } from './fountain';
 import {
   holyWaterSection, wineSection, type FlaskTuning,
 } from './tuning';
@@ -62,6 +63,7 @@ export class FlaskAbility implements AbilityModule {
   private snapProps = false;
   private off: (() => void) | null = null;
   private readonly shown: AbilityStatus = { label: 'HOLY WATER', cooldown: 0, active: false };
+  private readonly column: Column = { x: 0, y: 0, z: 0, radius: 1, height: 1 };
   private readonly splashHit: HitSpec = {
     damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: 0,
   };
@@ -203,13 +205,20 @@ export class FlaskAbility implements AbilityModule {
     const t = this.tunings[mode];
     _centre.copy(p.position);
     const hit = this.splashHit;
-    ctx.combat.forEachInRadius(_centre, t.splashRadius, ctx.self.id, (c: Combatant, distance) => {
+    const column = this.column;
+    column.x = _centre.x; column.y = _centre.y; column.z = _centre.z;
+    column.radius = t.splashRadius; column.height = t.fountainHeight;
+    // A cylinder: wide at the foot, as tall as the column. The capsule search covers its corners.
+    const reach = Math.hypot(t.splashRadius, t.fountainHeight + 0.5);
+    ctx.combat.forEachInRadius(_centre, reach, ctx.self.id, (c: Combatant) => {
+      const distance = fountainDistance(column, c.position.x, c.position.y, c.position.z, c.height, c.radius);
+      if (distance < 0) return;
       chestOf(c, _chest);
       _dir.copy(_chest).sub(_centre);
       hit.damage = blastDamage(distance, t.splashRadius, t.splashDamage, t.splashEdge);
       hit.baseKnockback = t.splashBaseKnockback;
       hit.knockbackGrowth = t.splashKnockbackGrowth;
-      hit.launchAngle = t.splashLaunchAngle;
+      hit.launchAngle = inInnerHalf(distance, t.splashRadius) ? t.fountainLaunchAngle : t.splashLaunchAngle;
       ctx.combat.dealHit(c, hit, _dir, ctx.self.id, FLASK_ID, _chest);
     });
     ctx.events.emit('ability:used', {

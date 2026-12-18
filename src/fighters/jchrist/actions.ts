@@ -54,14 +54,21 @@ export const JCHRIST_ACTIONS = {
       setJoint(pose, 'spine', -0.1 * lob, -0.3 * wind + 0.4 * lob);
     },
   },
-  /** Lifts the flask to eye level for a quick swirl. */
-  toggleFlask: {
-    mask: 'upper', blendIn: 0.06, blendOut: 0.12,
+  /** Water to Wine: flick the bottle up, clap overhead at 45 %, catch it in the right hand at 85 %. */
+  tossBottle: {
+    mask: 'upper', blendIn: 0.05, blendOut: 0.15,
     pose: (pose, t) => {
-      const k = Math.min(1, t * 4, (1 - t) * 4);
-      setJoint(pose, 'upperArmR', 1.9 * k + 0.1 * Math.sin(t * 25) * k, 0, 0.2);
-      setJoint(pose, 'foreArmR', 1.7 * k);
-      setJoint(pose, 'head', 0.2 * k);
+      const ease = (a: number, b: number) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
+      const flick = ease(0, 0.12) * (1 - ease(0.12, 0.3));
+      // Both arms rise to meet overhead, hold through the clap, then the left comes down.
+      const up = ease(0.1, 0.4) * (1 - ease(0.5, 0.75));
+      const rightUp = Math.max(up, flick) * (1 - ease(0.7, 0.85)) + 0.55 * ease(0.7, 0.85) * (1 - ease(0.88, 1));
+      setJoint(pose, 'upperArmR', 3.0 * rightUp, 0, 0.35 - 0.3 * up);
+      setJoint(pose, 'foreArmR', 0.3 + 0.7 * flick + 0.3 * ease(0.7, 0.85) * (1 - ease(0.88, 1)));
+      setJoint(pose, 'upperArmL', 3.0 * up, 0, -(0.35 - 0.3 * up));
+      setJoint(pose, 'foreArmL', 0.3 * up);
+      setJoint(pose, 'spine', -0.08 * up);
+      setJoint(pose, 'head', 0.25 * up * (1 - ease(0.5, 0.75)));
     },
   },
   /** Mounting the board: reach back, pull the cross, swing it overhead, drop it, hop on. */

@@ -15,6 +15,7 @@ import { JChristPresenter } from './JChristPresenter';
 import { JCHRIST_COLORS, jchristParts } from './look';
 import { ascendSection } from './ascend/tuning';
 import { swordSection } from './ascend/swordTuning';
+import { waterToWineSection } from './flask/tuning';
 import { breakdanceSection } from './breakdance/tuning';
 import { surfSection } from './surf/tuning';
 
@@ -60,5 +61,5 @@ export const jchrist: FighterDefinition = {
   ),
   createPresenter: (ctx) => new JChristPresenter(ctx),
   createRemoteEffects: (ctx) => new RemoteFlaskEffects(ctx),
-  remotePresenterSections: [ascendSection, swordSection, breakdanceSection, surfSection],
+  remotePresenterSections: [ascendSection, swordSection, breakdanceSection, surfSection, waterToWineSection],
 };

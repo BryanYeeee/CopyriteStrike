@@ -11,6 +11,8 @@ import type { CharacterPresenter, PresenterContext } from '../types';
 import { BOOK_ID } from './book/BookAbility';
 import { JCHRIST_ACTIONS } from './actions';
 import { FLASK_ID } from './flask/FlaskAbility';
+import { CLAP_AT } from './flask/BottleToss';
+import type { WaterToWineTuning } from './flask/tuning';
 import { WATER_TO_WINE_ID } from './flask/WaterToWineAbility';
 import type { PropHost } from './propHost';
 import { JChristProps } from './JChristProps';
@@ -23,7 +25,7 @@ import type { CloudRideTuning } from './vfx/rideTuning';
 import { CloudRide } from './vfx/CloudRide';
 import { rideGoal, wingsOnAirJump } from './vfx/rideRules';
 import { cloudRideSection, wingsSection } from './vfx/rideTuning';
-import { Wings } from './vfx/Wings';
+import { BodyFx } from './vfx/BodyFx';
 import { SwordView } from './ascend/SwordView';
 import type { AscendTuning } from './ascend/tuning';
 import type { SwordTuning } from './ascend/swordTuning';
@@ -36,10 +38,6 @@ const TUMBLE_AXIS = new THREE.Vector3(-1, 0, 0);
 const _spin = new THREE.Quaternion();
 const _tilt = new THREE.Quaternion();
 const _lean = new THREE.Quaternion();
-const _wingOrigin = new THREE.Vector3();
-const _wingFrame = new THREE.Quaternion();
-const _wingBack = new THREE.Quaternion();
-const _wingChest = new THREE.Vector3();
 const _along = new THREE.Vector3();
 const _across = new THREE.Vector3();
 
@@ -47,7 +45,7 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
   private readonly rig = new ProceduralRig(jchristParts(), JCHRIST_COLORS.gold);
   private readonly anim: AnimationTuning;
   private readonly nimbus: CloudRide;
-  private readonly wings: Wings;
+  private readonly fx: BodyFx;
   private readonly rideTuning: CloudRideTuning;
   private readonly sword: SwordView;
   private readonly ascend: AscendTuning;
@@ -62,6 +60,7 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
   private readonly unsubscribe: (() => void)[];
   private readonly feet = new THREE.Vector3();
   private squash = 0;
+  private readonly waterToWine: WaterToWineTuning;
   private lastYaw: number | null = null;
   private bank = 0;
 
@@ -69,7 +68,7 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
     this.anim = ctx.store.register(animationSection, { owner: ctx.def.id });
     this.rideTuning = ctx.store.register(cloudRideSection, { owner: ctx.def.id });
     this.nimbus = new CloudRide(this.rideTuning, ctx.store.register(cloudSection, { owner: ctx.def.id }));
-    this.wings = new Wings(ctx.store.register(wingsSection, { owner: ctx.def.id }));
+    this.fx = new BodyFx(ctx.store.register(wingsSection, { owner: ctx.def.id }));
     this.props = new JChristProps(this);
     this.ascend = ctx.store.sections({ owner: ctx.def.id }).find((s) => s.key === `${ctx.def.id}.ascend`)!
       .values as unknown as AscendTuning;
@@ -82,6 +81,8 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
       .find((s) => s.key === `${ctx.def.id}.surf`)!.values as unknown as SurfTuning;
     this.rider = new SurfRider(this.props, this.surf);
     this.nimbus.mount(this.rig.root);
+    this.waterToWine = ctx.store.sections({ owner: ctx.def.id })
+      .find((s) => s.key === `${ctx.def.id}.waterToWine`)!.values as unknown as WaterToWineTuning;
     const { events, tuning } = ctx;
     this.unsubscribe = [
       events.on('movement:jumped', ({ kind }) => {
@@ -99,7 +100,7 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
         // No flip: he lifts off a cloud, on wings.
         this.actions.play(JCHRIST_ACTIONS.cloudLift, tuning.air.flipDuration);
         this.nimbus.spawnJump(this.feet);
-        if (wingsOnAirJump(false, this.sword.out)) this.wings.play();
+        if (wingsOnAirJump(false, this.sword.out)) this.fx.wings.play();
       }),
       events.on('movement:landed', ({ impactSpeed }) => {
         this.rider.landed();
@@ -112,10 +113,7 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
         const { ability, variant } = move;
         if (ability === FLASK_ID && variant?.startsWith('throw')) {
           this.actions.play(JCHRIST_ACTIONS.throwFlask, this.anim.throwTime);
-        } else if (ability === WATER_TO_WINE_ID) {
-          this.actions.play(JCHRIST_ACTIONS.toggleFlask, 0.35);
-          this.props.flask.swirl();
-        }
+        } else if (ability === WATER_TO_WINE_ID) this.tossBottle(variant === 'wine' ? 'wine' : 'holy');
         if (ability !== BOOK_ID) return;
         const time = this.anim.throwTime;
         if (variant === 'throw') this.actions.play(JCHRIST_ACTIONS.throwBook, time);
@@ -142,7 +140,10 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
 
     // The clouds, halo and wings live in the world, not on his body: next to him in the scene.
     const scene = rig.root.parent;
-    if (scene && this.nimbus.root.parent !== scene) scene.add(this.nimbus.root, this.wings.root);
+    if (scene && this.nimbus.root.parent !== scene) {
+      scene.add(this.nimbus.root);
+      this.fx.mount(scene);
+    }
     const goal = rideGoal({
       pose: snap.pose, speed, minSpeed: this.rideTuning.rideMinSpeed,
       surfStance: this.rider.stance, swordOut: this.sword.out,
@@ -184,7 +185,8 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
     this.updateAura(snap, frameDt);
     this.sword.update(rig, input.time);
     this.props.update(frameDt, scene); // after the pose, so they ride it
-    this.updateWings(frameDt, size);
+    this.fx.update(rig, this.props, frameDt, size,
+      snap.pose === 'roll' || snap.pose === 'jchrist.breakdance' || snap.stateId === 'combat.launch' || this.sword.out);
     this.sword.afterProps(scene, frameDt);
   }
 
@@ -202,7 +204,7 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
     this.props.dispose();
     for (const off of this.unsubscribe) off();
     this.nimbus.dispose();
-    this.wings.dispose();
+    this.fx.dispose();
     this.rider.dispose();
     this.rig.dispose();
   }
@@ -246,12 +248,17 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
     this.rig.tilt.setFromAxisAngle(Y_AXIS, angle);
   }
 
-  /** Between his shoulder blades, turned with his body. */
-  private updateWings(frameDt: number, size: number): void {
-    // Follow the chest, so the wings lean and turn with the body.
-    this.rig.socketFrame('back', _wingOrigin, _wingBack);
-    this.rig.socketFrame('chest', _wingChest, _wingFrame);
-    this.wings.update(frameDt, _wingOrigin, _wingFrame, size);
+  /** Water to Wine: toss, clap, catch. With the sword out his hands are full, so the swap is silent. */
+  private tossBottle(mode: 'holy' | 'wine'): void {
+    if (this.sword.out || this.rider.stance > 0.5) {
+      this.props.flask.setMode(mode);
+      return;
+    }
+    const duration = this.waterToWine.toggleAnimTime;
+    const flask = this.props.flask.prop;
+    this.actions.play(JCHRIST_ACTIONS.tossBottle, duration);
+    this.props.flask.setMode(mode, CLAP_AT * duration);
+    this.fx.toss.start(duration, flask.shown && flask.isHeld, this.props);
   }
 
   /** Lit while he gathers, full in the Y, fading as he recovers. */

@@ -54,7 +54,7 @@ _Deviation: `swordScale` fattens the blade, guard and grip around the reach-deri
 
 _Deviation: the loose feathers and halo are world-space objects on the scene group, and the prayer props use the chest socket at fixed offsets (no hip socket exists). The play-test in the in-app browser was not possible (pointer lock never engages there); the look is checked by pose tests only._
 
-### [ ] T90 — Bottles, fountains and the Water to Wine toss
+### [x] T90 — Bottles, fountains and the Water to Wine toss
 **Read:** §5, §10.
 **Scope:**
 - The gold holy-water bottle with its cross and the Bordeaux wine bottle (`LatheGeometry`).
@@ -64,6 +64,8 @@ _Deviation: the loose feathers and halo are world-space objects on the scene gro
 **Tests:** §13 "Flask".
 
 **Done when:** RMB throws a gold bottle that bursts into a tall cyan fountain, or a wine bottle into a dark one; 2 tosses the bottle, claps it into the other kind and catches it.
+
+_Deviation: `toggleAnimTime` now blocks a flask throw for 0.6 s after 2, so two existing flask tests wait 0.8 s after toggling. The toss is skipped (model swaps silently) with the sword out or while surfing. Fountain budget is 3 at once; a fourth recycles the oldest. Not play-tested in the browser (no pointer lock in the in-app pane)._
 
 ⏸ **Checkpoint 1: his look and the flasks.** Try:
 - Stand, crouch, run and sprint in a loop; double jump on the ground and from a run.
