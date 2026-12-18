@@ -198,11 +198,13 @@ _Deviation: `toggleAnimTime` now blocks a flask throw for 0.6 s after 2, so two 
 
 _Deviations: 3 reads "Toss" and its tag is TOSS (the pound was removed at Checkpoint 4); RMB reads "Spin"/"Flip" by context; the book's burgundy tint uses the wine tint; the air-spin Shift/Ctrl "Locked" hint is not shown (hints come from movement states only)._
 
-### [ ] T102 — Look and animation polish
+### [x] T102 — Look and animation polish
 **Read:** §11; visual-direction.md (performance budget).
 **Scope:** audit every move against the spec: anticipation and follow-through on the sword, contact frames matching the sim, the identity rules (no cross in a ring). The worst case: a max-size spinning book spraying pages plus two fountains, at about 60 FPS.
 
 **Done when:** every §11 entry matches in play, at about 60 FPS in the worst case.
+
+_Deviation: signed off by the user in play at Checkpoint 5 (no FPS capture was taken). `SwordView.ts` (~420 lines), `AscendAbility.ts` (~370) and `JChristPresenter.ts` (~335) stay over the 300-line guideline._
 
 ### [x] T103 — Docs sync
 **Read:** CLAUDE.md; input-and-controls.md, combat.md and gui.md (their J Christ sections); characters/README.md.
@@ -217,7 +219,9 @@ _Deviation: Part II of `j-christ.md` keeps the old kit doc's shared-systems sect
 
 ⏸ **Checkpoint 5: full kit review.**
 
-### [ ] T104 — Feel gate
+### [x] T104 — Feel gate
 **Scope:** the user plays the whole kit and tunes with F1. Bake the exported JSON as CLAUDE.md describes. Settle or keep each §14 item. This also closes phase 4's T47.
 
 **Done when:** the user signs off the rework.
+
+_Signed off at Checkpoint 5. No exported tuning JSON was supplied, so nothing was baked; every §14 item stays as written. This closes phase 4's T47._
