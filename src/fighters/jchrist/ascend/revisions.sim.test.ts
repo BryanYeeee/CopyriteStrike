@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createSim, testLevel } from '../../../movement/testHarness';
 import { jchrist } from '../definition';
 import { ASCEND_ID, type AscendAbility } from './AscendAbility';
-import { overTheTop, SwordPose } from './swordSwing';
+import { CARRY, overTheTop, sampleSwing, SwordPose } from './swordSwing';
 import { POUND_STATE } from './SwordPoundState';
 import type { SwordTuning } from './swordTuning';
 
@@ -235,5 +235,20 @@ describe('over the top', () => {
     expect(sawTop).toBe(true);
     overTheTop(out, from, 1);
     expect(Math.cos(out.bearing)).toBeGreaterThan(0.9);
+  });
+});
+
+describe('the sprint chop', () => {
+  it('rises behind him from the carry, not across the front, and ends on the normal stroke', () => {
+    const out = new SwordPose();
+    let maxLift = -9;
+    for (let p = 0; p <= 0.25; p += 0.01) {
+      sampleSwing(out, CARRY, 1, p, 0);
+      expect(Math.cos(out.bearing)).toBeLessThan(0.2); // behind or to the side, never front
+      maxLift = Math.max(maxLift, out.lift);
+    }
+    expect(maxLift).toBeGreaterThan(0.3);
+    sampleSwing(out, CARRY, 1, 0.5, 0);
+    expect(Number.isFinite(out.bearing)).toBe(true);
   });
 });

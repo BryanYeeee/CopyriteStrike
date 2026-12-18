@@ -112,6 +112,8 @@ export class SwordView {
   private strike = false;
   private swingW = 0;
   private swingU = 0;
+  /** Seconds until the strike lands. */
+  private eta = 0;
   private diveW = 0;
   private kneelW = 0;
   private throwW = 0;
@@ -149,8 +151,9 @@ export class SwordView {
     this.windup = windup;
   }
 
-  setSlamPhase(phase: 'hang' | 'dive' | 'kneel' | null, strike = false): void {
+  setSlamPhase(phase: 'hang' | 'dive' | 'kneel' | null, strike = false, eta = 0): void {
     this.slam = phase;
+    this.eta = eta;
     this.strike = strike;
   }
 
@@ -250,8 +253,9 @@ export class SwordView {
     this.chargeW = damp(this.chargeW, (free && this.charging) || this.slam === 'hang' || strikeHold ? 1 : 0, 14, dt);
     this.diveW = damp(this.diveW, this.slam === 'dive' && !this.strike ? 1 : 0, 18, dt);
     this.kneelW = damp(this.kneelW, this.slam === 'kneel' && !this.strike ? 1 : 0, 16, dt);
-    this.swingU = strikeHold && this.slam !== 'hang'
-      ? Math.min(1, this.swingU + dt / (this.slam === 'kneel' ? 0.1 : STRIKE_SWING_TIME)) : 0;
+    // The sword stays back until the ground is near, then swings through in the last half second.
+    const arc = this.slam === 'kneel' ? 1 : this.slam === 'dive' ? 1 - this.eta / STRIKE_SWING_TIME : 0;
+    this.swingU = strikeHold ? Math.max(this.swingU, Math.min(1, Math.max(0, arc))) : 0;
     this.swingW = damp(this.swingW, strikeHold && this.slam !== 'hang' ? 1 : 0, this.slam === 'kneel' ? 26 : 5, dt);
     this.throwW = damp(this.throwW, this.windup ? 1 : 0, 22, dt);
     this.holdW = damp(this.holdW, free && clock?.holding ? 1 : 0, 10, dt);

@@ -14,7 +14,7 @@ export interface SwordHost {
   /** The thrown sword, so the view can fly it; and whether he is winding up to throw it. */
   setThrownSword(view: ThrownView, windup: boolean): void;
   /** The Holy Slam's phase while he is in it. */
-  setSlamPhase(phase: 'hang' | 'dive' | 'kneel' | null, strike?: boolean): void;
+  setSlamPhase(phase: 'hang' | 'dive' | 'kneel' | null, strike?: boolean, eta?: number): void;
   /** The slam line, so its effect can race along it. */
   setSlamLine(line: SlamLineView, speed: number): void;
 }

@@ -82,13 +82,16 @@ export function sampleSwing(out: SwordPose, from: SwordPose, stroke: number, pha
   const slam = stroke === 3;
   const windup = ease(phase / (slam ? 0.29 : 0.235));
   out.blend(from, load, windup);
+  // Out of the sprint carry (low, behind his right) the first stroke rises behind him, not across the front.
+  const fromCarry = stroke === 1 && from.bearing > 1.2 && from.lift < -0.4;
+  if (fromCarry) out.bearing = lerp(from.bearing, load.bearing + Math.PI * 2, windup);
   // Alternate the lead leg. The foot lands as the body reaches the end of the step.
   const lead = stroke === 2 ? 1 : -1;
   const stride = chopStride(phase);
   out.stride = lerp(from.stride, lead, stride);
   out.knee = stride > 0 && stride < 1 ? lead * 4 * stride * (1 - stride) : 0;
   // Lift over the shoulder when starting a new sequence from the opposite side.
-  if (Math.abs(from.bearing - load.bearing) > Math.PI) out.lift += 1.1 * Math.sin(Math.PI * windup);
+  if (!fromCarry && Math.abs(from.bearing - load.bearing) > Math.PI) out.lift += 1.1 * Math.sin(Math.PI * windup);
 
   // The shoulders unwind first. Extend the arms through contact, then draw them in to brake.
   const body = ease((phase - 0.16) / 0.51);

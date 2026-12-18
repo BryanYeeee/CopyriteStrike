@@ -14,6 +14,8 @@ import { SLAM_IMPACT_ID, slamImpact, strikeImpact } from './slamImpact';
 import { DIVE_STATE, SwordDiveState } from './SwordDiveState';
 import { POUND_STATE, SwordPoundState, ThrownPose } from './SwordPoundState';
 import { THROW_ID, ThrownSword } from './ThrownSword';
+import { SOLIDS } from '../../../physics/collisionGroups';
+import { createHit } from '../../../physics/PhysicsWorld';
 import { aimYaw } from '../aiming';
 import { areAllies } from '../../../combat/CombatWorld';
 import { chestOf } from '../../../combat/hitTests';
@@ -29,6 +31,7 @@ export const ASCEND_ACTION = 'ascend';
 const _boost = new Vector3();
 /** The sword's pose in each phase of the Toss. */
 const POUND_VIEW = { windup: null, toss: 'hang', hang: 'hang' } as const;
+const _ground = createHit();
 const _origin = new Vector3();
 const _aim = new Vector3();
 const _chest = new Vector3();
@@ -50,6 +53,7 @@ export class AscendAbility implements AbilityModule {
   private dive!: SwordDiveState;
   private throwSprint = false;
   private slamStarted = false;
+  private landIn = 0;
   private pendingSlam: 'slam' | 'strike' | null = null;
   private lastMotorState = '';
   private readonly poundCooldown = new Cooldown();
@@ -157,6 +161,7 @@ export class AscendAbility implements AbilityModule {
         if (vy > -dive) ctx.motor.addVelocity(_boost.set(0, -dive - vy, 0));
       }
       this.slamStarted = false;
+      this.landIn = this.motorState === SLAM_STATE ? this.timeToGround(ctx) : 0;
       this.updateSlam(ctx, inState);
       this.updateThrow(ctx);
       this.updatePound(ctx);
@@ -194,7 +199,7 @@ export class AscendAbility implements AbilityModule {
       (this.motorState === POUND_STATE && this.poundState.phase === 'windup'));
     host.setSlamPhase?.(!this.shown.active ? null : this.motorState === SLAM_STATE ? this.slam.phase
       : this.motorState === POUND_STATE ? POUND_VIEW[this.poundState.phase] : null,
-    this.motorState === SLAM_STATE && this.slam.kind === 'strike');
+    this.motorState === SLAM_STATE && this.slam.kind === 'strike', this.landIn);
     host.setSlamLine?.(this.line, this.swordTuning.slamLineSpeed);
   }
 
@@ -345,6 +350,15 @@ export class AscendAbility implements AbilityModule {
         slamImpact(ctx, this.swordTuning, this.tuning, this.slam.impactAt, this.slamCharge, this.slamOrbs);
       }
     }
+  }
+
+  /** How long until the dive reaches the ground, from the height under him and his speed. */
+  private timeToGround(ctx: AbilityContext): number {
+    const snap = ctx.motor.snapshot;
+    _origin.copy(snap.position);
+    _aim.set(0, -1, 0);
+    if (!ctx.physics.raycast(_origin, _aim, 400, SOLIDS, _ground)) return 99;
+    return _ground.distance / Math.max(-snap.velocity.y, 4);
   }
 
   /** The sword's movement profile on draw, the fighter's own again on stow or respawn. */
