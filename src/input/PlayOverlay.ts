@@ -1,7 +1,7 @@
 import type { StorageLike } from '../config/storage';
 import { STORAGE_KEYS } from '../core/constants';
 import { DEFAULT_BINDINGS, keyboardCodes } from './bindings';
-import { enterFullscreen } from './domHelpers';
+import { enterFullscreen, isTextEntry } from './domHelpers';
 import type { InputManager } from './InputManager';
 import './overlay.css';
 
@@ -14,7 +14,7 @@ export interface FighterChoice {
   tier?: string;
 }
 
-/** Character select shown at startup and whenever the pointer is unlocked. */
+/** Character select shown at startup and when leaving mouse control in the focused game. */
 export class PlayOverlay {
   private readonly root = document.createElement('div');
   private readonly choices: HTMLElement;
@@ -22,6 +22,7 @@ export class PlayOverlay {
   private readonly status: HTMLElement;
   private readonly playButton: HTMLButtonElement;
   private selectedId: string;
+  private menuOpen = true;
   private panelOpen = false;
   private wheelOpen = false;
 
@@ -74,9 +75,23 @@ export class PlayOverlay {
     );
     input.onLockChange((locked) => {
       if (locked) {
+        this.menuOpen = false;
         this.note.hidden = true;
         this.storage?.setItem(STORAGE_KEYS.stickyNoteSeen, '1');
+        this.refresh();
+        return;
       }
+      if (document.hidden || !document.hasFocus()) return;
+      // Let focus settle when a tab or window switch releases pointer lock.
+      requestAnimationFrame(() => {
+        if (input.locked || document.hidden || !document.hasFocus()) return;
+        this.menuOpen = true;
+        this.refresh();
+      });
+    });
+    window.addEventListener('keydown', (event) => {
+      if (event.code !== 'Escape' || input.locked || isTextEntry(event.target)) return;
+      this.menuOpen = true;
       this.refresh();
     });
     this.refresh();
@@ -168,6 +183,6 @@ export class PlayOverlay {
   }
 
   private refresh(): void {
-    this.root.hidden = this.input.locked || this.panelOpen || this.wheelOpen;
+    this.root.hidden = !this.menuOpen || this.input.locked || this.panelOpen || this.wheelOpen;
   }
 }
