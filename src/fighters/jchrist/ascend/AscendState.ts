@@ -1,5 +1,5 @@
 // jchrist.ascend: gather, rise on his own power, then ease back into the air
-// (docs/j-christ-kit.md §8). Never sticks to a ceiling.
+// (docs/characters/j-christ.md §8). Never sticks to a ceiling.
 import { Vector3 } from 'three';
 import { moveToward } from '../../../core/math';
 import { createLocoParams, locomote } from '../../../movement/locomotion';

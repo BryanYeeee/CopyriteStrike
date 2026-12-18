@@ -1,4 +1,4 @@
-// The flask's two modes are one schema with two sets of defaults (docs/j-christ-kit.md §7).
+// The flask's two modes are one schema with two sets of defaults (docs/characters/j-christ.md §7).
 import { defineSection, num, type SectionValues } from '../../../config/params';
 
 export interface FlaskDefaults {

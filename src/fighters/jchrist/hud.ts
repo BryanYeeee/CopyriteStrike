@@ -1,4 +1,4 @@
-// J Christ's HUD decor (docs/j-christ-kit.md §12): a halo seen edge-on, a sunburst of rays,
+// J Christ's HUD decor (docs/characters/j-christ.md §12): a halo seen edge-on, a sunburst of rays,
 // fine double lines and small Latin crosses. Strokes only; `a` is the white web, `b` the gold
 // accent, `c` the ivory second colour. Never a cross in a circle, stained glass or arches.
 import type { HudDecor } from '../types';

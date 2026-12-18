@@ -1,4 +1,4 @@
-// The cloud under a cloud jump (docs/j-christ-kit.md §4): a ring of soft white puffs that
+// The cloud under a cloud jump (docs/characters/j-christ.md §4): a ring of soft white puffs that
 // swells, drifts apart and fades. World space, pooled, no collider. Presentation only.
 import * as THREE from 'three';
 import { defineSection, int, num, type SectionValues } from '../../../config/params';

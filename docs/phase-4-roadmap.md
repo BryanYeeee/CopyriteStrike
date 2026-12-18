@@ -15,7 +15,7 @@
 ---
 
 ### [x] T37 — Shared plumbing
-**Read:** j-christ-kit.md §2–3; architecture.md §4; movement-system.md §3.
+**Read:** characters/j-christ.md §2–3; architecture.md §4; movement-system.md §3.
 **Scope:**
 - `ActionGate`, `FighterDefinition.actions`, `AbilityContext.gate` and `AbilityContext.module(id)`.
 - `AbilityModule.reset()`, called on respawn.
@@ -32,7 +32,7 @@
 - The picker lists Spidass (J Christ appears in T38).
 
 ### [x] T38 — J Christ on the motor
-**Read:** j-christ-kit.md §1, §4, §11 (look only).
+**Read:** characters/j-christ.md §1, §4, §11 (look only).
 **Scope:**
 - `fighters/jchrist/definition.ts` with the §4 movement profile, and the registry line.
 - A first-pass `look.ts`: robe, hair, beard, mantle, sandals.
@@ -48,7 +48,7 @@
 - His F1 sections are separate from Spidass's, and switching back and forth keeps both fighters' saved values.
 
 ### [x] T39 — Props and the cross
-**Read:** j-christ-kit.md §5.
+**Read:** characters/j-christ.md §5.
 **Scope:**
 - `presentation/Prop.ts`.
 - The `back` socket and `getSocketFrame` in `ProceduralRig`.
@@ -65,7 +65,7 @@
 ⏸ **Checkpoint 1:** the user plays his movement and reviews the look and the props.
 
 ### [x] T40 — Book (LMB)
-**Read:** j-christ-kit.md §3, §6.
+**Read:** characters/j-christ.md §3, §6.
 **Scope:**
 - The `Book` sim entity and `BookAbility`, with recall and the `bookOut` gate entry.
 - The prop's free flight (interpolated, spinning, scaled) and the catch blend.
@@ -79,7 +79,7 @@
 - It can hit the dummy twice per throw.
 
 ### [x] T41 — Flask and Water to Wine (RMB, 2)
-**Read:** j-christ-kit.md §3, §7; combat.md (projectiles, the blast).
+**Read:** characters/j-christ.md §3, §7; combat.md (projectiles, the blast).
 **Scope:**
 - `WaterToWineAbility` and `FlaskAbility`.
 - `flaskSection` → `jchrist.holyWater` and `jchrist.wine`; `jchrist.waterToWine`.
@@ -95,7 +95,7 @@
 - The mouse caption reads HOLY WATER or WINE.
 
 ### [x] T42 — Ascend (1)
-**Read:** j-christ-kit.md §3, §8.
+**Read:** characters/j-christ.md §3, §8.
 **Scope:**
 - The `jchrist.ascend` state and `AscendAbility`.
 - The Y pose and the aura.
@@ -108,7 +108,7 @@
 - Under an overhang, he stops cleanly with no jitter.
 
 ### [x] T43 — Breakdance (hold 3)
-**Read:** j-christ-kit.md §3, §9.
+**Read:** characters/j-christ.md §3, §9.
 **Scope:**
 - The `jchrist.breakdance` state and `BreakdanceAbility`.
 - Page projectiles (`look: 'sheet'`).
@@ -124,7 +124,7 @@
 ⏸ **Checkpoint 2:** the user plays LMB, RMB and 1–3.
 
 ### [x] T44 — Surf Mode mechanics (4)
-**Read:** j-christ-kit.md §3, §10 (phases, profile, endings).
+**Read:** characters/j-christ.md §3, §10 (phases, profile, endings).
 **Scope:**
 - `SurfAbility`: mount, riding, ending, 4 again, cooldown and `reset`.
 - The `surfSet` overlay, and the `surfMount` and `surfing` gate entries.
@@ -138,7 +138,7 @@
 - It always ends cleanly, even in mid-air or with 4 pressed again.
 
 ### [x] T45 — Surf Mode presentation
-**Read:** j-christ-kit.md §5, §10 (presentation), §11.
+**Read:** characters/j-christ.md §5, §10 (presentation), §11.
 **Scope:**
 - The mount sequence (cross off the back → flip and morph → under the feet).
 - Hover, bob, rock and weave, with the lag.
@@ -152,7 +152,7 @@
 - The board weaves when turning and floats when still.
 
 ### [x] T46 — J Christ HUD
-**Read:** j-christ-kit.md §12; gui.md §3, §13, §18.
+**Read:** characters/j-christ.md §12; gui.md §3, §13, §18.
 **Scope:**
 - `JCHRIST_DECOR` and the icons.
 - `AbilityStatus` icon, tint, timer and hold, drawn by `MouseView` and `AbilityTray` (swap flash, HOLD badge, timer ring).

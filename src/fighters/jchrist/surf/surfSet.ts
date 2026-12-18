@@ -1,4 +1,4 @@
-// The surf movement profile (docs/j-christ-kit.md §10): the live base sections, with some keys
+// The surf movement profile (docs/characters/j-christ.md §10): the live base sections, with some keys
 // read from the surf values. Built once; nothing is copied.
 import type { MovementTuningSet } from '../../../movement/tuning';
 import { overlayTuning } from '../../../movement/tuningOverlay';

@@ -109,7 +109,7 @@ export interface FighterDefinition {
   tuning?: TuningOverrides;             // per-section default overrides: { ground: { sprintSpeed: 16 } }
   abilities: Partial<Record<AbilitySlot, () => AbilityModule>>;   // run in listed order: modules that claim another slot's press go first
   passives?: (() => AbilityModule)[];   // no button; run after the slotted modules
-  actions?: { rules: ActionRules; busy: string[]; busyExempt?: string[] };   // the action gate's table (j-christ-kit.md §3)
+  actions?: { rules: ActionRules; busy: string[]; busyExempt?: string[] };   // the action gate's table (characters/j-christ.md §3)
   ui: FighterUi;                        // HUD colours, portrait framing and decor (gui.md §3)
   createPortraitSubject(height: number): PortraitSubject; // static rig for character select
   createPresenter(ctx: PresenterContext): CharacterPresenter;
@@ -200,7 +200,7 @@ export const spidass: FighterDefinition = {
 | Unusual gravity | Fighter tuning overrides the gravity values, and states may scale gravity. Gravity in a direction other than −Y would need up-vector support in the motor, which is deliberately not built |
 | Wall run / climb | As Spidass's `wallCrawl` does (`spidass-kit.md` §3): a passive ability plus a state that reads `ctx.wall` |
 
-Rule of thumb: shared code gains a feature only when a second fighter needs it. Until then it lives in the fighter's folder. J Christ is the second fighter: `j-christ-kit.md` §2 lists what he moves into shared code.
+Rule of thumb: shared code gains a feature only when a second fighter needs it. Until then it lives in the fighter's folder. J Christ is the second fighter: `characters/j-christ.md` §2 lists what he moves into shared code.
 
 ## 5. Movement extension contract (summary)
 States are the motor's only extension mechanism. Each state declares its capsule profile, whether it snaps to ground, its collision-response mode and its presentation pose, and it owns its own transitions. Abilities never mutate motor internals directly: they request a state, add velocity, teleport, or swap in a temporary movement profile (`useTuning`, built with `overlayTuning`). Full contract: `movement-system.md` §3.

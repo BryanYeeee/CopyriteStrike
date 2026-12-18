@@ -1,4 +1,4 @@
-// Everything Surf Mode looks like on the board side (docs/j-christ-kit.md §10): the mount
+// Everything Surf Mode looks like on the board side (docs/characters/j-christ.md §10): the mount
 // sequence, hover and weave, the four tricks, the dismount. Render only: it reads the motor
 // snapshot and the ability's published phase, and never writes sim state.
 import * as THREE from 'three';

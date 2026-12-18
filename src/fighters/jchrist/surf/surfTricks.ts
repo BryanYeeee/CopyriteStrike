@@ -1,4 +1,4 @@
-// Which trick a jump is, and how each moves the board (docs/j-christ-kit.md §10). Pure.
+// Which trick a jump is, and how each moves the board (docs/characters/j-christ.md §10). Pure.
 
 export type TrickKind = 'kickflip' | 'ollie' | 'shoveIt' | 'heavenly';
 

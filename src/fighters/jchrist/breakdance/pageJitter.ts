@@ -1,4 +1,4 @@
-// Where each page goes: the same every time, from the page's number (docs/j-christ-kit.md §9). Pure.
+// Where each page goes: the same every time, from the page's number (docs/characters/j-christ.md §9). Pure.
 
 /** A repeatable value in [-0.5, 0.5) for page `i`. */
 export function pageNoise(i: number): number {

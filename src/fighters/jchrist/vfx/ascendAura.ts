@@ -1,4 +1,4 @@
-// The glow round him while he ascends, and the light shaft trailing below (docs/j-christ-kit.md §8).
+// The glow round him while he ascends, and the light shaft trailing below (docs/characters/j-christ.md §8).
 // Added to the rig's root, so it follows him. Render only.
 import * as THREE from 'three';
 

@@ -1,4 +1,4 @@
-// J Christ's poses (docs/j-christ-kit.md §4, §11): the core ones, with his own run and soar.
+// J Christ's poses (docs/characters/j-christ.md §4, §11): the core ones, with his own run and soar.
 import { setJoint, type Pose } from '../../presentation/pose';
 import { arms, legs, POSES, type PoseFn } from '../../presentation/poses';
 import { WINDMILL_POSES } from './breakdance/windmillPoses';

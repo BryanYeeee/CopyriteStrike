@@ -1,4 +1,4 @@
-// J Christ: a floaty, ability-driven fighter (docs/j-christ-kit.md). His abilities arrive
+// J Christ: a floaty, ability-driven fighter (docs/characters/j-christ.md). His abilities arrive
 // task by task; for now he is the movement profile and his look.
 import type { FighterDefinition } from '../types';
 import { RemoteFlaskEffects } from './RemoteFlaskEffects';

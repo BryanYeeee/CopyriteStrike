@@ -1,4 +1,4 @@
-// J Christ's one-shot animations (docs/j-christ-kit.md §11). One entry each.
+// J Christ's one-shot animations (docs/characters/j-christ.md §11). One entry each.
 import * as THREE from 'three';
 import type { ActionDef } from '../../presentation/ActionLayer';
 import { setJoint } from '../../presentation/pose';

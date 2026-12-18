@@ -121,7 +121,7 @@ export interface FighterDefinition {
   abilities: Partial<Record<AbilitySlot, () => AbilityModule>>;
   /** No button; run after the slotted modules. */
   passives?: (() => AbilityModule)[];
-  /** The action gate's table: which moves block which (docs/j-christ-kit.md §3). */
+  /** The action gate's table: which moves block which (docs/characters/j-christ.md §3). */
   actions?: ActionTable;
   createPortraitSubject(height: number): PortraitSubject;
   createPresenter(ctx: PresenterContext): CharacterPresenter;

@@ -1,4 +1,4 @@
-// RMB: lob flasks; each bursts into a splash, and several can be in the air at once (docs/j-christ-kit.md §7).
+// RMB: lob flasks; each bursts into a splash, and several can be in the air at once (docs/characters/j-christ.md §7).
 import * as THREE from 'three';
 import { blastDamage } from '../../../combat/blast';
 import { chestOf } from '../../../combat/hitTests';

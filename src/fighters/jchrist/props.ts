@@ -1,4 +1,4 @@
-// The book, the flask and the chest strap (docs/j-christ-kit.md §5, §11): models only. Where
+// The book, the flask and the chest strap (docs/characters/j-christ.md §5, §11): models only. Where
 // they are is `presentation/Prop.ts`'s business; what they do is each ability's.
 import * as THREE from 'three';
 import { Prop } from '../../presentation/Prop';

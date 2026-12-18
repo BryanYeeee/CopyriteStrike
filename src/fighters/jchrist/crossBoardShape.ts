@@ -1,5 +1,5 @@
 // The cross and the board are one object, shaped by m: 0 is the cross, 1 the board
-// (docs/j-christ-kit.md §5). Pure: every part's box, as a function of m. Tested.
+// (docs/characters/j-christ.md §5). Pure: every part's box, as a function of m. Tested.
 //
 // Axes: the beam's length is Y, its width X, its thickness Z (the face seen from behind is +Z).
 

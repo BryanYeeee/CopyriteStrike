@@ -1,4 +1,4 @@
-// Which hand and prop moves block which (docs/j-christ-kit.md §3). One declarative table
+// Which hand and prop moves block which (docs/characters/j-christ.md §3). One declarative table
 // instead of booleans spread across modules. With no rules, everything is allowed.
 
 export interface ActionRule {

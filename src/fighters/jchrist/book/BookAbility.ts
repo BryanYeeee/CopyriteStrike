@@ -1,4 +1,4 @@
-// LMB: throw the book; again while it is out, recall it (docs/j-christ-kit.md §6).
+// LMB: throw the book; again while it is out, recall it (docs/characters/j-christ.md §6).
 import * as THREE from 'three';
 import type { ButtonState } from '../../../input/actions';
 import type {

@@ -4,7 +4,7 @@
 - Work from the first unchecked task, in order, and stop at the next ⏸ (the user reviews there).
 - Tick a box when its *Done when* holds. Add one line under a task only if something deviates from the spec.
 - Each task builds its moves with their final look from the spec, so checkpoints show real animation. T102 polishes.
-- The spec is `docs/characters/j-christ.md` (§ numbers below refer to it). It's a delta: `docs/j-christ-kit.md` describes everything it doesn't change.
+- The spec is `docs/characters/j-christ.md` (§ numbers below refer to it). It's a delta: `docs/characters/j-christ.md` describes everything it doesn't change.
 - **Reuse before building.** Read the spec's §3 table before each task. Extend the existing pose, action, prop and effect files; build a new model only where the spec says so.
 
 **Commits (every task):**
@@ -26,7 +26,7 @@
 ---
 
 ### [x] T88 — Re-slot and sword-mode keys
-**Read:** §1, §9.1, §9.2 (size only), §10; j-christ-kit.md §1, §3, §8.
+**Read:** §1, §9.1, §9.2 (size only), §10; characters/j-christ.md §1, §3, §8.
 **Scope:**
 - Swap the slots: Surf on `d1`, Ascend on `d4`, with the §1 module order. Section labels "Surf Mode (1)" and "Ascend and sword (4)"; ids unchanged.
 - While the sword is drawn, `AscendAbility` claims `d1` and `d3` every tick and routes them to inert handlers for the Throw/Slam and the Pound (they only report their tray status). 4 stows.
@@ -73,7 +73,7 @@ _Deviation: `toggleAnimTime` now blocks a flask throw for 0.6 s after 2, so two 
 - Press 2 standing, running, in the air and right after a throw.
 
 ### [x] T91 — The loop throw
-**Read:** §6.1, §6.3, §6.4; j-christ-kit.md §6.
+**Read:** §6.1, §6.3, §6.4; characters/j-christ.md §6.
 **Scope:**
 - The launch to the right, the circular path in the aim plane, the derived outward time; remove `bookCurve` and `bookOutTime`.
 - Floor and ceiling skimming, the dead stop at walls, `bookRestartTime`.
@@ -113,7 +113,7 @@ _Deviation: `toggleAnimTime` now blocks a flask throw for 0.6 s after 2, so two 
 - Breakdance next to the dummy, from a jump, and with the book hovering over the dummy.
 
 ### [x] T94 — Surf Mode upgrades
-**Read:** §8; j-christ-kit.md §10.
+**Read:** §8; characters/j-christ.md §10.
 **Scope:** the bigger board, the holy ring, the surf stance in the air, the sprint-jump backflip.
 
 **Tests:** the board scale follows the morph; airborne poses while riding use the stance; the backflip plays only on a sprinting ground jump and ends on the deck.
@@ -204,14 +204,16 @@ _Deviations: 3 reads "Toss" and its tag is TOSS (the pound was removed at Checkp
 
 **Done when:** every §11 entry matches in play, at about 60 FPS in the worst case.
 
-### [ ] T103 — Docs sync
+### [x] T103 — Docs sync
 **Read:** CLAUDE.md; input-and-controls.md, combat.md and gui.md (their J Christ sections); characters/README.md.
 **Scope:**
-- Merge `docs/j-christ-kit.md` into `docs/characters/j-christ.md` as the single as-built doc; delete the old file and update every reference to it (CLAUDE.md's docs table first).
+- Merge `docs/characters/j-christ.md` into `docs/characters/j-christ.md` as the single as-built doc; delete the old file and update every reference to it (CLAUDE.md's docs table first).
 - Rewrite the J Christ sections of the docs above and CLAUDE.md's controls for the built kit.
 - Record deviations as one-liners in the spec. Tell the user to press *Reset all* for J Christ once.
 
 **Done when:** no doc describes the pre-phase-7 kit.
+
+_Deviation: Part II of `j-christ.md` keeps the old kit doc's shared-systems sections verbatim (its internal § numbers are the old ones, offset by 13); the old Surf/Book/Flask sections were dropped because Part I supersedes them. Users should press *Reset all* for J Christ once (the sword tuning keys changed)._
 
 ⏸ **Checkpoint 5: full kit review.**
 

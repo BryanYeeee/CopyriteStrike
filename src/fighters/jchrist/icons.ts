@@ -1,4 +1,4 @@
-// J Christ's ability icons (docs/j-christ-kit.md §12): original stroke art in a 24×24 box.
+// J Christ's ability icons (docs/characters/j-christ.md §12): original stroke art in a 24×24 box.
 const path = (d: string): string => `<path d="${d}"/>`;
 
 export const JCHRIST_ICONS = {

@@ -1,4 +1,4 @@
-// 2: swap the flask's mode between holy water and wine (docs/j-christ-kit.md §7).
+// 2: swap the flask's mode between holy water and wine (docs/characters/j-christ.md §7).
 import type { ButtonState } from '../../../input/actions';
 import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
 import { JCHRIST_ICONS } from '../icons';
