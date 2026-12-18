@@ -33,7 +33,7 @@ export const GUARD = new SwordPose();
 /** Sprint carry: both hands at the right hip, the blade back and down on his right, leaning forward and twisted right. */
 export const CARRY = new SwordPose(2.5, -0.95, 0.35, 0.42, -0.62, -0.12, -0.4, -0.55, 0.12, 0);
 /** Air charge: both hands up behind his head, the sword fully behind his back pointing down, back arched. */
-export const CHARGE = new SwordPose(Math.PI, -1.25, 1.51, 0.02, 0.72, 0.3, 0, 0.5, 0, 0);
+export const CHARGE = new SwordPose(Math.PI, -1.25, 0.99, 0.02, 0.72, 0.3, 0, 0.5, 0, 0);
 export const SPIN = new SwordPose(0, 0, 0, 0, 0, -0.47, 0, -0.13, 0.36, 0);
 // Coil, then catch the weight on the opposite side. The reverse cut starts low.
 const LOAD = [
