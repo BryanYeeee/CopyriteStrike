@@ -16,6 +16,7 @@ export const cameraSection = defineSection({
     pivotHeight: num('Pivot height', 2.4, 0.5, 3, 0.05, 'm'),
     lowPivotHeight: num('Low pivot height', 1.6, 0.3, 2, 0.05, 'm'),
     shoulderOffset: num('Shoulder offset', 0.9, -1.5, 1.5, 0.05, 'm'),
+    selectTime: num('Fighter select swing', 0.28, 0, 0.6, 0.01, 's'),
     followSharpnessH: num('Follow sharpness H', 22, 1, 60, 1, '1/s'),
     followSharpnessV: num('Follow sharpness V', 10, 1, 60, 1, '1/s'),
     maxLag: num('Max follow lag', 2, 0, 6, 0.1, 'm'),

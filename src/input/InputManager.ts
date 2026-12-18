@@ -43,9 +43,6 @@ export class InputManager {
   private readonly state: InputState;
   private readonly pending = { x: 0, y: 0 };
   private readonly lockListeners = new Set<(locked: boolean) => void>();
-  private readonly wheelMouseListeners = new Set<
-    (x: number, y: number, relative: boolean) => void
-  >();
   private hasPlayed = false;
   private characterWheelOpen = false;
 
@@ -63,8 +60,8 @@ export class InputManager {
     return document.pointerLockElement === this.canvas;
   }
 
-  requestLock(): void {
-    void lockPointer(this.canvas, this.settings.rawMouse);
+  requestLock(): Promise<void> {
+    return lockPointer(this.canvas, this.settings.rawMouse);
   }
 
   releaseLock(): void {
@@ -83,13 +80,6 @@ export class InputManager {
     if (this.characterWheelOpen === open) return;
     this.characterWheelOpen = open;
     this.reset();
-  }
-
-  onCharacterWheelMouseMove(
-    listener: (x: number, y: number, relative: boolean) => void,
-  ): () => void {
-    this.wheelMouseListeners.add(listener);
-    return () => this.wheelMouseListeners.delete(listener);
   }
 
   onLockChange(listener: (locked: boolean) => void): () => void {
@@ -154,13 +144,7 @@ export class InputManager {
 
     window.addEventListener('mousedown', (e) => {
       if (e.button === 1 || e.button > 2) e.preventDefault(); // autoscroll, back/forward
-      if (this.characterWheelOpen) {
-        if (this.locked && e.button === 0) {
-          e.preventDefault();
-          this.events.emit('ui:characterWheelConfirm');
-        }
-        return;
-      }
+      if (this.characterWheelOpen) return;
       if (this.locked) this.state.press(`Mouse${e.button}`);
       // The click that takes the lock never becomes an ability press.
       else if (e.target === this.canvas) this.requestLock();
@@ -171,20 +155,7 @@ export class InputManager {
       this.state.release(`Mouse${e.button}`);
     });
     window.addEventListener('mousemove', (e) => {
-      if (this.characterWheelOpen) {
-        if (this.locked) {
-          if (Math.abs(e.movementX) > MAX_MOUSE_DELTA || Math.abs(e.movementY) > MAX_MOUSE_DELTA) return;
-          for (const listener of this.wheelMouseListeners) {
-            listener(e.movementX, e.movementY, true);
-          }
-        } else {
-          for (const listener of this.wheelMouseListeners) {
-            listener(e.clientX, e.clientY, false);
-          }
-        }
-        return;
-      }
-      if (!this.locked) return;
+      if (this.characterWheelOpen || !this.locked) return;
       if (Math.abs(e.movementX) > MAX_MOUSE_DELTA || Math.abs(e.movementY) > MAX_MOUSE_DELTA) return;
       this.pending.x += e.movementX;
       this.pending.y += e.movementY;

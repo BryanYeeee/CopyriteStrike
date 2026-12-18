@@ -1,8 +1,10 @@
 import * as THREE from 'three';
+import { FighterSelectPass } from './FighterSelectPass';
 import type { GraphicsTuning } from '../config/sections/graphics';
 
 /** WebGLRenderer wrapper that follows the live graphics settings. */
 export class Renderer {
+  readonly select = new FighterSelectPass();
   readonly webgl: THREE.WebGLRenderer;
   readonly camera = new THREE.PerspectiveCamera(72, 1, 0.1, 1500);
   /** Set by the performance governor (T16). */
@@ -26,10 +28,11 @@ export class Renderer {
     this.resize();
   }
 
-  render(scene: THREE.Scene): void {
+  render(scene: THREE.Scene, backdropOffset: THREE.Vector3 | null = null): void {
     this.webgl.toneMappingExposure = this.settings.exposure;
     if (this.targetPixelRatio() !== this.pixelRatio) this.resize();
-    this.webgl.render(scene, this.camera);
+    if (backdropOffset) this.select.render(this.webgl, scene, this.camera, backdropOffset);
+    else this.webgl.render(scene, this.camera);
   }
 
   private targetPixelRatio(): number {
