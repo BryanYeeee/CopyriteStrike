@@ -19,6 +19,7 @@ import { JChristProps } from './JChristProps';
 import { JCHRIST_COLORS, jchristParts } from './look';
 import { JCHRIST_POSES } from './poses';
 import { STANCE_YAW, SurfRider } from './surf/SurfRider';
+import { isBackflip, SURF_STANCE_POSES } from './surf/surfTricks';
 import type { SurfTuning } from './surf/tuning';
 import { cloudSection } from './vfx/cloud';
 import type { CloudRideTuning } from './vfx/rideTuning';
@@ -54,6 +55,8 @@ export class JChristPresenter implements CharacterPresenter, PropHost, WindmillH
   private readonly rider: SurfRider;
   private lastSurfPhase = 'off';
   private readonly surf: SurfTuning;
+  /** The last frame's pose, for jump events that arrive before this frame's update. */
+  private lastPose = 'idle';
   private readonly actions = new ActionLayer();
   private readonly pose = createPose();
   private readonly input: PoseInput = { phase: 0, speed: 0, time: 0 };
@@ -87,8 +90,11 @@ export class JChristPresenter implements CharacterPresenter, PropHost, WindmillH
     this.unsubscribe = [
       events.on('movement:jumped', ({ kind }) => {
         if (kind === 'zip' || kind === 'wall' || !this.rider.riding) return;
-        this.rider.jumped(false);
-        this.actions.play(JCHRIST_ACTIONS.surfTrick, 0.5);
+        // Sprinting off the ground: a backflip over the board instead of the kickflip.
+        const flip = isBackflip(this.lastPose === 'sprint', false);
+        this.rider.jumped(false, flip);
+        if (flip) this.actions.play(JCHRIST_ACTIONS.surfBackflip, this.surf.backflipTime);
+        else this.actions.play(JCHRIST_ACTIONS.surfTrick, 0.5);
       }),
       events.on('movement:airJumped', () => {
         if (this.rider.riding) {
@@ -167,10 +173,11 @@ export class JChristPresenter implements CharacterPresenter, PropHost, WindmillH
     this.windmill.begin(snap);
     input.cycle = this.windmill.cycle;
     input.bookOut = !this.props.book.isHeld;
-    const surfing = this.rider.stance > 0.5 && ['idle', 'run', 'sprint', 'crouch'].includes(snap.pose);
+    const surfing = this.rider.stance > 0.5 && SURF_STANCE_POSES.includes(snap.pose);
     const id = surfing ? 'jchrist.surfStance' : goal ? 'jchrist.rideSprint' : snap.pose;
     const shape = (JCHRIST_POSES as Record<string, PoseFn | undefined>)[id] ?? JCHRIST_POSES.idle;
     shape(pose, input);
+    this.lastPose = snap.pose;
     this.landingBend(frameDt);
     this.tiltBody(snap, speed, frameDt);
     this.spinBody(snap, frameDt);

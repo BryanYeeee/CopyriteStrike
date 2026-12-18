@@ -112,13 +112,14 @@ _Deviation: `toggleAnimTime` now blocks a flask throw for 0.6 s after 2, so two 
 - Hold the book out, stand on it, bless it with holy water many times, spin it with wine.
 - Breakdance next to the dummy, from a jump, and with the book hovering over the dummy.
 
-### [ ] T94 — Surf Mode upgrades
+### [x] T94 — Surf Mode upgrades
 **Read:** §8; j-christ-kit.md §10.
 **Scope:** the bigger board, the holy ring, the surf stance in the air, the sprint-jump backflip.
 
 **Tests:** the board scale follows the morph; airborne poses while riding use the stance; the backflip plays only on a sprinting ground jump and ends on the deck.
 
 **Done when:** on 1, a bigger board with a holy ring on the tricks; no arm-up pose when he falls; a sprint jump backflips over the board.
+*Deviation: `props.boardMorph` was only ever set to 0 or null, so the board never actually morphed; T94 now drives it 0→1 through the mount flip and 1→0 on dismount (the board scale and the ring both depend on it). The ring fires at the heavenly 360 and when the mount lands. Not play-tested.*
 
 ### [ ] T95 — Sword mode: profile, carry, charge and orbs
 **Read:** §9.2, §9.3, §9.9.
