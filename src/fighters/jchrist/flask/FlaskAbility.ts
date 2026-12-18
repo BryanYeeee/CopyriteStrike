@@ -1,4 +1,4 @@
-// RMB: lob flasks; each bursts into a splash, and several can be in the air at once (docs/j-christ-kit.md §7).
+// RMB: lob flasks; each bursts into a splash, and several can be in the air at once (docs/characters/j-christ.md §7).
 import * as THREE from 'three';
 import { blastDamage } from '../../../combat/blast';
 import { chestOf } from '../../../combat/hitTests';
@@ -9,7 +9,12 @@ import type { AbilityContext, AbilityModule, AbilityStatus, PresentContext } fro
 import { aimYaw, handPoint, towardAim } from '../aiming';
 import type { PropHost } from '../propHost';
 import { Splash } from '../vfx/Splash';
+import { SOLIDS } from '../../../physics/collisionGroups';
+import { createHit } from '../../../physics/PhysicsWorld';
+import { BOOK_ID, type BookAbility, type BookDisc } from '../book/BookAbility';
+import { segmentDiscEntry } from '../book/disc';
 import { flaskKind } from './flaskKind';
+import { fountainDistance, inInnerHalf, type Column } from './fountain';
 import {
   holyWaterSection, wineSection, type FlaskTuning,
 } from './tuning';
@@ -29,6 +34,11 @@ type Phase = 'ready' | 'cooling';
 /** How many flasks can be in the air at once (matches the flying props in JChristProps). */
 export const MAX_FLYING = 10;
 const UP = new THREE.Vector3(0, 1, 0);
+const DOWN = new THREE.Vector3(0, -1, 0);
+/** A burst this close above a floor pools on it (about chest height for a grounded enemy). */
+const POOL_REACH = 1.4;
+const _floor = createHit();
+const _disc: BookDisc = { x: 0, y: 0, z: 0, radius: 0, halfThickness: 0 };
 const _from = new THREE.Vector3();
 const _velocity = new THREE.Vector3();
 const _dir = new THREE.Vector3();
@@ -62,6 +72,7 @@ export class FlaskAbility implements AbilityModule {
   private snapProps = false;
   private off: (() => void) | null = null;
   private readonly shown: AbilityStatus = { label: 'HOLY WATER', cooldown: 0, active: false };
+  private readonly column: Column = { x: 0, y: 0, z: 0, radius: 1, height: 1 };
   private readonly splashHit: HitSpec = {
     damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: 0,
   };
@@ -87,7 +98,8 @@ export class FlaskAbility implements AbilityModule {
     this.splash = new Splash(this.tunings.holy, this.tunings.wine);
     this.off = this.context.events.on('ability:used', ({ ability, variant, x, y, z }) => {
       if (ability !== FLASK_ID || x === undefined) return;
-      this.splash.burst(variant === 'splashWine' ? 'wine' : 'holy', x, y!, z!);
+      if (!variant?.startsWith('splash')) return;
+      this.splash.burst(variant.startsWith('splashWine') ? 'wine' : 'holy', x, y!, z!, variant.endsWith('Air'));
     });
   }
 
@@ -100,6 +112,7 @@ export class FlaskAbility implements AbilityModule {
     // Held: keep throwing every interval.
     if ((button.pressed || (button.held && this.phase === 'ready')) &&
       this.phase === 'ready' && ctx.gate.allows('flask')) this.throw(ctx);
+    this.hitBook(ctx);
     // A flask whose projectile has gone without bursting is given up on.
     for (const f of this.flying) {
       if (f.projectile && (!f.projectile.alive || f.projectile.serial !== f.serial)) f.projectile = null;
@@ -196,6 +209,28 @@ export class FlaskAbility implements AbilityModule {
     });
   }
 
+  /** Where this flask's last step met the hovering book's disc: a fraction, or -1. */
+  private bookEntry(ctx: AbilityContext, p: Projectile, mode: FlaskMode): number {
+    const book = ctx.module<BookAbility>(BOOK_ID);
+    if (!book?.hoverDisc(_disc)) return -1;
+    const { previous: a, position: b } = p;
+    return segmentDiscEntry(a.x, a.y, a.z, b.x, b.y, b.z, _disc.x, _disc.y, _disc.z,
+      _disc.radius, _disc.halfThickness + this.tunings[mode].flaskRadius);
+  }
+
+  /** A flask that crossed the hovering book's disc this step bursts there instead of passing through. */
+  private hitBook(ctx: AbilityContext): void {
+    for (const f of this.flying) {
+      const p = f.projectile;
+      if (!p) continue;
+      const at = this.bookEntry(ctx, p, f.mode);
+      if (at < 0) continue;
+      p.position.lerpVectors(p.previous, p.position, at);
+      ctx.projectiles.end(p);
+      this.burst(p, f.mode);
+    }
+  }
+
   private burst(p: Projectile, mode: FlaskMode): void {
     const ctx = this.context;
     const slot = this.flying.find((f) => f.projectile === p && f.serial === p.serial);
@@ -203,18 +238,33 @@ export class FlaskAbility implements AbilityModule {
     const t = this.tunings[mode];
     _centre.copy(p.position);
     const hit = this.splashHit;
-    ctx.combat.forEachInRadius(_centre, t.splashRadius, ctx.self.id, (c: Combatant, distance) => {
+    const column = this.column;
+    column.x = _centre.x; column.y = _centre.y; column.z = _centre.z;
+    column.radius = t.splashRadius; column.height = t.fountainHeight;
+    // A cylinder: wide at the foot, as tall as the column. The capsule search covers its corners.
+    const reach = Math.hypot(t.splashRadius, t.fountainHeight + 0.5);
+    ctx.combat.forEachInRadius(_centre, reach, ctx.self.id, (c: Combatant) => {
+      const distance = fountainDistance(column, c.position.x, c.position.y, c.position.z, c.height, c.radius);
+      if (distance < 0) return;
       chestOf(c, _chest);
       _dir.copy(_chest).sub(_centre);
       hit.damage = blastDamage(distance, t.splashRadius, t.splashDamage, t.splashEdge);
       hit.baseKnockback = t.splashBaseKnockback;
       hit.knockbackGrowth = t.splashKnockbackGrowth;
-      hit.launchAngle = t.splashLaunchAngle;
+      hit.launchAngle = inInnerHalf(distance, t.splashRadius) ? t.fountainLaunchAngle : t.splashLaunchAngle;
       ctx.combat.dealHit(c, hit, _dir, ctx.self.id, FLASK_ID, _chest);
     });
+    // On the book (through its disc, or on its platform): holy blesses it, wine spins it up.
+    if (this.bookEntry(ctx, p, mode) >= 0) {
+      const book = ctx.module<BookAbility>(BOOK_ID)!;
+      if (mode === 'holy') book.entity.bless();
+      else book.entity.addWine();
+    }
+    // Floor close below: it pools there. Otherwise (an enemy in the air, a high wall) it only splashes.
+    const floor = ctx.physics.raycast(_centre, DOWN, POOL_REACH, SOLIDS, _floor);
     ctx.events.emit('ability:used', {
-      ability: FLASK_ID, variant: mode === 'wine' ? 'splashWine' : 'splashHoly',
-      x: _centre.x, y: _centre.y, z: _centre.z,
+      ability: FLASK_ID, variant: (mode === 'wine' ? 'splashWine' : 'splashHoly') + (floor ? '' : 'Air'),
+      x: _centre.x, y: floor ? _centre.y - _floor.distance : _centre.y, z: _centre.z,
     });
   }
 

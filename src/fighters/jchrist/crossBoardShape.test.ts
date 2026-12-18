@@ -19,15 +19,14 @@ describe('crossBoardShape', () => {
     expect(s.glow).toBe(0);
   });
 
-  it('is a board at 1: 0.5 wide, 1.7 long with caps, 0.06 thick, the halves along the sides', () => {
+  it('the board end is still the cross: same beam, bar across, no caps or rails', () => {
     const s = crossBoardShape(1);
-    const { beam, nose, tail, barL, barR } = s.parts;
-    expect(beam.size[0]).toBeCloseTo(0.5);
-    expect(beam.size[2]).toBeCloseTo(0.06);
-    expect(beam.size[1] + nose.size[1] + tail.size[1]).toBeCloseTo(1.7);
-    expect(nose.size[0]).toBeLessThan(beam.size[0]); // the ends taper
-    expect(barL.rotZ).toBeCloseTo(Math.PI / 2);
-    expect(barR.rotZ).toBeCloseTo(Math.PI / 2);
+    const { beam, nose, barL, barR, railL } = s.parts;
+    expect(beam.size[0]).toBeCloseTo(0.14);
+    expect(beam.size[1]).toBeCloseTo(1.6);
+    expect(nose.size[1]).toBe(0);
+    expect(railL.size[1]).toBe(0);
+    expect(barL.rotZ).toBe(0);
     expect(barL.position[0]).toBeLessThan(0);
     expect(barR.position[0]).toBeGreaterThan(0);
     expect(s.glow).toBe(0);

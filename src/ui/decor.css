@@ -157,3 +157,30 @@
   left: calc(100% + 89px);
 }
 
+
+/* A bold theme (J Christ): corner art big enough to reach well past the panels, bright, with a soft glow. */
+.gh-bold-decor .gh-decor-corner {
+  --size: 250px;
+  opacity: 1;
+  mask-image: radial-gradient(circle farthest-side at 0 0, #000 85%, transparent);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 55%, transparent)) drop-shadow(1px 2px 0 var(--ink));
+}
+
+.gh-bold-decor .gh-decor-corner.gh-tr,
+.gh-bold-decor .gh-decor-corner.gh-bl {
+  --size: 170px;
+}
+
+.gh-bold-decor .gh-decor path {
+  stroke-width: 2.4px;
+}
+
+.gh-bold-decor .gh-decor-corner path {
+  stroke-width: 2.2px;
+}
+
+.gh-bold-decor .gh-decor-portraitFrame,
+.gh-bold-decor .gh-decor-panel,
+.gh-bold-decor .gh-decor-edge {
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 50%, transparent));
+}

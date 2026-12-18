@@ -1,4 +1,4 @@
-// 4: Surf Mode, a temporary movement profile over the core states (docs/j-christ-kit.md §10).
+// 4: Surf Mode, a temporary movement profile over the core states (docs/characters/j-christ.md §10).
 //   off ──4──▶ mounting ──▶ riding ──(time, 4 again)──▶ ending ──(landed, or grace)──▶ off
 import * as THREE from 'three';
 import type { HintAction, MotorApi } from '../../../movement/types';

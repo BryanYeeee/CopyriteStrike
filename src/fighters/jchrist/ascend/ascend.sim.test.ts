@@ -17,9 +17,9 @@ function setup(solids = [] as ReturnType<typeof box>[]) {
     .values as unknown as AscendTuning;
   sim.place(0, 0, 0);
   const tap = () => {
-    sim.hold('ability.d1');
+    sim.hold('ability.d4');
     sim.step();
-    sim.release('ability.d1');
+    sim.release('ability.d4');
   };
   const inAscend = () => sim.motor.snapshot.stateId === ASCEND_STATE;
   return { sim, t, tap, inAscend };
@@ -74,7 +74,7 @@ describe('ascend', () => {
     void inAscend;
   });
 
-  it('blocks the book and the flask during the rise, and not after', () => {
+  it('keeps the hand slots for the sword until 1 puts the cross away', () => {
     const { sim, t, tap } = setup();
     const used: string[] = [];
     sim.events.on('ability:used', (e) => used.push(e.ability));
@@ -85,8 +85,13 @@ describe('ascend', () => {
       sim.step();
       sim.release(action);
     }
-    expect(used.filter((a) => a !== 'jchrist.ascend')).toEqual([]);
+    expect(used).not.toContain(BOOK_ID);
+    expect(used).not.toContain('jchrist.flask');
     sim.run(t.ascendDuration + t.ascendRecovery + 0.5);
+    expect(sim.fighter.abilityStatus('secondary')?.label).toContain('Spin');
+    expect(sim.fighter.gate.allows('surf')).toBe(false);
+    tap();
+    expect(sim.fighter.gate.allows('surf')).toBe(true);
     sim.hold('ability.primary');
     sim.step();
     expect(used).toContain(BOOK_ID);
@@ -98,6 +103,7 @@ describe('ascend', () => {
     sim.run(t.ascendDuration + t.ascendRecovery + 0.3);
     tap();
     sim.step();
+    tap();
     expect(inAscend()).toBe(false);
   });
 });

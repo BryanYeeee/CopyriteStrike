@@ -39,6 +39,7 @@ export class MovementMotor implements MotorApi, MotorContext {
   private current!: MovementState;
   private next: { id: string; payload?: unknown } | null = null;
   private request: { id: string; payload?: unknown; forced?: boolean } | null = null;
+  private readonly groundMove = new Vector3();
   private readonly desired = new Vector3();
   private hasDesired = false;
   private readonly probeHit = createHit();
@@ -127,6 +128,11 @@ export class MovementMotor implements MotorApi, MotorContext {
     this.airRollsLeft = refill ? roll.maxAirRolls : Math.min(this.airRollsLeft, roll.maxAirRolls);
   }
 
+  addGroundMove(x: number, z: number): void {
+    this.groundMove.x += x;
+    this.groundMove.z += z;
+  }
+
   addVelocity(dv: Vector3): void {
     this.velocity.add(dv);
   }
@@ -136,6 +142,7 @@ export class MovementMotor implements MotorApi, MotorContext {
   }
 
   teleport(position: Vector3, keepVelocity = false): void {
+    this.groundMove.set(0, 0, 0);
     this.character.teleport(position);
     if (!keepVelocity) this.velocity.set(0, 0, 0);
     this.writeSnapshot(this.latest);
@@ -182,6 +189,7 @@ export class MovementMotor implements MotorApi, MotorContext {
       this.move(dt);
       constrain?.();
     }
+    this.groundMove.set(0, 0, 0);
     this.probeGround(dt);
     this.current.postMove(this, dt);
     this.applyTransition();
@@ -239,6 +247,7 @@ export class MovementMotor implements MotorApi, MotorContext {
     if (this.hasDesired) _desired.copy(this.desired);
     else _desired.copy(this.velocity).multiplyScalar(dt);
     this.hasDesired = false;
+    if (state.id === 'ground' && this.ground.grounded) _desired.add(this.groundMove);
 
     // Skipping the snap at speed lets ramps launch instead of gluing to the crest.
     const snap = state.snapToGround && this.measuredVy <= this.tuning.collision.rampLaunchMinSpeed;

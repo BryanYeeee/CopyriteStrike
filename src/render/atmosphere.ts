@@ -1,6 +1,13 @@
 // The sunset palette, shared by sky, fog, lights and materials (docs/visual-direction.md §2).
 import { MathUtils, Vector3 } from 'three';
 
+export const NIGHT = {
+  sun: 0xbad7ff,
+  zenith: 0x05091c,
+  horizonWarm: 0x354973,
+  horizonCool: 0x171d39,
+} as const;
+
 export const PALETTE = {
   sun: 0xffb16a,
   zenith: 0x27325e,

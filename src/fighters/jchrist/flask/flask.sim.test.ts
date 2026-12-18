@@ -5,6 +5,7 @@ import { SIM_DT } from '../../../core/constants';
 import { box, createSim, testLevel } from '../../../movement/testHarness';
 import { jchrist } from '../definition';
 import { FLASK_ID, type FlaskAbility } from './FlaskAbility';
+import { fountainDistance, inInnerHalf } from './fountain';
 import type { FlaskTuning } from './tuning';
 
 beforeAll(async () => {
@@ -49,7 +50,7 @@ describe('flask', () => {
     const speed = (swap: boolean) => {
       const { sim, tap, run } = setup();
       if (swap) tap('ability.d2');
-      run(0.5);
+      run(0.8);
       tap('ability.secondary');
       return sim.projectiles.all.find((p) => p.alive)!.velocity.length();
     };
@@ -60,7 +61,7 @@ describe('flask', () => {
     const percentAfter = (swap: boolean) => {
       const { dummy, tap, run } = setup(5);
       if (swap) tap('ability.d2');
-      run(0.5);
+      run(0.8);
       tap('ability.secondary');
       run(3);
       return dummy.percent;
@@ -91,8 +92,8 @@ describe('flask', () => {
     run(0.1);
     tap('ability.d2');
     run(holy.flaskLifetime + 1);
-    expect(log.some((e) => e.variant === 'splashHoly')).toBe(true);
-    expect(log.some((e) => e.variant === 'splashWine')).toBe(false);
+    expect(log.some((e) => e.variant?.startsWith('splashHoly'))).toBe(true);
+    expect(log.some((e) => e.variant?.startsWith('splashWine'))).toBe(false);
     tap('ability.secondary');
     expect(throwsOf()).toEqual(['throwHoly', 'throwWine']);
   });
@@ -100,11 +101,46 @@ describe('flask', () => {
   it('is full again, mode kept, after a respawn', () => {
     const { sim, flask, tap, run } = setup();
     tap('ability.d2');
-    run(0.5);
+    run(0.8);
     tap('ability.secondary');
     sim.fighter.respawn();
     expect(flask.phase).toBe('ready');
     expect(sim.projectiles.all.some((p) => p.alive)).toBe(false);
     expect(sim.fighter.abilityStatus('secondary')!.label).toBe('WINE');
+  });
+
+  it('blocks a flask throw while the bottle is in the air, then lets it through', () => {
+    const { tap, run, throwsOf, sim } = setup();
+    tap('ability.d2');
+    expect(sim.fighter.gate.isRunning('toggle')).toBe(true);
+    run(0.3);
+    tap('ability.secondary');
+    expect(throwsOf()).toHaveLength(0);
+    run(0.4);
+    expect(sim.fighter.gate.isRunning('toggle')).toBe(false);
+    tap('ability.secondary');
+    expect(throwsOf()).toEqual(['throwWine']);
+  });
+
+  it('a fountain hits a target 4 m above the burst point and misses one outside the radius', () => {
+    const column = { x: 0, y: 0, z: 0, radius: 3.5, height: 5 };
+    expect(fountainDistance(column, 1, 4, 0, 1.8, 0.4)).toBeGreaterThanOrEqual(0); // 4 m up, inside
+    expect(fountainDistance(column, 1, 6, 0, 1.8, 0.4)).toBe(-1); // above the column
+    expect(fountainDistance(column, 5, 0, 0, 1.8, 0.4)).toBe(-1); // outside the radius
+    expect(fountainDistance(column, 0, -3, 0, 1.8, 0.4)).toBe(-1); // well below the floor
+    expect(inInnerHalf(1, 3.5)).toBe(true);
+    expect(inInnerHalf(2, 3.5)).toBe(false);
+  });
+
+  it('pools on the floor when it bursts close above it, and only splashes in the air', () => {
+    const variantAt = (pitch: number) => {
+      const { sim, tap, run, log } = setup();
+      sim.look.pitch = pitch;
+      tap('ability.secondary');
+      run(3);
+      return log.find((e) => e.variant?.startsWith('splash'))!.variant;
+    };
+    expect(variantAt(-0.3)).toBe('splashHoly');
+    expect(variantAt(0.45)).toBe('splashHolyAir');
   });
 });

@@ -1,4 +1,4 @@
-// LMB: throw the book; again while it is out, recall it (docs/j-christ-kit.md §6).
+// LMB: throw the book; again while it is out, recall it (docs/characters/j-christ.md §6).
 import * as THREE from 'three';
 import type { ButtonState } from '../../../input/actions';
 import type {
@@ -8,8 +8,11 @@ import { SIM_DT } from '../../../core/constants';
 import { aimYaw, handPoint, towardAim } from '../aiming';
 import type { PropHost } from '../propHost';
 import { JCHRIST_ICONS } from '../icons';
+import { TemporaryBox } from '../../../physics/TemporaryBox';
 import { Book, BOOK_ABILITY, type BookPhase } from './Book';
+import { discRadius } from './disc';
 import { bookSection, type BookTuning } from './tuning';
+import { WINE_TINT } from '../flask/WaterToWineAbility';
 
 export const BOOK_ID = BOOK_ABILITY;
 /** The gate entry that holds from the throw until the catch. */
@@ -25,16 +28,32 @@ const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const _origin = new THREE.Vector3();
 const _dir = new THREE.Vector3();
 const _chest = new THREE.Vector3();
+const _right = new THREE.Vector3();
 const _pos = new THREE.Vector3();
 const _quat = new THREE.Quaternion();
 const _flat = new THREE.Quaternion().setFromAxisAngle(X_AXIS, Math.PI / 2); // cover up
 const _spin = new THREE.Quaternion();
+const _size = new THREE.Vector3();
+const _centre = new THREE.Vector3();
+/** The platform sits this far under the book, so pages leaving the book's centre start clear of it (m). */
+const PLATFORM_GAP = 0.02;
+/** Feet this far under its top still count as on it (m). */
+const PASS_TOLERANCE = 0.05;
+const NO_ROTATION = new THREE.Quaternion();
+
+/** The hovering book's disc, for the flask to test against. */
+export interface BookDisc { x: number; y: number; z: number; radius: number; halfThickness: number }
 
 export class BookAbility implements AbilityModule {
   readonly id = BOOK_ID;
   readonly icon = JCHRIST_ICONS.book;
   private tuning!: BookTuning;
   private book!: Book;
+  private platform!: TemporaryBox;
+  /** Side of the platform now in the world (m); 0 when there is none. */
+  private placedSide = 0;
+  /** Whether bodies stand on it now: it is only solid to someone whose feet are above it. */
+  private platformSolid = true;
   private facing = 0;
   /** How long LMB has been down since the throw, and whether that made it a hold. */
   private downTime = 0;
@@ -61,6 +80,17 @@ export class BookAbility implements AbilityModule {
   init(ctx: AbilityContext): void {
     this.tuning = ctx.tuning.register(bookSection, { owner: ctx.def.id });
     this.book = new Book(this.tuning, ctx.physics, ctx.combat);
+    this.platform = new TemporaryBox(ctx.physics);
+  }
+
+  /** Fills `out` with the disc and returns true while the book hovers. */
+  hoverDisc(out: BookDisc): boolean {
+    const b = this.book;
+    if (b.phase !== 'hover') return false;
+    out.x = b.position.x; out.y = b.position.y; out.z = b.position.z;
+    out.radius = discRadius(b.scale, this.tuning.bookLength);
+    out.halfThickness = this.tuning.bookRadius * b.scale;
+    return true;
   }
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
@@ -93,8 +123,56 @@ export class BookAbility implements AbilityModule {
         ctx.events.emit('ability:used', { ability: BOOK_ID, variant: 'catch', hand: 'L' });
       }
     }
+    this.updatePlatform(ctx);
+    this.passFromBelow(ctx);
     if (this.facing > 0) ctx.motor.face(aimYaw(ctx));
     this.refreshStatus();
+  }
+
+  /**
+   * A flat square inscribed in the hovering disc, just under the book, that anyone can stand on. It is put down once the
+   * book has settled at its size and nobody is in the way, and re-placed when the size changes.
+   */
+  private updatePlatform(ctx: AbilityContext): void {
+    const b = this.book;
+    if (b.phase !== 'hover') {
+      this.removePlatform();
+      return;
+    }
+    if (Math.abs(b.scale - b.maxScale) > 0.02 * b.maxScale) return;
+    const t = this.tuning;
+    const side = t.bookPlatformShare * 2 * discRadius(b.scale, t.bookLength);
+    if (Math.abs(side - this.placedSide) < 0.05) return;
+    _size.set(side, t.bookPlatformThickness, side);
+    // Just under the book: he stands at its level, and its pages leave from above the slab.
+    _centre.copy(b.position);
+    _centre.y -= t.bookPlatformThickness / 2 + PLATFORM_GAP;
+    // Resizing under someone who is standing on it is fine; a first placement waits for room.
+    if (this.placedSide > 0) this.platform.spawn(_centre, _size, NO_ROTATION);
+    else {
+      // His own capsule moves without the query pipeline hearing of it: refresh before asking.
+      ctx.physics.refreshQueries();
+      if (!this.platform.place(_centre, _size, NO_ROTATION)) return;
+    }
+    this.placedSide = side;
+    this.platformSolid = true; // a new collider starts solid; `passFromBelow` rules on it
+  }
+
+  /** One way: he rises through it from below and lands on top, so it can never trap him as it grows. */
+  private passFromBelow(ctx: AbilityContext): void {
+    if (this.placedSide === 0) return;
+    const top = this.book.position.y - PLATFORM_GAP;
+    const solid = ctx.motor.snapshot.position.y >= top - PASS_TOLERANCE;
+    if (solid === this.platformSolid) return;
+    this.platformSolid = solid;
+    if (solid) this.platform.solid();
+    else this.platform.ghost();
+  }
+
+  private removePlatform(): void {
+    if (this.placedSide === 0) return;
+    this.platform.remove();
+    this.placedSide = 0;
   }
 
   status(): Readonly<AbilityStatus> {
@@ -107,6 +185,7 @@ export class BookAbility implements AbilityModule {
 
   reset(): void {
     this.book.reset();
+    this.removePlatform();
     this.facing = 0;
     this.downTime = 0;
     this.holdMode = false;
@@ -121,11 +200,15 @@ export class BookAbility implements AbilityModule {
     const phase = this.book.phase;
     if (this.snapProps) {
       props.reset();
+      props.book.content.scale.set(1, 1, 1);
       this.shownPhase = phase;
       this.snapProps = false;
     }
     if (phase !== this.shownPhase) {
-      if (phase === 'held') props.holdBook(CATCH_BLEND);
+      if (phase === 'held') {
+        props.holdBook(CATCH_BLEND);
+        props.book.content.scale.set(1, 1, 1);
+      }
       else if (this.shownPhase === 'held') props.book.free(THROW_BLEND);
       this.shownPhase = phase;
     }
@@ -136,14 +219,22 @@ export class BookAbility implements AbilityModule {
     _spin.setFromAxisAngle(Y_AXIS, angle);
     _quat.copy(_spin).multiply(_flat);
     props.book.place(_pos, _quat, this.book.scale);
+    // Long, not wide: the long axis stretches by `bookLength`.
+    props.book.content.scale.set(1, this.tuning.bookLength, 1);
   }
 
-  dispose(): void {}
+  dispose(): void {
+    this.removePlatform();
+  }
 
   private throw(ctx: AbilityContext): void {
     const { position, facingYaw } = ctx.motor.snapshot;
     handPoint(position, facingYaw, ctx.def.body.standingHeight, 'L', _origin);
-    this.book.throw(_origin, towardAim(ctx, _origin, _dir));
+    towardAim(ctx, _origin, _dir);
+    // His right, level with the ground: the loop starts out that way.
+    const yaw = _dir.x * _dir.x + _dir.z * _dir.z > 1e-6 ? aimYaw(ctx) : facingYaw;
+    _right.set(Math.cos(yaw), 0, -Math.sin(yaw));
+    this.book.throw(_origin, _dir, _right);
     ctx.gate.begin(BOOK_OUT);
     this.downTime = 0;
     this.holdMode = false;
@@ -153,7 +244,11 @@ export class BookAbility implements AbilityModule {
 
   private refreshStatus(): void {
     const phase = this.book.phase;
-    this.shown.label = phase === 'out' || phase === 'hover' ? 'Recall' : phase === 'back' ? 'Returning' : 'Book';
+    const out = phase === 'out' || phase === 'hover';
+    // While it stays out the label counts its blessings; wine's spin boost tints the tile burgundy.
+    const blessed = phase === 'hover' && this.book.blessing > 0 ? `Hover ×${this.book.blessing}` : null;
+    this.shown.label = blessed ?? (out ? 'Recall' : phase === 'back' ? 'Returning' : 'Book');
+    this.shown.tint = out && this.book.wineBoost > 0 ? WINE_TINT : undefined;
     this.shown.active = phase === 'out' || phase === 'hover';
   }
 }

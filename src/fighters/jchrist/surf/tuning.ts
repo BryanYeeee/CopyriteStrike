@@ -1,7 +1,7 @@
 import { bool, defineSection, num, type SectionValues } from '../../../config/params';
 
 export const surfSection = defineSection({
-  id: 'surf', label: 'Surf Mode (4)', scope: 'fighter', order: 56, collapsed: false,
+  id: 'surf', label: 'Surf Mode (1)', scope: 'fighter', order: 56, collapsed: false,
   params: {
     surfDuration: num('Duration', 45, 5, 180, 1, 's'),
     surfCooldown: num('Cooldown', 12, 0, 60, 0.5, 's'),
@@ -26,6 +26,9 @@ export const surfSection = defineSection({
     boardBounce: num('Board bob', 0.04, 0, 0.3, 0.01, 'm', { hint: 'Looks only' }),
     boardBounceRate: num('Bob rate', 1.2, 0, 4, 0.1, 'Hz', { hint: 'Looks only' }),
     boardWeave: num('Board weave', 12, 0, 30, 1, 'deg', { hint: 'Looks only' }),
+    boardScale: num('Board size', 1.5, 1, 2.5, 0.05, '×', { hint: 'Looks only; the cross on his back stays as it is' }),
+    backflipTime: num('Backflip time', 0.6, 0.2, 1.5, 0.05, 's', { hint: 'Sprint jump on the board; looks only' }),
+    backflipHeight: num('Backflip height', 0.5, 0, 2, 0.05, 'm', { hint: 'Above the deck at mid-flip' }),
     crossReturnTime: num('Cross return', 0.5, 0.1, 2, 0.05, 's', { hint: 'Looks only' }),
   },
 });

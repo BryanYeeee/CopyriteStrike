@@ -3,7 +3,7 @@
 import type { HudDecor } from '../fighters/types';
 import './decor.css';
 
-const VIEW_BOXES: Record<keyof HudDecor, string> = {
+const VIEW_BOXES: Record<Exclude<keyof HudDecor, 'bold'>, string> = {
   corner: '0 0 220 220',
   edge: '0 0 100 8',
   node: '0 0 14 14',
@@ -12,7 +12,7 @@ const VIEW_BOXES: Record<keyof HudDecor, string> = {
   meterCap: '0 0 64 40',
 };
 
-function piece(decor: HudDecor, slot: keyof HudDecor, extra = ''): HTMLElement {
+function piece(decor: HudDecor, slot: Exclude<keyof HudDecor, 'bold'>, extra = ''): HTMLElement {
   const element = document.createElement('i');
   element.className = `gh-decor gh-decor-${slot} ${extra}`.trim();
   const stretch = slot === 'edge' ? ' preserveAspectRatio="none"' : '';

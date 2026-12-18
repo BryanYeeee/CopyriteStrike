@@ -345,14 +345,14 @@ RosterEntry, Roster                                            // §5
 - **DOM writes** happen only on change: events, class toggles when a state flips, and the 10 Hz poll. No per-frame style writes, and no layout reads (`getBoundingClientRect`) in the frame loop.
 - **Data sources:** components take plain sources (the roster, functions, objects).
   - `ui/` never imports a fighter folder and never branches on a fighter or combatant id.
-  - Each fighter's text, icons and decor come from its modules and definition (Spidass §4, J Christ `j-christ-kit.md` §12).
+  - Each fighter's text, icons and decor come from its modules and definition (Spidass §4, J Christ `characters/j-christ.md` §12).
 - **Files:** one component per file, ≤ 300 lines.
   - TypeScript: `GameHud` (regions), `FighterCard`, `OpponentStack`, `PlayerMeter`, `DangerMeter`, `ClockView`, `Crosshair`, `KeyboardView`, `MouseView`, `AbilityTray`, `decor.ts`, `portrait.ts`.
   - CSS: `theme.css`, `decor.css`, and one file per component.
 - **Out of scope:** pause menus, a character select, settings screens.
 
 ## 18. Dynamic ability indicators (phase 4)
-Fighter-agnostic. Modules drive them through `AbilityStatus`, and fighters that don't set the new fields look as before. J Christ's uses are in `j-christ-kit.md` §12.
+Fighter-agnostic. Modules drive them through `AbilityStatus`, and fighters that don't set the new fields look as before. J Christ's uses are in `characters/j-christ.md` §12.
 ```ts
 interface AbilityStatus {
   label: string; cooldown: number; active: boolean;   // as before

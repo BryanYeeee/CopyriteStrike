@@ -15,11 +15,12 @@ const MAX_MOUSE_DELTA = 400;
 /** Immediate UI/debug actions work even while the simulation is paused. */
 type ImmediateEvent =
   | 'debug:togglePanel' | 'debug:toggleHud' | 'debug:toggleDraw' | 'debug:respawn'
-  | 'training:resetDummy'
+  | 'training:resetDummy' | 'graphics:toggleNight'
   | 'ui:characterWheelToggle' | 'ui:characterWheelPrevious' | 'ui:characterWheelNext'
   | 'ui:characterWheelConfirm';
 const IMMEDIATE_EVENTS: Partial<Record<ActionId, ImmediateEvent>> = {
   'training.resetDummy': 'training:resetDummy',
+  'graphics.night': 'graphics:toggleNight',
   'debug.panel': 'debug:togglePanel',
   'debug.hud': 'debug:toggleHud',
   'debug.draw': 'debug:toggleDraw',

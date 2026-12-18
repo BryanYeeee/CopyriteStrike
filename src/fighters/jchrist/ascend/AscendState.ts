@@ -1,5 +1,5 @@
 // jchrist.ascend: gather, rise on his own power, then ease back into the air
-// (docs/j-christ-kit.md §8). Never sticks to a ceiling.
+// (docs/characters/j-christ.md §8). Never sticks to a ceiling.
 import { Vector3 } from 'three';
 import { moveToward } from '../../../core/math';
 import { createLocoParams, locomote } from '../../../movement/locomotion';
@@ -48,6 +48,11 @@ export class AscendState implements MovementState {
   /** Nothing interrupts the gather and the rise. */
   canBeInterrupted(): boolean {
     return this.phase === 'recovery';
+  }
+
+  /** Straight to recovery (the Holy Slam may start in the rise). */
+  forceRecovery(): void {
+    this.startRecovery();
   }
 
   /** Pressing 1 again: end the rise early, into recovery. */

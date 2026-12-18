@@ -1,6 +1,6 @@
 # George Pig kit
 
-Character 03: a small, chaotic mud-and-recoil fighter who bounces instead of running, and can eat his toy dinosaur to become one. He runs on the same motor, input, camera, combat, HUD and panel as Spidass and J Christ (`architecture.md` §4, `movement-system.md`, `combat.md`, `gui.md`; the action gate, movement profiles and props are in `j-christ-kit.md` §2–3 and §5).
+Character 03: a small, chaotic mud-and-recoil fighter who bounces instead of running, and can eat his toy dinosaur to become one. He runs on the same motor, input, camera, combat, HUD and panel as Spidass and J Christ (`architecture.md` §4, `movement-system.md`, `combat.md`, `gui.md`; the action gate, movement profiles and props are in `characters/j-christ.md` §2–3 and §5).
 - Everything here lives in `fighters/george/`, except the shared extensions in §2.
 - Spidass's and J Christ's code, tuning and behaviour don't change.
 - Each section ends with its tuning section: `key default`, with a range in brackets when it isn't 0 to about 3× the default. Every section is fighter-scoped (`george.<id>`), saved apart from the other fighters.
@@ -114,8 +114,8 @@ Not built: a hurtbox that follows the hop arc or the dinosaur's size (players ca
 - `architecture.md` §3 says the registry holds `{ spidass }`; it holds `{ spidass, jchrist }`. It names Spidass folders `concussiveBlast/` and `spiderDrone/`; they're `concussive/` and `drone/`, and `webTether/` isn't listed.
 - `architecture.md` §4's contracts lack `AbilityModule.visual`, `hudLine`, `slotLabel`, `AbilityContext.movement` and `vfx`, and `MotorApi.face()`. §6's `ability:used` lacks `duration`.
 - `movement-system.md` §12's Spidass column predates the bakes (sprintSpeed 16 there, 28.2 in `definition.ts`). Expected: the doc says the definition is authoritative.
-- `j-christ-kit.md` §10 doesn't list `surfEndlessJumps`, which `surfSet.ts` reads.
-- `j-christ-kit.md` §7 describes one flask with a refill and a `flaskOut` gate entry; the code throws several flasks at once, with `refillTime` as a cooldown (as CLAUDE.md's controls say). §3's table also lists `flaskOut` and `bookOut` blocking Breakdance; in `actionRules.ts`, `flaskOut` is absent and `bookOut` blocks nothing.
+- `characters/j-christ.md` §10 doesn't list `surfEndlessJumps`, which `surfSet.ts` reads.
+- `characters/j-christ.md` §7 describes one flask with a refill and a `flaskOut` gate entry; the code throws several flasks at once, with `refillTime` as a cooldown (as CLAUDE.md's controls say). §3's table also lists `flaskOut` and `bookOut` blocking Breakdance; in `actionRules.ts`, `flaskOut` is absent and `bookOut` blocks nothing.
 - J Christ's surf mount hop enters `air` from `ground` with no payload, so coyote is briefly armed. The `launched` payload above is the fix; J Christ isn't changed here.
 - `cooldown.ts` and `aiming.ts` are duplicated in both fighter folders; George is the third user (hence `fighters/Cooldown.ts`).
 - Every module reads `ctx.def.body` for origins. That's right for fixed-size fighters; George's modules use the form-aware helpers in §3 instead.

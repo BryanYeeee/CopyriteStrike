@@ -1,4 +1,4 @@
-// The book, the flask and the chest strap (docs/j-christ-kit.md §5, §11): models only. Where
+// The book, the flask and the chest strap (docs/characters/j-christ.md §5, §11): models only. Where
 // they are is `presentation/Prop.ts`'s business; what they do is each ability's.
 import * as THREE from 'three';
 import { Prop } from '../../presentation/Prop';
@@ -67,106 +67,7 @@ export function createBook(): { prop: Prop; view: BookView } {
   return { prop, view: new BookView(prop.content) };
 }
 
-const SPARKLE_TIME = 0.4;
-const SWIRL_TIME = 0.3;
-const HOLY = new THREE.Color(0x5fd7ff);
-const WINE = new THREE.Color(0x7d1128);
-
-/** A round-bottomed glass flask with a cork; the liquid's colour follows the mode. */
-export class FlaskProp {
-  readonly prop = new Prop();
-  private readonly liquid = new THREE.MeshStandardMaterial({
-    color: HOLY, emissive: HOLY, emissiveIntensity: 0.9, roughness: 0.3,
-  });
-  private readonly glass = new THREE.MeshStandardMaterial({
-    color: 0xcfe8f0, roughness: 0.1, transparent: true, opacity: 0.35,
-  });
-  private readonly cork = new THREE.MeshStandardMaterial({ color: 0x9a6b3c, roughness: 0.9 });
-  private sparkleLeft = 0;
-  private readonly sparks: THREE.Mesh[] = [];
-  private swirlLeft = 0;
-  /** 0 holy … 1 wine, easing toward `goal`. */
-  private mix = 0;
-  private goal = 0;
-
-  constructor() {
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 9), this.glass);
-    const fill = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 9), this.liquid);
-    fill.position.y = -0.012;
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.036, 0.1, 8), this.glass);
-    neck.position.y = 0.12;
-    const stopper = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.026, 0.05, 8), this.cork);
-    stopper.position.y = 0.195;
-    this.fill = fill;
-    this.prop.content.add(bulb, fill, neck, stopper);
-    for (let i = 0; i < 4; i++) {
-      const spark = new THREE.Mesh(
-        new THREE.SphereGeometry(0.015, 5, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }),
-      );
-      spark.visible = false;
-      this.sparks.push(spark);
-      this.prop.content.add(spark);
-    }
-    this.apply();
-  }
-
-  private readonly fill: THREE.Mesh;
-
-  /** A small sparkle round the flask, as it refills. */
-  sparkle(): void {
-    this.sparkleLeft = SPARKLE_TIME;
-  }
-
-  /** A quick swirl in the liquid, as the mode swaps. */
-  swirl(): void {
-    this.swirlLeft = SWIRL_TIME;
-  }
-
-  setMode(mode: 'holy' | 'wine'): void {
-    this.goal = mode === 'wine' ? 1 : 0;
-  }
-
-  /** The liquid fades to the other colour over 0.3 s. */
-  update(frameDt: number): void {
-    this.animate(frameDt);
-    if (this.mix === this.goal) return;
-    const step = frameDt / 0.3;
-    this.mix = this.goal > this.mix ? Math.min(this.goal, this.mix + step)
-      : Math.max(this.goal, this.mix - step);
-    this.apply();
-  }
-
-  private animate(frameDt: number): void {
-    if (this.sparkleLeft > 0) {
-      this.sparkleLeft = Math.max(0, this.sparkleLeft - frameDt);
-      const t = 1 - this.sparkleLeft / SPARKLE_TIME;
-      this.sparks.forEach((spark, i) => {
-        spark.visible = this.sparkleLeft > 0;
-        const a = i * 1.7 + t * 4;
-        spark.position.set(Math.cos(a) * 0.12, -0.05 + t * 0.3 + i * 0.03, Math.sin(a) * 0.12);
-        spark.scale.setScalar(1 - t);
-      });
-    }
-    this.swirlLeft = Math.max(0, this.swirlLeft - frameDt);
-    const s = this.swirlLeft / SWIRL_TIME;
-    this.fill.rotation.y = (1 - s) * Math.PI * 4;
-    this.fill.scale.set(1 + 0.2 * Math.sin((1 - s) * Math.PI * 4) * s, 1, 1 - 0.2 * Math.sin((1 - s) * Math.PI * 4) * s);
-  }
-
-  private apply(): void {
-    this.prop.content.scale.setScalar(1 + 0.3 * this.mix); // wine: a larger flask
-    this.liquid.color.lerpColors(HOLY, WINE, this.mix);
-    this.liquid.emissive.lerpColors(HOLY, WINE, this.mix);
-    this.liquid.emissiveIntensity = 0.9 - 0.55 * this.mix;
-  }
-
-  dispose(): void {
-    this.prop.dispose();
-    this.liquid.dispose();
-    this.glass.dispose();
-    this.cork.dispose();
-  }
-}
+export { FlaskProp } from './flask/FlaskProp';
 
 /** The rope strap across the chest that holds the cross; gone while the cross is. */
 export function createStrap(): Prop {

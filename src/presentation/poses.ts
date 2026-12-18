@@ -13,6 +13,10 @@ export interface PoseInput {
   time: number;
   /** How far through a timed move's phase (0..1), for poses that need it. */
   progress?: number;
+  /** A repeating move's cycle (0..1), for poses that follow one: J Christ's windmill. */
+  cycle?: number;
+  /** The book is out of his hand, so both hands are free. */
+  bookOut?: boolean;
 }
 
 export type PoseFn = (pose: Pose, input: PoseInput) => void;

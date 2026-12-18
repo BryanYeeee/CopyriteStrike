@@ -1,4 +1,4 @@
-// A temporary movement profile (docs/j-christ-kit.md §2): the fighter's live sections, with some
+// A temporary movement profile (docs/characters/j-christ.md §2): the fighter's live sections, with some
 // keys read from somewhere else. Built once; nothing is copied or allocated per tick.
 import type {
   AirTuning, GroundTuning, MovementTuningSet, RollTuning, SlideTuning,

@@ -1,5 +1,5 @@
 // The cross and the board are one object, shaped by m: 0 is the cross, 1 the board
-// (docs/j-christ-kit.md §5). Pure: every part's box, as a function of m. Tested.
+// (docs/characters/j-christ.md §5). Pure: every part's box, as a function of m. Tested.
 //
 // Axes: the beam's length is Y, its width X, its thickness Z (the face seen from behind is +Z).
 
@@ -52,24 +52,20 @@ export function crossBoardShape(morph: number, out: CrossBoardShape = createShap
   const { parts } = out;
   const barY = 0.8 - 1.6 / 3; // one third down from the top
 
-  // The beam flattens and widens; its ends are replaced by narrower caps that grow out.
-  set(parts.beam, m, [0, 0, 0], [0, 0, 0], [0.14, 1.6, 0.1], [0.5, 1.46, 0.06]);
-  set(parts.nose, m, [0, 0.8, 0], [0, 0.73 + 0.06, 0], [0, 0, 0], [0.34, 0.12, 0.05]);
-  set(parts.tail, m, [0, -0.8, 0], [0, -0.73 - 0.06, 0], [0, 0, 0], [0.34, 0.12, 0.05]);
+  // The board end is the same cross, ridden big and flat (the presenter scales it).
+  set(parts.beam, m, [0, 0, 0], [0, 0, 0], [0.14, 1.6, 0.1], [0.14, 1.6, 0.1]);
+  set(parts.nose, m, [0, 0.8, 0], [0, 0.8, 0], [0, 0, 0], [0, 0, 0]);
+  set(parts.tail, m, [0, -0.8, 0], [0, -0.8, 0], [0, 0, 0], [0, 0, 0]);
+  set(parts.barL, m, [-0.225, barY, 0], [-0.225, barY, 0], [0.45, 0.12, 0.09], [0.45, 0.12, 0.09]);
+  set(parts.barR, m, [0.225, barY, 0], [0.225, barY, 0], [0.45, 0.12, 0.09], [0.45, 0.12, 0.09]);
 
-  // The crossbar splits in two; each half turns 90° to lie along the beam's side.
-  set(parts.barL, m, [-0.225, barY, 0], [-0.27, 0, 0], [0.45, 0.12, 0.09], [0.45, 0.07, 0.05],
-    0, Math.PI / 2);
-  set(parts.barR, m, [0.225, barY, 0], [0.27, 0, 0], [0.45, 0.12, 0.09], [0.45, 0.07, 0.05],
-    0, Math.PI / 2);
+  // Darker grain strips on the face, as on the cross.
+  set(parts.grainA, m, [-0.03, 0, 0.051], [-0.03, 0, 0.051], [0.014, 1.2, 0.004], [0.014, 1.2, 0.004]);
+  set(parts.grainB, m, [0.03, 0.1, 0.051], [0.03, 0.1, 0.051], [0.01, 1.0, 0.004], [0.01, 1.0, 0.004]);
 
-  // Darker grain strips on the face; they spread out as the beam widens.
-  set(parts.grainA, m, [-0.03, 0, 0.051], [-0.12, 0, 0.031], [0.014, 1.2, 0.004], [0.02, 1.1, 0.004]);
-  set(parts.grainB, m, [0.03, 0.1, 0.051], [0.12, 0.1, 0.031], [0.01, 1.0, 0.004], [0.02, 0.9, 0.004]);
-
-  // A gold line along each long edge, growing in once it's a board.
-  set(parts.railL, m, [-0.25, 0, 0.03], [-0.25, 0, 0.03], [0.012, 0, 0.012], [0.014, 1.46, 0.014]);
-  set(parts.railR, m, [0.25, 0, 0.03], [0.25, 0, 0.03], [0.012, 0, 0.012], [0.014, 1.46, 0.014]);
+  // The gold rails stay folded away.
+  set(parts.railL, m, [-0.25, 0, 0.03], [-0.25, 0, 0.03], [0.012, 0, 0.012], [0.012, 0, 0.012]);
+  set(parts.railR, m, [0.25, 0, 0.03], [0.25, 0, 0.03], [0.012, 0, 0.012], [0.012, 0, 0.012]);
 
   out.glow = 1 - Math.abs(2 * m - 1);
   return out;

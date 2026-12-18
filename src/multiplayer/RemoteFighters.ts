@@ -108,6 +108,8 @@ class RemoteFighter {
 }
 
 export class RemoteFighters {
+  get hasPlayers(): boolean { return this.remotes.size > 0; }
+
   private readonly remotes = new Map<string, RemoteFighter>();
   private readonly definitions: ReadonlyMap<string, FighterDefinition>;
 

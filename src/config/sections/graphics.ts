@@ -10,6 +10,7 @@ export const graphicsSection = defineSection({
     quality: choice('Quality', 'auto', ['auto', 'low', 'medium', 'high']),
     maxPixelRatio: num('Max pixel ratio', 1.5, 0.5, 2, 0.05, '×'),
     antialias: bool('Antialias', true, { applies: 'reload' }),
+    night: bool('Night mode (N)', false),
     exposure: num('Exposure', 1, 0.3, 2.5, 0.05),
     sunElevation: num('Sun elevation', 11, 2, 60, 0.5, 'deg'),
     sunAzimuth: num('Sun azimuth', 262, 0, 360, 1, 'deg'),

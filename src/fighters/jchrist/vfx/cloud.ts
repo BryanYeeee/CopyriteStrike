@@ -1,7 +1,8 @@
-// The cloud under a cloud jump (docs/j-christ-kit.md §4): a ring of soft white puffs that
+// The cloud under a cloud jump (docs/characters/j-christ.md §4): a ring of soft white puffs that
 // swells, drifts apart and fades. World space, pooled, no collider. Presentation only.
 import * as THREE from 'three';
 import { defineSection, int, num, type SectionValues } from '../../../config/params';
+import { acquirePuffs, hash, releasePuffs } from './puffs';
 
 export const cloudSection = defineSection({
   id: 'cloud', label: 'Cloud jump', scope: 'fighter', order: 70, collapsed: true,
@@ -30,16 +31,10 @@ interface Cloud {
   readonly origin: THREE.Vector3;
 }
 
-/** Same number in, same number out: a repeatable 0..1 for puff `i`. */
-const hash = (i: number, salt: number) => (((i + 1) * 0.618033 + salt * 0.381966) % 1 + 1) % 1;
-
 export class CloudEffect {
   readonly root = new THREE.Group();
-  private readonly mesh = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(1, 8, 6),
-    new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xc8d8f0, emissiveIntensity: 0.5 }),
-    CLOUDS * MAX_PUFFS,
-  );
+  private readonly puffs = acquirePuffs();
+  private readonly mesh = new THREE.InstancedMesh(this.puffs.geometry, this.puffs.material, CLOUDS * MAX_PUFFS);
   private readonly clouds: Cloud[] = Array.from({ length: CLOUDS }, () => ({
     age: Infinity, phase: 0, origin: new THREE.Vector3(),
   }));
@@ -91,8 +86,7 @@ export class CloudEffect {
 
   dispose(): void {
     this.root.removeFromParent();
-    this.mesh.geometry.dispose();
-    (this.mesh.material as THREE.Material).dispose();
     this.mesh.dispose();
+    releasePuffs();
   }
 }

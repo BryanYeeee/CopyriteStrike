@@ -1,4 +1,4 @@
-// A prop that leaves a character and comes back (docs/j-christ-kit.md §5). Render only: it
+// A prop that leaves a character and comes back (docs/characters/j-christ.md §5). Render only: it
 // reads sim state and events, and sim code never touches it. World-space; the owner adds
 // `root` to the scene. Three modes, with blended hand-offs so nothing ever pops:
 //   held(socket, …)  follows a presenter socket

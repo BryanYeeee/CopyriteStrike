@@ -18,9 +18,9 @@ function setup() {
   sim.place(0, 0, 0);
   t.surfEndlessJumps = false; // the counted-jump tests; one test turns it back on
   const tap = () => {
-    sim.hold('ability.d4');
+    sim.hold('ability.d1');
     sim.step();
-    sim.release('ability.d4');
+    sim.release('ability.d1');
   };
   const base = sim.motor.baseTuning;
   return { sim, surf, t, tap, base };
@@ -158,7 +158,7 @@ describe('surf', () => {
     const { sim, t, tap } = setup();
     const f = sim.fighter;
     expect(f.jumpPips()).toBeNull();
-    expect(f.abilityStatus('d4')!.timer).toBeUndefined();
+    expect(f.abilityStatus('d1')!.timer).toBeUndefined();
     tap();
     sim.run(t.surfMountTime + 1.5);
     expect(f.jumpPips()).toEqual({ left: 1 + t.surfAirJumps, total: 1 + t.surfAirJumps });
@@ -167,7 +167,7 @@ describe('surf', () => {
     sim.release('jump');
     sim.run(0.1);
     expect(f.jumpPips()!.left).toBe(t.surfAirJumps);
-    expect(f.abilityStatus('d4')!.timer).toBeGreaterThan(t.surfDuration - 4);
+    expect(f.abilityStatus('d1')!.timer).toBeGreaterThan(t.surfDuration - 4);
     expect(f.controlHint('slide')).toBe('Carve');
     sim.run(5);
     tap();

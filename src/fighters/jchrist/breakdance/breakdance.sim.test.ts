@@ -29,7 +29,7 @@ function setup(dummyAt?: number) {
       dummy?.tick(SIM_DT);
       each?.();
     });
-  const pages = () => sim.projectiles.all.filter((p) => p.alive && p.kind.id === 'page').length;
+  const pages = () => sim.projectiles.all.filter((p) => p.alive && p.kind.id.startsWith('page')).length;
   const inDance = () => sim.motor.snapshot.stateId === BREAKDANCE_STATE;
   return { sim, t, run, pages, inDance, dummy };
 }
@@ -101,7 +101,7 @@ describe('breakdance', () => {
     expect(inDance()).toBe(true);
     expect(book.entity.phase).toBe('hover');
     const at = book.entity.position.clone();
-    const pages = sim.projectiles.all.filter((p) => p.alive && p.kind.id === 'page');
+    const pages = sim.projectiles.all.filter((p) => p.alive && p.kind.id.startsWith('page'));
     expect(pages.length).toBeGreaterThan(0);
     // Pages leave from the book, far from his feet.
     expect(at.distanceTo(sim.motor.position)).toBeGreaterThan(3);
