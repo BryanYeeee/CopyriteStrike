@@ -89,6 +89,12 @@ const _dir = new THREE.Vector3();
 const _pitch = new THREE.Quaternion();
 const X_AXIS = new THREE.Vector3(1, 0, 0);
 
+/** Shared skins own their geometry and material. Only the skeleton is per instance. */
+export type RigSkin = (bones: Readonly<Record<JointName, THREE.Bone>>) => {
+  geometry: THREE.BufferGeometry;
+  material: THREE.Material;
+};
+
 export class ProceduralRig {
   /** At the feet; the owner sets position, yaw and scale. */
   readonly root = new THREE.Group();
@@ -102,7 +108,9 @@ export class ProceduralRig {
   private drop = 0;
   private pitch = 0;
 
-  constructor(parts: RigPart[], glowColor: number, layout: SkeletonOverride = {}) {
+  private readonly sharedSkin: boolean;
+
+  constructor(parts: RigPart[] | RigSkin, glowColor: number, layout: SkeletonOverride = {}) {
     const body = new THREE.Group();
     this.pivot.position.y = PIVOT;
     body.position.y = -PIVOT;
@@ -123,6 +131,12 @@ export class ProceduralRig {
 
     this.root.updateMatrixWorld(true);
     const skeleton = new THREE.Skeleton(JOINTS.map((joint) => this.bones[joint]));
+    this.sharedSkin = typeof parts === 'function';
+    if (typeof parts === 'function') {
+      const { geometry, material } = parts(this.bones);
+      this.bindMesh(body, skeleton, geometry, material);
+      return;
+    }
     for (const glow of [false, true]) {
       const chosen = parts.filter((p) => !!p.glow === glow);
       if (!chosen.length) continue;
@@ -132,14 +146,18 @@ export class ProceduralRig {
         emissive: glow ? glowColor : 0x000000,
         emissiveIntensity: glow ? 0.8 : 0,
       });
-      const mesh = new THREE.SkinnedMesh(this.merge(chosen), material);
-      mesh.castShadow = true;
-      mesh.frustumCulled = false; // the bind-pose bounds don't follow the pose
-      body.add(mesh);
-      mesh.updateMatrixWorld(true);
-      mesh.bind(skeleton);
-      this.meshes.push(mesh);
+      this.bindMesh(body, skeleton, this.merge(chosen), material);
     }
+  }
+
+  private bindMesh(body: THREE.Group, skeleton: THREE.Skeleton, geometry: THREE.BufferGeometry, material: THREE.Material): void {
+    const mesh = new THREE.SkinnedMesh(geometry, material);
+    mesh.castShadow = true;
+    mesh.frustumCulled = false; // the bind-pose bounds don't follow the pose
+    body.add(mesh);
+    mesh.updateMatrixWorld(true);
+    mesh.bind(skeleton);
+    this.meshes.push(mesh);
   }
 
   /** Eases every joint toward the pose by `alpha`; sinking uses its own rate. */
@@ -214,8 +232,10 @@ export class ProceduralRig {
   dispose(): void {
     this.root.removeFromParent();
     for (const mesh of this.meshes) {
-      mesh.geometry.dispose();
-      (mesh.material as THREE.Material).dispose();
+      if (!this.sharedSkin) {
+        mesh.geometry.dispose();
+        (mesh.material as THREE.Material).dispose();
+      }
       mesh.skeleton.dispose();
     }
   }

@@ -4,6 +4,10 @@ import { SoulOutlinePass } from '../render/SoulOutlinePass';
 import { areAllies, CombatWorld } from '../combat/CombatWorld';
 import { testHit } from '../combat/debugHits';
 import { DUMMY_UI, DummyPresenter } from '../combat/dummy/DummyPresenter';
+import { Swarm } from '../combat/enemies/Swarm';
+import { Brawler, CRAWLER_SIZE, CRAWLER_SPAWNS } from '../combat/enemies/Brawler';
+import { BrawlerView } from '../combat/enemies/BrawlerView';
+import { mulberry32 } from '../world/levelKit';
 import { TrainingDummy } from '../combat/dummy/TrainingDummy';
 import { Projectiles } from '../combat/Projectiles';
 import { registerCommonSections } from '../config/sections';
@@ -145,6 +149,45 @@ export class Game {
     events.on('combat:reset', (reset) => worldEffects.emit('combat:reset', reset));
     let allyEnabled = false;
     let outline: SoulOutlinePass | null = null;
+    // The brawlers are local opponents. Shared lobbies keep their synchronized practice targets.
+    const random = mulberry32(crypto.getRandomValues(new Uint32Array(1))[0]!);
+    const enemies = CRAWLER_SPAWNS.map((position, i) => {
+      const body = new TrainingDummy(physics, fighter.motor.baseTuning.collision, tuning.combat, events,
+        { position, yawDeg: -90, ...CRAWLER_SIZE },
+        { id: 'brawler-' + i, teamId: dummy.teamId, displayName: 'Crawler' });
+      body.setEnabled(false);
+      return new BrawlerView(new Brawler(body, physics, combat, tuning.combat, random));
+    });
+    const swarm = new Swarm(enemies.map(view => view.enemy));
+    let fighting = false;
+    const resetEnemies = () => {
+      swarm.reset();
+    };
+    events.on('training:resetDummy', resetEnemies);
+    events.on('combat:reset', ({ target }) => {
+      if (target === playerIdentity.id) resetEnemies();
+    });
+    const updateEnemies = (dt: number) => {
+      const enabled = tuning.combat.enemies && !remotes?.hasPlayers;
+      if (enabled !== fighting) {
+        fighting = enabled;
+        if (enabled) swarm.reset();
+        for (const view of enemies) {
+          const { body } = view.enemy;
+          body.setEnabled(enabled);
+          if (enabled) {
+            combat.add(body);
+            scene.add(view.root);
+          } else {
+            combat.remove(body);
+            scene.remove(view.root);
+            outline?.untrack(view.root);
+          }
+        }
+      }
+      if (!fighting || !input.locked) return;
+      swarm.tick(dt, fighter);
+    };
     const sparks = new HitSparks(tuning.vfx, worldEffects);
     const shots = new ProjectileView(projectiles, tuning.vfx, remoteShots);
     const splats = new WebSplats(tuning.vfx, worldEffects, (kind) => projectiles.splats(kind));
@@ -434,6 +477,7 @@ export class Game {
         combat.tickEffects(dt);
         fighter.fixedUpdate(frame, dt);
         practice.tick(dt);
+        updateEnemies(dt);
         projectiles.tick(dt);
         remoteShots?.tick(dt);
         telemetry.sample(fighter.motor.snapshot, fighter.motor.simTime);
@@ -449,6 +493,7 @@ export class Game {
         for (const module of fighter.abilityModules) {
           module.present?.({ snapshot: snap, presenter, alpha }, frameDt);
         }
+        if (fighting) for (const view of enemies) view.update(alpha, frameDt);
         dummyPresenter.update(alpha, frameDt, snap.position);
         runnerPresenter.update(alpha, frameDt, snap.position);
         if (allyEnabled) allyPresenter.update(alpha, frameDt, snap.position);
@@ -457,6 +502,7 @@ export class Game {
         splats.update(frameDt);
         blasts.update(frameDt);
         camera.update(snap, frameDt);
+        if (fighting) for (const view of enemies) view.protectCamera(renderer.camera.position, snap.position);
         environment.update(renderer.camera);
         drawMotorDebug(debugDraw, fighter, snap);
         debugDraw.flush();
@@ -473,6 +519,10 @@ export class Game {
         renderer.render(scene);
         if (fighter.revealsCombatants) {
           outline ??= new SoulOutlinePass();
+          if (fighting) for (const view of enemies) {
+            outline.track(view.root);
+            outline.classify(view.root, 'enemy', fighter.revealFill(view.enemy.body));
+          }
           outline.track(runnerPresenter.root);
           outline.classify(runnerPresenter.root, 'enemy');
           outline.track(dummyPresenter.root);
@@ -492,6 +542,7 @@ export class Game {
       fighter.respawn();
       camera.reset(spawnYaw);
     });
+    events.on('graphics:toggleNight', () => store.set('graphics', 'night', !tuning.graphics.night));
     events.on('debug:togglePanel', () => panel?.toggle());
     events.on('debug:toggleHud', () => store.set('debug', 'showHud', !tuning.debug.showHud));
     events.on('debug:toggleDraw', () => store.set('debug', 'drawEnabled', !tuning.debug.drawEnabled));

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PALETTE } from './atmosphere';
+import { NIGHT, PALETTE } from './atmosphere';
 
 const VERTEX = /* glsl */ `
   varying vec3 vDir;
@@ -15,6 +15,7 @@ const FRAGMENT = /* glsl */ `
   uniform vec3 uWarm;
   uniform vec3 uCool;
   uniform vec3 uSun;
+  uniform bool uNight;
   varying vec3 vDir;
 
   void main() {
@@ -26,7 +27,15 @@ const FRAGMENT = /* glsl */ `
     vec3 color = mix(horizon, uZenith, pow(max(dir.y, 0.0), 0.45));
 
     float facing = max(dot(dir, uSunDir), 0.0);
-    color += uSun * (pow(facing, 12.0) * 0.6);
+    if (uNight) {
+      // Direction-space stars stay fixed as the camera moves, without extra geometry.
+      vec3 cell = floor(dir * 340.0);
+      float star = fract(sin(dot(cell, vec3(31.7, 127.1, 53.3))) * 43758.5453);
+      color += vec3(0.42) * smoothstep(0.998, 1.0, star) * smoothstep(0.05, 0.4, dir.y);
+      color += uSun * pow(facing, 90.0) * 0.12;
+    } else {
+      color += uSun * pow(facing, 12.0) * 0.6;
+    }
     color += uSun * smoothstep(0.9993, 0.9996, facing) * 3.0;
     // Below the horizon, fade into the haze.
     color = mix(color, horizon, smoothstep(0.0, -0.08, dir.y));
@@ -44,6 +53,7 @@ const FRAGMENT = /* glsl */ `
 export class Sky {
   private readonly mesh: THREE.Mesh;
   private readonly uniforms = {
+    uNight: { value: false },
     uSunDir: { value: new THREE.Vector3(0, 1, 0) },
     uZenith: { value: new THREE.Color(PALETTE.zenith) },
     uWarm: { value: new THREE.Color(PALETTE.horizonWarm) },
@@ -66,7 +76,15 @@ export class Sky {
     scene.add(this.mesh);
   }
 
-  update(sunDir: THREE.Vector3, cameraPosition: THREE.Vector3): void {
+  update(sunDir: THREE.Vector3, cameraPosition: THREE.Vector3, night: boolean): void {
+    if (this.uniforms.uNight.value !== night) {
+      const palette = night ? NIGHT : PALETTE;
+      this.uniforms.uNight.value = night;
+      this.uniforms.uZenith.value.setHex(palette.zenith);
+      this.uniforms.uWarm.value.setHex(palette.horizonWarm);
+      this.uniforms.uCool.value.setHex(palette.horizonCool);
+      this.uniforms.uSun.value.setHex(palette.sun);
+    }
     this.uniforms.uSunDir.value.copy(sunDir);
     this.mesh.position.copy(cameraPosition);
   }

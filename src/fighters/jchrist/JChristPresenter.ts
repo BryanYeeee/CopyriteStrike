@@ -20,6 +20,7 @@ import { STANCE_YAW, SurfRider } from './surf/SurfRider';
 import type { SurfTuning } from './surf/tuning';
 import { AscendAura } from './vfx/ascendAura';
 import { CloudEffect, cloudSection } from './vfx/cloud';
+import { SwordView } from './ascend/SwordView';
 import type { AscendTuning } from './ascend/tuning';
 import type { BreakdanceTuning } from './breakdance/tuning';
 
@@ -38,6 +39,7 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
   private readonly anim: AnimationTuning;
   private readonly cloud: CloudEffect;
   private readonly aura = new AscendAura();
+  private readonly sword: SwordView;
   private readonly ascend: AscendTuning;
   private readonly breakdance: BreakdanceTuning;
   readonly props: JChristProps;
@@ -59,6 +61,7 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
     this.props = new JChristProps(this);
     this.ascend = ctx.store.sections({ owner: ctx.def.id }).find((s) => s.key === `${ctx.def.id}.ascend`)!
       .values as unknown as AscendTuning;
+    this.sword = new SwordView(this.props, this.ascend);
     this.breakdance = ctx.store.sections({ owner: ctx.def.id })
       .find((s) => s.key === `${ctx.def.id}.breakdance`)!.values as unknown as BreakdanceTuning;
     this.surf = ctx.store.sections({ owner: ctx.def.id })
@@ -89,7 +92,9 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
         this.actions.stop();
       }),
       events.on('movement:rollStarted', () => this.actions.stop()),
-      events.on('ability:used', ({ ability, variant }) => {
+      events.on('ability:used', (move) => {
+        this.sword.onMove(move);
+        const { ability, variant } = move;
         if (ability === FLASK_ID && variant?.startsWith('throw')) {
           this.actions.play(JCHRIST_ACTIONS.throwFlask, this.anim.throwTime);
         } else if (ability === WATER_TO_WINE_ID) {
@@ -142,6 +147,7 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
     this.windmill(snap);
     this.counterLean();
     streamMantle(pose, input, snap.velocity.y, anim);
+    this.sword.pose(pose, frameDt, snap.pose === 'idle');
 
     const alpha = 1 - Math.exp(-anim.poseSharpness * frameDt);
     const blend = this.ctx.tuning.slide.slideTransitionTime;
@@ -150,7 +156,9 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
     rig.root.scale.set(size, size * (1 - this.squash), size);
     if (snap.pose === 'roll') rig.settle();
     this.updateAura(snap, frameDt);
+    this.sword.update(rig, input.time);
     this.props.update(frameDt, scene); // after the pose, so they ride it
+    this.sword.afterProps(scene, frameDt);
   }
 
   getSocket(name: Socket, out: THREE.Vector3): THREE.Vector3 {
@@ -163,6 +171,7 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
   }
 
   dispose(): void {
+    this.sword.dispose();
     this.props.dispose();
     for (const off of this.unsubscribe) off();
     this.cloud.dispose();

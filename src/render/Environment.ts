@@ -1,12 +1,11 @@
 // Sun, sky and fog move together from the graphics settings.
 import * as THREE from 'three';
 import type { GraphicsTuning } from '../config/sections/graphics';
-import { PALETTE, sunDirection } from './atmosphere';
+import { NIGHT, PALETTE, sunDirection } from './atmosphere';
 import { Lighting } from './Lighting';
 import { Sky } from './Sky';
 
-const WARM = new THREE.Color(PALETTE.horizonWarm);
-const COOL = new THREE.Color(PALETTE.horizonCool);
+const _warm = new THREE.Color();
 const _sunDir = new THREE.Vector3();
 const _view = new THREE.Vector3();
 
@@ -26,15 +25,16 @@ export class Environment {
 
   update(camera: THREE.Camera): void {
     const g = this.settings;
-    sunDirection(g.sunAzimuth, g.sunElevation, _sunDir);
+    const palette = g.night ? NIGHT : PALETTE;
+    sunDirection(g.sunAzimuth, g.night ? 17 : g.sunElevation, _sunDir);
     this.lighting.update(_sunDir);
-    this.sky.update(_sunDir, camera.position);
+    this.sky.update(_sunDir, camera.position, g.night);
 
     // Match the horizon in the view direction. T15 does this per fragment.
     camera.getWorldDirection(_view).setY(0).normalize();
     const flat = Math.hypot(_sunDir.x, _sunDir.z) || 1;
     const facing = (_view.x * _sunDir.x + _view.z * _sunDir.z) / flat;
-    this.fog.color.copy(COOL).lerp(WARM, Math.pow(facing * 0.5 + 0.5, 3));
-    this.fog.density = g.fogDensity;
+    this.fog.color.setHex(palette.horizonCool).lerp(_warm.setHex(palette.horizonWarm), Math.pow(facing * 0.5 + 0.5, 3));
+    this.fog.density = g.fogDensity * (g.night ? 3.5 : 1);
   }
 }

@@ -9,11 +9,13 @@ import { SIM_DT } from '../core/constants';
 import { EventBus } from '../core/EventBus';
 import type { GameEvents } from '../core/events';
 import { fourAvatar } from '../fighters/4v4t4r/definition';
+import { jchrist } from '../fighters/jchrist/definition';
 import { spidass } from '../fighters/spidass/definition';
 import { CharacterBody } from '../physics/CharacterBody';
 import { Layer } from '../physics/collisionGroups';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
 import { RemoteCapsule } from '../physics/RemoteCapsule';
+import { rememberLook, type EffectEvent } from './effectProtocol';
 import { DUMMY_IDS } from './dummyProtocol';
 import { decodeLobbyUpdate, UPDATE_INTERVAL_MS } from './protocol';
 import { RemoteFighters } from './RemoteFighters';
@@ -177,4 +179,43 @@ it('draws the reworked Avatar fire ring and a negative-diagonal wind slash', () 
   expect(blades).toBe(1);
   expect(particles).toBeGreaterThan(0);
   remotes.clear();
+});
+
+it('restores a spinning sword for a late joiner and removes it on stow or disconnect', () => {
+  const scene = new Scene();
+  const { vfx } = registerCommonSections(new TuningStore(), { debugUrl: false });
+  const remotes = new RemoteFighters(scene, new PhysicsWorld(), vfx, [jchrist]);
+  const sword = (variant: string): EffectEvent => ({
+    type: 'ability:used', payload: { ability: 'jchrist.sword', variant },
+  });
+  const look = rememberLook(rememberLook([], sword('draw')), sword('spin'));
+  expect(look).toEqual([sword('spin')]);
+  remotes.receive({
+    id: 'peer', look,
+    state: {
+      fighter: jchrist.id, form: null, position: [0, 0, 0], velocity: [0, 0, 0], yaw: 0,
+      pose: 'idle', state: 'ground', progress: 0, grounded: true, attach: null, aim: [0, 0, -1],
+      radius: jchrist.body.radius, height: jchrist.body.standingHeight,
+    },
+  });
+  remotes.update(0.2);
+  const blade = scene.getObjectByName('Holy Sword')!;
+  expect(blade.visible).toBe(true);
+  const orientation = blade.getWorldQuaternion(new Quaternion());
+  remotes.update(0.1);
+  expect(orientation.angleTo(blade.getWorldQuaternion(new Quaternion()))).toBeGreaterThan(0.5);
+  remotes.effect('peer', sword('ready'));
+  remotes.update(0.2);
+  expect(blade.visible).toBe(true);
+  const shaft = scene.getObjectByName('Cross shaft') as Mesh;
+  const full = shaft.scale.y;
+  remotes.effect('peer', sword('stow'));
+  remotes.update(0.2);
+  expect(shaft.scale.y).toBeLessThan(full);
+  expect(shaft.scale.y).toBeGreaterThan(1.6 / 3);
+  remotes.update(0.35);
+  expect(blade.visible).toBe(false);
+  expect(shaft.scale.y).toBeCloseTo(1.6 / 3);
+  remotes.remove('peer');
+  expect(scene.children).toHaveLength(0);
 });

@@ -19,8 +19,10 @@ The second fighter: a comedic, divine, ability-driven flyer. He runs on the same
 | LMB press | book in hand | throw the book (§6) | `BookAbility` (primary) |
 | LMB press | book out | recall it early | same |
 | RMB press | flask in hand | throw the flask (§7) | `FlaskAbility` (secondary) |
-| 1 | | Ascend (§8) | `AscendAbility` (d1) |
-| 1 again | rising | end the rise early | same |
+| 1 | cross stowed | Ascend and draw the Holy Sword (§8) | `AscendAbility` (d1) |
+| 1 again | sword drawn | return the cross to his back and end any remaining rise | same |
+| Q / LMB | sword drawn | chop, press again for up to three strikes | same |
+| Hold E / RMB | sword drawn | spin until release | same |
 | 2 | | Water to Wine: swap the flask's mode (§7) | `WaterToWineAbility` (d2) |
 | 3 hold | on the ground, book in hand | Breakdance (§9) | `BreakdanceAbility` (d3) |
 | 4 | | Surf Mode for 20 s (§10) | `SurfAbility` (d4) |
@@ -94,6 +96,7 @@ class ActionGate {
 // fighters/jchrist/actionRules.ts
 export const JCHRIST_RULES = {
   breakdance: { blocks: '*' },
+  sword:      { blocks: ['book', 'flask', 'breakdance', 'surf'] },   // until stowed
   ascend:     { blocks: ['book', 'flask', 'breakdance', 'surf'] },   // startup and rise only
   surfMount:  { blocks: ['book', 'flask', 'ascend', 'breakdance'] },
   surfing:    { blocks: ['ascend', 'breakdance'] },
@@ -111,15 +114,16 @@ export const JCHRIST_RULES = {
 | roll, air roll | ✗ | ✗ | ✗ | ✓ | waits | ✗ | motor rules |
 | book out | LMB recalls | ✓ | ✓ | ✓ | waits | ✓ | ✓ |
 | flask out | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Ascend startup and rise | ✗ | ✗ | 1 ends the rise | ✓ | ✗ | ✗ | ✗ |
-| Ascend recovery | ✓ | ✓ | ✗ (cooldown) | ✓ | ✗ (airborne) | ✓ | jump and air roll end it |
+| Ascend startup and rise | ✗ | ✗ | 1 stows the sword and ends the rise | ✓ | ✗ | ✗ | ✗ |
+| Sword drawn after the rise | chop | spin | 1 stows the sword | ✓ | ✗ | ✗ | normal movement, jump and air roll end recovery |
+| Ascend recovery after stowing | ✓ | ✓ | ✗ (cooldown) | ✓ | ✗ (airborne) | ✓ | jump and air roll end it |
 | Breakdance | ✗ | ✗ | ✗ | ✗ | — | ✗ | ✗ (slow drift only) |
 | Surf mount | ✗ | ✗ | ✗ | ✓ | ✗ | — | ✓ |
 | Surfing | ✓ | ✓ | ✗ | ✓ | ✗ | 4 gets off | ✓ (4 jumps) |
 
 **Input during a lock.**
 - Presses are dropped, not queued, as for Spidass.
-- Two exceptions: a held 3 *waits*, and the motor's own jump buffer still works when a state ends.
+- A held 3 *waits*. The motor's jump buffer still works when a state ends. The sword can queue chops while drawing or attacking.
 
 **Endings.**
 - Surf's expiry (§10) never cuts a jump short.
@@ -128,6 +132,7 @@ export const JCHRIST_RULES = {
   - the book is back in hand;
   - the flask is full (its mode is kept);
   - Surf ends at once, with the overlay removed and the cross on the back;
+  - the sword, spin and queued chops are cleared, with the cross restored to his back;
   - running states are dropped;
   - cooldowns keep running.
 
@@ -267,26 +272,36 @@ Both sections come from one schema, `flaskSection(id, label, defaults)`.
 
 `jchrist.waterToWine`: toggleCooldown 0.4 s
 
-## 8. Ascend (1)
+## 8. Ascend and Holy Sword (1)
 A movement state, `jchrist.ascend`, with three phases timed by `timeInState`. The module checks `gate.allows('ascend')` and its cooldown, then `requestState`. It works from the ground or the air.
 
 | Phase | Physics | Presentation |
 |---|---|---|
 | startup (`ascendStartup`) | Horizontal velocity drops to `ascendKeepHorizontal` of itself, eased over the phase. Vertical velocity is held at max(vy, 0); no gravity. | Gathers: knees bend, arms sweep down. The aura ignites. |
-| rise (`ascendDuration`) | On entry, vy = max(vy, `ascendLaunchSpeed`). Then vy accelerates at `ascendRiseAccel` up to `ascendRiseSpeed`, with no gravity. WASD drifts at `ascendDrift`, capped at `ascendDriftMax`. | The Y pose: both arms up and out, holding book and flask, head back. The full aura glows, and a light shaft trails below. |
-| recovery (`ascendRecovery`) | Gravity eases back from 0 to full; air control is normal. Jump (an air jump) or Shift (an air roll) ends it early. | The arms come down, and the aura fades. |
+| rise (`ascendDuration`) | On entry, vy = max(vy, `ascendLaunchSpeed`). Then vy accelerates at `ascendRiseAccel` up to `ascendRiseSpeed`, with no gravity. WASD drifts at `ascendDrift`, capped at `ascendDriftMax`. | He lifts one knee and draws the cross into both hands. Its crossbar becomes the guard of a broad blade of light. The full aura glows, and a light shaft trails below. |
+| recovery (`ascendRecovery`) | Gravity eases back from 0 to full; air control is normal. Jump (an air jump) or Shift (an air roll) ends it early. | The aura fades. He keeps the sword drawn. |
 
 - **Ceiling:**
   - In `postMove`, if the rise moved less than half of what it planned upward, something is overhead.
   - Go straight to recovery, with vy = 0. It never sticks or jitters against the ceiling.
 - **Interrupting:** pressing 1 during startup or the rise goes to recovery. Nothing else interrupts it.
-- **Gate:** `ascend` runs from entry until recovery starts.
+- **Gate** keeps `ascend` running until recovery starts. The separate `sword` action reserves both hand slots and the cross until stowed.
 - **After:** `air`, with air jumps and rolls as they were. Ascend doesn't refill them.
 - **Cooldown:** it starts on entry.
-- **Status:** label "Ascend" and the cooldown. Its tag is ASCENDING.
+- **Status** shows Stow while equipped. Stowing works even during cooldown. The cooldown continues from the original lift.
 - **Hints:** Shift and Ctrl read "Locked" during startup and the rise.
 
 `jchrist.ascend`: ascendStartup 0.12 s [0–0.5] · ascendKeepHorizontal 0.15 [0–1] · ascendLaunchSpeed 12 m/s · ascendRiseSpeed 18 m/s [5–40] · ascendRiseAccel 60 m/s² · ascendDuration 0.7 s [0.1–2] · ascendDrift 8 m/s² · ascendDriftMax 3 m/s · ascendRecovery 0.35 s [0–1.5] · ascendCooldown 6 s [0–20] · ascendAura 1 [0–3] (presentation)
+
+### Holy Sword
+The draw takes 0.68 s. He pulls the wooden cross out beside his left shoulder. The upper shaft lengthens and sharpens into the blade, the lower shaft contracts into the grip, and the crossbar becomes the guard. Both hands close around the grip. Stowing reverses this path over 0.5 s, including when interrupted partway through a draw.
+
+The sword stays equipped on landing. Press 1 at any point to put it away, cancel the current attack and restore the book and flask. An airborne book or flask finishes its flight normally.
+
+- **Q or left click** starts a diagonal chop. Each additional press queues one follow-up, up to a reverse cut and a heavier overhead finisher. Holding the button gives one strike. Each grounded swing steps 0.52 m toward the aim direction, planting the foot just before impact. The first two strikes each take 0.60 s, with 0.32 s after each for a late follow-up. The finisher takes 1.32 times as long. Each hit checks a forward 116° arc halfway through the stroke.
+- **Hold E or right click** to spin at 1.8 turns per second. The blade sweeps at chest height and stops dealing damage on release. A held button carries through the end of a chop.
+- Both attacks work on the ground and in the air, reach 3.65 m, and skip allies and targets behind solid cover. F1 exposes the timing, reach, damage and knockback in the Ascend section.
+- The local presenter reads attack time from the simulation. Remote presenters use draw, spin, ready and stow events, with each chop sent separately. Late joiners receive the current sword mode.
 
 ## 9. Breakdance (hold 3)
 A channel. A movement state, `jchrist.breakdance`, plus the module that feeds it and fires the pages.
@@ -369,9 +384,9 @@ off ──4──▶ mounting (surfMountTime) ──▶ riding (surfDuration) �
 ## 11. Look and animations
 **Look** (`look.ts`, `ProceduralRig` parts, original):
 - **Skin:** warm medium brown.
-- **Hair:** dark brown, shoulder length: slabs behind and beside the head, down to the upper chest. A full short beard: a box under the jaw and two at the cheeks.
-- **Robe:** an ivory tunic (wider chest, spine and hip boxes) with a rope belt in ochre. Long skirt panels, front and back, on each thigh and shin down to the ankle, so the hem swings with the stride.
-- **Mantle:** a burgundy stole from the right shoulder to the left hip. The `scarf1–3` chain becomes its trailing end behind him.
+- **Hair** falls in dark brown, centre-parted locks to the shoulders. A short beard and split moustache frame the face.
+- **Robe** wraps over the right shoulder in ivory folds, with gathered sleeves and a burgundy and ochre belt. Overlapping panels on each thigh and shin let the gold-trimmed hem swing with the stride.
+- **Mantle** runs from a gold clasp on the right shoulder to the left hip in a narrow burgundy strip. The `scarf1–3` chain becomes its trailing end behind him.
 - **Sandals:** brown soles, two thin straps, and the toes showing.
 - **Props:** the strap across the chest, the cross on the back (§5), the book (burgundy leather, gold edges, a small gold Latin cross on the cover, ivory page block) and the flask (round-bottomed glass, a cork, glowing liquid).
 
@@ -385,7 +400,7 @@ off ──4──▶ mounting (surfMountTime) ──▶ riding (surfDuration) �
 | `movement:airJumped` | `cloudLift` and the cloud (§4); while surfing, the trick instead (§10) |
 | slide | a knee slide on the robe, leaning back |
 | roll, air roll | a tucked roll that keeps the props tight |
-| `jchrist.ascend` | gather, Y pose, arms down (§8) |
+| `jchrist.ascend` | gather, draw the sword, settle into guard (§8) |
 | `jchrist.breakdance` | the windmill loop (§9) |
 | book throw / catch | a left-arm backhand frisbee whip / a one-handed catch, absorbing |
 | flask throw | a right overhand lob |
@@ -426,12 +441,14 @@ He uses the shared HUD unchanged. His theme and indicators come through `Fighter
 |---|---|---|---|
 | LMB | Book / Recall / Returning | book | |
 | RMB | HOLY WATER / WINE | flask / wine glass | tint cyan / burgundy; refill sweep |
-| 1 | Ascend | ascend | cooldown |
+| 1 | Ascend / Stow | ascent arrow / sword | cooldown when stowed |
+| Q / LMB with sword | Chop / Chop 1 / Chop 2 / Smash | sword | current combo stage |
+| E / RMB with sword | Hold Spin | spin | held until release |
 | 2 | Water to Wine | swap | tinted with the current mode; swap flash on change |
 | 3 | Breakdance | windmill | HOLD badge; cooldown |
 | 4 | Surf | cross-board | `timer` seconds and a draining ring while riding; cooldown after |
 
-**Tags:** BOOK OUT, ASCENDING, WINDMILL, SURFING.
+**Tags:** BOOK OUT, ASCENDING, HOLY SWORD, SPINNING, WINDMILL, SURFING.
 
 **Hints:**
 - the Ascend and Breakdance states: Shift and Ctrl read "Locked";
@@ -440,6 +457,8 @@ He uses the shared HUD unchanged. His theme and indicators come through `Fighter
 ## 13. Damage values (defaults; all tunable)
 | Move | Damage | Notes |
 |---|---|---|
+| Sword combo | 8 %, 8 %, 16 % | stronger launch on the third hit |
+| Sword spin | 5 % | per pass |
 | Book, out | 7 % | knockback along its travel, 35° |
 | Book, back | 4 % | knockback toward him |
 | Holy water splash | 6 % at the centre, ×0.5 at the rim | 3.5 m |

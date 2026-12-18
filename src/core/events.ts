@@ -40,6 +40,7 @@ export interface GameEvents {
   'training:resetDummy': void;
   'tuning:changed': { section: string; key: string; value: TuningValue };
   'debug:respawn': void;
+  'graphics:toggleNight': void;
   'debug:togglePanel': void;
   'debug:toggleHud': void;
   'debug:toggleDraw': void;

@@ -1,5 +1,5 @@
 // J Christ's poses (docs/j-christ-kit.md §4, §11): the core ones, with his own run and soar.
-import { setJoint } from '../../presentation/pose';
+import { setJoint, type Pose } from '../../presentation/pose';
 import { arms, legs, POSES, type PoseFn } from '../../presentation/poses';
 
 /** Flying: one arm straight up, the other down his side, torso forward about 15°, legs trailing. */
@@ -47,25 +47,25 @@ const ascendGather: PoseFn = (pose, { progress = 0 }) => {
   pose.drop = 0.18 * k;
 };
 
-/** The Y: both arms up and out, head back, legs together. */
-const ascendY: PoseFn = (pose) => {
-  arms(pose, 2.7, 2.7, 1.05, 0.1);
-  legs(pose, -0.08, -0.1, -0.08, -0.15, false, 0.03);
-  setJoint(pose, 'spine', 0.1);
-  setJoint(pose, 'chest', 0.1);
-  setJoint(pose, 'neck', -0.25);
-  setJoint(pose, 'head', -0.3);
-};
+/** Lead the rise with one knee and the opposite hand, then ease into the fall. */
+function rise(pose: Pose, recovery: number): void {
+  const lift = 1 - recovery;
+  const reach = Math.max(0, 1 - recovery * 1.5);
+  setJoint(pose, 'upperArmL', 0.15 + 2.2 * reach, 0, -1.05);
+  setJoint(pose, 'upperArmR', 0.15 + 2.55 * reach, 0, 1.05 - 0.29 * reach);
+  setJoint(pose, 'foreArmL', 0.3 - 0.2 * reach);
+  setJoint(pose, 'foreArmR', 0.3 - 0.2 * reach);
+  legs(pose, 0.15 + 0.56 * lift, -0.3 - 0.65 * lift, -0.05 - 0.14 * lift,
+    -0.2 - 0.06 * lift, false, 0.12 - 0.09 * lift);
+  setJoint(pose, 'footL', 0.2 - 0.36 * lift);
+  setJoint(pose, 'footR', 0.2 - 0.3 * lift);
+  setJoint(pose, 'spine', 0.04 + 0.06 * lift);
+  setJoint(pose, 'chest', 0.1 * lift);
+  setJoint(pose, 'head', -0.08 + 0.12 * lift);
+}
 
-/** Recovery: the arms come down into a fall. */
-const ascendRecover: PoseFn = (pose, input) => {
-  const k = input.progress ?? 0;
-  const down = Math.min(1, k * 1.5);
-  arms(pose, 2.7 * (1 - down) + 0.15 * down, 2.7 * (1 - down) + 0.15 * down, 1.05, 0.2 + 0.1 * down);
-  legs(pose, -0.08 + 0.23 * k, -0.1 - 0.2 * k, -0.08 - 0.0 * k, -0.15 - 0.05 * k, false, 0.03 + 0.09 * k);
-  setJoint(pose, 'spine', 0.1 - 0.06 * k);
-  setJoint(pose, 'head', -0.3 + 0.22 * k);
-};
+const ascendY: PoseFn = (pose) => rise(pose, 0);
+const ascendRecover: PoseFn = (pose, { progress = 0 }) => rise(pose, progress);
 
 /** The windmill: the body tilted back about 70°, legs in a V, the book arm out, the flask tucked. */
 const breakdance: PoseFn = (pose, { time }) => {

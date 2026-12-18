@@ -18,6 +18,8 @@ export interface DummySpawn {
   yawDeg: number;
   /** Spawn on the +X edge of the route. Omit for a stationary target. */
   circleRadius?: number;
+  scale?: number;
+  lowHeight?: number;
 }
 
 const RADIUS = 0.4;
@@ -32,11 +34,17 @@ export class TrainingDummy implements Combatant {
   readonly id: string;
   readonly teamId?: string;
   readonly displayName: string;
-  readonly radius = RADIUS;
-  readonly height = HEIGHT;
+  readonly radius: number;
+  readonly standingHeight: number;
+  get height(): number { return this.body.height; }
+
+  setLow(low: boolean): void {
+    if (low) this.body.setProfile('low');
+    else if (this.body.profile === 'low' && this.body.canStand()) this.body.setProfile('standing');
+  }
   readonly velocity = new Vector3();
   readonly previous = new Vector3();
-  readonly facingYaw: number;
+  facingYaw: number;
   private damage = 0;
   private resetCount = 0;
   onMotion?: (motion: DummyMotion) => void;
@@ -73,7 +81,9 @@ export class TrainingDummy implements Combatant {
     this.id = identity.id;
     this.teamId = identity.teamId;
     this.displayName = identity.displayName ?? 'Training dummy';
-    const dimensions = { radius: RADIUS, standingHeight: HEIGHT, lowHeight: HEIGHT };
+    this.radius = RADIUS * (spawn.scale ?? 1);
+    this.standingHeight = HEIGHT * (spawn.scale ?? 1);
+    const dimensions = { radius: this.radius, standingHeight: this.standingHeight, lowHeight: spawn.lowHeight ?? this.standingHeight };
     this.body = new CharacterBody(physics, dimensions, collision);
     this.circleRadius = spawn.circleRadius ?? 0;
     this.spawn.fromArray(spawn.position);
@@ -193,7 +203,7 @@ export class TrainingDummy implements Combatant {
     if (this.reel) out.push('REELED');
   }
 
-  tick(dt: number, rooted = false, slow = 0): void {
+  tick(dt: number, rooted = false, slow = 0, walk?: Vector3): void {
     this.previous.copy(this.position);
     if (rooted) {
       this.velocity.set(0, 0, 0);
@@ -211,7 +221,8 @@ export class TrainingDummy implements Combatant {
     this.accelerate(dt);
 
     const settled = this.grounded && this.hitstun === 0;
-    if (settled && !this.tether && this.circleRadius > 0) this.circle(dt, slow);
+    if (settled && !this.tether && walk) this.velocity.copy(walk).multiplyScalar(Math.max(0, 1 - slow));
+    else if (settled && !this.tether && this.circleRadius > 0) this.circle(dt, slow);
     this.body.move(_move.copy(this.velocity).multiplyScalar(dt), settled, settled);
     if (this.tether) this.holdOnLine(this.tether);
     this.collide();

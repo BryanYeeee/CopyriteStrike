@@ -1,0 +1,247 @@
+import * as THREE from 'three';
+import { angleDelta, clamp, damp } from '../../../core/math';
+import type { GameEvents } from '../../../core/events';
+import { addJoint, type Pose } from '../../../presentation/pose';
+import type { ProceduralRig } from '../../../presentation/ProceduralRig';
+import type { JChristProps } from '../JChristProps';
+import { CHOP_ID, DRAW_TIME, SWORD_ID } from './HolySword';
+import { brace, GUARD, sampleSwing, SPIN, SwordPose } from './swordSwing';
+import { SwordTrail } from './SwordTrail';
+import type { AscendTuning } from './tuning';
+
+const STOW_TIME = 0.5;
+const _back = new THREE.Vector3();
+const _side = new THREE.Vector3();
+const _backRotation = new THREE.Quaternion();
+const _raised = new THREE.Quaternion();
+const _grip = new THREE.Vector3();
+const _offset = new THREE.Vector3();
+const _rot = new THREE.Quaternion();
+const _roll = new THREE.Quaternion();
+const _blade = new THREE.Quaternion();
+const _angles = new THREE.Euler();
+const _axis = new THREE.Vector3();
+const _chest = new THREE.Quaternion();
+const _left = new THREE.Vector3();
+const _right = new THREE.Vector3();
+const _line = new THREE.Vector3();
+const _arm = new THREE.Vector3();
+const _pole = new THREE.Vector3();
+const _shoulder = new THREE.Vector3();
+const _toHand = new THREE.Vector3();
+
+const PALM = 0.125;
+
+// Keep both hand targets within arm's reach as the shoulders rotate into the cut.
+function constrainGrip(rig: ProceduralRig, side: 'L' | 'R'): void {
+  rig.jointPosition(`upperArm${side}`, _shoulder);
+  _toHand.copy(_grip).addScaledVector(_axis, side === 'R' ? PALM : -PALM).sub(_shoulder);
+  const reach = 0.67 * rig.root.scale.x;
+  const distance = _toHand.length();
+  if (distance > reach) _grip.addScaledVector(_toHand, reach / distance - 1);
+}
+
+function smooth(k: number): number {
+  const x = clamp(k, 0, 1);
+  return x * x * (3 - 2 * x);
+}
+
+// Elbows bend down and out. The two segments run shoulder to elbow, then elbow to palm.
+function grip(rig: ProceduralRig, side: 'L' | 'R', weight: number): void {
+  const sign = side === 'R' ? 1 : -1;
+  const upper = 0.32 * rig.root.scale.x;
+  const lower = 0.36 * rig.root.scale.x;
+  rig.jointPosition(`upperArm${side}`, _shoulder);
+  _toHand.copy(_grip).addScaledVector(_axis, sign * PALM).sub(_shoulder);
+  const d = clamp(_toHand.length(), 0.06, upper + lower);
+  const along = (d * d + upper * upper - lower * lower) / (2 * d);
+  _arm.copy(_toHand).normalize();
+  _pole.set(sign, -1, 0.4).applyQuaternion(_chest);
+  _pole.addScaledVector(_arm, -_pole.dot(_arm)).normalize();
+  _arm.multiplyScalar(along).addScaledVector(_pole, Math.sqrt(Math.max(0, upper * upper - along * along)));
+  rig.aim(`upperArm${side}`, _arm, weight);
+  rig.aim(`foreArm${side}`, _toHand.sub(_arm), weight);
+  rig.straighten(`hand${side}`, weight);
+}
+
+export class SwordView {
+  private readonly trail = new SwordTrail();
+  private readonly lastGrip = new THREE.Vector3();
+  private readonly lastBlade = new THREE.Quaternion();
+  private drawn = false;
+  private returning = false;
+  private resets = 0;
+  private spinning = false;
+  private turn = 0;
+  private age = 0;
+  private stroke = 0;
+  private elapsed = 0;
+  private duration = 1;
+  private cutting = false;
+  private readonly current = new SwordPose();
+  private readonly start = new SwordPose();
+  private recovery = 0;
+  private spinWeight = 0;
+
+  constructor(private readonly props: JChristProps, private readonly tuning: AscendTuning) {}
+
+  onMove({ ability, variant, duration }: GameEvents['ability:used']): void {
+    if (ability === CHOP_ID && this.drawn) {
+      this.stroke = variant === 'chop3' ? 3 : variant === 'chop2' ? 2 : 1;
+      this.duration = duration || this.tuning.chopTime;
+      Object.assign(this.start, this.current);
+      this.elapsed = this.recovery = 0;
+    }
+    if (ability !== SWORD_ID) return;
+    this.stroke = 0;
+    this.spinning = variant === 'spin';
+    if (this.spinning) {
+      Object.assign(this.start, this.current);
+      this.turn = 0;
+    }
+    if (variant === 'stow') {
+      this.returning = this.drawn && this.age > 0;
+      this.drawn = false;
+      this.spinWeight = 0;
+      Object.assign(this.current, GUARD);
+      if (!this.returning) this.stow();
+    } else if (!this.drawn) {
+      this.drawn = true;
+      this.returning = false;
+      this.age = variant === 'draw' ? 0 : DRAW_TIME;
+      this.props.cross.content.rotation.set(0, 0, 0);
+      this.props.cross.free();
+      this.props.strap.hide(0.15);
+    }
+  }
+
+  private stow(): void {
+    this.returning = false;
+    this.props.swordMorph = 0;
+    this.props.stowCross(0);
+    this.props.strap.show(0.12);
+    this.props.book.content.visible = this.props.flask.prop.content.visible = true;
+  }
+
+  /** Brace the shoulders and knees before fitting the hands to the moving hilt. */
+  pose(pose: Pose, dt: number, planted: boolean): void {
+    const clock = this.props.swordClock;
+    this.cutting = false;
+    if (this.spinning) {
+      this.turn = clock ? clock.turns * Math.PI * 2 : this.turn + dt * this.tuning.spinRate * Math.PI * 2;
+    } else this.turn = damp(angleDelta(0, this.turn), 0, 22, dt);
+    const feed = this.props.surfFeed;
+    if (this.resets !== feed.resets || feed.phase !== 'off') {
+      this.resets = feed.resets;
+      if (this.returning) this.stow();
+    }
+    if (!this.drawn) {
+      if (this.returning) {
+        this.age -= dt * DRAW_TIME / STOW_TIME;
+        if (this.age <= 0) this.stow();
+      }
+      return;
+    }
+    this.age = clock ? DRAW_TIME - clock.drawLeft : Math.min(DRAW_TIME, this.age + dt);
+    this.spinWeight = damp(this.spinWeight, this.spinning ? 1 : 0, 30, dt);
+    if (this.stroke) {
+      this.elapsed = clock?.strokeTime ?? this.elapsed + dt;
+      const phase = this.elapsed / this.duration;
+      // The local clock stops at the end of a strike. Only the return to guard is cosmetic.
+      if (phase >= 1) this.recovery += dt;
+      const returnTime = this.stroke === 3 ? 0.53 : 0.45;
+      const recovery = (this.recovery - 0.08) / returnTime;
+      sampleSwing(this.current, this.start, this.stroke, phase, recovery);
+      this.cutting = phase >= 0.26 && phase <= (this.stroke === 3 ? 0.57 : 0.75);
+      if (recovery >= 1) this.stroke = 0;
+    } else {
+      this.current.blend(this.spinning ? this.start : GUARD, SPIN, this.spinWeight);
+      this.cutting = this.spinning;
+    }
+    if (this.stroke || this.spinWeight > 0.001) {
+      brace(pose, this.current, planted);
+      addJoint(pose, 'scarf1', -0.66 * this.spinWeight);
+    }
+  }
+
+  /** Keep the cross outside his silhouette until the upper shaft has ignited.
+   * Both endpoints follow this frame's rig, even during a fast vertical rise. */
+  private drawPath(rig: ProceduralRig, progress: number): void {
+    rig.socketFrame('back', _back, _backRotation);
+    _back.add(_offset.set(...this.props.backOffset).applyQuaternion(_backRotation));
+    const out = smooth(progress / 0.4);
+    const forward = smooth((progress - 0.38) / 0.62);
+    rig.socket('chest', _side);
+    _side.add(_offset.set(-0.8, 0.16, 0.26 - 0.55 * forward).applyQuaternion(_rot));
+    _raised.setFromAxisAngle(_axis.set(0, 0, 1), 0.32).premultiply(_rot);
+    _grip.lerp(_back.lerp(_side, out), 1 - forward);
+    _blade.slerp(_backRotation.slerp(_raised, out), 1 - forward);
+    _axis.set(0, 1, 0).applyQuaternion(_blade);
+  }
+
+  /** Apply after the base pose. Carry the same cross from its back socket into both hands. */
+  update(rig: ProceduralRig, time: number): void {
+    rig.root.rotation.y += this.turn;
+    if (!this.drawn && !this.returning) return;
+    const { cross, book, flask } = this.props;
+    if (cross.isHeld) cross.free(0.1);
+    book.content.visible = !book.isHeld;
+    flask.prop.content.visible = false;
+    const progress = clamp(this.age / DRAW_TIME, 0, 1);
+    this.props.swordMorph = smooth((progress - 0.32) / 0.55);
+    this.props.swordLength = this.tuning.swordReach - 0.7;
+    this.props.swordTime = time;
+
+    const { bearing, roll, x, y, z } = this.current;
+    rig.root.getWorldQuaternion(_rot);
+    rig.socketFrame('chest', _grip, _chest);
+    // Sweep the hands around the body with the actual shoulders, including pose smoothing.
+    _roll.copy(_rot).invert().multiply(_chest);
+    const yaw = _angles.setFromQuaternion(_roll, 'YXZ').y * this.current.stance;
+    _offset.set(x, y, z).applyAxisAngle(_axis.set(0, 1, 0), yaw);
+    const breath = (1 - this.current.stance) * (1 - this.spinWeight) * 0.025 * Math.sin(time * 2);
+    // Stop the point at foot level even when the live reach setting changes.
+    const clearance = _grip.y + y - rig.root.position.y - 0.07;
+    const limit = -Math.asin(clamp(clearance / (this.props.swordLength + 0.25), 0, 1));
+    const lift = Math.max(limit, this.current.lift + breath);
+    _blade.setFromEuler(_angles.set(lift - Math.PI / 2, -bearing, 0, 'YXZ'));
+    _blade.multiply(_roll.setFromAxisAngle(_axis.set(0, 1, 0), roll + Math.PI));
+    if (this.returning) {
+      // Stowing may start halfway through a swing.
+      const carry = smooth((progress - 0.74) / 0.26);
+      _offset.lerp(this.lastGrip, carry);
+      _blade.slerp(this.lastBlade, carry);
+    } else {
+      this.lastGrip.copy(_offset);
+      this.lastBlade.copy(_blade);
+    }
+    _grip.add(_offset.applyQuaternion(_rot));
+    _blade.premultiply(_rot);
+    _axis.set(0, 1, 0).applyQuaternion(_blade);
+    if (progress < 1) this.drawPath(rig, progress);
+    if (progress === 1) {
+      constrainGrip(rig, 'L');
+      constrainGrip(rig, 'R');
+    }
+    grip(rig, 'L', smooth(progress / 0.38));
+    grip(rig, 'R', smooth((progress - 0.55) / 0.43));
+    if (progress === 1) {
+      // Attach the hilt between the palms. Their separation sets the cutting axis.
+      rig.socket('handL', _left);
+      rig.socket('handR', _right);
+      _grip.lerpVectors(_left, _right, 0.5);
+      _line.subVectors(_right, _left).normalize();
+      _blade.premultiply(_roll.setFromUnitVectors(_axis, _line));
+    }
+    cross.place(_grip, _blade);
+  }
+
+  afterProps(scene: THREE.Object3D | null, dt: number): void {
+    if (this.cutting && scene && this.trail.mesh.parent !== scene) scene.add(this.trail.mesh);
+    this.trail.update(dt, this.cutting, this.props.board.blade.root, this.props.swordLength);
+  }
+
+  dispose(): void {
+    this.trail.dispose();
+  }
+}

@@ -1,13 +1,16 @@
-// The props he carries (docs/j-christ-kit.md §5): where each one rests, and the temporary
-// controls that stand in for the abilities until they exist. Render only.
+// Attachments for the book, flasks and the cross shared by Ascend and Surf.
 import type * as THREE from 'three';
 import { Prop, type SocketSource } from '../../presentation/Prop';
+import type { SwordClock } from './ascend/HolySword';
 import type { SurfFeed } from './surf/SurfRider';
 import { CrossBoard } from './CrossBoard';
 import { createBook, createStrap, FlaskProp } from './props';
 
-
 export class JChristProps {
+  readonly backOffset = [0, -0.3, 0.08] as const;
+  swordMorph = 0;
+  swordLength = 0;
+  swordTime = 0;
   private readonly bookParts = createBook();
   readonly book = this.bookParts.prop;
   readonly bookView = this.bookParts.view;
@@ -17,6 +20,7 @@ export class JChristProps {
   readonly strap = createStrap();
   readonly board = new CrossBoard();
   readonly cross = new Prop();
+  swordClock?: SwordClock;
   /** While set, the board's shape; otherwise the cross (0). */
   boardMorph: number | null = null;
   /** What the surf ability tells the board's rider each frame (see SurfRider). */
@@ -40,7 +44,7 @@ export class JChristProps {
 
   /** The cross on his back; blends in from wherever it is. */
   stowCross(blendTime: number): void {
-    this.cross.held(this.source, 'back', { offset: [0, -0.3, 0.08], blendTime });
+    this.cross.held(this.source, 'back', { offset: this.backOffset, blendTime });
   }
 
   /** The book in his left hand, cover out; blends in from wherever it is. */
@@ -64,6 +68,7 @@ export class JChristProps {
     this.flask.prop.snap();
     for (const f of this.flying) f.prop.hide(0);
     this.boardMorph = null;
+    this.swordMorph = 0;
     this.stowCross(0);
     this.cross.snap();
   }
@@ -76,7 +81,7 @@ export class JChristProps {
     if (scene) {
       for (const prop of this.props) if (prop.root.parent !== scene) scene.add(prop.root);
     }
-    this.board.setMorph(this.boardMorph ?? 0);
+    this.board.setMorph(this.boardMorph ?? 0, this.swordMorph, this.swordLength, this.swordTime);
     this.flask.update(frameDt);
     for (const f of this.flying) f.update(frameDt);
     this.bookView.update(frameDt);
