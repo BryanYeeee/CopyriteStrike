@@ -12,6 +12,7 @@ import { CHOP_ID, DRAW_TIME, SWORD_ID } from './HolySword';
 import { ORBS_ID } from './SwordCharge';
 import { brace, CARRY, CHARGE, GUARD, sampleSwing, SLAM_DIVE, SLAM_KNEEL, SPIN, SwordPose, THROW } from './swordSwing';
 import type { ThrownView } from './ThrownSword';
+import { POUND_ID } from './poundImpact';
 import { SLAM_IMPACT_ID } from './slamImpact';
 import { heavyPhase, heft, type Heft } from './swordHeft';
 import { SwordTrail } from './SwordTrail';
@@ -151,7 +152,7 @@ export class SwordView {
   }
 
   onMove({ ability, variant, duration, x, y, z, radius, charge }: GameEvents['ability:used']): void {
-    if (ability === SLAM_IMPACT_ID) {
+    if (ability === SLAM_IMPACT_ID || ability === POUND_ID) {
       if (variant === 'impact') this.impactFx.play(x ?? 0, y ?? 0, z ?? 0, radius ?? 5, charge ?? 0);
       return;
     }

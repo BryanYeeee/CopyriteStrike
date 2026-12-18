@@ -12,6 +12,9 @@ import { SlamLine } from './SlamLine';
 import { SLAM_STATE, SwordSlamState } from './SwordSlamState';
 import { SLAM_IMPACT_ID, slamImpact } from './slamImpact';
 import { DIVE_STATE, SwordDiveState } from './SwordDiveState';
+import { HaloRing } from './HaloRing';
+import { poundImpact } from './poundImpact';
+import { POUND_STATE, SwordPoundState, ThrownPose } from './SwordPoundState';
 import { THROW_ID, ThrownSword } from './ThrownSword';
 import { towardAim } from '../aiming';
 import { areAllies } from '../../../combat/CombatWorld';
@@ -26,6 +29,8 @@ export const ASCEND_ID = 'jchrist.ascend';
 /** The gate entry, from entry until recovery starts. */
 export const ASCEND_ACTION = 'ascend';
 const _boost = new Vector3();
+/** The sword's pose in each phase of the Pound. */
+const POUND_VIEW = { windup: null, toss: 'hang', hang: 'hang', pound: 'dive', land: 'kneel' } as const;
 const _origin = new Vector3();
 const _aim = new Vector3();
 const _chest = new Vector3();
@@ -42,6 +47,11 @@ export class AscendAbility implements AbilityModule {
   /** One Holy Slam per airtime. */
   private slammed = false;
   private thrown!: ThrownSword;
+  private poundState!: SwordPoundState;
+  private halo!: HaloRing;
+  private readonly poundCooldown = new Cooldown();
+  private poundOrbs = false;
+  private readonly poundSword = new ThrownPose();
   private readonly throwCooldown = new Cooldown();
   private windup = 0;
   private diveWait = 0;
@@ -97,12 +107,17 @@ export class AscendAbility implements AbilityModule {
     ctx.motor.registerState(this.slam);
     this.thrown = new ThrownSword(ctx, this.swordTuning);
     ctx.motor.registerState(new SwordDiveState(this.swordTuning, this.thrown));
+    this.poundState = new SwordPoundState(this.swordTuning);
+    ctx.motor.registerState(this.poundState);
+    this.halo = new HaloRing(ctx, this.swordTuning);
   }
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
     this.cooldown.tick(dt);
     this.line.tick(dt);
     this.thrown.tick(dt);
+    this.halo.tick(dt);
+    this.poundCooldown.tick(dt);
     this.throwCooldown.tick(dt);
     this.motorState = ctx.motor.snapshot.stateId;
     const inState = ctx.motor.snapshot.stateId === ASCEND_STATE;
@@ -137,7 +152,8 @@ export class AscendAbility implements AbilityModule {
       this.grounded = ctx.motor.snapshot.grounded;
       this.updateSlam(ctx, inState);
       this.updateThrow(ctx, dt);
-      if (this.thrown.away || this.windup > 0) this.sword.cancel();
+      this.updatePound(ctx);
+      if (this.thrown.away || this.windup > 0 || this.motorState === POUND_STATE) this.sword.cancel();
       else this.sword.update(dt);
       if (this.profiled) {
         const wanted = this.sword.spin.active ? this.spinSet : this.sword.holding ? this.heldSet : this.swordSet;
@@ -162,14 +178,17 @@ export class AscendAbility implements AbilityModule {
     if (props) props.swordClock = this.sword;
     const host = presenter as Partial<SwordHost>;
     host.setSwordCharge?.(this.shown.active && this.charge.charging, this.charge.airCharge, this.charge.orbs);
-    host.setThrownSword?.(this.thrown, this.windup > 0);
-    host.setSlamPhase?.(this.shown.active && this.motorState === SLAM_STATE ? this.slam.phase : null);
+    host.setThrownSword?.(this.poundSword.away ? this.poundSword : this.thrown,
+      this.windup > 0 || (this.motorState === POUND_STATE && this.poundState.phase === 'windup'));
+    host.setSlamPhase?.(!this.shown.active ? null : this.motorState === SLAM_STATE ? this.slam.phase
+      : this.motorState === POUND_STATE ? POUND_VIEW[this.poundState.phase] : null);
     host.setSlamLine?.(this.line, this.swordTuning.slamLineSpeed);
   }
 
   reset(): void {
     this.charge.reset();
     this.thrown.reset();
+    this.halo.reset();
     this.windup = this.diveWait = 0;
     this.line.reset();
     if (this.profiled) {
@@ -191,7 +210,12 @@ export class AscendAbility implements AbilityModule {
       return this.throwOrSlam;
     }
     return slot === 'primary' ? this.sword.chop : slot === 'secondary' ? this.sword.spin
-      : slot === 'd3' ? this.pound : null;
+      : slot === 'd3' ? this.poundTray() : null;
+  }
+
+  private poundTray(): Readonly<AbilityStatus> {
+    this.pound.cooldown = this.poundCooldown.share;
+    return this.pound;
   }
 
   cameraScale(): number | null {
@@ -205,6 +229,7 @@ export class AscendAbility implements AbilityModule {
   statusTag(): string | null {
     if (!this.shown.active) return null;
     if (this.motorState === SLAM_STATE) return 'HOLY SLAM';
+    if (this.motorState === POUND_STATE) return 'POUND';
     if (this.sword.spin.active) return 'SPINNING';
     if (this.charge.orbs) return 'CHARGED';
     return this.state.rising ? 'ASCENDING' : 'HOLY SWORD';
@@ -212,6 +237,26 @@ export class AscendAbility implements AbilityModule {
 
   dispose(): void {
     this.offs.forEach((off) => off());
+  }
+
+  /** 3: Toss and Pound. Its impact and the halo ring are dealt here. */
+  private updatePound(ctx: AbilityContext): void {
+    const snap = ctx.motor.snapshot;
+    const busy = snap.stateId === SLAM_STATE || snap.stateId === DIVE_STATE || snap.stateId === POUND_STATE;
+    if (!busy && !this.thrown.away && this.windup <= 0 && this.poundCooldown.ready &&
+      ctx.gate.isRunning('sword') && ctx.buttons.raw('d3').pressed) {
+      this.charge.spend();
+      this.poundOrbs = this.charge.consumeOrbs();
+      ctx.motor.requestState(POUND_STATE);
+      ctx.events.emit('ability:used', { ability: ASCEND_ID, variant: 'pound' });
+    }
+    if (snap.stateId === POUND_STATE && this.poundState.takeImpact()) {
+      const struck = poundImpact(ctx, this.swordTuning, this.tuning, this.poundState.impactAt, this.poundOrbs);
+      const bonus = this.poundOrbs ? this.swordTuning.slamOrbBonus : 1;
+      this.halo.start(this.poundState.impactAt, this.swordTuning.poundRingRadius * bonus, struck);
+      this.poundCooldown.start(this.swordTuning.poundCooldown);
+    }
+    this.poundState.flight(this.poundSword, snap.position);
   }
 
   /**

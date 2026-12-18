@@ -176,13 +176,15 @@ _Deviation: `toggleAnimTime` now blocks a flask throw for 0.6 s after 2, so two 
 
 *Deviation:* the wall failsafe is only reachable sideways (the sword stops at a wall, so a head-on dive catches it there); it is covered by the shared recall path and the timeout test. The sword snaps into his hands on the catch (no blend).
 
-### [ ] T100 — Toss and Pound
+### [x] T100 — Toss and Pound
 **Read:** §9.8.
 **Scope:** `jchrist.swordPound` (windup, toss and jump, catch at the apex, pound, ring, land); the air version; orbs; replace the inert 3 handler.
 
 **Tests:** §13 "Sword" (pound items).
 
 **Done when:** 3 throws the sword up and forward, he leaps far after it, catches it mid-air and pounds straight down with a short halo ring; in the air the same without the windup.
+
+*Deviation:* the windup reuses the throw's javelin pose and the gather body pose (no separate low-behind-him crouch). The halo ring's look is the shared slam-impact ring effect at a smaller strength.
 
 ⏸ **Checkpoint 4: the full sword kit.** Try: sprint jump → RMB flips → 1 slam with orbs; 1 throw-dive across the arena; 3 on the ground and in the air; 4 to stow.
 
