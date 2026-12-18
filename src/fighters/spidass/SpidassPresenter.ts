@@ -7,10 +7,9 @@ import { addJoint, clearPose, createPose, setJoint } from '../../presentation/po
 import { POSES, type PoseFn, type PoseInput } from '../../presentation/poses';
 import { MODEL_HEIGHT, ProceduralRig, type Socket } from '../../presentation/ProceduralRig';
 import { animationSection, type AnimationTuning } from '../../presentation/tuning';
-import { PALETTE } from '../../render/atmosphere';
 import type { CharacterPresenter, PresenterContext } from '../types';
 import { SPIDASS_ACTIONS } from './actions';
-import { spidassParts } from './look';
+import { spidassParts, VISOR_BLUE } from './look';
 import { ShotArms } from './ShotArms';
 import { swingAnimation } from './swingAnimation';
 import { CONCUSSIVE_ID } from './concussive/ConcussiveBlastAbility';
@@ -35,7 +34,7 @@ const _rope = new THREE.Vector3();
 const heading = (yaw: number) => ({ x: -Math.sin(yaw), z: -Math.cos(yaw) });
 
 export class SpidassPresenter implements CharacterPresenter {
-  private readonly rig = new ProceduralRig(spidassParts(), PALETTE.accent);
+  private readonly rig = new ProceduralRig(spidassParts(), VISOR_BLUE);
   private readonly anim: AnimationTuning;
   private readonly actions = new ActionLayer();
   private readonly pose = createPose();
@@ -228,7 +227,6 @@ export class SpidassPresenter implements CharacterPresenter {
     const lift = -0.12 - THREE.MathUtils.degToRad(this.anim.scarfLift) * flow - this.pose.pitch;
     const flutter = (phase: number) => Math.sin(this.input.time * 13 - phase) * 0.22 * flow;
     setJoint(this.pose, 'scarf1', lift * 0.75 + flutter(0));
-    setJoint(this.pose, 'scarf2', lift * 0.15 + flutter(1.4));
-    setJoint(this.pose, 'scarf3', lift * 0.1 + flutter(2.8));
+    setJoint(this.pose, 'scarf2', lift * 0.25 + flutter(1.4));
   }
 }

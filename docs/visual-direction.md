@@ -15,9 +15,10 @@ Atmosphere over detail: lighting, silhouettes, color temperature and depth carry
 | Lit windows (emissive) | #FFC98A |
 | Asphalt / sidewalk | #2E3036 / #77736D |
 | Road markings white / amber | #DCD6C8 / #D9A13F |
-| Spidass suit / accent / scarf | #1B1E24 / #2BF0D0 / #F2EEE6 |
+| Spidass suit / armor / scarf | #1B1E24 / #313946 / #565B66 |
+| Spidass visor and trim / web gear effects | #159AFF / #2BF0D0 |
 
-The teal and white character set against a warm orange world is a complementary contrast and the main way the player separates from the environment.
+Spidass's blue visor and armor trim stand out against the warm orange world. His costume colors live in `fighters/spidass/look.ts` alongside the shared colors from `render/atmosphere.ts`.
 
 ## 3. Renderer (`render/Renderer.ts`)
 - `new WebGLRenderer({ antialias: graphics.antialias, powerPreference: 'high-performance', stencil: false })`.
@@ -72,7 +73,7 @@ Data only. `buildLevel.ts` turns each solid into a mesh and a collider (cuboids;
 - **Vignette:** a CSS radial-gradient overlay (`pointer-events: none`). Free.
 
 ## 10. Spidass and presentation
-**Identity (original):** a lean urban acrobat, 2.05 m tall with long limbs (built at 1.8 m, scaled by standingHeight / 1.8). Charcoal bodysuit with electric-teal accent lines along the limbs and spine (slightly emissive). A fitted hood with one wide teal visor band (a single slit, no eye lenses). A long off-white scarf with teal tips. Chunky gunmetal forearm line-launchers with teal emitters, where the tether comes from. Silhouette keys: hood, scarf, forearm launchers.
+**Spidass** is a lean urban acrobat, 2.05 m tall with long limbs (built at 1.8 m, scaled by standingHeight / 1.8). His exaggerated hips taper into the upper legs with flat bevels. His fitted helmet has a single wide blue visor. Layered shoulder guards, a plain breastplate, segmented abdominal armor and a utility belt sit over a charcoal suit. Electric-blue trim traces the armor, limbs and spine. A short gunmetal scarf with a blue tip streams from the high collar. The forearm line-launchers have blue emitters.
 **Never:** spider emblems, web-line patterns, a red/blue scheme, large white eye lenses, or any existing hero's mask shape or logo.
 
 **Rig (`presentation/ProceduralRig.ts`):** a primitive mesh per bone on joints root (feet) → hips → spine → chest → neck → head; shoulder → upperArm → foreArm → hand (L/R); hip → thigh → shin → foot (L/R). Sockets `handL`, `handR`, `chest`. Each joint blends toward the target pose by quaternion slerp (sharpness ≈ 18/s). Flip and roll rotations go on the root, on top of the pose. Banking: roll the body into turns from lateral acceleration (≤ 20°). Model height smoothly follows the capsule profile over `slideTransitionTime`.
