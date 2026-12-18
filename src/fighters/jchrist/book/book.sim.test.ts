@@ -259,7 +259,6 @@ describe('book return', () => {
       const book = module.entity;
       expect(book.phase).toBe('hover');
       expect(book.spinRate).toBeCloseTo(tuning.bookHoverSpin * Math.PI * 2);
-      expect(book.spinRate).toBeGreaterThan(tuning.bookSpin * Math.PI * 2);
       const at = book.position.clone();
       sim.run(0.5);
       expect(book.position.distanceTo(at)).toBeLessThan(1e-6);

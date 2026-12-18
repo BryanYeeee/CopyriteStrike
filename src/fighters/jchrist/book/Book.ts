@@ -19,6 +19,8 @@ export const BOOK_ABILITY = 'jchrist.book';
 const UP = new Vector3(0, 1, 0);
 const DOWN = new Vector3(0, -1, 0);
 const TAU = Math.PI * 2;
+/** Time constant of the size easing when it is blessed (s): settled in about 0.25 s. */
+const SIZE_EASE = 0.07;
 /** The speed-up never goes past this many doublings. */
 const MAX_DOUBLINGS = 6;
 const _dir = new Vector3();
@@ -40,7 +42,11 @@ export class Book {
   /** Spin about the vertical (rad) and its rate (rad/s), for drawing. */
   spinAngle = 0;
   spinRate = 0;
-  private hoverClock = 0;
+  /** Holy flasks that have hit it while it hovers, and wine's extra spin (rev/s). */
+  blessing = 0;
+  wineBoost = 0;
+  /** Spin turned since its last round of hits (rad): a half turn clears them. */
+  private halfTurn = 0;
   private phaseTime = 0;
   /** The loop's turning axis, and how far round it has gone (rad). */
   private readonly axis = new Vector3(0, 1, 0);
@@ -66,6 +72,32 @@ export class Book {
     return MODEL_HALF_WIDTH * this.scale;
   }
 
+  /** Its size multiplier from blessings, capped. */
+  get sizeMultiplier(): number {
+    return Math.min(this.tuning.bookBlessMax, 1 + this.tuning.bookBlessGrow * this.blessing);
+  }
+
+  /** The size it grows to while out. */
+  get maxScale(): number {
+    return this.tuning.bookMaxScale * this.sizeMultiplier;
+  }
+
+  /** Hover spin in rev/s: its own plus wine's, capped. */
+  get hoverSpin(): number {
+    const t = this.tuning;
+    return Math.min(t.bookHoverSpinMax, t.bookHoverSpin + this.wineBoost);
+  }
+
+  /** A holy flask hit it: bigger. Only counts while it hovers. */
+  bless(): void {
+    if (this.phase === 'hover') this.blessing++;
+  }
+
+  /** A wine flask hit it: faster. */
+  addWine(): void {
+    if (this.phase === 'hover') this.wineBoost += this.tuning.bookWineSpin;
+  }
+
   /** `aim` is where he is aiming (pitch included); `right` is his right, horizontal. */
   throw(origin: Vector3, aim: Vector3, right: Vector3): void {
     const yaw = MathUtils.degToRad(this.tuning.bookLaunchYaw);
@@ -75,6 +107,7 @@ export class Book {
     this.spinAngle = 0;
     this.turned = 0;
     this.restart = false;
+    this.blessing = this.wineBoost = 0;
     this.touched.length = 0;
     this.position.copy(origin);
     this.previous.copy(origin);
@@ -98,6 +131,7 @@ export class Book {
     this.keep = false;
     this.spinRate = 0;
     this.restart = false;
+    this.blessing = this.wineBoost = 0;
     this.velocity.set(0, 0, 0);
     this.touched.length = 0;
   }
@@ -115,8 +149,16 @@ export class Book {
     else if (this.phase === 'hover') this.hover(dt);
     else this.returnHome(dt);
     const hovering = this.phase === 'hover';
-    this.spinRate = (hovering ? this.tuning.bookHoverSpin : this.tuning.bookSpin) * Math.PI * 2;
+    this.spinRate = (hovering ? this.hoverSpin : this.tuning.bookSpin) * Math.PI * 2;
     this.spinAngle += this.spinRate * dt;
+    if (hovering) {
+      // Once per half turn per target: both ends of the blade sweep past.
+      this.halfTurn += this.spinRate * dt;
+      while (this.halfTurn >= Math.PI) {
+        this.halfTurn -= Math.PI;
+        this.touched.length = 0;
+      }
+    }
 
     const t = this.tuning;
     // A sphere that holds the whole disc; each candidate is then tested against the disc itself.
@@ -129,6 +171,7 @@ export class Book {
       this.phase = 'held';
       this.scale = 1;
       this.restart = false;
+      this.blessing = this.wineBoost = 0;
       return true;
     }
     return false;
@@ -213,7 +256,7 @@ export class Book {
     this.velocity.copy(_dir).multiplyScalar(t.bookReturnSpeed * boost * ramp);
     this.position.addScaledVector(this.velocity, dt);
 
-    const target = 1 + (t.bookMaxScale - 1) *
+    const target = 1 + (this.maxScale - 1) *
       MathUtils.clamp((distance - t.bookCatchRadius) / t.bookShrinkDistance, 0, 1);
     this.scale = moveToward(this.scale, target, (t.bookMaxScale - 1) / Math.max(t.bookGrowTime, 0.01) * dt);
   }
@@ -226,23 +269,20 @@ export class Book {
 
   private toHover(): void {
     this.phase = 'hover';
-    this.phaseTime = this.hoverClock = 0;
+    this.phaseTime = this.halfTurn = 0;
     this.velocity.set(0, 0, 0);
     this.touched.length = 0;
   }
 
   private hover(dt: number): void {
-    const t = this.tuning;
     if (!this.keep) {
       this.toBack();
       return;
     }
-    this.scale = moveToward(this.scale, t.bookMaxScale, (t.bookMaxScale - 1) / Math.max(t.bookGrowTime, 0.01) * dt);
-    this.hoverClock += dt;
-    if (this.hoverClock >= t.bookHoverRehit) {
-      this.hoverClock = 0;
-      this.touched.length = 0; // it can hit everyone in reach again
-    }
+    // Eases to its blessed size over about a quarter of a second.
+    const target = this.maxScale;
+    this.scale = Math.abs(target - this.scale) < 1e-3 ? target
+      : this.scale + (target - this.scale) * (1 - Math.exp(-dt / SIZE_EASE));
   }
 
   private toBack(): void {

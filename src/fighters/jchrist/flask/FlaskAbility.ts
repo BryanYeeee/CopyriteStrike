@@ -11,6 +11,8 @@ import type { PropHost } from '../propHost';
 import { Splash } from '../vfx/Splash';
 import { SOLIDS } from '../../../physics/collisionGroups';
 import { createHit } from '../../../physics/PhysicsWorld';
+import { BOOK_ID, type BookAbility, type BookDisc } from '../book/BookAbility';
+import { segmentDiscEntry } from '../book/disc';
 import { flaskKind } from './flaskKind';
 import { fountainDistance, inInnerHalf, type Column } from './fountain';
 import {
@@ -36,6 +38,7 @@ const DOWN = new THREE.Vector3(0, -1, 0);
 /** A burst this close above a floor pools on it (about chest height for a grounded enemy). */
 const POOL_REACH = 1.4;
 const _floor = createHit();
+const _disc: BookDisc = { x: 0, y: 0, z: 0, radius: 0, halfThickness: 0 };
 const _from = new THREE.Vector3();
 const _velocity = new THREE.Vector3();
 const _dir = new THREE.Vector3();
@@ -109,6 +112,7 @@ export class FlaskAbility implements AbilityModule {
     // Held: keep throwing every interval.
     if ((button.pressed || (button.held && this.phase === 'ready')) &&
       this.phase === 'ready' && ctx.gate.allows('flask')) this.throw(ctx);
+    this.hitBook(ctx);
     // A flask whose projectile has gone without bursting is given up on.
     for (const f of this.flying) {
       if (f.projectile && (!f.projectile.alive || f.projectile.serial !== f.serial)) f.projectile = null;
@@ -205,6 +209,28 @@ export class FlaskAbility implements AbilityModule {
     });
   }
 
+  /** Where this flask's last step met the hovering book's disc: a fraction, or -1. */
+  private bookEntry(ctx: AbilityContext, p: Projectile, mode: FlaskMode): number {
+    const book = ctx.module<BookAbility>(BOOK_ID);
+    if (!book?.hoverDisc(_disc)) return -1;
+    const { previous: a, position: b } = p;
+    return segmentDiscEntry(a.x, a.y, a.z, b.x, b.y, b.z, _disc.x, _disc.y, _disc.z,
+      _disc.radius, _disc.halfThickness + this.tunings[mode].flaskRadius);
+  }
+
+  /** A flask that crossed the hovering book's disc this step bursts there instead of passing through. */
+  private hitBook(ctx: AbilityContext): void {
+    for (const f of this.flying) {
+      const p = f.projectile;
+      if (!p) continue;
+      const at = this.bookEntry(ctx, p, f.mode);
+      if (at < 0) continue;
+      p.position.lerpVectors(p.previous, p.position, at);
+      ctx.projectiles.end(p);
+      this.burst(p, f.mode);
+    }
+  }
+
   private burst(p: Projectile, mode: FlaskMode): void {
     const ctx = this.context;
     const slot = this.flying.find((f) => f.projectile === p && f.serial === p.serial);
@@ -228,6 +254,12 @@ export class FlaskAbility implements AbilityModule {
       hit.launchAngle = inInnerHalf(distance, t.splashRadius) ? t.fountainLaunchAngle : t.splashLaunchAngle;
       ctx.combat.dealHit(c, hit, _dir, ctx.self.id, FLASK_ID, _chest);
     });
+    // On the book (through its disc, or on its platform): holy blesses it, wine spins it up.
+    if (this.bookEntry(ctx, p, mode) >= 0) {
+      const book = ctx.module<BookAbility>(BOOK_ID)!;
+      if (mode === 'holy') book.entity.bless();
+      else book.entity.addWine();
+    }
     // Floor close below: it pools there. Otherwise (an enemy in the air, a high wall) it only splashes.
     const floor = ctx.physics.raycast(_centre, DOWN, POOL_REACH, SOLIDS, _floor);
     ctx.events.emit('ability:used', {

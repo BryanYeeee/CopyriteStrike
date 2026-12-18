@@ -8,7 +8,9 @@ import { SIM_DT } from '../../../core/constants';
 import { aimYaw, handPoint, towardAim } from '../aiming';
 import type { PropHost } from '../propHost';
 import { JCHRIST_ICONS } from '../icons';
+import { TemporaryBox } from '../../../physics/TemporaryBox';
 import { Book, BOOK_ABILITY, type BookPhase } from './Book';
+import { discRadius } from './disc';
 import { bookSection, type BookTuning } from './tuning';
 
 export const BOOK_ID = BOOK_ABILITY;
@@ -30,12 +32,23 @@ const _pos = new THREE.Vector3();
 const _quat = new THREE.Quaternion();
 const _flat = new THREE.Quaternion().setFromAxisAngle(X_AXIS, Math.PI / 2); // cover up
 const _spin = new THREE.Quaternion();
+const _size = new THREE.Vector3();
+const _centre = new THREE.Vector3();
+/** The platform sits this far under the book, so pages leaving the book's centre start clear of it (m). */
+const PLATFORM_GAP = 0.02;
+const NO_ROTATION = new THREE.Quaternion();
+
+/** The hovering book's disc, for the flask to test against. */
+export interface BookDisc { x: number; y: number; z: number; radius: number; halfThickness: number }
 
 export class BookAbility implements AbilityModule {
   readonly id = BOOK_ID;
   readonly icon = JCHRIST_ICONS.book;
   private tuning!: BookTuning;
   private book!: Book;
+  private platform!: TemporaryBox;
+  /** Side of the platform now in the world (m); 0 when there is none. */
+  private placedSide = 0;
   private facing = 0;
   /** How long LMB has been down since the throw, and whether that made it a hold. */
   private downTime = 0;
@@ -62,6 +75,17 @@ export class BookAbility implements AbilityModule {
   init(ctx: AbilityContext): void {
     this.tuning = ctx.tuning.register(bookSection, { owner: ctx.def.id });
     this.book = new Book(this.tuning, ctx.physics, ctx.combat);
+    this.platform = new TemporaryBox(ctx.physics);
+  }
+
+  /** Fills `out` with the disc and returns true while the book hovers. */
+  hoverDisc(out: BookDisc): boolean {
+    const b = this.book;
+    if (b.phase !== 'hover') return false;
+    out.x = b.position.x; out.y = b.position.y; out.z = b.position.z;
+    out.radius = discRadius(b.scale, this.tuning.bookLength);
+    out.halfThickness = this.tuning.bookRadius * b.scale;
+    return true;
   }
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
@@ -94,8 +118,43 @@ export class BookAbility implements AbilityModule {
         ctx.events.emit('ability:used', { ability: BOOK_ID, variant: 'catch', hand: 'L' });
       }
     }
+    this.updatePlatform(ctx);
     if (this.facing > 0) ctx.motor.face(aimYaw(ctx));
     this.refreshStatus();
+  }
+
+  /**
+   * A flat square inscribed in the hovering disc, just under the book, that anyone can stand on. It is put down once the
+   * book has settled at its size and nobody is in the way, and re-placed when the size changes.
+   */
+  private updatePlatform(ctx: AbilityContext): void {
+    const b = this.book;
+    if (b.phase !== 'hover') {
+      this.removePlatform();
+      return;
+    }
+    if (Math.abs(b.scale - b.maxScale) > 0.02 * b.maxScale) return;
+    const t = this.tuning;
+    const side = t.bookPlatformShare * 2 * discRadius(b.scale, t.bookLength);
+    if (Math.abs(side - this.placedSide) < 0.05) return;
+    _size.set(side, t.bookPlatformThickness, side);
+    // Just under the book: he stands at its level, and its pages leave from above the slab.
+    _centre.copy(b.position);
+    _centre.y -= t.bookPlatformThickness / 2 + PLATFORM_GAP;
+    // Resizing under someone who is standing on it is fine; a first placement waits for room.
+    if (this.placedSide > 0) this.platform.spawn(_centre, _size, NO_ROTATION);
+    else {
+      // His own capsule moves without the query pipeline hearing of it: refresh before asking.
+      ctx.physics.refreshQueries();
+      if (!this.platform.place(_centre, _size, NO_ROTATION)) return;
+    }
+    this.placedSide = side;
+  }
+
+  private removePlatform(): void {
+    if (this.placedSide === 0) return;
+    this.platform.remove();
+    this.placedSide = 0;
   }
 
   status(): Readonly<AbilityStatus> {
@@ -108,6 +167,7 @@ export class BookAbility implements AbilityModule {
 
   reset(): void {
     this.book.reset();
+    this.removePlatform();
     this.facing = 0;
     this.downTime = 0;
     this.holdMode = false;
@@ -145,7 +205,9 @@ export class BookAbility implements AbilityModule {
     props.book.content.scale.set(1, this.tuning.bookLength, 1);
   }
 
-  dispose(): void {}
+  dispose(): void {
+    this.removePlatform();
+  }
 
   private throw(ctx: AbilityContext): void {
     const { position, facingYaw } = ctx.motor.snapshot;

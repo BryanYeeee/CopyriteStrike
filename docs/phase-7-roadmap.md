@@ -82,9 +82,9 @@ _Deviation: `toggleAnimTime` now blocks a flask throw for 0.6 s after 2, so two 
 **Tests:** §13 "Book" (loop, skim and wall items).
 
 **Done when:** a tap throws a huge, long book out to his right in a circle whose far point is where he aims, aimed level, up or down; it slides along the floor and stops dead at walls, never bouncing.
-*Deviation: held LMB already stops the loop at its far point (§6.2's rule), so the old hold and Breakdance tests still mean something; `bookHoverRadius` is gone with the disc (hover still uses `bookHoverRehit` until T92). Not play-tested.*
+*Deviation: held LMB already stops the loop at its far point (§6.2's rule), so the old hold and Breakdance tests still mean something; `bookHoverRadius` is gone with the disc (`bookHoverRehit` went in T92). Not play-tested.*
 
-### [ ] T92 — The hovering book: platform, blessing and wine
+### [x] T92 — The hovering book: platform, blessing and wine
 **Read:** §6.2–6.4.
 **Scope:**
 - Hold to stop at the far point; the slower hover spin; hits per half turn.
