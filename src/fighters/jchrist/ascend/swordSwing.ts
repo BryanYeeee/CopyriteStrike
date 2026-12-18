@@ -46,11 +46,15 @@ const LOAD = [
   new SwordPose(-2.38, 0.74, 0.51, -0.11, 0.3, -0.42, 1.78, 0.1, 0.6, 1),
   new SwordPose(2.36, -0.19, 0.34, 0.12, -0.16, -0.42, -1.67, -0.28, 0.56, 1),
   new SwordPose(-0.48, 2.4, 1.23, 0.05, 0.7, -0.28, 0.76, 0.3, 0.12, 1),
+  // 4, the sprint uppercut: from the low carry behind his right, deep into a lunge...
+  new SwordPose(2.45, -1.0, 0.35, 0.4, -0.55, -0.15, -0.55, -0.6, 0.65, 1),
 ];
 const FINISH = [
   new SwordPose(2.21, -0.3, 0.32, 0.14, -0.2, -0.43, -1.7, -0.4, 0.72, 1),
   new SwordPose(-2.18, 0.72, 0.52, -0.13, 0.23, -0.44, 1.54, 0.04, 0.35, 1),
   new SwordPose(0.23, -0.31, 1.22, -0.09, -0.16, -0.49, -0.52, -0.65, 0.88, 1),
+  // ... and up and through in front of him, the body unwound and rising.
+  new SwordPose(0.35, 1.3, 0.5, 0.05, 0.15, -0.5, 0.85, 0.35, 0.3, 1),
 ];
 /** The LMB air strike is the ground combo's third stroke: loaded overhead, then slammed flat in front. */
 export const STRIKE_FINISH = FINISH[2]!;
@@ -82,16 +86,13 @@ export function sampleSwing(out: SwordPose, from: SwordPose, stroke: number, pha
   const slam = stroke === 3;
   const windup = ease(phase / (slam ? 0.29 : 0.235));
   out.blend(from, load, windup);
-  // Out of the sprint carry (low, behind his right) the first stroke rises behind him, not across the front.
-  const fromCarry = stroke === 1 && from.bearing > 1.2 && from.lift < -0.4;
-  if (fromCarry) out.bearing = lerp(from.bearing, load.bearing + Math.PI * 2, windup);
   // Alternate the lead leg. The foot lands as the body reaches the end of the step.
   const lead = stroke === 2 ? 1 : -1;
   const stride = chopStride(phase);
   out.stride = lerp(from.stride, lead, stride);
   out.knee = stride > 0 && stride < 1 ? lead * 4 * stride * (1 - stride) : 0;
   // Lift over the shoulder when starting a new sequence from the opposite side.
-  if (!fromCarry && Math.abs(from.bearing - load.bearing) > Math.PI) out.lift += 1.1 * Math.sin(Math.PI * windup);
+  if (Math.abs(from.bearing - load.bearing) > Math.PI) out.lift += 1.1 * Math.sin(Math.PI * windup);
 
   // The shoulders unwind first. Extend the arms through contact, then draw them in to brake.
   const body = ease((phase - 0.16) / 0.51);

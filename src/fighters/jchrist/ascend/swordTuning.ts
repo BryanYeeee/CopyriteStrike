@@ -21,6 +21,7 @@ export const swordSection = defineSection({
     flipRate: num('Flip speed', 1.5, 0.5, 6, 0.1, 'rev/s'),
     flipRateMax: num('Flip top speed', 3, 0.5, 8, 0.1, 'rev/s'),
     sprintChopLag: num('Sprint chop lag', 1.5, 1, 3, 0.05, '×', { hint: 'The first chop after a sprint takes this much longer' }),
+    sprintChopLunge: num('Sprint chop lunge', 2.5, 1, 5, 0.1, '×', { hint: 'The uppercut steps this much farther' }),
     sprintChopPower: num('Sprint chop power', 1.6, 1, 4, 0.05, '×', { hint: '... and hits this much harder' }),
     flipDownSpeed: num('Flip dive speed', 28, 5, 60, 1, 'm/s', { hint: 'Shift while flipping drives him down' }),
     flipGravity: num('Flip gravity', 0.85, 0.2, 1.5, 0.05, '×'),

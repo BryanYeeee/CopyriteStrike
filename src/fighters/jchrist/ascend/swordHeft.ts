@@ -10,11 +10,11 @@ export interface Heft {
 }
 
 /** Per stroke: how far back the coil goes, how far forward the crash, how deep he sinks. */
-const BACK = [0.28, 0.28, 0.5] as const;
-const FORWARD = [0.34, 0.34, 0.72] as const;
-const SINK = [0.12, 0.12, 0.42] as const;
+const BACK = [0.28, 0.28, 0.5, 0.2] as const;
+const FORWARD = [0.34, 0.34, 0.72, 0.5] as const;
+const SINK = [0.12, 0.12, 0.42, 0.3] as const;
 /** Up on the toes before the slam. */
-const RISE = [0, 0, 0.1] as const;
+const RISE = [0, 0, 0.1, 0] as const;
 
 function ease(t: number): number {
   const x = clamp(t, 0, 1);
@@ -37,7 +37,7 @@ export function heavyPhase(stroke: number, p: number): number {
 }
 
 export function heft(out: Heft, stroke: number, phase: number, recovery: number): Heft {
-  const i = clamp(stroke, 1, 3) - 1;
+  const i = clamp(stroke, 1, 4) - 1;
   const wind = ease(phase / 0.42) * (1 - ease((phase - 0.4) / 0.12));
   // The crash lands at contact and fades only slowly through the drag back to guard.
   const crash = ease((phase - 0.4) / 0.14) * (1 - ease(recovery));

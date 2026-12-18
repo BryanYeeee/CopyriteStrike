@@ -149,7 +149,7 @@ export class HolySword implements SwordClock {
     this.strokeTime += dt;
     const advance = chopStride(this.strokeTime / this.duration) - chopStride(before / this.duration);
     if (advance > 0) {
-      const step = this.t.chopStep * advance;
+      const step = this.t.chopStep * advance * (this.sprintStrike ? this.look.sprintChopLunge : 1);
       motor.addGroundMove(-Math.sin(this.yaw) * step, -Math.cos(this.yaw) * step);
     }
     if (before < contact && this.strokeTime >= contact) this.strike();
@@ -175,7 +175,7 @@ export class HolySword implements SwordClock {
     this.strokeTime = 0;
     this.duration = this.t.chopTime * STAGE_FACTOR[this.stage - 1]! / this.speed * (this.sprintStrike ? this.look.sprintChopLag : 1);
     this.ctx.events.emit('ability:used', {
-      ability: CHOP_ID, variant: CHOPS[this.stage - 1], duration: this.duration,
+      ability: CHOP_ID, variant: this.sprintStrike ? 'chop4' : CHOPS[this.stage - 1], duration: this.duration,
     });
   }
 

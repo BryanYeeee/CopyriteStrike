@@ -175,7 +175,7 @@ export class SwordView {
       return;
     }
     if (ability === CHOP_ID && this.drawn) {
-      this.stroke = variant === 'chop3' ? 3 : variant === 'chop2' ? 2 : 1;
+      this.stroke = variant === 'chop4' ? 4 : variant === 'chop3' ? 3 : variant === 'chop2' ? 2 : 1;
       this.duration = duration || this.tuning.chopTime;
       Object.assign(this.start, this.current);
       this.elapsed = this.recovery = 0;

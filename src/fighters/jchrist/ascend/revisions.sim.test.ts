@@ -239,16 +239,16 @@ describe('over the top', () => {
 });
 
 describe('the sprint chop', () => {
-  it('rises behind him from the carry, not across the front, and ends on the normal stroke', () => {
+  it('is an uppercut: from the low carry, up in front, finite throughout', () => {
     const out = new SwordPose();
-    let maxLift = -9;
-    for (let p = 0; p <= 0.25; p += 0.01) {
-      sampleSwing(out, CARRY, 1, p, 0);
-      expect(Math.cos(out.bearing)).toBeLessThan(0.2); // behind or to the side, never front
-      maxLift = Math.max(maxLift, out.lift);
+    let top = -9;
+    for (let p = 0; p <= 1; p += 0.02) {
+      sampleSwing(out, CARRY, 4, p, 0);
+      expect(Number.isFinite(out.bearing + out.lift)).toBe(true);
+      top = Math.max(top, out.lift);
     }
-    expect(maxLift).toBeGreaterThan(0.3);
-    sampleSwing(out, CARRY, 1, 0.5, 0);
-    expect(Number.isFinite(out.bearing)).toBe(true);
+    expect(top).toBeGreaterThan(1);
+    sampleSwing(out, CARRY, 4, 0.9, 0);
+    expect(Math.cos(out.bearing)).toBeGreaterThan(0.7); // finishes in front
   });
 });
