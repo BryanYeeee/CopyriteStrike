@@ -1,11 +1,10 @@
 import type { FighterDefinition } from '../types';
 import { createPortraitSubject } from '../../presentation/portraitSubject';
-import { PALETTE } from '../../render/atmosphere';
 import { ConcussiveBlastAbility } from './concussive/ConcussiveBlastAbility';
 import { SpiderDroneAbility } from './drone/SpiderDroneAbility';
 import { ElectricWebAbility } from './electricWeb/ElectricWebAbility';
 import { SPIDASS_DECOR } from './hud';
-import { spidassParts } from './look';
+import { spidassParts, VISOR_BLUE } from './look';
 import { RemoteWebEffects } from './RemoteWebEffects';
 import { SpidassPresenter } from './SpidassPresenter';
 import { WallCrawlAbility } from './wallCrawl/WallCrawlAbility';
@@ -46,7 +45,7 @@ export const spidass: FighterDefinition = {
     d4: () => new WebBombAbility(),
   },
   passives: [() => new WallCrawlAbility()],
-  createPortraitSubject: (height) => createPortraitSubject(spidassParts(), PALETTE.accent, height),
+  createPortraitSubject: (height) => createPortraitSubject(spidassParts(), VISOR_BLUE, height),
   createPresenter: (ctx) => new SpidassPresenter(ctx),
   createRemoteEffects: (ctx, vfx) => new RemoteWebEffects(ctx, vfx),
 };

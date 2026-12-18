@@ -1,6 +1,7 @@
 // A jointed figure built from boxes, skinned into two meshes (solid and glowing) so that
 // detail costs no draw calls. Reusable by any placeholder fighter. Presentation only.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { JOINTS, type JointName, type Pose } from './pose';
 
@@ -44,6 +45,8 @@ export interface RigPart {
   color: number;
   glow?: boolean;
   rotate?: [number, number, number];
+  /** Optional bevel in model metres. */
+  bevel?: number;
 }
 
 export type Socket = 'handL' | 'handR' | 'chest' | 'back';
@@ -232,7 +235,14 @@ export class ProceduralRig {
     const color = new THREE.Color();
     const origin = new THREE.Vector3();
     const geometries = parts.map((part) => {
-      const geometry = new THREE.BoxGeometry(...part.size);
+      const geometry = part.bevel
+        ? new RoundedBoxGeometry(...part.size, 1, part.bevel)
+        : new THREE.BoxGeometry(...part.size);
+      if (!geometry.index) {
+        // RoundedBoxGeometry is unindexed. Keep flat facets and match the other boxes for merging.
+        geometry.computeVertexNormals();
+        geometry.setIndex(Array.from({ length: geometry.attributes.position!.count }, (_, i) => i));
+      }
       if (part.rotate) geometry.applyQuaternion(_quat.setFromEuler(_euler.set(...part.rotate)));
       this.bones[part.joint].getWorldPosition(origin);
       geometry.translate(origin.x + part.at[0], origin.y + part.at[1], origin.z + part.at[2]);
