@@ -13,7 +13,7 @@ function tail(pose: Parameters<PoseFn>[0], sway: number, lift = 0): void {
 
 /** Arms held in, small and bent: a dinosaur's. */
 function smallArms(pose: Parameters<PoseFn>[0]): void {
-  arms(pose, -0.4, -0.4, 0.15, 1.2);
+  arms(pose, 0.55, 0.55, 0.24, 1.08);
 }
 
 const idle: PoseFn = (pose, { time }) => {
@@ -70,7 +70,7 @@ const dash: PoseFn = (pose, { progress = 0 }) => {
     legs(pose, -0.3, -0.1, -0.3, -0.1, false, 0.01);
     smallArms(pose);
     setJoint(pose, 'spine', 1.1);
-    setJoint(pose, 'head', -0.4);
+    setJoint(pose, 'neck', -0.4);
     tail(pose, 0, 0.1);
   } else {
     smallArms(pose);
@@ -86,8 +86,7 @@ const smash: PoseFn = (pose, { progress = 0, time }) => {
   legs(pose, 1.1 * c, -1.5 * c, 1.1 * c, -1.5 * c, false, 0.05);
   arms(pose, 0.9 * c, 0.9 * c, 0.2, 0.6);
   setJoint(pose, 'spine', 0.35 * c + shake);
-  setJoint(pose, 'neck', -0.2 * c);
-  setJoint(pose, 'head', -0.2 * c);
+  setJoint(pose, 'neck', -0.4 * c);
   tail(pose, shake * 4, 0.5 * c);
   pose.drop = 0.35 * c;
 };

@@ -79,7 +79,7 @@ export const GEORGE_ACTIONS = {
 
 /** The dinosaur's moves and the pig's eating, over the legs (docs/characters/george-pig.md §11, §14). */
 export const GEORGE_DINO_ACTIONS = {
-  /** Pulls the toy off his back, holds it up, gulps it and rubs his belly. */
+  /** Holds the toy up, gulps it and rubs his belly. */
   eat: {
     mask: 'upper', blendIn: 0.1, blendOut: 0.15,
     pose: (pose, t) => {
@@ -102,9 +102,9 @@ export const GEORGE_DINO_ACTIONS = {
       const open = Math.min(1, t / 0.3) * (t < 0.55 ? 1 : 0);
       const snap = t < 0.3 ? 0 : t < 0.55 ? Math.min(1, (t - 0.3) / 0.25) : Math.max(0, 1 - (t - 0.55) / 0.3);
       const rear = t < 0.3 ? t / 0.3 : Math.max(0, 1 - (t - 0.3) / 0.25);
-      setJoint(pose, 'head', -1.0 * open * (1 - snap) + 0.6 * snap);
-      setJoint(pose, 'neck', -0.5 * rear + 0.9 * snap);
-      setJoint(pose, 'spine', -0.3 * rear + 0.5 * snap);
+      setJoint(pose, 'head', 0.48 * open * (1 - snap) - 0.055 * snap);
+      setJoint(pose, 'neck', -0.15 * rear - 0.3 * snap);
+      setJoint(pose, 'spine', 0.12 * rear - 0.32 * snap);
       setJoint(pose, 'chest', 0, 0, 0);
     },
   },
@@ -112,8 +112,8 @@ export const GEORGE_DINO_ACTIONS = {
   inhale: {
     mask: 'upper', blendIn: 0.05, blendOut: 0.05,
     pose: (pose, t) => {
-      setJoint(pose, 'neck', -0.6 * t);
-      setJoint(pose, 'head', -0.5 * t);
+      setJoint(pose, 'neck', -0.15 * t);
+      setJoint(pose, 'head', 0.4 * t);
       setJoint(pose, 'spine', -0.2 * t);
     },
   },

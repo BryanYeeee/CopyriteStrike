@@ -1,7 +1,6 @@
 // George Pig: a small, chaotic mud-and-recoil fighter who bounces instead of running
 // (docs/characters/george-pig.md). His moves arrive task by task; for now he is the movement
 // profile, the bunny-hop run and his look.
-import { createPortraitSubject } from '../../presentation/portraitSubject';
 import type { FighterDefinition } from '../types';
 import { GEORGE_RULES } from './actionRules';
 import { GeorgeBody } from './GeorgeBody';
@@ -19,7 +18,7 @@ import { DinoAttacksAbility } from './dino/attacks/DinoAttacksAbility';
 import { DinoModeAbility } from './dino/DinoModeAbility';
 import { MeteorAbility } from './meteor/MeteorAbility';
 import { OinkAbility } from './oink/OinkAbility';
-import { GEORGE_COLORS, georgeParts } from './look';
+import { createGeorgePortraitSubject } from './look';
 import { hopSection } from './hop/tuning';
 import { mudSection } from './mud/tuning';
 import { dinoSection } from './dino/tuning';
@@ -65,9 +64,7 @@ export const george: FighterDefinition = {
     () => new GeorgeBody(), () => new GroundPatchesAbility(), () => new BunnyHopAbility(),
     () => new DinoAttacksAbility(), () => new DinoSmashAbility(),
   ],
-  createPortraitSubject: (height) => createPortraitSubject(
-    georgeParts(), GEORGE_COLORS.yellow, height,
-  ),
+  createPortraitSubject: createGeorgePortraitSubject,
   createPresenter: (ctx) => new GeorgePresenter(ctx),
   createRemoteEffects: (ctx) => new RemoteGeorgeEffects(ctx),
   remotePresenterSections: [hopSection, mudSection, dinoSection, dinoAttackSection],

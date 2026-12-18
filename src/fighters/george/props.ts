@@ -14,13 +14,11 @@ const mesh = (geometry: THREE.BufferGeometry, color: number, at: [number, number
 export class GeorgeProps {
   readonly shovel = new Prop();
   readonly bucket = new Prop();
-  /** The toy dinosaur: on his back, in his hand for the eating, then gone. */
+  /** Only visible in his right hand while starting Dino Mode. */
   readonly toy = new Prop();
-  private readonly source: SocketSource;
   private readonly blob = mesh(new THREE.SphereGeometry(0.08, 8, 6), 0x5a3a20, [0, -0.47, -0.04]);
 
   constructor(source: SocketSource) {
-    this.source = source;
     // A yellow handle with a red blade at its end.
     this.shovel.content.add(
       // Handle, a D-grip at the top, a flat blade in the handle's plane with a rolled rim.
@@ -34,9 +32,12 @@ export class GeorgeProps {
     this.blob.visible = false;
     // A blue pail with a mud surface.
     this.bucket.content.add(
-      mesh(new THREE.CylinderGeometry(0.13, 0.1, 0.2, 10, 1, true), 0x3f8efc, [0, -0.1, 0]),
-      mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.01, 10), 0x5a3a20, [0, -0.04, 0]),
-      mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01), 0x3f8efc, [0, 0, 0]),
+      mesh(new THREE.BoxGeometry(0.25, 0.14, 0.25), 0x3f8efc, [0, -0.07, 0]),
+      mesh(new THREE.BoxGeometry(0.21, 0.06, 0.21), 0x2770b1, [0, -0.17, 0]),
+      mesh(new THREE.BoxGeometry(0.2, 0.01, 0.2), 0x5a3a20, [0, 0, 0]),
+      mesh(new THREE.BoxGeometry(0.24, 0.025, 0.025), 0xffd23f, [0, 0.1, 0]),
+      mesh(new THREE.BoxGeometry(0.025, 0.1, 0.025), 0xffd23f, [-0.1075, 0.05, 0]),
+      mesh(new THREE.BoxGeometry(0.025, 0.1, 0.025), 0xffd23f, [0.1075, 0.05, 0]),
     );
     // A little green dinosaur with orange plates.
     this.toy.content.add(
@@ -45,9 +46,10 @@ export class GeorgeProps {
       mesh(new THREE.BoxGeometry(0.05, 0.05, 0.14), 0x4cc46a, [0, -0.01, 0.14]),
       mesh(new THREE.BoxGeometry(0.03, 0.05, 0.12), 0xff6a3d, [0, 0.07, 0.02]),
     );
-    this.toy.held(source, 'back', { offset: [0, 0.04, 0.1] });
-    this.shovel.held(source, 'handR', { offset: [0, -0.1, -0.02], rotation: [-0.9, 0, 0] });
-    this.bucket.held(source, 'handL', { offset: [0, -0.12, 0] });
+    this.toy.held(source, 'handR', { offset: [0, -0.08, -0.04] });
+    this.toy.hide();
+    this.shovel.held(source, 'handR', { scale: 0.72, rotation: [-0.9, 0, 0] });
+    this.bucket.held(source, 'handL', { offset: [0, -0.078, 0], scale: 0.8 });
   }
 
   /** The mud on the blade: from the scoop to the throw. */
@@ -65,19 +67,6 @@ export class GeorgeProps {
       if (on) prop.show(0.2);
       else prop.hide(0.15);
     }
-  }
-
-  toyTo(socket: 'handR' | 'back', blend: number): void {
-    this.toy.held(this.source, socket, { offset: socket === 'back' ? [0, 0.04, 0.1] : [0, -0.08, -0.04], blendTime: blend });
-    this.toy.show(0.05);
-  }
-
-  toyHide(): void {
-    this.toy.hide(0.1);
-  }
-
-  toyBack(): void {
-    this.toyTo('back', 0);
   }
 
   update(frameDt: number, scene: THREE.Object3D | null): void {

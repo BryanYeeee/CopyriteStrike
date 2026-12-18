@@ -102,12 +102,12 @@ export class DinoForm {
         this.eatTime = 0;
         this.eatDuration = duration ?? 0.9;
         this.actions.play(GEORGE_DINO_ACTIONS.eat, this.eatDuration);
-        this.props.toyTo('handR', 0.25 * this.eatDuration);
+        this.props.toy.show(0.05);
         break;
       case 'grow':
         this.begin('growing', duration ?? 0.5);
         this.burst.burst(feet, this.dino.dinoScale * 1.2);
-        this.props.toyHide();
+        this.props.toy.hide(0.1);
         this.props.setCarried(false);
         break;
       case 'shrink':
@@ -119,7 +119,7 @@ export class DinoForm {
         this.eatTime = -1;
         this.roaring = false;
         this.tailStep = this.windup = null;
-        this.props.toyBack();
+        this.props.toy.hide();
         this.props.setCarried(true);
         break;
       case 'chompStart': {
@@ -211,7 +211,7 @@ export class DinoForm {
     if (this.state === 'growing' && this.time >= this.duration) this.state = 'dino';
     else if (this.state === 'shrinking' && this.time >= this.duration) {
       this.state = 'pig';
-      this.props.toyBack();
+      this.props.toy.hide();
       this.props.setCarried(true);
     } else if (this.state === 'shrinking' && this.time >= this.duration * SWAP_SHRINK &&
       this.dazeLeft <= 0 && this.time - frameDt < this.duration * SWAP_SHRINK) {
@@ -220,12 +220,12 @@ export class DinoForm {
     }
   }
 
-  /** The toy goes from his back to his hand, is held up, then gulped. */
+  /** The toy appears in his hand and disappears as he gulps it. */
   private eat(frameDt: number): void {
     if (this.eatTime < 0) return;
     this.eatTime += frameDt;
     const e = this.eatTime / this.eatDuration;
-    if (e >= 0.5 && e < 1) this.props.toyHide();
+    if (e >= 0.5 && e < 1) this.props.toy.hide(0.1);
     if (e >= 1) this.eatTime = -1;
   }
 
