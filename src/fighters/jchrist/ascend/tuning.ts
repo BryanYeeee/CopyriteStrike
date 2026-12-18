@@ -1,7 +1,7 @@
 import { defineSection, num, type SectionValues } from '../../../config/params';
 
 export const ascendSection = defineSection({
-  id: 'ascend', label: 'Ascend (1)', scope: 'fighter', order: 54, collapsed: false,
+  id: 'ascend', label: 'Ascend and sword (4)', scope: 'fighter', order: 54, collapsed: false,
   params: {
     ascendStartup: num('Startup', 0.12, 0, 0.5, 0.01, 's'),
     ascendKeepHorizontal: num('Keep horizontal', 0.15, 0, 1, 0.01, '×', { hint: 'Share of his speed kept' }),
@@ -13,7 +13,7 @@ export const ascendSection = defineSection({
     ascendDriftMax: num('Drift speed', 3, 0, 15, 0.25, 'm/s'),
     ascendRecovery: num('Recovery', 0.35, 0, 1.5, 0.05, 's'),
     ascendCooldown: num('Cooldown', 6, 0, 20, 0.5, 's'),
-    swordReach: num('Sword reach', 3.65, 2, 6, 0.05, 'm'),
+    swordReach: num('Sword reach', 5.5, 2, 9, 0.05, 'm'),
     chopTime: num('Chop duration', 0.60, 0.25, 1.2, 0.01, 's'),
     chopStep: num('Chop step', 0.52, 0, 1, 0.01, 'm'),
     comboWindow: num('Follow-up window', 0.32, 0, 1, 0.01, 's'),

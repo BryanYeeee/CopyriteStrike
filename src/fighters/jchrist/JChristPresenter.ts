@@ -22,6 +22,7 @@ import { AscendAura } from './vfx/ascendAura';
 import { CloudEffect, cloudSection } from './vfx/cloud';
 import { SwordView } from './ascend/SwordView';
 import type { AscendTuning } from './ascend/tuning';
+import type { SwordTuning } from './ascend/swordTuning';
 import type { BreakdanceTuning } from './breakdance/tuning';
 
 const IDENTITY = new THREE.Quaternion();
@@ -61,7 +62,9 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
     this.props = new JChristProps(this);
     this.ascend = ctx.store.sections({ owner: ctx.def.id }).find((s) => s.key === `${ctx.def.id}.ascend`)!
       .values as unknown as AscendTuning;
-    this.sword = new SwordView(this.props, this.ascend);
+    const swordLook = ctx.store.sections({ owner: ctx.def.id }).find((s) => s.key === `${ctx.def.id}.sword`)!
+      .values as unknown as SwordTuning;
+    this.sword = new SwordView(this.props, this.ascend, swordLook);
     this.breakdance = ctx.store.sections({ owner: ctx.def.id })
       .find((s) => s.key === `${ctx.def.id}.breakdance`)!.values as unknown as BreakdanceTuning;
     this.surf = ctx.store.sections({ owner: ctx.def.id })

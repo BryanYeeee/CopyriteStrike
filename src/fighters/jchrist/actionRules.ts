@@ -9,4 +9,7 @@ export const JCHRIST_RULES: ActionRules = {
   surfMount: { blocks: ['book', 'flask', 'ascend', 'breakdance'] },
   surfing: { blocks: ['ascend', 'breakdance'] },
   bookOut: { blocks: [] },
+  // Unused until their tasks: the sword's three specials, and the Water to Wine toss.
+  swordSpecial: { blocks: '*' },
+  toggle: { blocks: ['flask'] },
 };

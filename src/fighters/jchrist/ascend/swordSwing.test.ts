@@ -8,6 +8,7 @@ import { CHOP_ID, SWORD_ID } from './HolySword';
 import { brace, GUARD, sampleSwing, SwordPose } from './swordSwing';
 import { SwordView } from './SwordView';
 import { ascendSection } from './tuning';
+import { swordSection } from './swordTuning';
 
 function swing(stroke: number, phase: number, from = GUARD, recovery = 0): SwordPose {
   const pose = new SwordPose();
@@ -70,8 +71,9 @@ it('pivots the hips and carries the hilt from shoulder to shoulder with both pal
       return true;
     },
   });
-  const tuning = new TuningStore().register(ascendSection, { owner: 'jchrist' });
-  const sword = new SwordView(props, tuning);
+  const store = new TuningStore();
+  const tuning = store.register(ascendSection, { owner: 'jchrist' });
+  const sword = new SwordView(props, tuning, store.register(swordSection, { owner: 'jchrist' }));
   sword.onMove({ ability: SWORD_ID, variant: 'ready' });
   for (const stage of [1, 2]) {
     sword.onMove({ ability: CHOP_ID, variant: 'chop' + stage, duration: 0.5 });

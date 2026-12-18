@@ -38,7 +38,11 @@ export class CrossBoard {
     return this.morph;
   }
 
-  setMorph(m: number, sword = 0, length = 0, time = 0): void {
+  /** `length` is the blade's world length; `scale` fattens the blade, guard and grip around it. */
+  setMorph(m: number, sword = 0, length = 0, time = 0, scale = 1): void {
+    const k = THREE.MathUtils.lerp(1, scale, m === 0 ? sword : 0);
+    if (this.root.scale.x !== k) this.root.scale.setScalar(k);
+    length /= k;
     const clamped = Math.min(1, Math.max(0, m));
     if (clamped > 0) sword = 0;
     const changed = this.morph !== clamped || this.sword !== sword;

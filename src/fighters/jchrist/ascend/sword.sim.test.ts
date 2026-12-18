@@ -21,7 +21,7 @@ function setup(wall = false) {
     sim.step();
   };
   sim.place(0, 0, 0);
-  tap('Digit1');
+  tap('Digit4');
   sim.run(5);
   const moves: string[] = [];
   sim.events.on('ability:used', ({ ability, variant }) => moves.push(variant ?? ability));
@@ -60,7 +60,7 @@ describe('holy sword', () => {
     const { sim, tap, moves, enemy } = setup();
     const front = enemy('front', -2.7);
     const back = enemy('back', 2);
-    const far = enemy('far', -6);
+    const far = enemy('far', -9);
     const friend = enemy('friend', -2, 'player');
     const hits: number[] = [];
     sim.events.on('combat:hit', (e) => hits.push(e.damage));
@@ -100,7 +100,7 @@ describe('holy sword', () => {
     sim.input.press('KeyE');
     sim.run(0.7);
     expect(back.percent).toBeGreaterThan(damage);
-    tap('Digit1');
+    tap('Digit4');
     const stowed = back.percent;
     sim.run(1);
     expect(back.percent).toBe(stowed);
@@ -113,12 +113,12 @@ describe('holy sword', () => {
     const front = enemy('front', -2);
     tap('KeyQ');
     tap('KeyQ');
-    tap('Digit1');
+    tap('Digit4');
     sim.run(1.2);
     expect(front.percent).toBe(0);
     expect(moves).toEqual(['chop1', 'stow']);
-    tap('Digit1');
-    expect(sim.fighter.abilityStatus('d1')?.active).toBe(true);
+    tap('Digit4');
+    expect(sim.fighter.abilityStatus('d4')?.active).toBe(true);
     expect(sim.motor.snapshot.stateId).toBe('jchrist.ascend');
   });
 

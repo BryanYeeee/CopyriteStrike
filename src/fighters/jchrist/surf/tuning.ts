@@ -1,7 +1,7 @@
 import { bool, defineSection, num, type SectionValues } from '../../../config/params';
 
 export const surfSection = defineSection({
-  id: 'surf', label: 'Surf Mode (4)', scope: 'fighter', order: 56, collapsed: false,
+  id: 'surf', label: 'Surf Mode (1)', scope: 'fighter', order: 56, collapsed: false,
   params: {
     surfDuration: num('Duration', 45, 5, 180, 1, 's'),
     surfCooldown: num('Cooldown', 12, 0, 60, 0.5, 's'),

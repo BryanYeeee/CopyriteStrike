@@ -17,9 +17,9 @@ function setup(solids = [] as ReturnType<typeof box>[]) {
     .values as unknown as AscendTuning;
   sim.place(0, 0, 0);
   const tap = () => {
-    sim.hold('ability.d1');
+    sim.hold('ability.d4');
     sim.step();
-    sim.release('ability.d1');
+    sim.release('ability.d4');
   };
   const inAscend = () => sim.motor.snapshot.stateId === ASCEND_STATE;
   return { sim, t, tap, inAscend };

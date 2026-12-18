@@ -14,6 +14,7 @@ import { JCHRIST_RULES } from './actionRules';
 import { JChristPresenter } from './JChristPresenter';
 import { JCHRIST_COLORS, jchristParts } from './look';
 import { ascendSection } from './ascend/tuning';
+import { swordSection } from './ascend/swordTuning';
 import { breakdanceSection } from './breakdance/tuning';
 import { surfSection } from './surf/tuning';
 
@@ -46,9 +47,10 @@ export const jchrist: FighterDefinition = {
   },
   actions: { rules: JCHRIST_RULES, busy: ['roll', 'airRoll'], busyExempt: ['toggle'] },
   abilities: {
+    // Order matters: the sword claims 1 and 3 before Surf and Breakdance see them.
+    d4: () => new AscendAbility(),
     d3: () => new BreakdanceAbility(),
-    d4: () => new SurfAbility(),
-    d1: () => new AscendAbility(),
+    d1: () => new SurfAbility(),
     d2: () => new WaterToWineAbility(),
     primary: () => new BookAbility(),
     secondary: () => new FlaskAbility(),
@@ -58,5 +60,5 @@ export const jchrist: FighterDefinition = {
   ),
   createPresenter: (ctx) => new JChristPresenter(ctx),
   createRemoteEffects: (ctx) => new RemoteFlaskEffects(ctx),
-  remotePresenterSections: [ascendSection, breakdanceSection, surfSection],
+  remotePresenterSections: [ascendSection, swordSection, breakdanceSection, surfSection],
 };

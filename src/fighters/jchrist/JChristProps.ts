@@ -10,6 +10,7 @@ export class JChristProps {
   readonly backOffset = [0, -0.3, 0.08] as const;
   swordMorph = 0;
   swordLength = 0;
+  swordScale = 1;
   swordTime = 0;
   private readonly bookParts = createBook();
   readonly book = this.bookParts.prop;
@@ -81,7 +82,7 @@ export class JChristProps {
     if (scene) {
       for (const prop of this.props) if (prop.root.parent !== scene) scene.add(prop.root);
     }
-    this.board.setMorph(this.boardMorph ?? 0, this.swordMorph, this.swordLength, this.swordTime);
+    this.board.setMorph(this.boardMorph ?? 0, this.swordMorph, this.swordLength, this.swordTime, this.swordScale);
     this.flask.update(frameDt);
     for (const f of this.flying) f.update(frameDt);
     this.bookView.update(frameDt);

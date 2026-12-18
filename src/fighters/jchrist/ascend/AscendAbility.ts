@@ -1,4 +1,5 @@
-// 1 raises him and draws the blade. The lift ends on its own, the blade stays until 1 again.
+// 4 raises him and draws the blade. The lift ends on its own, the blade stays until 4 again.
+// While it is drawn, 1 and 3 are the sword's (Throw or Slam, and Pound): inert until their tasks.
 import type { ButtonState } from '../../../input/actions';
 import type { AbilityContext, AbilityModule, AbilitySlot, AbilityStatus, PresentContext } from '../../types';
 import type { PropHost } from '../propHost';
@@ -6,6 +7,7 @@ import { JCHRIST_ICONS } from '../icons';
 import { Cooldown } from '../../Cooldown';
 import { AscendState, ASCEND_STATE } from './AscendState';
 import { HolySword } from './HolySword';
+import { swordSection } from './swordTuning';
 import { ascendSection, type AscendTuning } from './tuning';
 
 export const ASCEND_ID = 'jchrist.ascend';
@@ -20,9 +22,14 @@ export class AscendAbility implements AbilityModule {
   private state!: AscendState;
   private readonly cooldown = new Cooldown();
   private readonly shown: AbilityStatus = { label: 'Ascend', cooldown: 0, active: false };
+  /** Tray entries for the keys the sword takes over (labels only; the moves come later). */
+  private readonly throwOrSlam: AbilityStatus = { label: 'Throw', cooldown: 0, active: false, icon: JCHRIST_ICONS.sword };
+  private readonly pound: AbilityStatus = { label: 'Pound', cooldown: 0, active: false, icon: JCHRIST_ICONS.sword };
+  private grounded = true;
 
   init(ctx: AbilityContext): void {
     this.tuning = ctx.tuning.register(ascendSection, { owner: ctx.def.id });
+    ctx.tuning.register(swordSection, { owner: ctx.def.id });
     this.sword = new HolySword(ctx, this.tuning);
     this.state = new AscendState(this.tuning);
     ctx.motor.registerState(this.state);
@@ -54,6 +61,10 @@ export class AscendAbility implements AbilityModule {
       // Claims survive a stow until release, so holding spin never throws a flask.
       ctx.buttons.claim('primary');
       ctx.buttons.claim('secondary');
+      // Surf and Breakdance come later in the module order and never see these presses.
+      ctx.buttons.claim('d1');
+      ctx.buttons.claim('d3');
+      this.grounded = ctx.motor.snapshot.grounded;
       this.sword.update(dt);
       // A launch interrupts the attack, but the cross is still in use.
       if (!ctx.gate.isRunning('sword')) ctx.gate.begin('sword');
@@ -76,7 +87,12 @@ export class AscendAbility implements AbilityModule {
 
   slotStatus(slot: AbilitySlot): Readonly<AbilityStatus> | null {
     if (!this.shown.active) return null;
-    return slot === 'primary' ? this.sword.chop : slot === 'secondary' ? this.sword.spin : null;
+    if (slot === 'd1') {
+      this.throwOrSlam.label = this.grounded ? 'Throw' : 'Slam';
+      return this.throwOrSlam;
+    }
+    return slot === 'primary' ? this.sword.chop : slot === 'secondary' ? this.sword.spin
+      : slot === 'd3' ? this.pound : null;
   }
 
   cameraScale(): number | null {

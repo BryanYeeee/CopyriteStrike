@@ -7,6 +7,7 @@ import type { JChristProps } from '../JChristProps';
 import { CHOP_ID, DRAW_TIME, SWORD_ID } from './HolySword';
 import { brace, GUARD, sampleSwing, SPIN, SwordPose } from './swordSwing';
 import { SwordTrail } from './SwordTrail';
+import type { SwordTuning } from './swordTuning';
 import type { AscendTuning } from './tuning';
 
 const STOW_TIME = 0.5;
@@ -83,7 +84,11 @@ export class SwordView {
   private recovery = 0;
   private spinWeight = 0;
 
-  constructor(private readonly props: JChristProps, private readonly tuning: AscendTuning) {}
+  constructor(
+    private readonly props: JChristProps,
+    private readonly tuning: AscendTuning,
+    private readonly look: SwordTuning,
+  ) {}
 
   onMove({ ability, variant, duration }: GameEvents['ability:used']): void {
     if (ability === CHOP_ID && this.drawn) {
@@ -190,6 +195,7 @@ export class SwordView {
     const progress = clamp(this.age / DRAW_TIME, 0, 1);
     this.props.swordMorph = smooth((progress - 0.32) / 0.55);
     this.props.swordLength = this.tuning.swordReach - 0.7;
+    this.props.swordScale = this.look.swordScale;
     this.props.swordTime = time;
 
     const { bearing, roll, x, y, z } = this.current;
