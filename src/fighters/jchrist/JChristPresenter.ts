@@ -143,7 +143,8 @@ export class JChristPresenter implements CharacterPresenter, PropHost, WindmillH
     this.surfEdges();
     rig.root.position.copy(snap.position);
     rig.root.position.y += this.rider.lift + this.nimbus.lift;
-    rig.root.rotation.y = snap.facingYaw + STANCE_YAW * this.rider.stance;
+    // Set all three: the sword's spin and flips leave the other two turned.
+    rig.root.rotation.set(0, snap.facingYaw + STANCE_YAW * this.rider.stance, 0);
 
     // The clouds, halo and wings live in the world, not on his body: next to him in the scene.
     const scene = rig.root.parent;

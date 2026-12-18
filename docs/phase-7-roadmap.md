@@ -146,13 +146,15 @@ _Deviation: `toggleAnimTime` now blocks a flask throw for 0.6 s after 2, so two 
 
 *Deviation:* the slam line is a fighter-local sim entity (`ascend/SlamLine.ts`, like the book), not a pooled projectile kind: a projectile ends on its first hit, and the line must run on through every target. Camera shake on the slam is not added (the existing hitstop applies). A rise under 0.7 m is climbed; higher stops the line.
 
-### [ ] T97 — Spinning top and air flips
+### [x] T97 — Spinning top and air flips
 **Read:** §9.5.
 **Scope:** the ground top with its cloud, wobble, `spinSet` and ramp; the air flips with the vertical hit; the axis blend both ways; orbs kept.
 
 **Tests:** §13 "Sword" (top and flip items); the axis blend is continuous (no jump in the rig's angle).
 
 **Done when:** holding RMB spins him like a top that slides fast and faster; jumping turns it smoothly into front flips, and landing turns it back.
+
+*Deviation:* the whole spin, top and flips, uses one `spinSet` (the flips' gravity scale lives in it); the body turn is a quaternion on the rig root (the presenter now sets all three root Euler angles each frame), with the flip pivoting about his middle.
 
 ### [ ] T98 — Holy Slam
 **Read:** §9.6.

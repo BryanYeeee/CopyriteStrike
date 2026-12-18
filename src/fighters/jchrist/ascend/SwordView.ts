@@ -5,6 +5,7 @@ import { addJoint, type Pose } from '../../../presentation/pose';
 import type { ProceduralRig } from '../../../presentation/ProceduralRig';
 import type { JChristProps } from '../JChristProps';
 import { SlamLineFx, type SlamLineView } from '../vfx/SlamLineFx';
+import { SpinCloud } from '../vfx/SpinCloud';
 import { SwordOrbs } from '../vfx/SwordOrbs';
 import { CHOP_ID, DRAW_TIME, SWORD_ID } from './HolySword';
 import { ORBS_ID } from './SwordCharge';
@@ -36,6 +37,15 @@ const _shoulder = new THREE.Vector3();
 const _toHand = new THREE.Vector3();
 
 const PALM = 0.125;
+const FLIP_AXIS = new THREE.Vector3(-1, 0, 0); // a front flip turns about the left-pointing axis
+const UP = new THREE.Vector3(0, 1, 0);
+const _yawQ = new THREE.Quaternion();
+const _spinQ = new THREE.Quaternion();
+const _wobbleQ = new THREE.Quaternion();
+const _mid = new THREE.Vector3();
+const _spinAxis = new THREE.Vector3();
+const _centre = new THREE.Vector3();
+const _turned = new THREE.Vector3();
 
 // Keep both hand targets within arm's reach as the shoulders rotate into the cut.
 function constrainGrip(rig: ProceduralRig, side: 'L' | 'R'): void {
@@ -89,6 +99,10 @@ export class SwordView {
   private spinWeight = 0;
   private carryW = 0;
   private holdW = 0;
+  private blend = 0;
+  private readonly cloud = new SpinCloud();
+  private readonly feet = new THREE.Vector3();
+  private cloudW = 0;
   private readonly weight: Heft = { pitch: 0, drop: 0, bend: 0 };
   private chargeW = 0;
   private charging = false;
@@ -170,7 +184,12 @@ export class SwordView {
     this.cutting = false;
     if (this.spinning) {
       this.turn = clock ? clock.turns * Math.PI * 2 : this.turn + dt * this.tuning.spinRate * Math.PI * 2;
-    } else this.turn = damp(angleDelta(0, this.turn), 0, 22, dt);
+      this.blend = clock ? clock.flipBlend : this.blend;
+    } else {
+      this.turn = damp(angleDelta(0, this.turn), 0, 22, dt);
+      // Let the flip settle upright before the axis swings back to the top's.
+      if (Math.abs(this.turn) < 0.05) this.blend = damp(this.blend, 0, 20, dt);
+    }
     const feed = this.props.surfFeed;
     if (this.resets !== feed.resets || feed.phase !== 'off') {
       this.resets = feed.resets;
@@ -237,6 +256,34 @@ export class SwordView {
     }
   }
 
+  /**
+   * Turns the whole body: a top about his own vertical axis, wobbling as it goes, and as he leaves
+   * the ground the axis swings round to his right-hand axis for front flips. One angle, so the
+   * turn never jumps. Flips pivot about the middle of his body, the top about his feet.
+   */
+  private spinRoot(rig: ProceduralRig, time: number, dt: number): void {
+    const spin = this.spinWeight;
+    this.cloudW = damp(this.cloudW, this.spinning && this.blend < 0.5 ? 1 : 0, 14, dt);
+    this.feet.copy(rig.root.position);
+    if (spin < 0.001 && Math.abs(this.turn) < 1e-3) return;
+    const top = 1 - this.blend;
+    _yawQ.copy(rig.root.quaternion);
+    _spinAxis.copy(UP).lerp(FLIP_AXIS, this.blend).normalize();
+    _spinQ.setFromAxisAngle(_spinAxis, this.turn);
+    const wobble = THREE.MathUtils.degToRad(this.look.spinWobble) * spin * top;
+    _wobbleQ.setFromAxisAngle(_mid.set(Math.cos(this.turn / 3), 0, Math.sin(this.turn / 3)), wobble);
+    _spinQ.premultiply(_wobbleQ);
+    rig.root.quaternion.multiply(_spinQ);
+    if (this.blend > 0.001) {
+      _centre.set(0, 0.9 * rig.root.scale.y, 0);
+      _turned.copy(_centre).applyQuaternion(_spinQ);
+      _centre.sub(_turned).applyQuaternion(_yawQ);
+      rig.root.position.addScaledVector(_centre, this.blend);
+    }
+    rig.root.position.y += this.look.spinHover * this.cloudW;
+    void time;
+  }
+
   /** Keep the cross outside his silhouette until the upper shaft has ignited.
    * Both endpoints follow this frame's rig, even during a fast vertical rise. */
   private drawPath(rig: ProceduralRig, progress: number): void {
@@ -254,7 +301,7 @@ export class SwordView {
 
   /** Apply after the base pose. Carry the same cross from its back socket into both hands. */
   update(rig: ProceduralRig, time: number, frameDt = 1 / 60): void {
-    rig.root.rotation.y += this.turn;
+    this.spinRoot(rig, time, frameDt);
     if (!this.orbsMounted) {
       rig.root.add(this.orbs.root);
       this.orbsMounted = true;
@@ -322,6 +369,7 @@ export class SwordView {
   afterProps(scene: THREE.Object3D | null, dt: number): void {
     if (this.line) this.lineFx.update(scene, this.line, this.lineSpeed);
     if (this.cutting && scene && this.trail.mesh.parent !== scene) scene.add(this.trail.mesh);
+    this.cloud.update(scene, this.feet, this.cloudW, this.turn);
     this.trail.update(dt, this.cutting, this.props.board.blade.root, this.props.swordLength);
   }
 
@@ -329,5 +377,6 @@ export class SwordView {
     this.trail.dispose();
     this.orbs.dispose();
     this.lineFx.dispose();
+    this.cloud.dispose();
   }
 }

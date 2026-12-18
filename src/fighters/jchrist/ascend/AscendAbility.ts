@@ -10,7 +10,7 @@ import { AscendState, ASCEND_STATE } from './AscendState';
 import { HolySword } from './HolySword';
 import { SlamLine } from './SlamLine';
 import { ORBS_ID, SwordCharge } from './SwordCharge';
-import { createHeldSet, createSwordSet } from './swordSet';
+import { createHeldSet, createSpinSet, createSwordSet } from './swordSet';
 import { swordSection, type SwordTuning } from './swordTuning';
 import { ascendSection, type AscendTuning } from './tuning';
 
@@ -37,7 +37,8 @@ export class AscendAbility implements AbilityModule {
   private swordSet!: ReturnType<typeof createSwordSet>;
   private profiled = false;
   private heldSet!: ReturnType<typeof createSwordSet>;
-  private heldNow = false;
+  private spinSet!: ReturnType<typeof createSwordSet>;
+  private setNow: ReturnType<typeof createSwordSet> | null = null;
   private lastPose = 'idle';
   private offs: (() => void)[] = [];
   /** The air charge and the orbs. */
@@ -49,6 +50,7 @@ export class AscendAbility implements AbilityModule {
     this.swordTuning = ctx.tuning.register(swordSection, { owner: ctx.def.id });
     this.swordSet = createSwordSet(ctx.movement, this.swordTuning);
     this.heldSet = createHeldSet(this.swordSet, ctx.movement, this.swordTuning);
+    this.spinSet = createSpinSet(this.swordSet, this.swordTuning, () => this.sword.spinRamp, () => this.sword.flipping);
     this.charge = new SwordCharge(this.swordTuning);
     this.motor = ctx.motor;
     this.offs = [
@@ -104,9 +106,12 @@ export class AscendAbility implements AbilityModule {
       ctx.buttons.claim('d3');
       this.grounded = ctx.motor.snapshot.grounded;
       this.sword.update(dt);
-      if (this.profiled && this.sword.holding !== this.heldNow) {
-        this.heldNow = this.sword.holding;
-        ctx.motor.useTuning(this.heldNow ? this.heldSet : this.swordSet);
+      if (this.profiled) {
+        const wanted = this.sword.spin.active ? this.spinSet : this.sword.holding ? this.heldSet : this.swordSet;
+        if (wanted !== this.setNow) {
+          this.setNow = wanted;
+          ctx.motor.useTuning(wanted);
+        }
       }
       const snap = ctx.motor.snapshot;
       const busy = this.sword.chop.active || this.sword.spin.active;
@@ -174,7 +179,7 @@ export class AscendAbility implements AbilityModule {
   private useProfile(ctx: AbilityContext, on: boolean): void {
     if (on === this.profiled) return;
     this.profiled = on;
-    this.heldNow = false;
+    this.setNow = on ? this.swordSet : null;
     ctx.motor.useTuning(on ? this.swordSet : null);
   }
 }

@@ -17,6 +17,27 @@ export function createHeldSet(sword: MovementTuningSet, base: MovementTuningSet,
   });
 }
 
+/**
+ * The spinning top (docs/characters/j-christ.md §9.5): fast, low grip, slidey on the ground, with
+ * the live ramp read at use time; in the air, flips fall a little slower.
+ */
+export function createSpinSet(
+  sword: MovementTuningSet, t: SwordTuning, ramp: () => number, flipping: () => boolean,
+): MovementTuningSet {
+  const speed = () => t.spinRunSpeed + (t.spinTopSpeed - t.spinRunSpeed) * ramp();
+  return overlayTuning(sword, {
+    ground: {
+      runSpeed: speed,
+      sprintSpeed: speed,
+      groundAccel: () => t.spinAccel,
+      sprintAccel: () => t.spinAccel,
+      groundDecel: () => t.spinDecel,
+      groundTurnGrip: () => t.spinTurnGrip,
+    },
+    air: { gravity: () => t.swordGravity * (flipping() ? t.flipGravity : 1) },
+  });
+}
+
 export function createSwordSet(base: MovementTuningSet, t: SwordTuning): MovementTuningSet {
   return overlayTuning(base, {
     air: {

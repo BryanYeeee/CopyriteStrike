@@ -29,11 +29,15 @@ const _target = new Vector3();
 const _dir = new Vector3();
 const _wall = createHit();
 const _tip = new Vector3();
+/** How far (m) from the plane of his facing a flip still catches. */
+export const FLIP_PLANE = 1;
 /** How far ahead of him the third stroke bites the ground (m). */
 const SLAM_REACH = 2.5;
 
 /** Local presentation follows fixed-step time even in slow motion or hitstop. */
 export interface SwordClock {
+  /** 0 = the ground top, 1 = the vertical air flip. */
+  readonly flipBlend: number;
   readonly holding: boolean;
   readonly drawLeft: number;
   readonly strokeTime: number;
@@ -46,6 +50,13 @@ export class HolySword implements SwordClock {
   drawLeft = 0;
   /** LMB is held (or a stroke is running) with the sword drawn: he trudges. */
   holding = false;
+  /** 0 = the top, 1 = the vertical flip: eases over `flipBlendTime` as he leaves or meets the ground. */
+  flipBlend = 0;
+  /** 0..1 over `spinRampTime` while RMB is held. */
+  spinRamp = 0;
+  get flipping(): boolean {
+    return this.spin.active && this.flipBlend >= 0.5;
+  }
   private stage = 0;
   private queued = 0;
   strokeTime = 0;
@@ -113,8 +124,16 @@ export class HolySword implements SwordClock {
     this.yaw = aimYaw(this.ctx);
     motor.face(this.yaw);
     if (this.spin.active) {
-      this.turns += dt * this.t.spinRate;
-      this.yaw += this.turns * Math.PI * 2;
+      // One continuous turn count: the rate eases from the top's to the flip's, so the angle never jumps.
+      const { look } = this;
+      this.spinRamp = Math.min(1, this.spinRamp + dt / Math.max(look.spinRampTime, 1e-3));
+      const toward = this.ctx.motor.snapshot.grounded ? 0 : 1;
+      const blendStep = dt / Math.max(look.flipBlendTime, 1e-3);
+      this.flipBlend += Math.max(-blendStep, Math.min(blendStep, toward - this.flipBlend));
+      const top = this.t.spinRate + (look.spinRateMax - this.t.spinRate) * this.spinRamp;
+      const flip = look.flipRate + (look.flipRateMax - look.flipRate) * this.spinRamp;
+      this.turns += dt * (top + (flip - top) * this.flipBlend);
+      if (!this.flipping) this.yaw += this.turns * Math.PI * 2;
       this.strike();
       return;
     }
@@ -157,6 +176,7 @@ export class HolySword implements SwordClock {
 
   private clear(): void {
     this.stage = this.queued = this.turns = this.grace = this.ramp = 0;
+    this.spinRamp = this.flipBlend = 0;
     this.chop.active = this.spin.active = false;
     this.chop.label = LABELS[0]!;
     this.lastPass.clear();
@@ -166,7 +186,7 @@ export class HolySword implements SwordClock {
     const { self, combat } = this.ctx;
     const { t, hit } = this;
     const final = this.stage === 3;
-    hit.damage = this.spin.active ? t.spinDamage : final ? t.finisherDamage : t.chopDamage;
+    hit.damage = this.spin.active ? (this.flipping ? this.look.flipDamage : t.spinDamage) : final ? t.finisherDamage : t.chopDamage;
     hit.baseKnockback = this.spin.active ? t.spinLaunch : final ? t.finisherLaunch : t.chopLaunch;
     hit.knockbackGrowth = final ? t.finisherGrowth : 0;
     hit.launchAngle = final ? 43 : 20;
@@ -213,8 +233,13 @@ export class HolySword implements SwordClock {
     const flat = Math.hypot(_dir.x, _dir.z);
     const dot = -Math.sin(this.yaw) * _dir.x - Math.cos(this.yaw) * _dir.z;
     const halfArc = spinning ? Math.PI / 8 : this.t.chopArc * Math.PI / 360;
-    if (dot < flat * Math.cos(halfArc)) return;
-    if (spinning) {
+    if (this.flipping) {
+      // The vertical circle: anything within reach and close to the plane of his facing, once a flip.
+      const side = Math.abs(Math.cos(this.yaw) * _dir.x - Math.sin(this.yaw) * _dir.z);
+      if (side > FLIP_PLANE) return;
+      if (this.turns - (this.lastPass.get(target) ?? -1) < 1) return;
+    } else if (dot < flat * Math.cos(halfArc)) return;
+    else if (spinning) {
       // A horizontal sweep can only catch capsules at blade height.
       if (_origin.y < target.position.y - 0.3 || _origin.y > target.position.y + target.height + 0.3) return;
       if (this.turns - (this.lastPass.get(target) ?? -1) < 0.9) return;
