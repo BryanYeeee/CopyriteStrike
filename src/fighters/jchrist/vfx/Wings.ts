@@ -44,6 +44,8 @@ export function wingMotion(t: number, flaps: number, lag = 0): { open: number; f
   return { open: Math.max(0, open), flap: flap * 0.9 - 0.15 };
 }
 
+const FLAP_PERIOD = 0.45;
+
 interface Loose { age: number; x: number; y: number; z: number; vx: number; vz: number; spin: number }
 
 export class Wings {
@@ -61,6 +63,8 @@ export class Wings {
   });
   private time = Infinity;
   private fired = false;
+  private perpetual = false;
+  private cycle = 0;
   /** Visible feathers: 2 wings, then the loose ones. */
   active = false;
 
@@ -85,6 +89,14 @@ export class Wings {
     this.root.visible = false;
   }
 
+  /** Surf mode: the wings stay out and keep flapping until released, then fold away. */
+  hold(on: boolean): void {
+    if (on === this.perpetual) return;
+    this.perpetual = on;
+    if (on) this.fired = true; // no feather burst on every mount
+    else this.time = this.tuning.wingTime; // fold out through the fade
+  }
+
   /** The cloud jump's lift: unfold and flap. */
   play(): void {
     this.time = 0;
@@ -92,7 +104,7 @@ export class Wings {
   }
 
   get playing(): boolean {
-    return this.time < this.tuning.wingTime + this.tuning.wingFold;
+    return this.perpetual || this.time < this.tuning.wingTime + this.tuning.wingFold;
   }
 
   /**
@@ -105,8 +117,12 @@ export class Wings {
     this.active = this.playing || looseLeft;
     this.root.visible = this.active;
     if (!this.active) return;
-    this.time += dt;
     const total = t.wingTime;
+    if (this.perpetual) {
+      // Loop the flapping part of the lift: wide open, one beat per cycle.
+      this.cycle = (this.cycle + dt / FLAP_PERIOD) % 1;
+      this.time = total * (0.15 + 0.6 * this.cycle);
+    } else this.time += dt;
     const k = this.time / total;
     const fade = this.time <= total ? 1 : Math.max(0, 1 - (this.time - total) / Math.max(t.wingFold, 1e-3));
     this.material.opacity = fade;

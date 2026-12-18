@@ -9,7 +9,7 @@ export class SwordPose {
 
   constructor(
     public bearing = -1.95, public lift = 0.4, public roll = 0.55,
-    public x = -0.085, public y = -0.08, public z = -0.41,
+    public x = -0.085, public y = -0.2, public z = -0.58,
     public twist = 0, public pitch = 0, public bend = 0, public stance = 0,
   ) {}
 

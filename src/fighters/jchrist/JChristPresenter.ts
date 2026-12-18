@@ -142,6 +142,7 @@ export class JChristPresenter implements CharacterPresenter, PropHost, WindmillH
     const scene0 = rig.root.parent;
     this.rider.update(snap, frameDt, this.props.surfFeed, scene0);
     this.surfEdges();
+    this.fx.wings.hold(this.rider.stance > 0.5); // wings out and flapping for the whole ride
     rig.root.position.copy(snap.position);
     rig.root.position.y += this.rider.lift + this.nimbus.lift;
     // Set all three: the sword's spin and flips leave the other two turned.

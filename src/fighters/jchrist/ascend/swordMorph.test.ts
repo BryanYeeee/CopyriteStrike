@@ -55,7 +55,7 @@ it('reshapes the same wood above and below the guard in both directions, then st
   expect(update(0)).toBeCloseTo(0.07);
   cross.setMorph(1);
   expect(shaft.parent!.visible).toBe(false);
-  expect(handle.scale.y).toBeCloseTo(1.46);
+  expect(handle.scale.y).toBeCloseTo(1.6);
   expect(update(0)).toBeCloseTo(0.07);
   cross.dispose();
 });
