@@ -44,7 +44,8 @@ export function wingMotion(t: number, flaps: number, lag = 0): { open: number; f
   return { open: Math.max(0, open), flap: flap * 0.9 - 0.15 };
 }
 
-const FLAP_PERIOD = 0.45;
+const BOB_PERIOD = 2.4;
+const BOB_AMP = 0.22;
 
 interface Loose { age: number; x: number; y: number; z: number; vx: number; vz: number; spin: number }
 
@@ -65,6 +66,10 @@ export class Wings {
   private fired = false;
   private perpetual = false;
   private cycle = 0;
+  /** While held: seconds into a flap burst (a jump), Infinity when only bobbing. */
+  private burst = Infinity;
+  /** 1 for a full flap, less for the idle bob. */
+  private amp = 1;
   /** Visible feathers: 2 wings, then the loose ones. */
   active = false;
 
@@ -93,12 +98,19 @@ export class Wings {
   hold(on: boolean): void {
     if (on === this.perpetual) return;
     this.perpetual = on;
-    if (on) this.fired = true; // no feather burst on every mount
+    if (on) {
+      this.fired = true; // no feather burst on every mount
+      this.burst = Infinity;
+    }
     else this.time = this.tuning.wingTime; // fold out through the fade
   }
 
   /** The cloud jump's lift: unfold and flap. */
   play(): void {
+    if (this.perpetual) {
+      this.burst = 0; // riding: a real flap, then back to the gentle bob
+      return;
+    }
     this.time = 0;
     this.fired = false;
   }
@@ -119,10 +131,16 @@ export class Wings {
     if (!this.active) return;
     const total = t.wingTime;
     if (this.perpetual) {
-      // Loop the flapping part of the lift: wide open, one beat per cycle.
-      this.cycle = (this.cycle + dt / FLAP_PERIOD) % 1;
+      // Wide open. Bobbing gently while idle; a jump flaps for real.
+      this.burst += dt;
+      const flapping = this.burst < total;
+      this.amp = flapping ? 1 : BOB_AMP;
+      this.cycle = flapping ? this.burst / total : (this.cycle + dt / BOB_PERIOD) % 1;
       this.time = total * (0.15 + 0.6 * this.cycle);
-    } else this.time += dt;
+    } else {
+      this.time += dt;
+      this.amp = 1;
+    }
     const k = this.time / total;
     const fade = this.time <= total ? 1 : Math.max(0, 1 - (this.time - total) / Math.max(t.wingFold, 1e-3));
     this.material.opacity = fade;
@@ -146,7 +164,8 @@ export class Wings {
     for (let j = 0; j < 3; j++) {
       const { open, flap } = wingMotion(k, this.tuning.wingFlaps, j);
       const az = open * (1.25 - 0.1 * j);
-      const el = flap * (1 - 0.25 * j) - 0.12 * j * open;
+      const calm = flap * this.amp + (1 - this.amp) * 0.1;
+      const el = calm * (1 - 0.25 * j) - 0.12 * j * open;
       DIRS[j]!.set(
         side * Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el) * 0.9 + (1 - open) * 0.3,
       ).normalize().applyQuaternion(_frame);

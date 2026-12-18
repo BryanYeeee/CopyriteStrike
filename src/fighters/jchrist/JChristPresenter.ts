@@ -95,6 +95,7 @@ export class JChristPresenter implements CharacterPresenter, PropHost, WindmillH
         // Sprinting off the ground: a backflip over the board instead of the kickflip.
         const flip = isBackflip(this.lastPose === 'sprint', false);
         this.rider.jumped(false, flip);
+        this.fx.wings.play(); // the wings flap with the jump
         if (flip) this.actions.play(JCHRIST_ACTIONS.surfBackflip, this.surf.backflipTime);
         else this.actions.play(JCHRIST_ACTIONS.surfTrick, 0.5);
       }),
@@ -102,6 +103,7 @@ export class JChristPresenter implements CharacterPresenter, PropHost, WindmillH
         if (this.rider.riding) {
           // On the board: a trick, not a cloud.
           this.rider.jumped(true);
+          this.fx.wings.play();
           this.actions.play(JCHRIST_ACTIONS.surfTrick, 0.5);
           return;
         }
