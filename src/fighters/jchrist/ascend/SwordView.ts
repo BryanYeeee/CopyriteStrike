@@ -9,6 +9,7 @@ import { SwordOrbs } from '../vfx/SwordOrbs';
 import { CHOP_ID, DRAW_TIME, SWORD_ID } from './HolySword';
 import { ORBS_ID } from './SwordCharge';
 import { brace, CARRY, CHARGE, GUARD, sampleSwing, SPIN, SwordPose } from './swordSwing';
+import { heavyPhase, heft, type Heft } from './swordHeft';
 import { SwordTrail } from './SwordTrail';
 import type { SwordTuning } from './swordTuning';
 import type { AscendTuning } from './tuning';
@@ -87,6 +88,7 @@ export class SwordView {
   private recovery = 0;
   private spinWeight = 0;
   private carryW = 0;
+  private readonly weight: Heft = { pitch: 0, drop: 0, bend: 0 };
   private chargeW = 0;
   private charging = false;
   private airCharge = 0;
@@ -190,21 +192,30 @@ export class SwordView {
       const phase = this.elapsed / this.duration;
       // The local clock stops at the end of a strike. Only the return to guard is cosmetic.
       if (phase >= 1) this.recovery += dt;
-      const returnTime = this.stroke === 3 ? 0.53 : 0.45;
-      const recovery = (this.recovery - 0.08) / returnTime;
-      sampleSwing(this.current, this.start, this.stroke, phase, recovery);
+      // A heavy blade drags out of every stroke and hangs a moment before it lets go.
+      const returnTime = this.stroke === 3 ? 0.95 : 0.7;
+      const recovery = (this.recovery - 0.14) / returnTime;
+      sampleSwing(this.current, this.start, this.stroke, heavyPhase(this.stroke, phase), recovery);
+      heft(this.weight, this.stroke, phase, recovery);
       this.cutting = phase >= 0.26 && phase <= (this.stroke === 3 ? 0.57 : 0.75);
       if (recovery >= 1) this.stroke = 0;
     } else {
       this.current.blend(this.spinning ? this.start : GUARD, SPIN, this.spinWeight);
       this.cutting = this.spinning;
     }
+    if (!this.stroke) this.weight.pitch = this.weight.drop = this.weight.bend = 0;
     if (this.carryW > 0.001) this.current.blend(this.current, CARRY, this.carryW);
     if (this.chargeW > 0.001) this.current.blend(this.current, CHARGE, this.chargeW);
     if (this.stroke || this.spinWeight > 0.001 || this.carryW > 0.001 || this.chargeW > 0.001) {
       brace(pose, this.current, planted);
       addJoint(pose, 'scarf1', -0.66 * this.spinWeight);
       this.trailLegs(pose);
+      // The weight of it: the whole body leans into the carry, arches back on the charge, and
+      // coils and crashes through each stroke.
+      pose.pitch += this.weight.pitch - 0.42 * this.carryW + 0.3 * this.chargeW;
+      pose.drop += this.weight.drop + 0.08 * this.carryW;
+      addJoint(pose, 'spine', this.weight.bend + 0.25 * this.carryW);
+      addJoint(pose, 'chest', 0.6 * this.weight.bend + 0.15 * this.carryW);
     }
   }
 

@@ -4,6 +4,7 @@ import { TrainingDummy } from '../../../combat/dummy/TrainingDummy';
 import { box, createSim, testLevel } from '../../../movement/testHarness';
 import { jchrist } from '../definition';
 import { ASCEND_ID, type AscendAbility } from './AscendAbility';
+import { STAGE_FACTOR } from './HolySword';
 import { SLAM_LINE_ID } from './SlamLine';
 import type { SwordTuning } from './swordTuning';
 import type { AscendTuning } from './tuning';
@@ -47,10 +48,10 @@ describe('the held combo', () => {
       ['chop1', 'chop2', 'chop3', 'chop1', 'chop2', 'chop3', 'chop1']);
     // The same stage is quicker the second time round.
     expect(strokes[3]!.duration).toBeLessThan(strokes[0]!.duration);
-    expect(strokes[0]!.duration).toBeCloseTo(ascend.chopTime, 2);
+    expect(strokes[0]!.duration).toBeCloseTo(ascend.chopTime * STAGE_FACTOR[0], 2);
     // Never faster than the ceiling.
     const floor = ascend.chopTime / sword.chopSpeedMax;
-    expect(Math.min(...strokes.map((s) => s.duration / (s.variant === 'chop3' ? 1.32 : 1)))).toBeGreaterThanOrEqual(floor - 1e-6);
+    expect(Math.min(...strokes.map((s) => s.duration / STAGE_FACTOR[Number(s.variant.slice(4)) - 1]!))).toBeGreaterThanOrEqual(floor - 1e-6);
   });
 
   it('stops after the current stroke on release, and the ramp resets after the follow-up window lapses', () => {
@@ -68,7 +69,7 @@ describe('the held combo', () => {
     sim.input.release('KeyQ');
     run(0.1);
     expect(strokes[count]!.variant).toBe('chop1');
-    expect(strokes[count]!.duration).toBeCloseTo(ascend.chopTime, 2); // back to the slow start
+    expect(strokes[count]!.duration).toBeCloseTo(ascend.chopTime * STAGE_FACTOR[0], 2); // back to the slow start
   });
 
   it('a held combo in the air chops without ground impact or line', () => {

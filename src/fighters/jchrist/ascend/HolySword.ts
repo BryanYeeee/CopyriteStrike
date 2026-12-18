@@ -21,6 +21,8 @@ export function chopStride(phase: number): number {
 }
 
 const CHOPS = ['chop1', 'chop2', 'chop3'];
+/** A heavy blade: every stroke takes longer to wind and drag, and the slam longest. */
+export const STAGE_FACTOR = [1.15, 1.15, 1.7] as const;
 const LABELS = ['Chop', 'Chop 1', 'Chop 2', 'Smash'];
 const _origin = new Vector3();
 const _target = new Vector3();
@@ -139,7 +141,7 @@ export class HolySword implements SwordClock {
     this.stage++;
     this.chop.label = LABELS[this.stage]!;
     this.strokeTime = 0;
-    this.duration = this.t.chopTime * (this.stage === 3 ? 1.32 : 1) / this.speed;
+    this.duration = this.t.chopTime * STAGE_FACTOR[this.stage - 1]! / this.speed;
     this.ctx.events.emit('ability:used', {
       ability: CHOP_ID, variant: CHOPS[this.stage - 1], duration: this.duration,
     });

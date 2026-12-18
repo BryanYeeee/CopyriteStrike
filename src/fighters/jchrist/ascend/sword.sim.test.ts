@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { TrainingDummy } from '../../../combat/dummy/TrainingDummy';
 import { box, createSim, testLevel } from '../../../movement/testHarness';
 import { jchrist } from '../definition';
+import { STAGE_FACTOR } from './HolySword';
 import { SLAM_LINE_ID } from './SlamLine';
 import { ORBS_ID } from './SwordCharge';
 
@@ -35,12 +36,13 @@ function setup(wall = false) {
 describe('holy sword', () => {
   it('steps once per chop before contact and carries no extra speed into recovery', () => {
     const { sim, tap } = setup();
-    for (const distance of [0.52, 1.04, 1.56]) {
+    for (const [i, distance] of [0.52, 1.04, 1.56].entries()) {
+      const length = 0.6 * STAGE_FACTOR[i]!;
       tap('KeyQ');
-      sim.run(0.37);
+      sim.run(length * 0.62 - 0.03);
       expect(sim.motor.snapshot.position.z).toBeCloseTo(-distance, 2);
       expect(sim.motor.snapshot.velocity.z).toBeCloseTo(0);
-      sim.run(0.28);
+      sim.run(length * 0.45);
     }
     sim.run(0.6);
     expect(sim.motor.snapshot.position.z).toBeCloseTo(-1.56, 2);
@@ -70,7 +72,7 @@ describe('holy sword', () => {
     sim.events.on('combat:hit', (e) => hits.push(e.damage));
     for (let i = 0; i < 5; i++) tap('KeyQ');
     expect(front.percent).toBe(0);
-    sim.run(2);
+    sim.run(3);
     expect(moves).toEqual(['chop1', 'chop2', 'chop3']);
     // The third stroke's slam line runs on to the dummy at the far end, once.
     expect(hits).toHaveLength(4);

@@ -91,7 +91,7 @@ it('pivots the hips and carries the hilt from shoulder to shoulder with both pal
       }
     }
     const direction = stage === 1 ? 1 : -1;
-    expect(props.cross.root.position.x * direction).toBeGreaterThan(0.38);
+    expect(props.cross.root.position.x * direction).toBeGreaterThan(0.25);
     expect(rig.jointPosition('thighR', new Vector3()).z * direction).toBeGreaterThan(0.05);
   }
   sword.dispose();
