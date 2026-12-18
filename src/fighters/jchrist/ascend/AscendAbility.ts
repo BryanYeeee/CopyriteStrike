@@ -10,7 +10,7 @@ import { AscendState, ASCEND_STATE } from './AscendState';
 import { HolySword } from './HolySword';
 import { SlamLine } from './SlamLine';
 import { ORBS_ID, SwordCharge } from './SwordCharge';
-import { createSwordSet } from './swordSet';
+import { createHeldSet, createSwordSet } from './swordSet';
 import { swordSection, type SwordTuning } from './swordTuning';
 import { ascendSection, type AscendTuning } from './tuning';
 
@@ -36,6 +36,8 @@ export class AscendAbility implements AbilityModule {
   private swordTuning!: SwordTuning;
   private swordSet!: ReturnType<typeof createSwordSet>;
   private profiled = false;
+  private heldSet!: ReturnType<typeof createSwordSet>;
+  private heldNow = false;
   private lastPose = 'idle';
   private offs: (() => void)[] = [];
   /** The air charge and the orbs. */
@@ -46,6 +48,7 @@ export class AscendAbility implements AbilityModule {
     this.tuning = ctx.tuning.register(ascendSection, { owner: ctx.def.id });
     this.swordTuning = ctx.tuning.register(swordSection, { owner: ctx.def.id });
     this.swordSet = createSwordSet(ctx.movement, this.swordTuning);
+    this.heldSet = createHeldSet(this.swordSet, ctx.movement, this.swordTuning);
     this.charge = new SwordCharge(this.swordTuning);
     this.motor = ctx.motor;
     this.offs = [
@@ -101,6 +104,10 @@ export class AscendAbility implements AbilityModule {
       ctx.buttons.claim('d3');
       this.grounded = ctx.motor.snapshot.grounded;
       this.sword.update(dt);
+      if (this.profiled && this.sword.holding !== this.heldNow) {
+        this.heldNow = this.sword.holding;
+        ctx.motor.useTuning(this.heldNow ? this.heldSet : this.swordSet);
+      }
       const snap = ctx.motor.snapshot;
       const busy = this.sword.chop.active || this.sword.spin.active;
       // Charges in plain falling or jumping only: not while rising, chopping, spinning or in a special.
@@ -167,6 +174,7 @@ export class AscendAbility implements AbilityModule {
   private useProfile(ctx: AbilityContext, on: boolean): void {
     if (on === this.profiled) return;
     this.profiled = on;
+    this.heldNow = false;
     ctx.motor.useTuning(on ? this.swordSet : null);
   }
 }

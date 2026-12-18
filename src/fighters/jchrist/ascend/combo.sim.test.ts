@@ -85,6 +85,23 @@ describe('the held combo', () => {
   });
 });
 
+describe('holding LMB', () => {
+  it('slows run and sprint to a trudge while held and restores them on release', () => {
+    const { sim, sword } = setup();
+    const own = sim.fighter.motor.tuning.ground.sprintSpeed;
+    sim.input.press('KeyQ');
+    sim.run(0.2);
+    expect(sim.fighter.motor.tuning.ground.sprintSpeed).toBeCloseTo(own * sword.chopMoveScale);
+    sim.hold('move.forward');
+    sim.run(2);
+    const v = sim.motor.snapshot.velocity;
+    expect(Math.hypot(v.x, v.z)).toBeLessThan(own * sword.chopMoveScale + 0.5);
+    sim.input.release('KeyQ');
+    sim.run(3);
+    expect(sim.fighter.motor.tuning.ground.sprintSpeed).toBeCloseTo(own);
+  });
+});
+
 describe('the slam line', () => {
   it('runs from the third stroke along the facing, hits each target once and stops at its length', () => {
     const { sim, module, enemy, run, sword } = setup();

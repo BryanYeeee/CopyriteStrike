@@ -88,6 +88,7 @@ export class SwordView {
   private recovery = 0;
   private spinWeight = 0;
   private carryW = 0;
+  private holdW = 0;
   private readonly weight: Heft = { pitch: 0, drop: 0, bend: 0 };
   private chargeW = 0;
   private charging = false;
@@ -186,6 +187,7 @@ export class SwordView {
     this.spinWeight = damp(this.spinWeight, this.spinning ? 1 : 0, 30, dt);
     const free = !this.stroke && !this.spinning && this.age >= DRAW_TIME;
     this.chargeW = damp(this.chargeW, free && this.charging ? 1 : 0, 14, dt);
+    this.holdW = damp(this.holdW, free && clock?.holding ? 1 : 0, 10, dt);
     this.carryW = damp(this.carryW, free && sprinting && !this.charging ? 1 : 0, 12, dt);
     if (this.stroke) {
       this.elapsed = clock?.strokeTime ?? this.elapsed + dt;
@@ -206,16 +208,22 @@ export class SwordView {
     if (!this.stroke) this.weight.pitch = this.weight.drop = this.weight.bend = 0;
     if (this.carryW > 0.001) this.current.blend(this.current, CARRY, this.carryW);
     if (this.chargeW > 0.001) this.current.blend(this.current, CHARGE, this.chargeW);
-    if (this.stroke || this.spinWeight > 0.001 || this.carryW > 0.001 || this.chargeW > 0.001) {
+    if (this.stroke || this.holdW > 0.001 || this.spinWeight > 0.001 || this.carryW > 0.001 || this.chargeW > 0.001) {
       brace(pose, this.current, planted);
       addJoint(pose, 'scarf1', -0.66 * this.spinWeight);
       this.trailLegs(pose);
       // The weight of it: the whole body leans into the carry, arches back on the charge, and
       // coils and crashes through each stroke.
-      pose.pitch += this.weight.pitch - 0.42 * this.carryW + 0.3 * this.chargeW;
-      pose.drop += this.weight.drop + 0.08 * this.carryW;
-      addJoint(pose, 'spine', this.weight.bend + 0.25 * this.carryW);
-      addJoint(pose, 'chest', 0.6 * this.weight.bend + 0.15 * this.carryW);
+      // Joint pitch is negative forward; whole-body pitch is positive back.
+      const trudge = this.holdW;
+      pose.pitch += this.weight.pitch - 0.42 * this.carryW + 0.3 * this.chargeW - 0.18 * trudge;
+      pose.drop += this.weight.drop + 0.08 * this.carryW + 0.14 * trudge;
+      addJoint(pose, 'spine', -(this.weight.bend + 0.25 * this.carryW + 0.3 * trudge));
+      addJoint(pose, 'chest', -(0.6 * this.weight.bend + 0.15 * this.carryW + 0.2 * trudge));
+      for (const side of ['L', 'R'] as const) {
+        addJoint(pose, `thigh${side}`, 0.3 * trudge);
+        addJoint(pose, `shin${side}`, -0.55 * trudge);
+      }
     }
   }
 

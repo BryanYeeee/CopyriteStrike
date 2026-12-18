@@ -34,6 +34,7 @@ const SLAM_REACH = 2.5;
 
 /** Local presentation follows fixed-step time even in slow motion or hitstop. */
 export interface SwordClock {
+  readonly holding: boolean;
   readonly drawLeft: number;
   readonly strokeTime: number;
   readonly turns: number;
@@ -43,6 +44,8 @@ export class HolySword implements SwordClock {
   readonly chop: AbilityStatus = { label: 'Chop', active: false, cooldown: 0, icon: JCHRIST_ICONS.sword };
   readonly spin: AbilityStatus = { label: 'Hold Spin', active: false, cooldown: 0, icon: JCHRIST_ICONS.spin };
   drawLeft = 0;
+  /** LMB is held (or a stroke is running) with the sword drawn: he trudges. */
+  holding = false;
   private stage = 0;
   private queued = 0;
   strokeTime = 0;
@@ -90,6 +93,7 @@ export class HolySword implements SwordClock {
       this.signal('ready');
     }
     const holding = buttons.raw('primary').held;
+    this.holding = holding || this.chop.active;
     if (holding && !this.spin.active) this.ramp = Math.min(1, this.ramp + dt / Math.max(this.look.chopRampTime, 1e-3));
     if (buttons.raw('primary').pressed && !this.spin.active && this.stage + this.queued < 3) {
       this.queued++;

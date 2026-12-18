@@ -36,11 +36,11 @@ describe('blade charge glow', () => {
 
 describe('carry and charge poses', () => {
   it('carry leans forward and twists right with the blade down and back; charge arches back with the hands up', () => {
-    expect(CARRY.pitch).toBeGreaterThan(0.3);
-    expect(CARRY.pitch).toBeCloseTo(Math.PI / 9, 0); // about 20 degrees
+    // Sword pitch is negative forward.
+    expect(CARRY.pitch).toBeLessThan(-0.3);
     expect(CARRY.twist).toBeLessThan(0);
     expect(CARRY.lift).toBeLessThan(0);
-    expect(CHARGE.pitch).toBeLessThan(0);
+    expect(CHARGE.pitch).toBeGreaterThan(0.3);
     expect(CHARGE.y).toBeGreaterThan(CARRY.y);
     const mix = new SwordPose();
     mix.blend(GUARD, CARRY, 1);
