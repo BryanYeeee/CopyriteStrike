@@ -67,25 +67,33 @@ const idle: PoseFn = (pose, input) => {
   const t = input.time;
   setJoint(pose, 'spine', 0.02 * Math.sin(t * 2.2), 0, 0);
   setJoint(pose, 'chest', 0.03 * Math.sin(t * 2.2 + 0.6), 0, 0);
-  setJoint(pose, 'head', 0, 0.45 * Math.sin(t * 0.55) * Math.max(0, Math.sin(t * 0.18)), 0);
+  setJoint(pose, 'head', 0.035, 0.45 * Math.sin(t * 0.55) * Math.max(0, Math.sin(t * 0.18)), 0);
+  arms(pose, 0.15, 0.15, 0.27 + 0.04 * Math.sin(t * 2), 0.12);
+  setJoint(pose, 'handL', -0.15, 0, 0.27);
+  setJoint(pose, 'handR', 0, 0, -0.14);
   // Every few seconds the right arm stirs.
   const stir = Math.max(0, Math.sin(t * 0.9 - 1.2)) ** 6;
   if (stir > 0.01) {
-    setJoint(pose, 'upperArmR', 0.9 * stir, 0, 0.2 * stir);
+    setJoint(pose, 'upperArmR', 0.9 * stir, 0, 0.27 - 0.15 * stir);
+    setJoint(pose, 'handR', 0, 0, -0.14 * (1 - stir));
     setJoint(pose, 'foreArmR', (0.9 + 0.25 * Math.sin(t * 9)) * stir);
   }
 };
 
 /** A head-first belly slide: flat out, arms ahead, legs trailing. */
 const slide: PoseFn = (pose) => {
-  POSES.slide(pose, { phase: 0, speed: 0, time: 0 });
-  arms(pose, 2.9, 2.9, 0.15, 0.1);
+  arms(pose, 2.9, 2.9, 0.7, 0.1);
   legs(pose, -0.2, -0.1, -0.2, -0.1, false, 0.05);
-  setJoint(pose, 'head', -0.5);
-  pose.pitch = -0.9;
-  pose.drop = 0.35;
+  setJoint(pose, 'head', 1.13);
+  pose.pitch = -1.5;
+  pose.drop = 0.6;
+};
+
+const crouch: PoseFn = (pose, input) => {
+  POSES.crouch(pose, input);
+  pose.drop = 0.56;
 };
 
 export const GEORGE_POSES: Record<string, PoseFn> = {
-  ...POSES, idle, slide, run, jump, doubleJump: jump, fall, 'george.hop': hop, 'george.dash': dash,
+  ...POSES, idle, crouch, slide, run, jump, doubleJump: jump, fall, 'george.hop': hop, 'george.dash': dash,
 };

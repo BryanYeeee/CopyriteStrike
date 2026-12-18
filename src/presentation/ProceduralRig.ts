@@ -49,7 +49,8 @@ export interface RigPart {
 export type Socket = 'handL' | 'handR' | 'chest' | 'back';
 
 /** Points that can touch the floor, and how far the body reaches beyond each (m). */
-const CONTACTS: [JointName, number, number][] = [
+export type FloorContact = [joint: JointName, y: number, radius: number, z?: number];
+const CONTACTS: FloorContact[] = [
   ['head', 0.27, 0.14], ['chest', 0.13, 0.13], ['hips', 0, 0.1],
   ['handL', -0.06, 0.05], ['handR', -0.06, 0.05], ['shinL', 0, 0.08], ['shinR', 0, 0.08],
   ['footL', 0, 0.08], ['footR', 0, 0.08],
@@ -185,16 +186,16 @@ export class ProceduralRig {
       .multiply(_pitch.setFromAxisAngle(X_AXIS, this.pitch));
   }
 
-  /** Lifts a tumbling figure so that it rides on the floor at its feet. Call after `apply`. */
-  settle(): void {
+  /** Lifts a tumbling figure out of the floor. Full contact sets can also track the floor down. */
+  settle(contacts: readonly FloorContact[] = CONTACTS, followFloor = false): void {
     this.root.updateWorldMatrix(true, true);
     let lowest = Infinity;
-    for (const [joint, along, reach] of CONTACTS) {
-      this.bones[joint].localToWorld(_point.set(0, along, 0));
+    for (const [joint, along, reach, z = 0] of contacts) {
+      this.bones[joint].localToWorld(_point.set(0, along, z));
       lowest = Math.min(lowest, _point.y - reach * this.root.scale.y);
     }
     const sunk = this.root.position.y - lowest;
-    if (sunk > 0) this.pivot.position.y += sunk / this.root.scale.y;
+    if (sunk > 0 || followFloor) this.pivot.position.y += sunk / this.root.scale.y;
   }
 
   /** Points a limb's lower end along a world direction. Call after `apply`. */

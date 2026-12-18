@@ -84,12 +84,12 @@ export const GEORGE_UI: FighterUi = {
   accent: '#3f8efc',
   accent2: '#ffd23f',
   decor: GEORGE_DECOR,
-  portrait: { height: 1.35, distance: 1.3 },
+  portrait: { height: 1.304, distance: 1.91 },
 };
 
 export const GEORGE_DINO_UI: FighterUi = {
   accent: '#4cc46a',
   accent2: '#ff6a3d',
   decor: GEORGE_DINO_DECOR,
-  portrait: { height: 1.7, distance: 1.9 },
+  portrait: { height: 1.14, distance: 2.04 },
 };

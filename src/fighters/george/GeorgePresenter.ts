@@ -11,7 +11,7 @@ import type { CharacterPresenter, PresenterContext } from '../types';
 import { GEORGE_ACTIONS } from './actions';
 import { HOP_STATE } from './hop/HopState';
 import type { HopTuning } from './hop/tuning';
-import { GEORGE_COLORS, georgeParts } from './look';
+import { createGeorgeRig, PIG_CONTACTS } from './look';
 import { CRY_ID } from './cry/CryAbility';
 import { SMASH_ID } from './dino/smash/DinoSmashAbility';
 import { DinoForm } from './dino/DinoForm';
@@ -42,7 +42,7 @@ function hopStretch(p: number): number {
 }
 
 export class GeorgePresenter implements CharacterPresenter {
-  private readonly rig = new ProceduralRig(georgeParts(), GEORGE_COLORS.yellow);
+  private readonly rig = createGeorgeRig();
   private readonly anim: AnimationTuning;
   private readonly hop: HopTuning;
   private readonly puff: PuffEffect;
@@ -189,7 +189,10 @@ export class GeorgePresenter implements CharacterPresenter {
     const full = dino ? this.dino.fullScale(this.ctx.def.body.standingHeight) * view.dinoScale : size;
     const w = dino ? 1 : 1 - 0.5 * k;
     rig.root.scale.set(full * (dino ? 1 : w), full * (dino ? 1 : 1 + k), full * (dino ? 1 : w));
-    if (snap.pose === 'roll') rig.settle();
+    if (snap.pose === 'roll') {
+      if (dino) rig.settle();
+      else rig.settle(PIG_CONTACTS, true);
+    }
     this.props.update(frameDt, scene); // after the pose, so they ride it
   }
 
