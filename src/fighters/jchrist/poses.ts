@@ -100,10 +100,11 @@ const surfStance: PoseFn = (pose, { time, speed }) => {
 /** Prayer: palms together at the sternum, elbows near his sides, head bowed (§4.1). */
 export function prayerUpper(pose: Pose, time: number): void {
   const breath = Math.sin(time * Math.PI * 0.5) * 0.02; // one slow breath every 4 s
-  setJoint(pose, 'upperArmL', 0.3, 0, 0.6);
-  setJoint(pose, 'upperArmR', 0.3, 0, -0.6);
-  setJoint(pose, 'foreArmL', 1.2, 1.4, 0);
-  setJoint(pose, 'foreArmR', 1.2, -1.4, 0);
+  // Hands up near the collarbone rather than reaching out in front.
+  setJoint(pose, 'upperArmL', 0.65, 0, 0.9);
+  setJoint(pose, 'upperArmR', 0.65, 0, -0.9);
+  setJoint(pose, 'foreArmL', 1.5, 0.2, 0);
+  setJoint(pose, 'foreArmR', 1.5, -0.2, 0);
   setJoint(pose, 'chest', -0.03 + breath);
   setJoint(pose, 'head', -0.25 - breath);
 }

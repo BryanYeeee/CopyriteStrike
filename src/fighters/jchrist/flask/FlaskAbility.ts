@@ -9,6 +9,8 @@ import type { AbilityContext, AbilityModule, AbilityStatus, PresentContext } fro
 import { aimYaw, handPoint, towardAim } from '../aiming';
 import type { PropHost } from '../propHost';
 import { Splash } from '../vfx/Splash';
+import { SOLIDS } from '../../../physics/collisionGroups';
+import { createHit } from '../../../physics/PhysicsWorld';
 import { flaskKind } from './flaskKind';
 import { fountainDistance, inInnerHalf, type Column } from './fountain';
 import {
@@ -30,6 +32,10 @@ type Phase = 'ready' | 'cooling';
 /** How many flasks can be in the air at once (matches the flying props in JChristProps). */
 export const MAX_FLYING = 10;
 const UP = new THREE.Vector3(0, 1, 0);
+const DOWN = new THREE.Vector3(0, -1, 0);
+/** A burst this close above a floor pools on it (about chest height for a grounded enemy). */
+const POOL_REACH = 1.4;
+const _floor = createHit();
 const _from = new THREE.Vector3();
 const _velocity = new THREE.Vector3();
 const _dir = new THREE.Vector3();
@@ -89,7 +95,8 @@ export class FlaskAbility implements AbilityModule {
     this.splash = new Splash(this.tunings.holy, this.tunings.wine);
     this.off = this.context.events.on('ability:used', ({ ability, variant, x, y, z }) => {
       if (ability !== FLASK_ID || x === undefined) return;
-      this.splash.burst(variant === 'splashWine' ? 'wine' : 'holy', x, y!, z!);
+      if (!variant?.startsWith('splash')) return;
+      this.splash.burst(variant.startsWith('splashWine') ? 'wine' : 'holy', x, y!, z!, variant.endsWith('Air'));
     });
   }
 
@@ -221,9 +228,11 @@ export class FlaskAbility implements AbilityModule {
       hit.launchAngle = inInnerHalf(distance, t.splashRadius) ? t.fountainLaunchAngle : t.splashLaunchAngle;
       ctx.combat.dealHit(c, hit, _dir, ctx.self.id, FLASK_ID, _chest);
     });
+    // Floor close below: it pools there. Otherwise (an enemy in the air, a high wall) it only splashes.
+    const floor = ctx.physics.raycast(_centre, DOWN, POOL_REACH, SOLIDS, _floor);
     ctx.events.emit('ability:used', {
-      ability: FLASK_ID, variant: mode === 'wine' ? 'splashWine' : 'splashHoly',
-      x: _centre.x, y: _centre.y, z: _centre.z,
+      ability: FLASK_ID, variant: (mode === 'wine' ? 'splashWine' : 'splashHoly') + (floor ? '' : 'Air'),
+      x: _centre.x, y: floor ? _centre.y - _floor.distance : _centre.y, z: _centre.z,
     });
   }
 

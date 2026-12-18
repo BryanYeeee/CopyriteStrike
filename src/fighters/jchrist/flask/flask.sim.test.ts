@@ -92,8 +92,8 @@ describe('flask', () => {
     run(0.1);
     tap('ability.d2');
     run(holy.flaskLifetime + 1);
-    expect(log.some((e) => e.variant === 'splashHoly')).toBe(true);
-    expect(log.some((e) => e.variant === 'splashWine')).toBe(false);
+    expect(log.some((e) => e.variant?.startsWith('splashHoly'))).toBe(true);
+    expect(log.some((e) => e.variant?.startsWith('splashWine'))).toBe(false);
     tap('ability.secondary');
     expect(throwsOf()).toEqual(['throwHoly', 'throwWine']);
   });
@@ -130,5 +130,17 @@ describe('flask', () => {
     expect(fountainDistance(column, 0, -3, 0, 1.8, 0.4)).toBe(-1); // well below the floor
     expect(inInnerHalf(1, 3.5)).toBe(true);
     expect(inInnerHalf(2, 3.5)).toBe(false);
+  });
+
+  it('pools on the floor when it bursts close above it, and only splashes in the air', () => {
+    const variantAt = (pitch: number) => {
+      const { sim, tap, run, log } = setup();
+      sim.look.pitch = pitch;
+      tap('ability.secondary');
+      run(3);
+      return log.find((e) => e.variant?.startsWith('splash'))!.variant;
+    };
+    expect(variantAt(-0.3)).toBe('splashHoly');
+    expect(variantAt(0.45)).toBe('splashHolyAir');
   });
 });

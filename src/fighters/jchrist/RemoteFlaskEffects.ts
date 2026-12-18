@@ -24,8 +24,8 @@ export class RemoteFlaskEffects implements RemoteAbilityEffects {
     this.root.add(this.splash.root);
     this.off = ctx.events.on('ability:used', ({ ability, variant, x, y, z }) => {
       if (ability !== FLASK_ID || x === undefined || y === undefined || z === undefined) return;
-      if (variant === 'splashHoly') this.splash.burst('holy', x, y, z);
-      if (variant === 'splashWine') this.splash.burst('wine', x, y, z);
+      if (!variant?.startsWith('splash')) return;
+      this.splash.burst(variant.startsWith('splashWine') ? 'wine' : 'holy', x, y, z, variant.endsWith('Air'));
     });
   }
 
