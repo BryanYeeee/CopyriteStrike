@@ -26,6 +26,9 @@ const _e = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _s = new THREE.Vector3();
 const _frame = new THREE.Quaternion();
+const UP = new THREE.Vector3(0, 1, 0);
+const BONE = new THREE.BoxGeometry(1, 1, 1);
+const BONE_MATERIAL = new THREE.MeshBasicMaterial({ color: 0xf5ead0 });
 const _eul = new THREE.Euler();
 const DIRS = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 const JOINTS = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
@@ -47,6 +50,8 @@ export class Wings {
   readonly root = new THREE.Group();
   private readonly mesh: THREE.InstancedMesh;
   private readonly loose: THREE.InstancedMesh;
+  /** The three bones of each wing, so the feathers hang off something. */
+  private readonly bones: THREE.InstancedMesh;
   private readonly drift: Loose[] = Array.from({ length: MAX_LOOSE }, () => ({
     age: Infinity, x: 0, y: 0, z: 0, vx: 0, vz: 0, spin: 0,
   }));
@@ -62,7 +67,9 @@ export class Wings {
   constructor(private readonly tuning: WingsTuning) {
     this.mesh = new THREE.InstancedMesh(this.geometry, this.material, PER_WING * 2);
     this.loose = new THREE.InstancedMesh(this.geometry, this.material, MAX_LOOSE);
-    for (const m of [this.mesh, this.loose]) m.frustumCulled = false;
+    this.bones = new THREE.InstancedMesh(BONE, BONE_MATERIAL, 6);
+    for (const m of [this.mesh, this.loose, this.bones]) m.frustumCulled = false;
+    this.bones.count = 0;
     let i = 0;
     for (let w = 0; w < 2; w++) {
       for (const row of ROWS) {
@@ -74,7 +81,7 @@ export class Wings {
     for (let k = 0; k < MAX_LOOSE; k++) this.loose.setColorAt(k, WHITE);
     this.mesh.count = 0;
     this.loose.count = 0;
-    this.root.add(this.mesh, this.loose);
+    this.root.add(this.mesh, this.loose, this.bones);
     this.root.visible = false;
   }
 
@@ -105,8 +112,10 @@ export class Wings {
     this.material.opacity = fade;
     _frame.copy(frame);
     let n = 0;
+    this.bones.count = 0;
     if (this.playing) {
       for (const side of [-1, 1]) n = this.drawWing(side, k, size, origin, n);
+      this.bones.instanceMatrix.needsUpdate = true;
       if (!this.fired && k > 0.1) this.spawnLoose(origin, size);
     }
     this.mesh.count = n;
@@ -128,8 +137,14 @@ export class Wings {
     }
     const dirs = DIRS;
     const joints = JOINTS;
-    joints[0]!.copy(origin).addScaledVector(_x.set(side * 0.16, 0, 0).applyQuaternion(_frame), size);
+    joints[0]!.copy(origin).addScaledVector(_x.set(side * 0.06, 0, 0).applyQuaternion(_frame), size);
     for (let j = 0; j < 3; j++) joints[j + 1]!.copy(joints[j]!).addScaledVector(dirs[j]!, SEG[j]! * span / 0.5);
+    for (let j = 0; j < 3; j++) {
+      _c.subVectors(joints[j + 1]!, joints[j]!);
+      _f.copy(_c).multiplyScalar(0.5).add(joints[j]!);
+      _q.setFromUnitVectors(UP, _d.copy(_c).normalize());
+      this.bones.setMatrixAt(this.bones.count++, _m.compose(_f, _q, _s.set(0.05 * size * (1 - j * 0.2), _c.length(), 0.05 * size * (1 - j * 0.2))));
+    }
     BACK.set(0, 0, 1).applyQuaternion(_frame);
     for (const row of ROWS) {
       for (let i = 0; i < row.count; i++) {
@@ -190,6 +205,7 @@ export class Wings {
     this.root.removeFromParent();
     this.mesh.dispose();
     this.loose.dispose();
+    this.bones.dispose();
     this.geometry.dispose();
     this.material.dispose();
   }

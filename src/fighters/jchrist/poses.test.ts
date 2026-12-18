@@ -27,8 +27,8 @@ it('puts the palms together in front of the sternum, in prayer and in a crouch',
 });
 
 it('opens the arms in welcome, near horizontal and wider in a sprint', () => {
-  const run = posed('jchrist.ride');
-  const sprint = posed('jchrist.rideSprint');
+  const run = posed('jchrist.rideSprint');
+  const sprint = run;
   for (const side of ['L', 'R'] as const) {
     const hand = run.at(`hand${side}`);
     const shoulder = run.joint(side);

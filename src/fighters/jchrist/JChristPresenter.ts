@@ -38,6 +38,8 @@ const _tilt = new THREE.Quaternion();
 const _lean = new THREE.Quaternion();
 const _wingOrigin = new THREE.Vector3();
 const _wingFrame = new THREE.Quaternion();
+const _wingBack = new THREE.Quaternion();
+const _wingChest = new THREE.Vector3();
 const _along = new THREE.Vector3();
 const _across = new THREE.Vector3();
 
@@ -162,7 +164,7 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
     input.phase += ((speed * frameDt) / anim.strideLength) * Math.PI * (backing ? -2 : 2);
     clearPose(pose);
     const surfing = this.rider.stance > 0.5 && ['idle', 'run', 'sprint', 'crouch'].includes(snap.pose);
-    const id = surfing ? 'jchrist.surfStance' : goal ? (snap.pose === 'sprint' ? 'jchrist.rideSprint' : 'jchrist.ride') : snap.pose;
+    const id = surfing ? 'jchrist.surfStance' : goal ? 'jchrist.rideSprint' : snap.pose;
     const shape = (JCHRIST_POSES as Record<string, PoseFn | undefined>)[id] ?? JCHRIST_POSES.idle;
     shape(pose, input);
     this.landingBend(frameDt);
@@ -246,8 +248,9 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
 
   /** Between his shoulder blades, turned with his body. */
   private updateWings(frameDt: number, size: number): void {
-    this.rig.socket('back', _wingOrigin);
-    this.rig.root.getWorldQuaternion(_wingFrame);
+    // Follow the chest, so the wings lean and turn with the body.
+    this.rig.socketFrame('back', _wingOrigin, _wingBack);
+    this.rig.socketFrame('chest', _wingChest, _wingFrame);
     this.wings.update(frameDt, _wingOrigin, _wingFrame, size);
   }
 

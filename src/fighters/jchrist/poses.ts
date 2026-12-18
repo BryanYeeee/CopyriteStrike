@@ -118,9 +118,14 @@ const prayer: PoseFn = (pose, { time }) => {
 const prayerCrouch: PoseFn = (pose, input) => {
   POSES.crouch(pose, input);
   prayerUpper(pose, input.time);
+  // The body is folded forward, so the hands rise to the face instead of sinking into his thighs.
+  setJoint(pose, 'upperArmL', 1.5, 0, 0.8);
+  setJoint(pose, 'upperArmR', 1.5, 0, -0.8);
+  setJoint(pose, 'foreArmL', 1.5, 1.4, 0);
+  setJoint(pose, 'foreArmR', 1.5, -1.4, 0);
 };
 
-/** Riding the nimbus: upright, feet together, arms open in welcome (§4.2). */
+/** Riding the nimbus at a sprint: feet together, arms open in welcome (§4.2). */
 function ride(pose: Pose, spread: number, lean: number, time: number): void {
   legs(pose, 0.06, -0.14, 0.06, -0.14, true, 0.015);
   setJoint(pose, 'upperArmL', 0, 0, -spread);
@@ -135,7 +140,6 @@ function ride(pose: Pose, spread: number, lean: number, time: number): void {
 }
 
 const NIMBUS_SPREAD = Math.PI / 2 - 0.26; // 15° below horizontal
-const rideRun: PoseFn = (pose, { time }) => ride(pose, NIMBUS_SPREAD, 0, time);
 const rideSprint: PoseFn = (pose, { time }) => ride(pose, NIMBUS_SPREAD + 0.17, 0.17, time);
 
 export const JCHRIST_POSES: Record<string, PoseFn> = {
@@ -144,7 +148,6 @@ export const JCHRIST_POSES: Record<string, PoseFn> = {
   'jchrist.ascendY': ascendY,
   'jchrist.ascendRecover': ascendRecover,
   'jchrist.surfStance': surfStance,
-  'jchrist.ride': rideRun,
   'jchrist.rideSprint': rideSprint,
   'jchrist.breakdance': breakdance,
   'jchrist.breakdanceUp': breakdanceUp,

@@ -10,9 +10,9 @@ export interface RideState {
   swordOut: boolean;
 }
 
-/** 1 while he runs or sprints on the ground, fast enough, and nothing else owns his feet. */
+/** 1 while he sprints on the ground, fast enough, and nothing else owns his feet. */
 export function rideGoal(s: RideState): number {
-  if (s.pose !== 'run' && s.pose !== 'sprint') return 0;
+  if (s.pose !== 'sprint') return 0; // only a real sprint, not just holding forward
   if (s.speed < s.minSpeed || s.surfStance > 0.1 || s.swordOut) return 0;
   return 1;
 }

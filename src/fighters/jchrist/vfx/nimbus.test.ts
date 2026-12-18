@@ -7,13 +7,13 @@ import { rideGoal, wingsOnAirJump } from './rideRules';
 import { cloudRideSection, wingsSection } from './rideTuning';
 import { Wings, wingMotion } from './Wings';
 
-const base = { pose: 'run', speed: 6, minSpeed: 1, surfStance: 0, swordOut: false };
+const base = { pose: 'sprint', speed: 12, minSpeed: 1, surfStance: 0, swordOut: false };
 
 it('rides only when running or sprinting fast enough and nothing else owns his feet', () => {
   expect(rideGoal(base)).toBe(1);
-  expect(rideGoal({ ...base, pose: 'sprint' })).toBe(1);
+  expect(rideGoal({ ...base, pose: 'run' })).toBe(0); // holding forward is not a sprint
   expect(rideGoal({ ...base, speed: 0.5 })).toBe(0);
-  for (const pose of ['idle', 'slide', 'roll', 'jump', 'fall', 'jchrist.breakdance', 'jchrist.ascendY']) {
+  for (const pose of ['idle', 'run', 'slide', 'roll', 'jump', 'fall', 'jchrist.breakdance', 'jchrist.ascendY']) {
     expect(rideGoal({ ...base, pose })).toBe(0);
   }
   expect(rideGoal({ ...base, surfStance: 1 })).toBe(0);

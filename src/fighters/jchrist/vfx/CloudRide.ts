@@ -8,8 +8,14 @@ import { CloudEffect, type CloudTuning } from './cloud';
 import { acquirePuffs, hash, releasePuffs } from './puffs';
 import type { CloudRideTuning } from './rideTuning';
 
-const OVAL = 12;
-const TAIL = 5;
+/** A flat-bottomed cumulus: x, z, radius, and a layer (0 base, 1 piled on top). */
+const CUMULUS: readonly (readonly [number, number, number, number])[] = [
+  [0, 0, 0.3, 0], [-0.4, 0.05, 0.24, 0], [0.4, 0.05, 0.24, 0], [-0.2, -0.22, 0.22, 0], [0.2, -0.22, 0.22, 0],
+  [-0.2, 0.26, 0.22, 0], [0.2, 0.26, 0.22, 0], [-0.62, 0.15, 0.15, 0], [0.62, 0.15, 0.15, 0],
+  [-0.18, 0, 0.2, 1], [0.2, 0.02, 0.2, 1], [0, -0.12, 0.17, 1],
+];
+const OVAL = CUMULUS.length;
+const TAIL = 4;
 const SHED = 6;
 const GOLD = 0xffe08a;
 const _m = new THREE.Matrix4();
@@ -103,15 +109,16 @@ export class CloudRide {
     };
     let n = 0;
     for (let i = 0; i < OVAL; i++) {
-      const a = (i / OVAL) * Math.PI * 2 + hash(i, 1) * 0.3;
-      const r = 0.7 + 0.3 * hash(i, 2);
-      const y = this.lift - 0.04 + Math.sin(f.time * 2.2 + i * 1.9) * 0.03 + (i % 3) * 0.03;
-      place(Math.cos(a) * 0.55 * r, y + 0.05, Math.sin(a) * 0.35 * r, (0.22 + 0.1 * hash(i, 3)) * k, n++);
+      const [x, z, r, layer] = CUMULUS[i]!;
+      // Feet sink a little into the top; each puff swells and settles on its own.
+      const swell = 1 + 0.06 * Math.sin(f.time * 2.2 + i * 1.9);
+      const y = this.lift + 0.04 - r * (layer ? 0.5 : 1.0);
+      place(x, y, z, r * swell * k, n++);
     }
+    // A short tapering trail straight back.
     for (let i = 0; i < TAIL; i++) {
       const u = (i + 1) / TAIL;
-      const curl = Math.sin(f.time * 3 - u * 4) * 0.12 * u;
-      place(curl, this.lift + 0.02 + u * 0.12, 0.35 + u * t.rideTail, 0.24 * (1 - u * 0.75) * k, n++);
+      place(0, this.lift - 0.12, 0.45 + u * t.rideTail * 0.6, 0.19 * (1 - u * 0.65) * k, n++);
     }
     // While sprinting, small puffs shed from the tail and fade.
     this.shedClock -= f.dt;

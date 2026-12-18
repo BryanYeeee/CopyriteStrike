@@ -14,7 +14,7 @@ export interface Puffs {
 
 export function acquirePuffs(): Puffs {
   owners++;
-  geometry ??= new THREE.SphereGeometry(1, 8, 6);
+  geometry ??= new THREE.SphereGeometry(1, 14, 10);
   material ??= new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xc8d8f0, emissiveIntensity: 0.5 });
   return { geometry, material };
 }
