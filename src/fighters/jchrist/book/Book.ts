@@ -82,6 +82,16 @@ export class Book {
     return this.tuning.bookMaxScale * this.sizeMultiplier;
   }
 
+  /** Half its stretched length now: the radius of its hit disc (m). */
+  get bladeRadius(): number {
+    return discRadius(this.scale, this.tuning.bookLength);
+  }
+
+  /** Its hover spin before any wine (rev/s). */
+  get baseHoverSpin(): number {
+    return this.tuning.bookHoverSpin;
+  }
+
   /** Hover spin in rev/s: its own plus wine's, capped. */
   get hoverSpin(): number {
     const t = this.tuning;

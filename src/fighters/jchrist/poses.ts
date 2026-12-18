@@ -1,6 +1,7 @@
 // J Christ's poses (docs/j-christ-kit.md §4, §11): the core ones, with his own run and soar.
 import { setJoint, type Pose } from '../../presentation/pose';
 import { arms, legs, POSES, type PoseFn } from '../../presentation/poses';
+import { WINDMILL_POSES } from './breakdance/windmillPoses';
 
 /** Flying: one arm straight up, the other down his side, torso forward about 15°, legs trailing. */
 const soar: PoseFn = (pose) => {
@@ -67,25 +68,6 @@ function rise(pose: Pose, recovery: number): void {
 const ascendY: PoseFn = (pose) => rise(pose, 0);
 const ascendRecover: PoseFn = (pose, { progress = 0 }) => rise(pose, progress);
 
-/** The windmill: the body tilted back about 70°, legs in a V, the book arm out, the flask tucked. */
-const breakdance: PoseFn = (pose, { time }) => {
-  pose.pitch = 1.22;
-  pose.drop = 0.5;
-  legs(pose, 1.3, -0.2, 1.3, -0.2, false, 0.75);
-  arms(pose, 0.9, 0.2, 1.1, 0.2);
-  setJoint(pose, 'upperArmR', 0.2, 0, 0.3);
-  setJoint(pose, 'foreArmR', 1.5);
-  setJoint(pose, 'head', 0.4 + 0.05 * Math.sin(time * 14));
-};
-
-/** Getting up: from the windmill back toward standing. */
-const breakdanceUp: PoseFn = (pose, input) => {
-  const k = input.progress ?? 0;
-  breakdance(pose, input);
-  pose.pitch *= 1 - k;
-  pose.drop *= 1 - k;
-};
-
 /** Riding: side-on, knees soft, arms loose. */
 const surfStance: PoseFn = (pose, { time, speed }) => {
   const sway = Math.sin(time * 1.6) * 0.06;
@@ -150,6 +132,5 @@ export const JCHRIST_POSES: Record<string, PoseFn> = {
   'jchrist.ascendRecover': ascendRecover,
   'jchrist.surfStance': surfStance,
   'jchrist.rideSprint': rideSprint,
-  'jchrist.breakdance': breakdance,
-  'jchrist.breakdanceUp': breakdanceUp,
+  ...WINDMILL_POSES,
 };

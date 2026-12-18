@@ -14,7 +14,7 @@ import { FLASK_ID } from './flask/FlaskAbility';
 import { CLAP_AT } from './flask/BottleToss';
 import type { WaterToWineTuning } from './flask/tuning';
 import { WATER_TO_WINE_ID } from './flask/WaterToWineAbility';
-import type { PropHost } from './propHost';
+import type { PropHost, WindmillHost } from './propHost';
 import { JChristProps } from './JChristProps';
 import { JCHRIST_COLORS, jchristParts } from './look';
 import { JCHRIST_POSES } from './poses';
@@ -30,10 +30,10 @@ import { SwordView } from './ascend/SwordView';
 import type { AscendTuning } from './ascend/tuning';
 import type { SwordTuning } from './ascend/swordTuning';
 import type { BreakdanceTuning } from './breakdance/tuning';
+import { WindmillView } from './breakdance/WindmillView';
 
 const IDENTITY = new THREE.Quaternion();
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
-const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const TUMBLE_AXIS = new THREE.Vector3(-1, 0, 0);
 const _spin = new THREE.Quaternion();
 const _tilt = new THREE.Quaternion();
@@ -41,7 +41,7 @@ const _lean = new THREE.Quaternion();
 const _along = new THREE.Vector3();
 const _across = new THREE.Vector3();
 
-export class JChristPresenter implements CharacterPresenter, PropHost {
+export class JChristPresenter implements CharacterPresenter, PropHost, WindmillHost {
   private readonly rig = new ProceduralRig(jchristParts(), JCHRIST_COLORS.gold);
   private readonly anim: AnimationTuning;
   private readonly nimbus: CloudRide;
@@ -49,7 +49,7 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
   private readonly rideTuning: CloudRideTuning;
   private readonly sword: SwordView;
   private readonly ascend: AscendTuning;
-  private readonly breakdance: BreakdanceTuning;
+  private readonly windmill: WindmillView;
   readonly props: JChristProps;
   private readonly rider: SurfRider;
   private lastSurfPhase = 'off';
@@ -75,8 +75,8 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
     const swordLook = ctx.store.sections({ owner: ctx.def.id }).find((s) => s.key === `${ctx.def.id}.sword`)!
       .values as unknown as SwordTuning;
     this.sword = new SwordView(this.props, this.ascend, swordLook);
-    this.breakdance = ctx.store.sections({ owner: ctx.def.id })
-      .find((s) => s.key === `${ctx.def.id}.breakdance`)!.values as unknown as BreakdanceTuning;
+    this.windmill = new WindmillView(ctx.store.sections({ owner: ctx.def.id })
+      .find((s) => s.key === `${ctx.def.id}.breakdance`)!.values as unknown as BreakdanceTuning);
     this.surf = ctx.store.sections({ owner: ctx.def.id })
       .find((s) => s.key === `${ctx.def.id}.surf`)!.values as unknown as SurfTuning;
     this.rider = new SurfRider(this.props, this.surf);
@@ -164,6 +164,9 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
     const backing = snap.velocity.x * ahead.x + snap.velocity.z * ahead.z < -1;
     input.phase += ((speed * frameDt) / anim.strideLength) * Math.PI * (backing ? -2 : 2);
     clearPose(pose);
+    this.windmill.begin(snap);
+    input.cycle = this.windmill.cycle;
+    input.bookOut = !this.props.book.isHeld;
     const surfing = this.rider.stance > 0.5 && ['idle', 'run', 'sprint', 'crouch'].includes(snap.pose);
     const id = surfing ? 'jchrist.surfStance' : goal ? 'jchrist.rideSprint' : snap.pose;
     const shape = (JCHRIST_POSES as Record<string, PoseFn | undefined>)[id] ?? JCHRIST_POSES.idle;
@@ -171,7 +174,8 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
     this.landingBend(frameDt);
     this.tiltBody(snap, speed, frameDt);
     this.spinBody(snap, frameDt);
-    this.windmill(snap);
+    this.windmill.finish(this.rig, snap, frameDt);
+    this.props.bookView.setOpen(this.windmill.on && snap.pose !== 'jchrist.breakdanceUp');
     this.counterLean();
     streamMantle(pose, input, snap.velocity.y, anim);
     this.sword.pose(pose, frameDt, snap.pose === 'idle');
@@ -186,8 +190,12 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
     this.sword.update(rig, input.time);
     this.props.update(frameDt, scene); // after the pose, so they ride it
     this.fx.update(rig, this.props, frameDt, size,
-      snap.pose === 'roll' || snap.pose === 'jchrist.breakdance' || snap.stateId === 'combat.launch' || this.sword.out);
+      snap.pose === 'roll' || this.windmill.on || snap.stateId === 'combat.launch' || this.sword.out);
     this.sword.afterProps(scene, frameDt);
+  }
+
+  setWindmillAngle(angle: number): void {
+    this.windmill.set(angle);
   }
 
   getSocket(name: Socket, out: THREE.Vector3): THREE.Vector3 {
@@ -237,15 +245,6 @@ export class JChristPresenter implements CharacterPresenter, PropHost {
     _across.set(-cos, 0, -sin); // up × travel: positive turns the head forward
     _lean.setFromAxisAngle(_across, this.rider.lean * this.rider.stance);
     this.rig.tilt.copy(_lean).multiply(_tilt);
-  }
-
-  /** The windmill circles about the vertical; the same angle the pages leave by. */
-  private windmill(snap: MotorSnapshot): void {
-    const on = snap.pose === 'jchrist.breakdance';
-    this.props.bookView.setOpen(on);
-    if (!on) return;
-    const angle = snap.timeInState * this.breakdance.windmillRate * Math.PI * 2;
-    this.rig.tilt.setFromAxisAngle(Y_AXIS, angle);
   }
 
   /** Water to Wine: toss, clap, catch. With the sword out his hands are full, so the swap is silent. */

@@ -95,7 +95,7 @@ _Deviation: `toggleAnimTime` now blocks a flask throw for 0.6 s after 2, so two 
 
 **Done when:** he holds the book out, jumps onto it and stands there; holy water makes it grow to a giant sweeping blade, wine makes it spin faster.
 
-### [ ] T93 — Breakdance: the windmill, the air spin and the sweep
+### [x] T93 — Breakdance: the windmill, the air spin and the sweep
 **Read:** §7, §10.
 **Scope:**
 - The windmill cycle (§7.1), the book against his chest.
@@ -105,6 +105,7 @@ _Deviation: `toggleAnimTime` now blocks a flask throw for 0.6 s after 2, so two 
 **Tests:** §13 "Breakdance"; a pose test that the body roll follows the spin angle.
 
 **Done when:** 3 is a real windmill that sprays pages and hits anyone near him; 3 in the air spins him in a T-pose down into the windmill; a blessed, wine-spun book sprays big pages fast.
+*Deviation: pages from the book are their own kind (`pageBook`, sized by its blessing; `page` is from him); the sweep reports as `jchrist.breakdance`; the presenter gets the sim's spin angle through `WindmillHost` (remote players fall back to time); the roll is the rig's `spin` set from `windmillAttitude`, and the windmill poses live in `breakdance/windmillPoses.ts`. The arm and leg shapes of the cycle are a first pass and not play-tested.*
 
 ⏸ **Checkpoint 2: book, flasks and Breakdance together.** Try:
 - Loop throws in open space and near walls and stairs.
