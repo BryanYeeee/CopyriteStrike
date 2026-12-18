@@ -160,7 +160,7 @@
 
 /* A bold theme (J Christ): corner art big enough to reach well past the panels, bright, with a soft glow. */
 .gh-bold-decor .gh-decor-corner {
-  --size: 340px;
+  --size: 250px;
   opacity: 1;
   mask-image: radial-gradient(circle farthest-side at 0 0, #000 85%, transparent);
   filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 55%, transparent)) drop-shadow(1px 2px 0 var(--ink));
@@ -168,7 +168,7 @@
 
 .gh-bold-decor .gh-decor-corner.gh-tr,
 .gh-bold-decor .gh-decor-corner.gh-bl {
-  --size: 230px;
+  --size: 170px;
 }
 
 .gh-bold-decor .gh-decor path {
