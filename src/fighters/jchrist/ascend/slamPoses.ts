@@ -41,7 +41,37 @@ const superman: PoseFn = (pose) => {
   pose.drop = 0.2;
 };
 
+const smooth = (t: number) => t * t * (3 - 2 * t);
+
+/**
+ * Chucking a really heavy spear: weight back onto the rear leg, the body coiled and leaning away,
+ * the throwing arm cocked far behind and the other pointing at the target; then it all comes forward.
+ */
+const spearWindup: PoseFn = (pose, { progress = 0 }) => {
+  const k = smooth(Math.min(1, progress / 0.8));
+  arms(pose, 1.5 * k, -1.6 * k, 0.35, 0.5);
+  legs(pose, 0.2 + 0.5 * k, -0.2 - 0.9 * k, -0.2 - 0.6 * k, -0.3 - 0.8 * k, false, 0.1 + 0.12 * k);
+  setJoint(pose, 'spine', 0.05, -0.55 * k);
+  setJoint(pose, 'chest', 0.1 * k, -0.45 * k);
+  setJoint(pose, 'head', -0.1 * k, 0.5 * k);
+  pose.pitch = 0.45 * k;
+  pose.drop = 0.3 * k;
+};
+
+/** The crouch before the dive: coiled low, the arms swept back, all of it ready to fire. */
+const diveCharge: PoseFn = (pose, { progress = 0 }) => {
+  const k = smooth(progress);
+  arms(pose, -1.0 * k, -1.0 * k, 0.5, 0.2);
+  legs(pose, 1.2 * k, -1.9 * k, 1.1 * k, -1.8 * k, false, 0.05);
+  setJoint(pose, 'spine', -0.7 * k);
+  setJoint(pose, 'head', 0.4 * k);
+  pose.pitch = -0.15 * k;
+  pose.drop = 0.45 * k;
+};
+
 export const SLAM_POSES: Record<string, PoseFn> = {
+  'jchrist.swordSpearWindup': spearWindup,
+  'jchrist.swordDiveCharge': diveCharge,
   'jchrist.swordDive': superman,
   'jchrist.swordSlamHang': hang,
   'jchrist.swordSlamDive': dive,

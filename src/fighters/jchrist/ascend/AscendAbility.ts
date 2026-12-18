@@ -10,13 +10,11 @@ import { AscendState, ASCEND_STATE } from './AscendState';
 import { HolySword } from './HolySword';
 import { SlamLine } from './SlamLine';
 import { SLAM_STATE, SwordSlamState } from './SwordSlamState';
-import { SLAM_IMPACT_ID, slamImpact } from './slamImpact';
+import { SLAM_IMPACT_ID, slamImpact, strikeImpact } from './slamImpact';
 import { DIVE_STATE, SwordDiveState } from './SwordDiveState';
-import { HaloRing } from './HaloRing';
-import { poundImpact } from './poundImpact';
 import { POUND_STATE, SwordPoundState, ThrownPose } from './SwordPoundState';
 import { THROW_ID, ThrownSword } from './ThrownSword';
-import { towardAim } from '../aiming';
+import { aimYaw, towardAim } from '../aiming';
 import { areAllies } from '../../../combat/CombatWorld';
 import { chestOf } from '../../../combat/hitTests';
 import type { Combatant, HitSpec } from '../../../combat/types';
@@ -29,8 +27,8 @@ export const ASCEND_ID = 'jchrist.ascend';
 /** The gate entry, from entry until recovery starts. */
 export const ASCEND_ACTION = 'ascend';
 const _boost = new Vector3();
-/** The sword's pose in each phase of the Pound. */
-const POUND_VIEW = { windup: null, toss: 'hang', hang: 'hang', pound: 'dive', land: 'kneel' } as const;
+/** The sword's pose in each phase of the Toss. */
+const POUND_VIEW = { windup: null, toss: 'hang', hang: 'hang' } as const;
 const _origin = new Vector3();
 const _aim = new Vector3();
 const _chest = new Vector3();
@@ -48,13 +46,12 @@ export class AscendAbility implements AbilityModule {
   private slammed = false;
   private thrown!: ThrownSword;
   private poundState!: SwordPoundState;
-  private halo!: HaloRing;
+  private dive!: SwordDiveState;
+  private throwSprint = false;
+  private slamStarted = false;
   private readonly poundCooldown = new Cooldown();
-  private poundOrbs = false;
   private readonly poundSword = new ThrownPose();
   private readonly throwCooldown = new Cooldown();
-  private windup = 0;
-  private diveWait = 0;
   private readonly diveStruck = new Set<Combatant>();
   private readonly diveSpec: HitSpec = { damage: 0, baseKnockback: 8, knockbackGrowth: 4, launchAngle: 35 };
   private motorState = '';
@@ -106,17 +103,16 @@ export class AscendAbility implements AbilityModule {
     this.slam = new SwordSlamState(this.swordTuning);
     ctx.motor.registerState(this.slam);
     this.thrown = new ThrownSword(ctx, this.swordTuning);
-    ctx.motor.registerState(new SwordDiveState(this.swordTuning, this.thrown));
+    this.dive = new SwordDiveState(this.swordTuning, this.thrown);
+    ctx.motor.registerState(this.dive);
     this.poundState = new SwordPoundState(this.swordTuning);
     ctx.motor.registerState(this.poundState);
-    this.halo = new HaloRing(ctx, this.swordTuning);
   }
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
     this.cooldown.tick(dt);
     this.line.tick(dt);
     this.thrown.tick(dt);
-    this.halo.tick(dt);
     this.poundCooldown.tick(dt);
     this.throwCooldown.tick(dt);
     this.motorState = ctx.motor.snapshot.stateId;
@@ -150,10 +146,12 @@ export class AscendAbility implements AbilityModule {
       ctx.buttons.claim('d1');
       ctx.buttons.claim('d3');
       this.grounded = ctx.motor.snapshot.grounded;
+      this.slamStarted = false;
       this.updateSlam(ctx, inState);
-      this.updateThrow(ctx, dt);
+      this.updateThrow(ctx);
       this.updatePound(ctx);
-      if (this.thrown.away || this.windup > 0 || this.motorState === POUND_STATE) this.sword.cancel();
+      if (this.thrown.away || this.slamStarted || this.motorState === POUND_STATE || this.motorState === DIVE_STATE ||
+        this.motorState === SLAM_STATE) this.sword.cancel();
       else this.sword.update(dt);
       if (this.profiled) {
         const wanted = this.sword.spin.active ? this.spinSet : this.sword.holding ? this.heldSet : this.swordSet;
@@ -179,7 +177,8 @@ export class AscendAbility implements AbilityModule {
     const host = presenter as Partial<SwordHost>;
     host.setSwordCharge?.(this.shown.active && this.charge.charging, this.charge.airCharge, this.charge.orbs);
     host.setThrownSword?.(this.poundSword.away ? this.poundSword : this.thrown,
-      this.windup > 0 || (this.motorState === POUND_STATE && this.poundState.phase === 'windup'));
+      (this.motorState === DIVE_STATE && this.dive.phase === 'windup') ||
+      (this.motorState === POUND_STATE && this.poundState.phase === 'windup'));
     host.setSlamPhase?.(!this.shown.active ? null : this.motorState === SLAM_STATE ? this.slam.phase
       : this.motorState === POUND_STATE ? POUND_VIEW[this.poundState.phase] : null);
     host.setSlamLine?.(this.line, this.swordTuning.slamLineSpeed);
@@ -188,8 +187,6 @@ export class AscendAbility implements AbilityModule {
   reset(): void {
     this.charge.reset();
     this.thrown.reset();
-    this.halo.reset();
-    this.windup = this.diveWait = 0;
     this.line.reset();
     if (this.profiled) {
       this.profiled = false;
@@ -239,55 +236,44 @@ export class AscendAbility implements AbilityModule {
     this.offs.forEach((off) => off());
   }
 
-  /** 3: Toss and Pound. Its impact and the halo ring are dealt here. */
+  /** 3: Toss. He throws the sword up, leaps after it and catches it at the apex: no slam of its own. */
   private updatePound(ctx: AbilityContext): void {
     const snap = ctx.motor.snapshot;
     const busy = snap.stateId === SLAM_STATE || snap.stateId === DIVE_STATE || snap.stateId === POUND_STATE;
-    if (!busy && !this.thrown.away && this.windup <= 0 && this.poundCooldown.ready &&
+    if (!busy && !this.thrown.away && this.poundCooldown.ready &&
       ctx.gate.isRunning('sword') && ctx.buttons.raw('d3').pressed) {
-      this.charge.spend();
-      this.poundOrbs = this.charge.consumeOrbs();
       ctx.motor.requestState(POUND_STATE);
-      ctx.events.emit('ability:used', { ability: ASCEND_ID, variant: 'pound' });
-    }
-    if (snap.stateId === POUND_STATE && this.poundState.takeImpact()) {
-      const struck = poundImpact(ctx, this.swordTuning, this.tuning, this.poundState.impactAt, this.poundOrbs);
-      const bonus = this.poundOrbs ? this.swordTuning.slamOrbBonus : 1;
-      this.halo.start(this.poundState.impactAt, this.swordTuning.poundRingRadius * bonus, struck);
       this.poundCooldown.start(this.swordTuning.poundCooldown);
+      ctx.events.emit('ability:used', { ability: ASCEND_ID, variant: 'pound' });
     }
     this.poundState.flight(this.poundSword, snap.position);
   }
 
   /**
-   * 1 on the ground: the Sword Throw and the superman dive after it. A short windup, the throw, then
-   * `diveDelay` later he flies at the sword. A dive that fails sends the sword home.
+   * 1 on the ground: the Sword Throw. The whole move runs in the dive state (a heavy spear windup, the
+   * throw, a crouching charge, the dive); here the sword is thrown when the state says so, and the
+   * body hits are dealt. A dive that fails sends the sword home.
    */
-  private updateThrow(ctx: AbilityContext, dt: number): void {
+  private updateThrow(ctx: AbilityContext): void {
     const t = this.swordTuning;
     const snap = ctx.motor.snapshot;
-    const free = snap.stateId !== SLAM_STATE && snap.stateId !== DIVE_STATE && ctx.gate.isRunning('sword');
-    if (free && snap.grounded && !this.thrown.away && this.windup <= 0 && this.throwCooldown.ready &&
-      ctx.buttons.raw('d1').pressed) {
-      this.windup = Math.max(t.throwWindup, 1e-3);
+    const inDive = snap.stateId === DIVE_STATE;
+    const free = snap.stateId !== SLAM_STATE && !inDive && ctx.gate.isRunning('sword');
+    if (free && snap.grounded && !this.thrown.away && this.throwCooldown.ready && ctx.buttons.raw('d1').pressed) {
+      this.throwSprint = this.lastPose === 'sprint';
+      ctx.motor.requestState(DIVE_STATE);
       ctx.events.emit('ability:used', { ability: THROW_ID, variant: 'windup', duration: t.throwWindup });
     }
-    if (this.windup > 0 && (this.windup -= dt) <= 0) {
-      this.windup = 0;
+    if (inDive && this.dive.takeThrow()) {
       chestOf(ctx.self, _origin);
       towardAim(ctx, _origin, _aim);
-      this.thrown.throwFrom(_origin, _aim);
+      this.thrown.throwFrom(_origin, _aim, this.throwSprint);
       this.diveStruck.clear();
-      this.diveWait = t.diveDelay;
       this.throwCooldown.start(t.swordThrowCooldown);
       ctx.events.emit('ability:used', { ability: THROW_ID, variant: 'throw' });
     }
-    if (this.diveWait > 0 && (this.diveWait -= dt) <= 0) {
-      this.diveWait = 0;
-      if (this.thrown.away) ctx.motor.requestState(DIVE_STATE);
-    }
-    if (snap.stateId === DIVE_STATE) this.diveHits(ctx);
-    else if (this.diveWait <= 0 && this.thrown.phase === 'hang') this.thrown.recall(); // nobody is coming for it
+    if (inDive && this.dive.phase === 'fly') this.diveHits(ctx);
+    else if (!inDive && this.thrown.phase === 'hang') this.thrown.recall(); // nobody is coming for it
   }
 
   /** His body hits each target in his path once. */
@@ -303,24 +289,37 @@ export class AscendAbility implements AbilityModule {
     });
   }
 
-  /** 1 in the air: the Holy Slam. Its impact is dealt here, once the state reports it. */
+  /**
+   * In the air, 1 is the Holy Slam and LMB is the strike: the same hang, dive and kneel, forward
+   * at an angle. The strike also sends the slam line, and everything about it grows with the drop.
+   */
   private updateSlam(ctx: AbilityContext, inAscend: boolean): void {
     const snap = ctx.motor.snapshot;
     const inSlam = snap.stateId === SLAM_STATE;
     if (snap.grounded && !inSlam) this.slammed = false;
-    if (!inSlam && !this.slammed && !snap.grounded && ctx.buttons.raw('d1').pressed && ctx.gate.isRunning('sword')) {
+    if (inSlam && this.slam.phase === 'hang') ctx.motor.face(aimYaw(ctx));
+    const wants = !inSlam && !this.slammed && !snap.grounded && ctx.gate.isRunning('sword') &&
+      snap.stateId !== DIVE_STATE;
+    const strike = wants && ctx.buttons.raw('primary').pressed;
+    if (strike || (wants && ctx.buttons.raw('d1').pressed)) {
       if (inAscend) {
         this.state.endRise();
         this.state.forceRecovery(); // the Slam ends the rise
       }
-      this.slammed = true;
+      this.slammed = this.slamStarted = true;
       this.slamCharge = this.charge.spend();
       this.slamOrbs = this.charge.consumeOrbs();
-      ctx.motor.requestState(SLAM_STATE);
+      ctx.motor.face(aimYaw(ctx));
+      ctx.motor.requestState(SLAM_STATE, strike ? 'strike' : 'slam');
       ctx.events.emit('ability:used', { ability: SLAM_IMPACT_ID, variant: 'start' });
     }
     if (inSlam && this.slam.takeImpact()) {
-      slamImpact(ctx, this.swordTuning, this.tuning, this.slam.impactAt, this.slamCharge, this.slamOrbs);
+      if (this.slam.kind === 'strike') {
+        const { struck, scale } = strikeImpact(ctx, this.swordTuning, this.tuning, this.slam.impactAt, this.slam.dropHeight, this.slamOrbs);
+        this.line.start(this.slam.impactAt, snap.facingYaw, struck, scale);
+      } else {
+        slamImpact(ctx, this.swordTuning, this.tuning, this.slam.impactAt, this.slamCharge, this.slamOrbs);
+      }
     }
   }
 

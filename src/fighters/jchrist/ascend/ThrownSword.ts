@@ -29,6 +29,8 @@ export interface ThrownView {
   readonly direction: Vector3;
   /** Radians, turned about the blade's own axis. */
   readonly roll: number;
+  /** Blade size: 1, or larger out of a sprint. */
+  readonly scale: number;
 }
 
 export class ThrownSword implements ThrownView {
@@ -36,6 +38,8 @@ export class ThrownSword implements ThrownView {
   readonly position = new Vector3();
   readonly direction = new Vector3(0, 0, -1);
   roll = 0;
+  scale = 1;
+  private range = 0;
   private travelled = 0;
   private readonly struck = new Set<Combatant>();
   private readonly spec: HitSpec = { damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: 30 };
@@ -46,7 +50,10 @@ export class ThrownSword implements ThrownView {
     return this.phase !== 'idle';
   }
 
-  throwFrom(origin: Vector3, aim: Vector3): void {
+  /** Out of a sprint it goes farther, and is bigger. */
+  throwFrom(origin: Vector3, aim: Vector3, sprint = false): void {
+    this.range = this.t.swordThrowRange * (sprint ? this.t.throwSprintRange : 1);
+    this.scale = sprint ? this.t.throwSprintScale : 1;
     this.phase = 'fly';
     this.position.copy(origin);
     this.direction.copy(aim).normalize();
@@ -91,7 +98,7 @@ export class ThrownSword implements ThrownView {
       return;
     }
     let step = t.swordThrowSpeed * dt;
-    const room = t.swordThrowRange - this.travelled;
+    const room = this.range - this.travelled;
     let stops = false;
     if (step >= room) {
       step = Math.max(0, room);
@@ -103,7 +110,7 @@ export class ThrownSword implements ThrownView {
     }
     this.position.addScaledVector(this.direction, step);
     this.travelled += step;
-    this.ctx.combat.forEachInRadius(this.position, HIT_RADIUS, this.ctx.self.id, this.contact);
+    this.ctx.combat.forEachInRadius(this.position, HIT_RADIUS * this.scale, this.ctx.self.id, this.contact);
     if (stops) this.phase = 'hang';
   }
 

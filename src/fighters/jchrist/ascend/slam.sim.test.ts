@@ -32,8 +32,8 @@ function setup() {
 describe('Holy Slam', () => {
   it('hangs, dives and kneels, hitting everyone in reach and none beyond', () => {
     const { sim, t, enemy, tap, hits } = setup();
-    const near = enemy('near', 2, 0);
-    const far = enemy('far', 9, 0);
+    const near = enemy('near', 0, -6.9);
+    const far = enemy('far', 0, -17);
     sim.place(0, 12, 0);
     sim.step();
     tap('Digit1');
@@ -100,22 +100,16 @@ describe('Holy Slam', () => {
     expect(orbed.radius).toBe(t.slamOrbBonus);
   });
 
-  it('a fully charged slam hits harder than a plain one', () => {
-    const plain = setup();
-    const a = plain.enemy('a', 2, 0);
-    plain.sim.place(0, 4, 0);
-    plain.sim.step();
-    plain.tap('Digit1');
-    plain.sim.run(2);
-    const charged = setup();
-    const b = charged.enemy('b', 2, 0);
-    charged.sim.place(0, 30, 0);
-    charged.sim.step();
-    charged.sim.run(1.2); // falling in the charge pose
-    charged.tap('Digit1');
-    charged.sim.run(3);
-    expect(a.percent).toBeGreaterThan(0);
-    expect(b.percent).toBeGreaterThan(a.percent);
+  it('goes forward at an angle, not straight down, and builds its speed', () => {
+    const { sim, t, tap } = setup();
+    sim.place(0, 20, 0);
+    sim.step();
+    tap('Digit1');
+    const speeds: number[] = [];
+    sim.run(1.5, () => { if (sim.motor.snapshot.pose === 'jchrist.swordSlamDive') speeds.push(-sim.motor.velocity.y); });
+    expect(speeds[0]!).toBeLessThan(t.slamDiveSpeed * 0.8); // not abrupt
+    expect(speeds[speeds.length - 1]!).toBeGreaterThan(speeds[0]!);
+    expect(sim.motor.snapshot.position.z).toBeLessThan(-5); // landed in front of where he started
   });
 
   it('can be cancelled by a jump once the kneel lock is over', () => {

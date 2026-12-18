@@ -12,7 +12,6 @@ import { CHOP_ID, DRAW_TIME, SWORD_ID } from './HolySword';
 import { ORBS_ID } from './SwordCharge';
 import { brace, CARRY, CHARGE, GUARD, sampleSwing, SLAM_DIVE, SLAM_KNEEL, SPIN, SwordPose, THROW } from './swordSwing';
 import type { ThrownView } from './ThrownSword';
-import { POUND_ID } from './poundImpact';
 import { SLAM_IMPACT_ID } from './slamImpact';
 import { heavyPhase, heft, type Heft } from './swordHeft';
 import { SwordTrail } from './SwordTrail';
@@ -41,6 +40,7 @@ const _shoulder = new THREE.Vector3();
 const _toHand = new THREE.Vector3();
 
 const PALM = 0.125;
+const FLIP_ROLL = Math.PI / 4;
 const FLIP_AXIS = new THREE.Vector3(-1, 0, 0); // a front flip turns about the left-pointing axis
 const UP = new THREE.Vector3(0, 1, 0);
 const _yawQ = new THREE.Quaternion();
@@ -152,7 +152,7 @@ export class SwordView {
   }
 
   onMove({ ability, variant, duration, x, y, z, radius, charge }: GameEvents['ability:used']): void {
-    if (ability === SLAM_IMPACT_ID || ability === POUND_ID) {
+    if (ability === SLAM_IMPACT_ID) {
       if (variant === 'impact') this.impactFx.play(x ?? 0, y ?? 0, z ?? 0, radius ?? 5, charge ?? 0);
       return;
     }
@@ -249,6 +249,8 @@ export class SwordView {
       if (recovery >= 1) this.stroke = 0;
     } else {
       this.current.blend(this.spinning ? this.start : GUARD, SPIN, this.spinWeight);
+      // In the air the blade is turned 45 degrees so it chops in the direction he is flipping.
+      this.current.roll += FLIP_ROLL * this.blend * this.spinWeight;
       this.cutting = this.spinning;
     }
     if (!this.stroke) this.weight.pitch = this.weight.drop = this.weight.bend = 0;
@@ -347,8 +349,10 @@ export class SwordView {
     flask.prop.content.visible = false;
     const progress = clamp(this.age / DRAW_TIME, 0, 1);
     this.props.swordMorph = smooth((progress - 0.32) / 0.55);
-    this.props.swordLength = this.tuning.swordReach - 0.7;
-    this.props.swordScale = this.look.swordScale;
+    // A sprint throw is a bigger sword, in the air and as it comes back to his hands.
+    const grown = this.thrown?.away ? this.thrown.scale : 1;
+    this.props.swordLength = (this.tuning.swordReach - 0.7) * grown;
+    this.props.swordScale = this.look.swordScale * grown;
     this.props.swordTime = time;
     this.props.swordCharge = this.chargeW * this.airCharge;
 

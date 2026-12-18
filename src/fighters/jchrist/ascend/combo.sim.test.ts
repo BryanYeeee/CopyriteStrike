@@ -72,16 +72,16 @@ describe('the held combo', () => {
     expect(strokes[count]!.duration).toBeCloseTo(ascend.chopTime * STAGE_FACTOR[0], 2); // back to the slow start
   });
 
-  it('a held combo in the air chops without ground impact or line', () => {
-    const { sim, module, enemy, run } = setup();
-    const far = enemy('far', -8);
-    sim.place(0, 6, 0);
+  it('LMB in the air is the strike slam, not a chop', () => {
+    const { sim, module, run } = setup();
+    sim.place(0, 10, 0);
     sim.step();
     sim.input.press('KeyQ');
-    run(0.8);
+    sim.step();
     sim.input.release('KeyQ');
-    expect(module.line.active).toBe(false);
-    expect(far.percent).toBe(0);
+    expect(sim.motor.snapshot.stateId).toBe('jchrist.swordSlam');
+    run(3);
+    expect(module.line.travelled).toBeGreaterThan(0); // the third-hit line, from the strike
   });
 });
 

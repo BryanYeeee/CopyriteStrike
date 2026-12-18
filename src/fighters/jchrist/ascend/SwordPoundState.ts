@@ -1,5 +1,7 @@
-// jchrist.swordPound (docs/characters/j-christ.md §9.8): toss the sword up and forward, leap after it,
-// catch it at the apex and pound straight down. Windup only on the ground. The sword's flight is a
+// jchrist.swordPound (docs/characters/j-christ.md §9.8, changed): toss the sword up and forward, leap
+// after it and catch it at the apex, then drop into the air state holding it overhead, where the
+// charge builds. It no longer pounds: the slam is LMB or 1 in the air, and it grows with the height.
+// Windup only on the ground. The sword's flight is a
 // pure function of the state's clock and where he is, so the catch always lines up.
 import { Vector3 } from 'three';
 import type { MotorContext, MovementState, PoseId } from '../../../movement/types';
@@ -8,7 +10,7 @@ import type { SwordTuning } from './swordTuning';
 import type { ThrownView } from './ThrownSword';
 
 export const POUND_STATE = 'jchrist.swordPound';
-export type PoundPhase = 'windup' | 'toss' | 'hang' | 'pound' | 'land';
+export type PoundPhase = 'windup' | 'toss' | 'hang';
 /** The short hold at the apex while he grabs the sword (s). */
 export const POUND_HANG = 0.08;
 /** Where he catches it: above his head (m, at his feet origin). */
@@ -28,7 +30,6 @@ export class SwordPoundState implements MovementState {
   phase: PoundPhase = 'windup';
   private phaseTime = 0;
   private apex = 0.3;
-  private impacted = false;
   readonly impactAt = new Vector3();
   private readonly tossFrom = new Vector3();
   private readonly feet = new Vector3();
@@ -37,11 +38,11 @@ export class SwordPoundState implements MovementState {
   constructor(private readonly t: SwordTuning) {}
 
   get snapToGround(): boolean {
-    return this.phase === 'windup' || this.phase === 'land';
+    return this.phase === 'windup';
   }
 
   get hints() {
-    return this.phase === 'land' ? { sprintDodge: 'Roll', jump: 'Jump' } : { sprintDodge: 'Locked', slide: 'Locked' };
+    return { sprintDodge: 'Locked', slide: 'Locked' };
   }
 
   profile(): Profile {
@@ -49,17 +50,10 @@ export class SwordPoundState implements MovementState {
   }
 
   canBeInterrupted(by: string): boolean {
-    return by.startsWith('combat') || (this.phase === 'land' && this.phaseTime >= 0.05);
-  }
-
-  takeImpact(): boolean {
-    const was = this.impacted;
-    this.impacted = false;
-    return was;
+    return by.startsWith('combat');
   }
 
   enter(ctx: MotorContext): void {
-    this.impacted = false;
     this.phaseTime = 0;
     this.facing = ctx.facingYaw;
     if (ctx.ground.grounded) {
@@ -98,19 +92,8 @@ export class SwordPoundState implements MovementState {
       if (ctx.velocity.y <= 0 || ctx.headBlocked) this.hang(ctx);
     } else if (this.phase === 'hang') {
       ctx.velocity.set(0, 0, 0);
-      if (this.phaseTime >= POUND_HANG) {
-        this.phase = 'pound';
-        this.phaseTime = 0;
-        ctx.velocity.set(0, -t.poundSpeed, 0);
-      }
-    } else if (this.phase === 'pound') {
-      ctx.velocity.set(0, -t.poundSpeed, 0);
-    } else {
-      ctx.velocity.set(0, -1, 0);
-      const buffer = ctx.tuning.input.actionBufferTime;
-      const cancel = this.phaseTime >= 0.05 &&
-        (ctx.intents.peek('jump', buffer) || ctx.intents.peek('dodge', buffer));
-      if (cancel || this.phaseTime >= t.poundLand) ctx.transition('ground');
+      // Then the air state takes him, sword overhead, ready to slam.
+      if (this.phaseTime >= POUND_HANG) ctx.transition('air');
     }
   }
 
@@ -120,27 +103,18 @@ export class SwordPoundState implements MovementState {
     ctx.velocity.set(0, 0, 0);
   }
 
-  postMove(ctx: MotorContext): void {
-    if (this.phase !== 'pound' || !ctx.ground.grounded) return;
-    this.phase = 'land';
-    this.phaseTime = 0;
-    this.impacted = true;
-    this.impactAt.copy(ctx.position);
-    ctx.velocity.set(0, 0, 0);
-  }
+  postMove(): void {}
 
   exit(): void {
     this.phase = 'windup';
   }
 
   pose(): PoseId {
-    return this.phase === 'windup' ? 'jchrist.ascendGather'
-      : this.phase === 'pound' ? 'jchrist.swordSlamDive'
-        : this.phase === 'land' ? 'jchrist.swordSlamKneel' : 'jchrist.swordSlamHang';
+    return this.phase === 'windup' ? 'jchrist.ascendGather' : 'jchrist.swordSlamHang';
   }
 
   progress(): number {
-    const length = this.phase === 'windup' ? this.t.tossWindup : this.phase === 'land' ? this.t.poundLand : 1;
+    const length = this.phase === 'windup' ? this.t.tossWindup : 1;
     return Math.min(1, this.phaseTime / Math.max(length, 1e-3));
   }
 
@@ -172,4 +146,5 @@ export class ThrownPose implements ThrownView {
   readonly position = new Vector3();
   readonly direction = new Vector3(0, -1, 0);
   roll = 0;
+  scale = 1;
 }

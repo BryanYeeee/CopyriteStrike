@@ -1,4 +1,6 @@
-// jchrist.swordSlam (docs/characters/j-christ.md §9.6): hang, dive, impact, kneel. One per airtime.
+// jchrist.swordSlam (docs/characters/j-christ.md §9.6, changed): hang, dive, impact, kneel. One per
+// airtime. The dive goes forward at an angle, not straight down, and builds its speed rather than
+// starting at full tilt. `kind` is 'slam' (1) or 'strike' (LMB: steeper forward, with the slam line).
 // The state only moves him; the ability reads `takeImpact()` and deals the hit.
 import { Vector3 } from 'three';
 import type { MotorContext, MovementState, PoseId } from '../../../movement/types';
@@ -7,16 +9,18 @@ import type { SwordTuning } from './swordTuning';
 
 export const SLAM_STATE = 'jchrist.swordSlam';
 export type SlamPhase = 'hang' | 'dive' | 'kneel';
-/** Horizontal speed kept on entering the dive. */
-const KEEP = 0.3;
-/** Steering toward the aim while diving (m/s²). */
-const STEER = 14;
+export type SlamKind = 'slam' | 'strike';
 const MAX_DIVE = 90;
 
 export class SwordSlamState implements MovementState {
   readonly id = SLAM_STATE;
   readonly collisionResponse = 'project';
   phase: SlamPhase = 'hang';
+  kind: SlamKind = 'slam';
+  /** How far he fell from the start of the slam to the ground (m). */
+  dropHeight = 0;
+  private startY = 0;
+  private speed = 0;
   private phaseTime = 0;
   private impacted = false;
   readonly impactAt = new Vector3();
@@ -47,7 +51,10 @@ export class SwordSlamState implements MovementState {
     return was;
   }
 
-  enter(ctx: MotorContext): void {
+  enter(ctx: MotorContext, _from: string, payload?: unknown): void {
+    this.kind = payload === 'strike' ? 'strike' : 'slam';
+    this.startY = ctx.position.y;
+    this.dropHeight = 0;
     this.phase = 'hang';
     this.phaseTime = 0;
     this.impacted = false;
@@ -62,15 +69,12 @@ export class SwordSlamState implements MovementState {
       if (this.phaseTime >= t.slamHang) {
         this.phase = 'dive';
         this.phaseTime = 0;
-        ctx.velocity.x *= KEEP;
-        ctx.velocity.z *= KEEP;
-        ctx.velocity.y = -t.slamDiveSpeed;
+        this.speed = t.slamDiveSpeed * t.slamDiveStart;
+        this.steer(ctx);
       }
     } else if (this.phase === 'dive') {
-      ctx.velocity.y = Math.max(-MAX_DIVE, ctx.velocity.y - t.slamDiveAccel * dt);
-      const { wishDir, wishMag } = ctx.intents;
-      ctx.velocity.x = ctx.velocity.x + wishDir.x * wishMag * STEER * dt;
-      ctx.velocity.z = ctx.velocity.z + wishDir.z * wishMag * STEER * dt;
+      this.speed = Math.min(MAX_DIVE, this.speed + t.slamDiveAccel * dt);
+      this.steer(ctx);
     } else {
       ctx.velocity.set(0, -1, 0);
       const buffer = ctx.tuning.input.actionBufferTime;
@@ -87,7 +91,17 @@ export class SwordSlamState implements MovementState {
     this.phaseTime = 0;
     this.impacted = true;
     this.impactAt.copy(ctx.position);
+    this.dropHeight = Math.max(0, this.startY - ctx.position.y);
     ctx.velocity.set(0, 0, 0);
+  }
+
+  /** Down and forward: at `slamDiveAngle` off vertical (steeper for the LMB strike), toward his facing. */
+  private steer(ctx: MotorContext): void {
+    const t = this.t;
+    const angle = ((this.kind === 'strike' ? t.strikeDiveAngle : t.slamDiveAngle) * Math.PI) / 180;
+    ctx.velocity.x = -Math.sin(ctx.facingYaw) * Math.sin(angle) * this.speed;
+    ctx.velocity.z = -Math.cos(ctx.facingYaw) * Math.sin(angle) * this.speed;
+    ctx.velocity.y = -Math.cos(angle) * this.speed;
   }
 
   exit(): void {

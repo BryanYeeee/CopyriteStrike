@@ -48,18 +48,12 @@ describe('holy sword', () => {
     expect(sim.motor.snapshot.position.z).toBeCloseTo(-1.56, 2);
   });
 
-  it('keeps the step inside walls and skips it in the air', () => {
+  it('keeps the step inside walls', () => {
     const wall = setup(true);
     wall.tap('KeyQ');
     wall.sim.run(0.7);
     expect(wall.sim.motor.snapshot.position.z).toBeGreaterThan(-0.51);
     expect(wall.sim.motor.snapshot.position.z).toBeLessThan(-0.1);
-    const air = setup();
-    air.sim.place(0, 8, 0);
-    air.sim.step();
-    air.tap('KeyQ');
-    air.sim.run(0.5);
-    expect(air.sim.motor.snapshot.position.z).toBeCloseTo(0);
   });
 
   it('buffers distinct presses up to three chops, with a stronger last hit', () => {

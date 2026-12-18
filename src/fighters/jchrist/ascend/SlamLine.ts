@@ -30,6 +30,9 @@ export class SlamLine {
   /** Seconds since it ended, for fading the effect out. */
   sinceEnd = Infinity;
   travelled = 0;
+  /** This line's length (m) and its damage multiplier: a bigger slam sends a longer, harder line. */
+  length = 0;
+  power = 1;
   private yaw = 0;
   private readonly struck = new Set<Combatant>();
   private readonly spec: HitSpec = { damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: 0 };
@@ -37,7 +40,9 @@ export class SlamLine {
   constructor(private readonly ctx: AbilityContext, private readonly t: SwordTuning) {}
 
   /** `at` is the point on the ground the line starts from. */
-  start(at: Vector3, yaw: number, already?: ReadonlySet<Combatant>): void {
+  start(at: Vector3, yaw: number, already?: ReadonlySet<Combatant>, scale = 1): void {
+    this.length = this.t.slamLineLength * scale;
+    this.power = scale;
     this.active = true;
     this.origin.copy(at);
     this.head.copy(at);
@@ -66,7 +71,7 @@ export class SlamLine {
       return;
     }
     const { t } = this;
-    const step = Math.min(t.slamLineSpeed * dt, Math.max(0, t.slamLineLength - this.travelled));
+    const step = Math.min(t.slamLineSpeed * dt, Math.max(0, this.length - this.travelled));
     _dir.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     // A wall ahead above step height stops it where it is.
     _from.copy(this.head).setY(this.head.y + STEP_HEIGHT);
@@ -85,7 +90,7 @@ export class SlamLine {
       return;
     }
     this.sweep();
-    if (this.travelled >= t.slamLineLength) this.stop();
+    if (this.travelled >= this.length) this.stop();
   }
 
   private sweep(): void {
@@ -99,7 +104,7 @@ export class SlamLine {
     if (areAllies(self, target) || this.struck.has(target)) return;
     this.struck.add(target);
     const { spec, t } = this;
-    spec.damage = t.slamLineDamage;
+    spec.damage = t.slamLineDamage * this.power;
     spec.baseKnockback = t.slamLineLaunch;
     spec.knockbackGrowth = 5;
     spec.launchAngle = 55;
