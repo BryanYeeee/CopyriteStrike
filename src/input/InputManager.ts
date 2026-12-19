@@ -7,6 +7,7 @@ import type { GameEvents } from '../core/events';
 import type { ActionId, InputFrame } from './actions';
 import { DEFAULT_BINDINGS, type Bindings } from './bindings';
 import { isTextEntry, lockPointer } from './domHelpers';
+import { TouchControls, touchDevice } from './TouchControls';
 import { InputState } from './InputState';
 
 /** Browsers occasionally spike under pointer lock; larger moves are discarded (px). */
@@ -44,6 +45,7 @@ export class InputManager {
   private readonly state: InputState;
   private readonly pending = { x: 0, y: 0 };
   private readonly lockListeners = new Set<(locked: boolean) => void>();
+  private readonly touch?: TouchControls;
   private hasPlayed = false;
   private characterWheelOpen = false;
 
@@ -54,19 +56,29 @@ export class InputManager {
     bindings: Bindings = DEFAULT_BINDINGS,
   ) {
     this.state = new InputState(bindings);
+    if (touchDevice()) this.touch = new TouchControls(this.state, this.pending, () => this.releaseLock());
     this.listen();
   }
 
   get locked(): boolean {
-    return document.pointerLockElement === this.canvas;
+    return this.touch ? !this.touch.root.hidden : document.pointerLockElement === this.canvas;
   }
 
   requestLock(): Promise<void> {
+    if (this.touch) {
+      this.touch.root.hidden = false;
+      this.lockChanged();
+      return Promise.resolve();
+    }
     return lockPointer(this.canvas, this.settings.rawMouse);
   }
 
   releaseLock(): void {
-    if (this.locked) document.exitPointerLock();
+    if (!this.locked) return;
+    if (this.touch) {
+      this.touch.root.hidden = true;
+      this.lockChanged();
+    } else document.exitPointerLock();
   }
 
   prepareForNavigation(): void {
@@ -109,6 +121,7 @@ export class InputManager {
   }
 
   private reset(): void {
+    this.touch?.reset();
     this.state.clear();
     this.pending.x = this.pending.y = 0;
   }
@@ -135,6 +148,17 @@ export class InputManager {
     this.state.press(event.code);
   }
 
+  private lockChanged(): void {
+    const locked = this.locked;
+    if (locked) {
+      this.hasPlayed = true;
+      (document.activeElement as HTMLElement | null)?.blur();
+    } else {
+      this.reset();
+    }
+    for (const listener of this.lockListeners) listener(locked);
+  }
+
   private listen(): void {
     window.addEventListener('keydown', (e) => this.onKeyDown(e));
     // Releases are always processed, or keys would stick when focus moves.
@@ -144,6 +168,7 @@ export class InputManager {
     });
 
     window.addEventListener('mousedown', (e) => {
+      if (this.touch) return;
       if (e.button === 1 || e.button > 2) e.preventDefault(); // autoscroll, back/forward
       if (this.characterWheelOpen) return;
       if (this.locked) this.state.press(`Mouse${e.button}`);
@@ -151,12 +176,13 @@ export class InputManager {
       else if (e.target === this.canvas) this.requestLock();
     });
     window.addEventListener('mouseup', (e) => {
+      if (this.touch) return;
       if (e.button > 2) e.preventDefault();
       if (this.characterWheelOpen) return;
       this.state.release(`Mouse${e.button}`);
     });
     window.addEventListener('mousemove', (e) => {
-      if (this.characterWheelOpen || !this.locked) return;
+      if (this.touch || this.characterWheelOpen || !this.locked) return;
       if (Math.abs(e.movementX) > MAX_MOUSE_DELTA || Math.abs(e.movementY) > MAX_MOUSE_DELTA) return;
       this.pending.x += e.movementX;
       this.pending.y += e.movementY;
@@ -170,16 +196,7 @@ export class InputManager {
 
     window.addEventListener('blur', () => this.reset());
     document.addEventListener('visibilitychange', () => document.hidden && this.reset());
-    document.addEventListener('pointerlockchange', () => {
-      const locked = this.locked;
-      if (locked) {
-        this.hasPlayed = true;
-        (document.activeElement as HTMLElement | null)?.blur();
-      } else {
-        this.reset();
-      }
-      for (const listener of this.lockListeners) listener(locked);
-    });
+    document.addEventListener('pointerlockchange', () => this.lockChanged());
 
     window.addEventListener('beforeunload', (e) => {
       if (!this.settings.confirmLeave || !this.hasPlayed) return;

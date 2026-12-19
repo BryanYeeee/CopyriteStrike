@@ -1,3 +1,4 @@
+import { touchDevice } from './TouchControls';
 import type { StorageLike } from '../config/storage';
 import { STORAGE_KEYS } from '../core/constants';
 import { DEFAULT_BINDINGS, keyboardCodes } from './bindings';
@@ -55,6 +56,7 @@ export class PlayOverlay {
           Settings → Accessibility → Keyboard → Sticky keys.</p>
       </section>`;
     parent.append(this.root);
+    if (touchDevice()) this.root.querySelector('.play-hint')!.textContent = 'Drag to aim. Tap Menu to change fighters.';
 
     this.choices = this.root.querySelector('.play-fighters')!;
     this.status = this.root.querySelector('.play-status')!;

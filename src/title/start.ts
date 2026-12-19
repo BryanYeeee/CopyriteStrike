@@ -1,3 +1,4 @@
+import { touchDevice } from '../input/TouchControls';
 import { DEFAULT_BINDINGS, keyLabel, type Bindings } from '../input/bindings';
 import './start.css';
 
@@ -28,11 +29,18 @@ export function showTitle(parent: HTMLElement): Promise<void> {
     ['Tertiary', 'ability.tertiary'], ['Fighter wheel', 'ui.characterWheel.toggle'],
     ['Reset dummy', 'training.resetDummy'],
   ];
-  for (const [label, ...actions] of rows) {
+  const controlsList = touchDevice() ? [
+    ['Move', 'Joystick'], ['Aim', 'Drag the arena'], ['Primary', 'LMB'],
+    ['Secondary', 'RMB'], ['Slide', 'Crouch'], ['Abilities', '1–4'],
+    ['Change fighter', 'Menu'],
+  ] : rows.map(([label, ...actions]) => [
+    label, [...new Set(actions.flatMap(action => DEFAULT_BINDINGS[action].map(keyLabel)))].join('  '),
+  ]);
+  for (const [label, binding] of controlsList) {
     const term = document.createElement('dt');
     const keys = document.createElement('dd');
     term.textContent = label;
-    keys.textContent = [...new Set(actions.flatMap(action => DEFAULT_BINDINGS[action].map(keyLabel)))].join('  ');
+    keys.textContent = binding;
     list.append(term, keys);
   }
   const buttons = Array.from(screen.querySelectorAll<HTMLButtonElement>('nav button'));
