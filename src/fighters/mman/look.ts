@@ -44,7 +44,7 @@ function head(): RigPart[] {
 
 // Pitch the entire chest together so the piping and letter sit flush on the pecs.
 function chest(): RigPart[] {
-  const pitch = 0.19;
+  const pitch = 0.11;
   const cos = Math.cos(pitch);
   const sin = Math.sin(pitch);
   const parts: RigPart[] = [];
@@ -53,16 +53,16 @@ function chest(): RigPart[] {
   ) => {
     parts.push({
       joint: 'chest', color, size, bevel, glow: color === pearl, rotate: [pitch, 0, tilt],
-      at: [x, 0.14 + y * cos - z * sin, -0.22 + y * sin + z * cos],
+      at: [x, 0.14 + y * cos - z * sin, -0.125 + y * sin + z * cos],
     });
   };
   panel(taupe, [0.135, 0.265, 0.165], 0, 0.012, -0.02, 0.024);
   for (const s of [-1, 1]) {
-    // Broad paired volumes with the same flat bevels as Spidass's hips.
-    panel(ivory, [0.312, 0.308, 0.36], s * 0.15, 0.003, 0.06, 0.094, s * 0.085);
-    panel(taupe, [0.202, 0.316, 0.25], s * 0.098, -0.012, -0.003, 0.046, -s * 0.055);
-    panel(bronze, [0.054, 0.054, 0.055], s * 0.218, 0.092, -0.1, 0, Math.PI / 4);
-    panel(gold, [0.04, 0.04, 0.014], s * 0.218, 0.092, -0.13, 0, Math.PI / 4);
+    // Shallow bevels taper each pec back into the ribs.
+    panel(ivory, [0.269, 0.247, 0.218], s * 0.136, 0.009, -0.008, 0.058, s * 0.085);
+    panel(taupe, [0.196, 0.306, 0.154], s * 0.09, -0.006, -0.051, 0.032, -s * 0.055);
+    panel(bronze, [0.054, 0.054, 0.055], s * 0.215, 0.092, -0.089, 0, Math.PI / 4);
+    panel(gold, [0.04, 0.04, 0.014], s * 0.215, 0.092, -0.119, 0, Math.PI / 4);
     panel(gold, [0.012, 0.202, 0.014], s * 0.164, -0.012, -0.12, 0, -s * 0.055);
     for (const [color, width, z] of [[bronze, 0.075, -0.121], [gold, 0.064, -0.126], [pearl, 0.048, -0.131]]) {
       panel(color, [width, 0.167 + width, 0.024], s * 0.114, -0.016, z, 0, -s * 0.055);
