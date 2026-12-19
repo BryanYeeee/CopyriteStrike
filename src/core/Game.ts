@@ -430,7 +430,7 @@ export class Game {
       const previousFighter = fighter;
       const previousPresenter = presenter;
       renderer.select.subject.remove(previousPresenter.root);
-      scene.remove(...previousFighter.visuals);
+      for (const visual of previousFighter.visuals) scene.remove(visual);
       previousPresenter.dispose();
       previousFighter.dispose();
       store.unregisterOwner(previousDef.id);
@@ -447,7 +447,7 @@ export class Game {
       shownForm = fighter.form();
       presenter = def.createPresenter({ def, events, tuning: fighter.motor.baseTuning, store });
       renderer.select.subject.add(presenter.root);
-      scene.add(...fighter.visuals);
+      for (const visual of fighter.visuals) scene.add(visual);
       presenter.update(fighter.motor.interpolate(1), 1);
       overlay.setCurrentFighter(def.id);
       characterWheel.setCurrentFighter(def.id);

@@ -45,10 +45,11 @@
 }
 .play-fighters {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 .play-fighter {
+  grid-column: span 2;
   position: relative;
   display: flex;
   min-width: 0;
@@ -73,6 +74,9 @@
   height: 5px;
   background: var(--fighter-accent);
   content: '';
+}
+.play-fighter:last-child:nth-child(odd) {
+  grid-column: 2 / span 2;
 }
 .play-fighter:hover,
 .play-fighter.is-selected {
