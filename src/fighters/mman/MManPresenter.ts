@@ -12,7 +12,7 @@ const tumbleAxis = new Vector3(-1, 0, 0);
 // The raised emblem and folded cape both extend beyond the shared rig's roll contacts.
 const contacts: FloorContact[] = [
   ['head', 0.32, 0.04, -0.12], ['head', 0.24, 0.04, 0.11],
-  ['chest', 0.18, 0.065, -0.18], ['hips', 0, 0.14],
+  ['chest', 0.22, 0.07, -0.28], ['chest', 0.07, 0.065, -0.31], ['hips', 0, 0.14],
   ['scarf1', 0, 0.03], ['scarf2', 0, 0.03], ['scarf3', 0, 0.03], ['scarf3', -0.36, 0.03],
   ['handL', -0.04, 0.07], ['handR', -0.04, 0.07], ['shinL', 0, 0.09], ['shinR', 0, 0.09],
   ['footL', 0, 0.055], ['footR', 0, 0.055], ['footL', 0, 0.055, -0.18], ['footR', 0, 0.055, -0.18],

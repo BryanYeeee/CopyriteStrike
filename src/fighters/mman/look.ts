@@ -42,6 +42,36 @@ function head(): RigPart[] {
   return parts;
 }
 
+// Pitch the entire chest together so the piping and letter sit flush on the pecs.
+function chest(): RigPart[] {
+  const pitch = 0.19;
+  const cos = Math.cos(pitch);
+  const sin = Math.sin(pitch);
+  const parts: RigPart[] = [];
+  const panel = (
+    color: number, size: RigPart['size'], x: number, y: number, z: number, bevel = 0, tilt = 0,
+  ) => {
+    parts.push({
+      joint: 'chest', color, size, bevel, glow: color === pearl, rotate: [pitch, 0, tilt],
+      at: [x, 0.14 + y * cos - z * sin, -0.22 + y * sin + z * cos],
+    });
+  };
+  panel(taupe, [0.135, 0.265, 0.165], 0, 0.012, -0.02, 0.024);
+  for (const s of [-1, 1]) {
+    // Broad paired volumes with the same flat bevels as Spidass's hips.
+    panel(ivory, [0.312, 0.308, 0.36], s * 0.15, 0.003, 0.06, 0.094, s * 0.085);
+    panel(taupe, [0.202, 0.316, 0.25], s * 0.098, -0.012, -0.003, 0.046, -s * 0.055);
+    panel(bronze, [0.054, 0.054, 0.055], s * 0.218, 0.092, -0.1, 0, Math.PI / 4);
+    panel(gold, [0.04, 0.04, 0.014], s * 0.218, 0.092, -0.13, 0, Math.PI / 4);
+    panel(gold, [0.012, 0.202, 0.014], s * 0.164, -0.012, -0.12, 0, -s * 0.055);
+    for (const [color, width, z] of [[bronze, 0.075, -0.121], [gold, 0.064, -0.126], [pearl, 0.048, -0.131]]) {
+      panel(color, [width, 0.167 + width, 0.024], s * 0.114, -0.016, z, 0, -s * 0.055);
+      panel(color, [width, 0.125 + width, 0.024], s * 0.044, 0.012, z - 0.002, 0, -s * Math.PI / 4);
+    }
+  }
+  return parts;
+}
+
 function costume(): RigPart[] {
   const parts = [
     box('neck', taupe, [0.2, 0.098, 0.205], [0, 0.016, 0]),
@@ -53,29 +83,16 @@ function costume(): RigPart[] {
     box('spine', shade, [0.336, 0.235, 0.227], [0, 0.101, 0]),
     box('spine', taupe, [0.206, 0.217, 0.035], [0, 0.107, -0.122]),
     box('chest', ivory, [0.472, 0.29, 0.271], [0, 0.138, 0]),
-    box('chest', taupe, [0.32, 0.32, 0.099], [0, 0.127, -0.156]),
+    ...chest(),
   ];
   for (const s of [-1, 1]) {
-    // Two stepped chest panels over flared ribs. The raised M bridges the centre seam.
     parts.push(
       box('spine', ivory, [0.086, 0.254, 0.232], [s * 0.15, 0.138, 0], -s * 0.28),
-      box('chest', shade, [0.22, 0.071, 0.108], [s * 0.14, 0.063, -0.114], s * 0.14),
-      box('chest', silk, [0.249, 0.211, 0.13], [s * 0.135, 0.155, -0.119], s * 0.11),
-      box('chest', taupe, [0.169, 0.282, 0.052], [s * 0.102, 0.142, -0.176], -s * 0.16),
-      box('chest', gold, [0.014, 0.265, 0.012], [s * 0.177, 0.142, -0.205], -s * 0.16),
       box('chest', shade, [0.072, 0.084, 0.311], [s * 0.216, 0.246, -0.003], -s * 0.29),
-      box('chest', bronze, [0.054, 0.054, 0.037], [s * 0.218, 0.231, -0.18], Math.PI / 4),
-      box('chest', gold, [0.04, 0.04, 0.014], [s * 0.218, 0.231, -0.202], Math.PI / 4),
       box('hips', shade, [0.022, 0.022, 0.012], [s * 0.119, 0.063, -0.135]),
     );
     for (const y of [0.052, 0.109, 0.166]) {
       parts.push(box('spine', gold, [0.018, 0.018, 0.014], [s * 0.066, y, -0.142]));
-    }
-    for (const [color, width, z] of [[bronze, 0.075, -0.211], [gold, 0.064, -0.223], [pearl, 0.048, -0.235]]) {
-      parts.push(
-        box('chest', color, [width, 0.167 + width, 0.017], [s * 0.114, 0.134, z], -s * 0.055),
-        box('chest', color, [width, 0.125 + width, 0.017], [s * 0.044, 0.162, z - 0.002], -s * Math.PI / 4),
-      );
     }
   }
   return parts;
