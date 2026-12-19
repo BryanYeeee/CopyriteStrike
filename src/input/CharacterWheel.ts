@@ -97,6 +97,7 @@ export class CharacterWheel {
     button.style.setProperty('--fighter-secondary', fighter.accent2);
     const portrait = document.createElement('span');
     portrait.className = 'cw-portrait';
+    if (fighter.portraitBackground) portrait.style.setProperty('--fighter-accent', fighter.portraitBackground);
     portrait.setAttribute('aria-hidden', 'true');
     if (fighter.portrait) {
       const image = document.createElement('img');

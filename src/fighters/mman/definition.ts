@@ -10,7 +10,7 @@ export const mman: FighterDefinition = {
   displayName: 'M-Man',
   ui: {
     accent: '#f3bd50', accent2: '#fff5da',
-    portrait: { height: 1.94 * SCALE, distance: 1.94 * SCALE },
+    portrait: { height: 1.94 * SCALE, distance: 1.94 * SCALE, background: '#8445cf' },
     decor: {
       corner: '<path class="b" d="M8 200V8H200M17 120V17H120M17 68L68 17M17 88L88 17"/>',
       edge: '<path class="b" d="M0 2H43L50 7L57 2H100M46 0L50 3L54 0"/>',

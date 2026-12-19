@@ -75,7 +75,7 @@ export interface FighterUi {
   accent: string;
   /** Fine secondary lines. */
   accent2: string;
-  portrait: { height: number; distance: number };
+  portrait: { height: number; distance: number; background?: string };
   /** Null: plain panels. */
   decor: HudDecor | null;
 }

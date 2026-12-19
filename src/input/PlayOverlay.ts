@@ -12,6 +12,7 @@ export interface FighterChoice {
   accent: string;
   accent2: string;
   portrait: string | null;
+  portraitBackground?: string;
   tier?: string;
 }
 
@@ -139,6 +140,7 @@ export class PlayOverlay {
         portrait = fallback;
       }
       portrait.className = 'play-fighter-portrait';
+      if (fighter.portraitBackground) portrait.style.backgroundColor = fighter.portraitBackground;
 
       const info = document.createElement('span');
       info.className = 'play-fighter-info';

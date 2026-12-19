@@ -88,6 +88,7 @@ export class Game {
       tier: f.tier,
       accent: f.ui.accent,
       accent2: f.ui.accent2,
+      portraitBackground: f.ui.portrait.background,
     }));
 
     const combat = new CombatWorld(tuning.combat, events);
