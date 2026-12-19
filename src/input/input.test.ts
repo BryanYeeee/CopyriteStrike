@@ -198,3 +198,18 @@ describe('key labels and held keys', () => {
     expect(input.isHeld('slide')).toBe(false);
   });
 });
+
+it('samples analog movement alongside held actions and clears both on reset', () => {
+  const { input, tick } = setup();
+  input.stick.x = -.3;
+  input.stick.y = .4;
+  input.press('Mouse0');
+  expect(tick().move).toEqual({ x: -.3, y: .4 });
+  expect(input.button('ability.primary').held).toBe(true);
+  input.press('KeyW');
+  const { x, y } = tick().move;
+  expect(Math.hypot(x, y)).toBeCloseTo(1);
+  input.clear();
+  expect(tick().move).toEqual({ x: 0, y: 0 });
+  expect(input.button('ability.primary').held).toBe(false);
+});

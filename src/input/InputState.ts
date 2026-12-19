@@ -44,6 +44,7 @@ class ButtonLatch {
 }
 
 export class InputState implements InputFrame {
+  readonly stick = { x: 0, y: 0 };
   readonly move = { x: 0, y: 0 };
   cameraYaw = 0;
   cameraPitch = 0;
@@ -74,6 +75,7 @@ export class InputState implements InputFrame {
   }
 
   clear(): void {
+    this.stick.x = this.stick.y = 0;
     for (const latch of this.latches.values()) latch.clear();
   }
 
@@ -91,8 +93,8 @@ export class InputState implements InputFrame {
     this.cameraYaw = cameraYaw;
     this.cameraPitch = cameraPitch;
 
-    const x = this.axis('move.right', 'move.left');
-    const y = this.axis('move.forward', 'move.back');
+    const x = this.stick.x + this.axis('move.right', 'move.left');
+    const y = this.stick.y + this.axis('move.forward', 'move.back');
     const length = Math.hypot(x, y);
     this.move.x = length > 1 ? x / length : x;
     this.move.y = length > 1 ? y / length : y;
