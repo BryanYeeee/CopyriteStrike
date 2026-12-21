@@ -20,6 +20,8 @@ export class ZoomState implements MovementState {
   phase: Phase = 'windup';
   /** RMB has been let go. */
   released = false;
+  /** A burst asked for while he is still coming out of the last zoom. */
+  private again = false;
   private time = 0;
   private speed = 0;
   private readonly dir = new Vector3();
@@ -27,10 +29,17 @@ export class ZoomState implements MovementState {
   constructor(private readonly zoom: ZoomTuning, private readonly burst: BurstTuning) {}
 
   profile() { return 'standing' as const; }
-  canBeInterrupted(): boolean { return false; }
+
+  /** On the way out: a new tap may take over. */
+  get ending(): boolean { return this.released || this.phase === 'drift' || this.phase === 'decay'; }
+
+  /** Only a flank, once the zoom is on its way out. */
+  canBeInterrupted(byId: string): boolean { return byId === 'mman.flank' && this.ending; }
+
+  burstAgain(): void { this.again = true; }
 
   enter(ctx: MotorContext, _from: string, payload?: unknown): void {
-    this.released = false;
+    this.released = this.again = false;
     this.time = 0;
     this.phase = payload === 'burst' ? 'burst' : 'windup';
     this.dir.copy(ctx.intents.cameraForward);
@@ -43,6 +52,7 @@ export class ZoomState implements MovementState {
   exit(): void {}
 
   update(ctx: MotorContext, dt: number): void {
+    if (this.again) this.enter(ctx, ZOOM, 'burst');
     this.time += dt;
     ctx.intents.consume('jump', ctx.tuning.air.jumpBufferTime);
     const v = ctx.velocity;

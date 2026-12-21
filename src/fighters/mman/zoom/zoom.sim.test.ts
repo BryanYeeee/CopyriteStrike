@@ -96,3 +96,14 @@ it('hits what it flies past once per punch', () => {
   run(0.2);
   expect(hits).toBe(1);
 });
+
+it('takes a tap straight after a held zoom is let go', () => {
+  const sim = setup(15);
+  sim.hold('ability.secondary');
+  sim.run(0.5);
+  sim.release('ability.secondary');
+  sim.step();
+  tap(sim);
+  expect(sim.motor.snapshot.pose).toBe('mman.zoom.burst');
+  expect(sim.motor.velocity.length()).toBeCloseTo(48, 0);
+});

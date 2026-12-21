@@ -93,3 +93,13 @@ it('bursts when there is nobody to flank', () => {
   tap();
   expect(sim.motor.snapshot.pose).toBe('mman.zoom.burst');
 });
+
+it('flanks on a tap straight after a held zoom is let go', () => {
+  const { sim, tap } = setup(25);
+  sim.hold('ability.secondary');
+  sim.run(0.4);
+  sim.release('ability.secondary');
+  sim.step();
+  tap();
+  expect(sim.motor.stateId).toBe('mman.flank');
+});

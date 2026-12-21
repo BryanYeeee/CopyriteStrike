@@ -67,9 +67,14 @@ export class ZoomAbility implements AbilityModule {
 
     const phase = this.gesture.update(button, this.tuning.tapTime, 0);
     let flanked = false;
-    const behind = phase === 'tap' && !this.active ? this.flank.find(ctx) : null;
+    // A zoom that has been let go is no obstacle to the next tap.
+    const free = !this.active || this.state.ending;
+    const behind = phase === 'tap' && free ? this.flank.find(ctx) : null;
     if (behind) {
-      if (STATES.includes(snap.stateId)) flanked = this.flank.start(ctx, behind, () => this.stop());
+      if (STATES.includes(snap.stateId) || snap.stateId === ZOOM) {
+        flanked = this.flank.start(ctx, behind, () => this.stop());
+        if (flanked && this.active) this.stop();
+      }
     } else if (phase === 'tap' && this.cooldown.ready && !this.flank.active) this.wanted = 'burst';
     else if (phase === 'holdStart') this.wanted = 'zoom';
     else if (phase === 'holdRelease' || phase === 'cancel') {
@@ -83,6 +88,11 @@ export class ZoomAbility implements AbilityModule {
 
     if (this.wanted && !this.active && STATES.includes(snap.stateId) && ctx.gate.allows('zoom')) {
       this.start(ctx, this.wanted);
+    }
+    else if (this.wanted === 'burst' && this.active && this.state.ending) {
+      this.wanted = null;
+      this.state.burstAgain();
+      this.cooldown.start(this.burst.burstCooldown);
     }
     // A tap that can't burst now is dropped; a held zoom waits for its chance.
     if (this.wanted === 'burst') this.wanted = null;
