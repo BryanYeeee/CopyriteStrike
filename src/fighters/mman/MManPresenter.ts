@@ -37,10 +37,10 @@ const ROLL_AXIS = new Vector3(0, 0, 1);
 const SPEEDY = /^mman\.dodge\.(left|right|back|slipLeft|slipRight)(\.fly)?$/;
 /** Rolls are quick, so the joints take their shape faster. */
 const DODGE_SHARPNESS = 2;
-const STRIKE_SHARPNESS = 30;
-const RETURN_SHARPNESS = 1.7;
+const STRIKE_SHARPNESS = 2.5;
+const RETURN_SHARPNESS = 1.1;
 /** How much bigger the fist gets at full reach. */
-const SMEAR = 1.3;
+const SMEAR = 0.13;
 const _normal = new Vector3();
 const _drift = new Vector3();
 const _centre = new Vector3();

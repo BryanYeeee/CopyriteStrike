@@ -41,7 +41,7 @@ it('jabs once on a tap, with one buffered jab for a press in recovery', () => {
 it('loops the six strokes while held and stops after the current one', () => {
   const { sim, strokes } = setup();
   sim.hold('ability.primary');
-  sim.run(1.75);
+  sim.run(2.95);
   expect(strokes.slice(0, 7)).toEqual(['s0', 's1', 's2', 's3', 's4', 's5', 's0']);
   sim.release('ability.primary');
   const count = strokes.length;
@@ -82,7 +82,7 @@ it('falls far slower while punching in the air, and rises with the big uppercut'
   const { sim } = setup();
   sim.hold('ability.primary');
   let top = 0;
-  sim.run(1, () => { top = Math.max(top, sim.motor.position.y); });
+  sim.run(1.5, () => { top = Math.max(top, sim.motor.position.y); });
   expect(top).toBeGreaterThan(0.4);
   expect(top).toBeLessThan(0.9);
 });
