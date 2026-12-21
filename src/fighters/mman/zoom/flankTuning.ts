@@ -4,7 +4,7 @@ export const flankSection = defineSection({
   id: 'flank', label: 'Flank', scope: 'fighter', order: 55, collapsed: true,
   params: {
     flankRange: num('Range', 30, 5, 60, 1, 'm'),
-    flankAssist: num('Aim assist', 8, 0, 30, 1, '°'),
+    flankAssist: num('Aim assist', 20, 0, 30, 1, '°'),
     flankTime: num('Travel time', 0.2, 0.05, 0.6, 0.01, 's'),
     flankGap: num('Gap behind', 2.2, 0.5, 5, 0.1, 'm'),
     matchMax: num('Most speed matched', 30, 0, 60, 1, 'm/s'),
