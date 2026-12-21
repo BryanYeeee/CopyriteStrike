@@ -143,7 +143,7 @@
 
 **Done when:** zooming into the dummy picks it up in his arms; LMB punches it away toward the crosshair and he can zoom after it; letting go of RMB heaves it up high.
 
-*Deviation:* launch growth is 26.5 m/s (the checkpoint 2 knockback raise); the launch punch draws as the right cross; an enemy just hit or thrown can't be picked up again for 0.4 s; carrying isn't synchronised in shared lobbies. Feel not checked in play.
+*Deviation:* the launch speed follows his flying speed, not their percent (asked for in play); the launch punch draws as the right cross; an enemy just hit or thrown can't be picked up again for 0.4 s; carrying isn't synchronised in shared lobbies. Feel not checked in play.
 
 ### [ ] T114 — Accel phase and the charged punch
 **Read:** §8.5.

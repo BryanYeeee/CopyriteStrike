@@ -60,7 +60,7 @@ export class ZoomAbility implements AbilityModule {
     this.state = new ZoomState(this.tuning, this.burst);
     ctx.motor.registerState(this.state);
     this.flank.init(ctx);
-    this.carry.init(ctx);
+    this.carry.init(ctx, this.tuning);
   }
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {

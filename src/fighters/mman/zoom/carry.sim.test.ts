@@ -57,6 +57,20 @@ it('launch-punches them where he aims and zooms on', () => {
   expect(sim.motor.stateId).toBe('mman.zoom');
 });
 
+it('sends them just ahead of him, at any percent, to be caught again', () => {
+  const { sim, dummy, run } = setup();
+  dummy.percent = 150;
+  run(0.2);
+  sim.hold('ability.primary');
+  run(0.05);
+  sim.release('ability.primary');
+  run(0.3);
+  const ahead = dummy.position.distanceTo(sim.motor.position);
+  expect(ahead).toBeLessThan(5);
+  for (let i = 0; i < 60 && !dummy.reel; i++) run(SIM_DT);
+  expect(dummy.reel).not.toBeNull();
+});
+
 it('throws them up high when RMB is let go', () => {
   const { sim, dummy, run } = setup();
   run(0.2);

@@ -5,6 +5,7 @@ import type { Combatant, HitSpec, Reel } from '../../../combat/types';
 import { Cooldown } from '../../Cooldown';
 import type { AbilityContext } from '../../types';
 import { carrySection, type CarryTuning } from './carryTuning';
+import type { ZoomTuning } from './tuning';
 
 export const CARRY = 'mman.carry';
 /** The launch punch, in step with the right cross that draws it: the hit, then the whole. */
@@ -21,6 +22,7 @@ const _at = new Vector3();
 
 export class Carry {
   private tuning!: CarryTuning;
+  private zoom!: ZoomTuning;
   private ctx!: AbilityContext;
   private target: Combatant | null = null;
   /** Seconds into the launch punch, or null. */
@@ -35,7 +37,8 @@ export class Carry {
 
   get holding(): boolean { return this.target !== null; }
 
-  init(ctx: AbilityContext): void {
+  init(ctx: AbilityContext, zoom: ZoomTuning): void {
+    this.zoom = zoom;
     this.ctx = ctx;
     this.tuning = ctx.tuning.register(carrySection, { owner: ctx.def.id });
   }
@@ -104,13 +107,17 @@ export class Carry {
 
   private launch(ctx: AbilityContext, target: Combatant): void {
     const t = this.tuning;
-    _dir.copy(ctx.intents.cameraForward).normalize();
+    // Always a little faster than he flies, whatever their percent, so he can stay with them.
+    const flying = Math.max(this.zoom.zoomSpeed, ctx.motor.snapshot.velocity.length());
+    _dir.copy(ctx.intents.cameraForward).normalize().multiplyScalar(flying * t.launchLead);
+    _dir.y += t.launchLift;
+    const speed = _dir.length();
+    _dir.divideScalar(speed);
     this.drop();
     const spec = this.spec;
     spec.damage = t.launchDamage;
-    spec.baseKnockback = t.launchBase;
-    spec.knockbackGrowth = t.launchGrowth;
-    spec.fixedLaunch = undefined;
+    spec.baseKnockback = spec.knockbackGrowth = 0;
+    spec.fixedLaunch = speed;
     spec.launchAngle = MathUtils.radToDeg(Math.asin(MathUtils.clamp(_dir.y, -1, 1)));
     spec.landing = 'bounce';
     _flat.set(_dir.x, 0, _dir.z);
