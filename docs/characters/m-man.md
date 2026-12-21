@@ -83,10 +83,10 @@ Pure math (stroke timing, charge scaling, flank path, dodge direction) goes in i
 ## 4. Movement profile
 - Ground: `runSpeed 8` · `sprintSpeed 11`: moderate, nothing notable. Slide and jump as the shared defaults.
 - No air jump (`maxAirJumps 0`, as built). Space hold is the only way to fly; RMB is the only way to be fast.
-- Space flight is casual: `mman.flight` `speed 16` m/s *(was 30)*, `sprintSpeed 19` m/s while Shift is held (new), `response 10` 1/s *(was 18)*.
+- Space flight is casual: `mman.flight` `speed 24` m/s *(was 30)*, `sprintSpeed 30` m/s while Shift is held (new), `response 12` 1/s *(was 18)*.
 - Air control while falling: the shared defaults.
 
-`mman.flight`: holdTime 0.18 s · speed 16 m/s · sprintSpeed 19 m/s · response 10 1/s · bankMax 35 ° (presentation)
+`mman.flight`: holdTime 0.18 s · speed 24 m/s · sprintSpeed 30 m/s · response 12 1/s · bankMax 35 ° (presentation)
 
 ## 5. Look
 
@@ -138,7 +138,7 @@ Casual and whimsical, not the two-fist superhero line (that's saved for zoom).
 
 `mman.flightLook` (presentation): takeoffDip 0.08 s · takeoffBlend 0.25 s · flightPitch 65 ° · landingBlend 0.2 s
 
-**Moves made while flying keep the flying position.** Any dodge, punch or other move out of Space flight stays leaning head-first; it never stands him upright first. The flight barrel roll turns about his head-to-toe line, and the somersaults and the X brake start from the flying lean.
+**Moves made while flying keep the flying position.** Any dodge, punch or other move out of Space flight stays leaning head-first; it never stands him upright first. A flight dodge holds its height and flying speed. The flight barrel roll is level with the ground and turns about his head-to-toe line, and the somersaults and the X brake start from the flying lean.
 
 ### 6.5 Directional dodge (`dodge/`, Shift tap, ground and air)
 `mman.dodge` replaces the core roll and air roll. The direction comes from `wishDir` relative to the **camera** forward: forward (within 45°, or no input), back (beyond 135°), otherwise left or right. **S, A and D beat W**: holding W, a back or side key still dodges that way. **His facing stays on the camera yaw throughout**; he never turns to face the dodge.
@@ -149,7 +149,7 @@ Casual and whimsical, not the two-fist superhero line (that's saved for zoom).
 - **Air rings** (`vfx/AirRings.ts`): on side and back rolls, two or three expanding translucent air rings (thin tori with a soft white rim) spawn around his body in the roll plane and drift back, plus a small puff of air streaks. Pooled.
 - Works from ground, air and Space flight (it returns to flight if Space is still held). Not in zoom, flank, carry, meteor, sky breaker or laser. Cooldown `dodgeCooldown` from the end of the dodge; no charges.
 
-`mman.dodge`: forwardTime 0.38 s · sideTime 0.32 s · backTime 0.34 s · brakeHold 0.18 s · rollSpeed 13 m/s · sideSpeed 14 m/s · backPush 3 m/s · backKeep 0.3 [0–1] · dodgeCooldown 0.3 s · ringCount 3 [0–6] (presentation)
+`mman.dodge`: forwardTime 0.28 s · sideTime 0.22 s · backTime 0.34 s · brakeHold 0.18 s · rollSpeed 13 m/s · sideSpeed 14 m/s · backPush 3 m/s · backKeep 0.3 [0–1] · dodgeCooldown 0.1 s · ringCount 3 [0–6] (presentation)
 
 ## 7. LMB: punch combo (`punch/`, ground, air and Space flight)
 - **Tap:** a left jab. Every tap is a jab; presses during a jab's recovery buffer one more jab.

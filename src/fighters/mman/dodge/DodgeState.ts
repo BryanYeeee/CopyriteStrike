@@ -14,15 +14,15 @@ export const DODGE = 'mman.dodge';
 export const dodgeSection = defineSection({
   id: 'dodge', label: 'Dodge', scope: 'fighter', order: 51, collapsed: false,
   params: {
-    forwardTime: num('Front roll time', 0.38, 0.15, 1.1, 0.01, 's'),
-    sideTime: num('Barrel roll time', 0.32, 0.15, 1, 0.01, 's'),
+    forwardTime: num('Front roll time', 0.28, 0.15, 1.1, 0.01, 's'),
+    sideTime: num('Barrel roll time', 0.22, 0.15, 1, 0.01, 's'),
     backTime: num('Back roll time', 0.34, 0.15, 1, 0.01, 's'),
     brakeHold: num('Brake hold', 0.18, 0, 0.55, 0.01, 's'),
     rollSpeed: num('Front roll speed', 13, 3, 40, 0.5, 'm/s'),
     sideSpeed: num('Side roll speed', 14, 3, 40, 0.5, 'm/s'),
     backPush: num('Back push', 3, 0, 10, 0.25, 'm/s'),
     backKeep: num('Sideways kept', 0.3, 0, 1, 0.05),
-    dodgeCooldown: num('Cooldown', 0.3, 0, 1, 0.01, 's'),
+    dodgeCooldown: num('Cooldown', 0.1, 0, 1, 0.01, 's'),
   },
 });
 export type DodgeTuning = SectionValues<typeof dodgeSection>;
@@ -84,6 +84,14 @@ export class DodgeState implements MovementState {
       this.dir.set(-_ahead.z * right, 0, _ahead.x * right);
       this.peakSpeed = t.sideSpeed;
     }
+    if (this.flying) {
+      // Level: no height lost, and his flying speed carries on under the roll.
+      const along = Math.max(0, v.x * _ahead.x + v.z * _ahead.z);
+      const side = this.direction === 'forward' ? 0 : this.peakSpeed;
+      const forward = this.direction === 'forward' ? Math.max(t.rollSpeed, along) : along;
+      v.set(_ahead.x * forward + this.dir.x * side, 0, _ahead.z * forward + this.dir.z * side);
+      return;
+    }
     v.set(this.dir.x * this.peakSpeed, this.grounded ? 0 : v.y, this.dir.z * this.peakSpeed);
   }
 
@@ -99,6 +107,10 @@ export class DodgeState implements MovementState {
     if (this.direction === 'back') {
       // No gravity: he hangs where he stopped.
       v.multiplyScalar(Math.exp(-BRAKE_DECAY * dt));
+      v.y = 0;
+      return;
+    }
+    if (this.flying) {
       v.y = 0;
       return;
     }

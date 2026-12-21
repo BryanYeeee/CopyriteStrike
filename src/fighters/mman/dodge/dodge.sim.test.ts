@@ -80,6 +80,9 @@ it('barrel rolls only out of flight', () => {
   sim.hold('move.left');
   tapDodge(sim);
   expect(sim.motor.snapshot.pose).toBe('mman.dodge.left.fly');
+  const y = sim.motor.position.y;
+  expect(relative(sim).ahead).toBeGreaterThan(20);
+  sim.run(0.15, () => expect(sim.motor.position.y).toBeCloseTo(y, 3));
 });
 
 it('brakes on a back roll: forward speed gone at once, then the X held, no gravity in the air', () => {
@@ -99,7 +102,7 @@ it('brakes on a back roll: forward speed gone at once, then the X held, no gravi
   expect(sim.motor.stateId).toBe('air');
 });
 
-it('goes back to flying if Space is still held, and waits out the cooldown', () => {
+it('goes back to flying if Space is still held, and can dodge again soon', () => {
   const sim = setup(10);
   sim.hold('jump');
   sim.run(0.5);
@@ -108,9 +111,7 @@ it('goes back to flying if Space is still held, and waits out the cooldown', () 
   expect(sim.motor.stateId).toBe('mman.dodge');
   sim.run(0.4);
   expect(sim.motor.stateId).toBe('mman.flight');
-  tapDodge(sim);
-  expect(sim.motor.stateId).toBe('mman.flight');
-  sim.run(0.4);
+  sim.run(0.15);
   tapDodge(sim);
   expect(sim.motor.stateId).toBe('mman.dodge');
 });

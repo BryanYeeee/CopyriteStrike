@@ -11,9 +11,9 @@ const flightSection = defineSection({
   id: 'flight', label: 'Flight', scope: 'fighter', order: 50, collapsed: false,
   params: {
     holdTime: num('Hold to fly', 0.18, 0.05, 0.5, 0.01, 's'),
-    speed: num('Flight speed', 16, 5, 70, 1, 'm/s'),
-    sprintSpeed: num('Shift boost speed', 19, 5, 70, 1, 'm/s'),
-    response: num('Steering response', 10, 2, 40, 1, '1/s'),
+    speed: num('Flight speed', 24, 5, 70, 1, 'm/s'),
+    sprintSpeed: num('Shift boost speed', 30, 5, 70, 1, 'm/s'),
+    response: num('Steering response', 12, 2, 40, 1, '1/s'),
   },
 });
 type FlightTuning = SectionValues<typeof flightSection>;

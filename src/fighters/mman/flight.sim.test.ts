@@ -93,10 +93,10 @@ it('flies casually and boosts a little while Shift is held', () => {
   sim.place(0, 4, 0);
   sim.hold('jump');
   sim.run(1.2);
-  expect(sim.motor.velocity.length()).toBeCloseTo(16, 1);
+  expect(sim.motor.velocity.length()).toBeCloseTo(24, 1);
   sim.hold('sprintDodge');
   sim.run(1);
-  expect(sim.motor.velocity.length()).toBeCloseTo(19, 1);
+  expect(sim.motor.velocity.length()).toBeCloseTo(30, 1);
 });
 
 it('keeps facing the camera while he strafes and backs away, and holds it standing', () => {

@@ -76,6 +76,7 @@ export function dodgePose(pose: Pose, spin: Quaternion, snap: MotorSnapshot): Ca
   }
   // A barrel roll turns him about his own head-to-toe line, so he stays flying.
   if (flying && (way === 'left' || way === 'right')) {
+    pose.pitch = -Math.PI / 2; // level with the ground while he turns
     _long.set(0, Math.cos(pose.pitch), Math.sin(pose.pitch));
     spin.setFromAxisAngle(_long, way === 'right' ? turn : -turn);
     return null;
