@@ -12,7 +12,7 @@ export const flankSection = defineSection({
     primeReach: num('Smash reach', 5, 1, 10, 0.1, 'm'),
     smashDamage: num('Smash damage', 9, 0, 30, 0.5, '%'),
     smashBase: num('Smash base knockback', 20, 0, 60, 0.5, 'm/s'),
-    smashGrowth: num('Smash growth', 35, 0, 80, 0.5, 'm/s'),
+    smashGrowth: num('Smash growth', 66.5, 0, 80, 0.5, 'm/s'),
     smashFreeze: num('Smash hitstop', 0.1, 0, 0.3, 0.005, 's'),
     flankCooldown: num('Cooldown', 0.3, 0, 3, 0.05, 's'),
     camDelay: num('Camera delay', 0.06, 0, 0.5, 0.01, 's'),

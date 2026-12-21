@@ -165,12 +165,12 @@ Casual and whimsical, not the two-fist superhero line (that's saved for zoom).
 ### 7.1 Strokes (defaults; each a `mman.punch` key)
 | # | Stroke | windup / strike / recovery (s) | damage % | base / growth (m/s) | angle | Direction |
 |---|---|---|---|---|---|---|
-| 1 | left jab | 0.13 / 0.1 / 0.22 | 2 | 3 / 4 | 10° | aim |
-| 2 | right cross | 0.14 / 0.1 / 0.22 | 2.5 | 3 / 5 | 10° | aim |
-| 3 | big left uppercut | 0.2 / 0.13 / 0.28 | 5 | 9 / 12 | 75° | aim |
-| 4 | right uppercut | 0.17 / 0.12 / 0.26 | 4 | 7 / 10 | 65° | aim |
-| 5 | left hook | 0.16 / 0.12 / 0.25 | 3.5 | 6 / 9 | 20° | aim rotated 50° to his right |
-| 6 | right hook | 0.18 / 0.13 / 0.34 | 5 | 12 / 18 | 25° | aim rotated 50° to his left |
+| 1 | left jab | 0.13 / 0.1 / 0.22 | 2 | 3 / 7.5 | 10° | aim |
+| 2 | right cross | 0.14 / 0.1 / 0.22 | 2.5 | 3 / 9.5 | 10° | aim |
+| 3 | big left uppercut | 0.2 / 0.13 / 0.28 | 5 | 9 / 23 | 75° | aim |
+| 4 | right uppercut | 0.17 / 0.12 / 0.26 | 4 | 7 / 19 | 65° | aim |
+| 5 | left hook | 0.16 / 0.12 / 0.25 | 3.5 | 6 / 17 | 20° | aim rotated 50° to his right |
+| 6 | right hook | 0.18 / 0.13 / 0.34 | 5 | 12 / 34 | 25° | aim rotated 50° to his left |
 Angles are added to the aim's pitch in the air, except that the right hook there spikes the target down (`spikeAngle` −70°) so it bounces. Jab and cross add `jabStun` hitstun so the target stays in range.
 
 `mman.punch`: the table above · chainOverlap 0.1 s · punchReach 2 m · punchRadius 1.7 m · lunge 8 m/s · lungeAssist 5.5 m · selfHitstop 0.05 s · jabStun 0.2 s · uppercutRise 0.6 m · airGravity 0.2 [0–1] · flightPunchSpeed 12 m/s
@@ -186,7 +186,7 @@ RMB is resolved with `PressGesture` at `tapTime`: a tap is a burst or a flank (�
 - **Fly-by punch (LMB, no carry, not in the accel phase):** spammable, one per press, no hold repeat, at most one every `flyPunchInterval`. Alternating hands, starting with the left: he rolls onto his side (about 70° bank), pulls the right fist back to his hip and bends the right knee up, and throws the left fist forward in a big fist-pump punch, like a sideways victory cheer. The next press mirrors it. Hit: a sphere of `flyPunchRadius` at `flyPunchReach` ahead along his velocity; launches along his velocity (angle from its pitch) with `landing: 'bounce'`. Zoom continues.
 - **Contact:** each tick his path is swept against combatants (`combat.sweep`, radius = body radius + `pickupReach`). A combatant touched while a fly-by punch's strike is live takes that punch. Otherwise: in the accel phase it takes the charged punch (§8.5); not in the accel phase, he picks it up (§8.4). While carrying, contacts are ignored.
 
-`mman.zoom`: tapTime 0.18 s · windup 0.1 s · windupDrag 12 1/s · zoomSpeed 34 m/s [15–80] · turnResponse 8 1/s · drift 0.12 s · flyPunchInterval 0.16 s · flyPunchReach 2.5 m · flyPunchRadius 2.4 m · flyPunchDamage 3 % · flyPunchBase 26 m/s · flyPunchLift 25° · flyPunchStun 0.35 s · flyPunchGrowth 12 m/s · pickupReach 1.1 m
+`mman.zoom`: tapTime 0.18 s · windup 0.1 s · windupDrag 12 1/s · zoomSpeed 34 m/s [15–80] · turnResponse 8 1/s · drift 0.12 s · flyPunchInterval 0.16 s · flyPunchReach 2.5 m · flyPunchRadius 2.4 m · flyPunchDamage 3 % · flyPunchBase 26 m/s · flyPunchLift 25° · flyPunchStun 0.35 s · flyPunchGrowth 23 m/s · pickupReach 1.1 m
 
 ### 8.2 Burst (RMB tap, no enemy targeted)
 One fast dash toward the camera forward: velocity set to `burstSpeed` (faster than the zoom), held for `burstTime`, then decaying to the flight or fall speed over `burstDecay`. Pose: the zoom pose, snapped in and out. A sonic ring (`AirRings`) at the start. Cooldown `burstCooldown`. Works from ground, air and Space flight; from the ground it leaves along the camera's pitch (a downward pitch is lifted to 0).
@@ -205,7 +205,7 @@ The heart of the self-rally: get behind the enemy, punch it back toward where yo
 
 **The rally loop:** smash → the enemy flies → tap RMB at it (flank) → arrive behind it → smash it back → it hits the floor and bounces up (§3 floor bounce) → flank again.
 
-`mman.flank`: flankRange 30 m · flankAssist 8 ° · flankTime 0.2 s · flankGap 2.2 m · matchMax 30 m/s · primeTime 1 s · primeReach 5 m · smashDamage 9 % · smashBase 20 m/s · smashGrowth 35 m/s · flankCooldown 0.3 s · camDelay 0.06 s · camTime 0.35 s
+`mman.flank`: flankRange 30 m · flankAssist 8 ° · flankTime 0.2 s · flankGap 2.2 m · matchMax 30 m/s · primeTime 1 s · primeReach 5 m · smashDamage 9 % · smashBase 20 m/s · smashGrowth 66.5 m/s · flankCooldown 0.3 s · camDelay 0.06 s · camTime 0.35 s
 
 ### 8.4 Carry
 - **Pickup:** on a zoom contact (§8.1). The target gets a reel with `hold` = ∞, `pinned` and `follow` (§3): its point is a spot `carryReach` in front of his chest each tick. He keeps zooming at cruise speed. Look: the target's held in both arms in front of his chest, the superhero carry.

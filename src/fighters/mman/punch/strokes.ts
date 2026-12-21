@@ -22,12 +22,12 @@ const stroke = (
 ): Stroke => ({ label, hand, shape, windup, strike, recovery, damage, base, growth, angle, turn });
 
 export const STROKES: readonly Stroke[] = [
-  stroke('Left jab', 'L', 'straight', [0.13, 0.1, 0.22], [2, 3, 4, 10]),
-  stroke('Right cross', 'R', 'straight', [0.14, 0.1, 0.22], [2.5, 3, 5, 10]),
-  stroke('Big uppercut', 'L', 'uppercut', [0.2, 0.13, 0.28], [5, 9, 12, 75]),
-  stroke('Right uppercut', 'R', 'uppercut', [0.17, 0.12, 0.26], [4, 7, 10, 65]),
-  stroke('Left hook', 'L', 'hook', [0.16, 0.12, 0.25], [3.5, 6, 9, 20], 50),
-  stroke('Right hook', 'R', 'hook', [0.18, 0.13, 0.34], [5, 12, 18, 25], -50),
+  stroke('Left jab', 'L', 'straight', [0.13, 0.1, 0.22], [2, 3, 7.5, 10]),
+  stroke('Right cross', 'R', 'straight', [0.14, 0.1, 0.22], [2.5, 3, 9.5, 10]),
+  stroke('Big uppercut', 'L', 'uppercut', [0.2, 0.13, 0.28], [5, 9, 23, 75]),
+  stroke('Right uppercut', 'R', 'uppercut', [0.17, 0.12, 0.26], [4, 7, 19, 65]),
+  stroke('Left hook', 'L', 'hook', [0.16, 0.12, 0.25], [3.5, 6, 17, 20], 50),
+  stroke('Right hook', 'R', 'hook', [0.18, 0.13, 0.34], [5, 12, 34, 25], -50),
 ];
 export const BIG_UPPERCUT = 2;
 /** The last of the six: off the ground it spikes them down, for the floor bounce. */

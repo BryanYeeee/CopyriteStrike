@@ -14,7 +14,7 @@ export const zoomSection = defineSection({
     flyPunchRadius: num('Fly-by radius', 2.4, 0.3, 5, 0.1, 'm'),
     flyPunchDamage: num('Fly-by damage', 3, 0, 30, 0.5, '%'),
     flyPunchBase: num('Fly-by base knockback', 26, 0, 60, 0.5, 'm/s'),
-    flyPunchGrowth: num('Fly-by growth', 12, 0, 80, 0.5, 'm/s'),
+    flyPunchGrowth: num('Fly-by growth', 23, 0, 80, 0.5, 'm/s'),
     flyPunchLift: num('Fly-by least lift', 25, -90, 90, 1, '°'),
     flyPunchStun: num('Fly-by stun', 0.35, 0, 1.5, 0.05, 's'),
     pickupReach: num('Contact reach', 1.1, 0, 3, 0.05, 'm'),
