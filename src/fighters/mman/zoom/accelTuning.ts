@@ -3,7 +3,7 @@ import { defineSection, num, type SectionValues } from '../../../config/params';
 export const accelSection = defineSection({
   id: 'accel', label: 'Accel & charged punch', scope: 'fighter', order: 57, collapsed: true,
   params: {
-    accelDelay: num('Zoom before accel', 5, 0.5, 20, 0.1, 's'),
+    accelDelay: num('Zoom before accel', 3, 0.5, 20, 0.1, 's'),
     accelTau: num('Speed-up time', 6, 1, 30, 0.5, 's'),
     accelMaxSpeed: num('Top speed', 70, 30, 120, 1, 'm/s'),
     chargeGain: num('Charge gain', 1, 0, 3, 0.05, '×'),
@@ -12,7 +12,9 @@ export const accelSection = defineSection({
     bigBase: num('Big base knockback', 18, 0, 60, 0.5, 'm/s'),
     bigGrowth: num('Big growth', 47.5, 0, 120, 0.5, 'm/s'),
     speedGain: num('Knockback from speed', 0.3, 0, 2, 0.05, '×'),
-    bigWindow: num('Punch live for', 0.2, 0.05, 0.6, 0.01, 's'),
+    swingWindup: num('Big windup', 0.7, 0.1, 1.5, 0.05, 's'),
+    swingSweet: num('Sweet spot', 0.25, 0.05, 0.8, 0.01, 's'),
+    swingBonus: num('Timed knockback', 1.8, 1, 4, 0.05, '×'),
     bigEndlag: num('Endlag', 0.3, 0, 1, 0.05, 's'),
     endlagMax: num('Most endlag', 0.9, 0, 2, 0.05, 's'),
     bigHitstop: num('Hitstop', 0.05, 0, 0.3, 0.005, 's'),

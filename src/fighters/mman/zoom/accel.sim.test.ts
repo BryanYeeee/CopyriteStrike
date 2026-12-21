@@ -62,16 +62,35 @@ it('charges the punch on contact, more the longer he flew, then starts over', ()
   expect(long.sim.motor.snapshot.pose).toBe('mman.zoom');
 });
 
-it('still pays the endlag on a miss, and caps it', () => {
+it('winds up slowly, and still pays the endlag on a miss', () => {
   const { sim, moves, circle, tapPunch } = setup();
   circle(1);
   tapPunch();
   expect(sim.motor.snapshot.pose).toBe('mman.zoom.big');
-  sim.run(0.3);
+  sim.run(0.6);
+  expect(sim.motor.snapshot.pose).toBe('mman.zoom.big');
+  sim.run(0.45);
   expect(moves).toEqual(['swing']);
   expect(sim.motor.snapshot.pose).toBe('mman.zoom.endlag');
   sim.run(0.35);
   expect(sim.motor.snapshot.pose).toBe('mman.zoom');
+});
+
+it('hits far harder when the arm comes through on them', () => {
+  const speed = (waitBefore: number) => {
+    const s = setup();
+    s.circle(1);
+    s.tapPunch();
+    s.sim.run(waitBefore);
+    const dummy = s.dummyAhead(3);
+    s.sim.run(0.15);
+    return { move: s.moves.at(-1), speed: dummy.velocity.length() };
+  };
+  const early = speed(0.1);
+  const timed = speed(0.68);
+  expect(early.move).toBe('hit');
+  expect(timed.move).toBe('timed');
+  expect(timed.speed).toBeGreaterThan(early.speed * 1.5);
 });
 
 it('drifts further out of the faster gear', () => {

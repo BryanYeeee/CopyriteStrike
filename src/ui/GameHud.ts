@@ -42,6 +42,8 @@ export interface GameHudOptions {
   simTime(): number;
   /** Whether the crosshair rests on someone. */
   onTarget(): boolean;
+  /** The line under the crosshair, or null. */
+  note(): string | null;
   project: Project;
 }
 
@@ -147,6 +149,7 @@ export class GameHud {
     this.elapsed = 0;
     this.updateTheme();
     this.crosshair.set(this.options.onTarget());
+    this.crosshair.note(this.options.note() ?? '');
     this.clock.setTime(this.options.simTime() - this.clockStart);
     for (const card of this.cards) card.update();
     this.abilities.update();

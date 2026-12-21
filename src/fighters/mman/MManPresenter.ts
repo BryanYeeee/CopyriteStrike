@@ -72,6 +72,7 @@ export class MManPresenter implements CharacterPresenter {
   private readonly ringTuning: AirRingsTuning;
   private readonly rings = new AirRings();
   private readonly ghosts = new Ghosts();
+  private ringWait = 0;
   private readonly glow = new FistGlow();
   private lastPose = '';
   private readonly pose = createPose();
@@ -122,10 +123,9 @@ export class MManPresenter implements CharacterPresenter {
         return;
       }
       if (move.ability === CHARGED) {
-        // A huge straight left.
-        if (move.variant === 'swing') this.play(0, 'L', move.duration ?? 0.45);
-        if (move.variant === 'hit') {
-          this.impact(move, Math.min(3, (move.duration ?? 0) / 0.05));
+        // The wind-up itself is the zoom's pose. A timed one lands biggest of all.
+        if (move.variant === 'hit' || move.variant === 'timed') {
+          this.impact(move, move.variant === 'timed' ? 3 : Math.min(3, (move.duration ?? 0) / 0.05));
           this.sparkle.pop();
         }
         return;
@@ -182,6 +182,7 @@ export class MManPresenter implements CharacterPresenter {
     rig.apply(pose, alpha, blend > 0 ? 1 - Math.exp(-4 * dt / blend) : 1);
     if (snap.pose === 'slide') rig.settle(contacts);
     this.burstRings(snap);
+    this.accelRings(snap, dt);
     this.rings.update(rig.root, dt);
     _centre.copy(snap.position).y += this.ctx.def.body.standingHeight * 0.5;
     _drift.copy(snap.velocity).normalize();
@@ -266,6 +267,17 @@ export class MManPresenter implements CharacterPresenter {
     if (this.flightWeight > 0) {
       blendPose(this.pose, this.flying, MathUtils.smoothstep(this.flightWeight, 0, 1));
     }
+  }
+
+  /** The sonic ring again and again while the faster gear lasts. */
+  private accelRings(snap: MotorSnapshot, dt: number): void {
+    this.ringWait -= dt;
+    const fast = snap.pose === `${ZOOM}.accel` || snap.pose === `${ZOOM}.big`;
+    if (!fast || this.ringWait > 0 || snap.velocity.lengthSq() <= 1) return;
+    this.ringWait = this.ringTuning.accelRingEvery;
+    _centre.copy(snap.position).y += this.ctx.def.body.standingHeight * 0.5;
+    _normal.copy(snap.velocity).normalize();
+    this.rings.burst(_centre, _normal, _drift.copy(_normal).multiplyScalar(-8), 1, 2.2);
   }
 
   /** Side and back rolls leave rings in the roll's plane. Read from the pose, so remotes do too. */

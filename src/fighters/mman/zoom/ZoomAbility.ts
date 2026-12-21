@@ -42,7 +42,7 @@ export class ZoomAbility implements AbilityModule {
   private accel!: AccelTuning;
   private readonly charged = new Charged(() => this.accel, () => this.tuning, () => this.state);
   /** The tray's labels, rebuilt only when their number changes. */
-  private readonly labels = { big: '', bigAt: -1, accel: '', accelAt: -1 };
+  private readonly labels = { big: '', bigAt: -1, accel: '', accelAt: -1, in: '', inAt: -1 };
   private readonly cooldown = new Cooldown();
   private readonly interval = new Cooldown();
   /** Asked for and not yet begun. */
@@ -132,6 +132,19 @@ export class ZoomAbility implements AbilityModule {
   }
 
   status(): Readonly<AbilityStatus> { return this.shown; }
+
+  /** Mid-screen: the countdown to the faster gear, then how big the punch has grown. */
+  centreNote(): string | null {
+    if (!this.active || this.ctx.motor.snapshot.stateId !== ZOOM) return null;
+    const left = this.state.accelIn;
+    const labels = this.labels;
+    if (left !== null) {
+      const at = Math.ceil(left * 10);
+      if (at !== labels.inAt) labels.in = `ACCEL IN ${((labels.inAt = at) / 10).toFixed(1)}`;
+      return labels.in;
+    }
+    return this.state.accelTime > 0 ? this.slotLabel('primary') : null;
+  }
 
   slotLabel(slot: AbilitySlot): string | null {
     const accel = this.active && this.state.accelTime > 0;

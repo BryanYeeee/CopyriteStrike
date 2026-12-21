@@ -5,7 +5,10 @@ import { defineSection, num, type SectionValues } from '../../../config/params';
 
 export const airRingsSection = defineSection({
   id: 'airRings', label: 'Air rings', scope: 'fighter', order: 68, collapsed: true,
-  params: { ringCount: num('Rings per dodge', 3, 0, 6, 1) },
+  params: {
+    ringCount: num('Rings per dodge', 3, 0, 6, 1),
+    accelRingEvery: num('Accel ring every', 0.3, 0.1, 2, 0.05, 's'),
+  },
 });
 export type AirRingsTuning = SectionValues<typeof airRingsSection>;
 

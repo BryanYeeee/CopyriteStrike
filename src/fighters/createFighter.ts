@@ -231,6 +231,15 @@ export class Fighter implements Combatant {
     return status;
   }
 
+  /** The line under the crosshair: the first module with one. */
+  centreNote(): string | null {
+    for (const { module } of this.abilities) {
+      const note = module.centreNote?.();
+      if (note) return note;
+    }
+    return null;
+  }
+
   /** The HUD form: the first module with one, else null. */
   form(): string | null {
     for (const { module } of this.abilities) {

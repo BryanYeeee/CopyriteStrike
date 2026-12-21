@@ -5,6 +5,7 @@ import type { MotorSnapshot } from '../../../movement/types';
 import { clearPose, setJoint, type Pose } from '../../../presentation/pose';
 import type { CapeMoment } from '../cape';
 import { FLANK } from './FlankState';
+import { RELEASE } from './Charged';
 import { ZOOM } from './ZoomState';
 
 /** How far a fly-by punch rolls him onto his side (rad). */
@@ -66,19 +67,45 @@ function cradle(pose: Pose): void {
   }
 }
 
-/** Held where the big left ended: fist out, shoulders turned through, legs trailing. */
+/**
+ * The pitcher's throw, without leaving the flight: the front knee kicks up, the right arm winds far
+ * back, then whips over the top (from RELEASE) as the leg drives down.
+ */
+function pitch(pose: Pose, p: number): void {
+  const { lerp, smoothstep } = MathUtils;
+  const kick = smoothstep(p, 0, 0.3);
+  const wind = smoothstep(p, 0.2, 0.62);
+  const throwing = smoothstep(p, RELEASE - 0.04, RELEASE + 0.14);
+  const coil = wind * (1 - throwing);
+  // Rears back to load, and dives back into the line as it comes through.
+  pose.pitch *= lerp(1, 0.55, coil);
+  setJoint(pose, 'upperArmR', lerp(lerp(3.0, -1.7, wind), 2.9, throwing), 0, lerp(0.12, 1.0, coil));
+  setJoint(pose, 'foreArmR', 1.9 * coil);
+  setJoint(pose, 'upperArmL', lerp(lerp(3.0, 1.6, kick), -0.6, throwing), 0, -0.3 * kick);
+  setJoint(pose, 'foreArmL', lerp(1.2 * kick, 1.5, throwing));
+  const twist = lerp(-1.1 * wind, 1.2, throwing);
+  setJoint(pose, 'spine', 0.2 * coil - 0.3 * throwing, twist * 0.45);
+  setJoint(pose, 'chest', 0.15 * coil - 0.2 * throwing, twist * 0.75);
+  setJoint(pose, 'head', 0.55, -twist);
+  setJoint(pose, 'thighL', lerp(2.1 * kick, 0.5, throwing), 0, 0.04);
+  setJoint(pose, 'shinL', lerp(-2.0 * kick, -0.2, throwing));
+  setJoint(pose, 'thighR', lerp(-0.3 * wind, -0.9, throwing), 0, -0.04);
+  setJoint(pose, 'shinR', lerp(-0.4 * wind, -1.6, throwing));
+}
+
+/** Held where the big throw ended: fist out, shoulders turned through, legs trailing. */
 function followThrough(pose: Pose): void {
   pose.pitch = -0.5;
-  setJoint(pose, 'upperArmL', 1.6, 0, 0.1);
-  setJoint(pose, 'upperArmR', -0.9, 0, 0.5);
-  setJoint(pose, 'foreArmR', 1.4);
-  setJoint(pose, 'spine', -0.2, -0.5);
-  setJoint(pose, 'chest', -0.15, -0.8);
-  setJoint(pose, 'head', 0.3, 1.1);
-  setJoint(pose, 'thighL', -0.2);
-  setJoint(pose, 'shinL', -0.4);
-  setJoint(pose, 'thighR', 0.8);
-  setJoint(pose, 'shinR', -1.4);
+  setJoint(pose, 'upperArmR', 1.6, 0, -0.1);
+  setJoint(pose, 'upperArmL', -0.9, 0, -0.5);
+  setJoint(pose, 'foreArmL', 1.4);
+  setJoint(pose, 'spine', -0.2, 0.5);
+  setJoint(pose, 'chest', -0.15, 0.8);
+  setJoint(pose, 'head', 0.3, -1.1);
+  setJoint(pose, 'thighR', -0.2);
+  setJoint(pose, 'shinR', -0.4);
+  setJoint(pose, 'thighL', 0.8);
+  setJoint(pose, 'shinL', -1.4);
 }
 
 /** Stretched along the arc on the way round; cocked and waiting once there. */
@@ -109,6 +136,10 @@ export function zoomPose(
     return null;
   }
   rocket(pose, snap);
+  if (snap.pose === `${ZOOM}.big`) {
+    pitch(pose, snap.stateProgress);
+    return 'flat';
+  }
   if (snap.pose === `${ZOOM}.carry`) {
     cradle(pose);
     return 'flat';

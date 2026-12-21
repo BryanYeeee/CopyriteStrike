@@ -16,10 +16,18 @@ const SVG = `<svg viewBox="-32 -32 64 64" width="64" height="64">
 export class Crosshair {
   readonly element = document.createElement('div');
   private targeted = false;
+  private readonly line = document.createElement('div');
+  private shown = '';
 
   constructor() {
     this.element.className = 'gh-crosshair';
     this.element.innerHTML = SVG;
+    this.line.className = 'gh-note';
+    this.element.append(this.line);
+  }
+
+  note(text: string): void {
+    if (text !== this.shown) this.line.textContent = this.shown = text;
   }
 
   /** Writes only when the state flips. */

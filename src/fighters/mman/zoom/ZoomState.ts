@@ -26,6 +26,8 @@ export class ZoomState implements MovementState {
   carrying = false;
   /** The charged punch is live. */
   swinging = false;
+  /** How far through the swing's pose (0..1). */
+  swingShare = 0;
   /** Seconds of unbroken zoom; held at none while he carries. */
   private flown = 0;
   private driftTime = 0;
@@ -42,6 +44,12 @@ export class ZoomState implements MovementState {
     private readonly burst: BurstTuning,
     private readonly accel: AccelTuning,
   ) {}
+
+  /** Seconds left before the accel phase, or null when it isn't counting. */
+  get accelIn(): number | null {
+    const left = this.accel.accelDelay - this.flown;
+    return this.phase === 'zoom' && !this.carrying && left > 0 ? left : null;
+  }
 
   /** Seconds into the accel phase. */
   get accelTime(): number { return Math.max(0, this.flown - this.accel.accelDelay); }
@@ -73,6 +81,7 @@ export class ZoomState implements MovementState {
 
   enter(ctx: MotorContext, _from: string, payload?: unknown): void {
     this.released = this.again = this.swinging = false;
+    this.swingShare = 0;
     this.time = this.flown = this.freeze = 0;
     this.phase = payload === 'burst' ? 'burst' : 'windup';
     this.dir.copy(ctx.intents.cameraForward);
@@ -166,6 +175,7 @@ export class ZoomState implements MovementState {
   }
 
   progress(): number {
+    if (this.swinging) return Math.min(1, this.swingShare);
     const length = this.phase === 'windup' ? this.zoom.windup
       : this.phase === 'drift' ? this.driftTime
       : this.phase === 'endlag' ? this.endlag

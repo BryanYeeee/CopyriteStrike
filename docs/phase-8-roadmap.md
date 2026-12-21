@@ -153,7 +153,7 @@
 
 **Done when:** after 5 s of zooming he visibly kicks into a faster gear; the next punch or contact sends the dummy flying with a huge impact that grows with how long he flew, and longer laps make it bigger with less and less gain.
 
-*Deviation:* big growth is 47.5 m/s (the checkpoint 2 knockback raise); a pressed charged punch stays live for `bigWindow`; it draws as the left jab. Feel not checked in play.
+*Deviation:* big growth is 47.5 m/s (the checkpoint 2 knockback raise); asked for in play: the phase starts at 3 s with a countdown and repeating rings, and LMB is a timed pitcher's throw. Feel not checked in play.
 
 ⏸ **Checkpoint 3: the air rally.** This is the kit's core; spend the review here. Try:
 - Pick up, launch-punch, chase, flank, smash, bounce, flank again.

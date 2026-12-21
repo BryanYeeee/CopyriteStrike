@@ -1,5 +1,5 @@
-// The charged punch (docs/characters/m-man.md §8.5): on the first press or contact in the accel
-// phase. A miss still pays the endlag.
+// The charged punch (docs/characters/m-man.md §8.5). Flying into someone in the accel phase lands
+// it. LMB instead winds up like a pitcher: connect as the arm comes through and it hits far harder.
 import { MathUtils, Vector3 } from 'three';
 import type { Combatant, CombatHit, HitSpec } from '../../../combat/types';
 import type { AbilityContext } from '../../types';
@@ -9,8 +9,8 @@ import type { ZoomTuning } from './tuning';
 import type { ZoomState } from './ZoomState';
 
 export const CHARGED = 'mman.charged';
-/** The length of the punch's pose (s); it connects on its contact frame. */
-const SWING_TIME = 0.45;
+/** Share of the swing's pose spent winding up: the arm comes through from here. */
+export const RELEASE = 0.7;
 
 const _dir = new Vector3();
 const _flat = new Vector3();
@@ -45,10 +45,16 @@ export class Charged {
     if (this.swinging === null && pressed) {
       this.swinging = 0;
       state.swinging = true;
-      ctx.events.emit('ability:used', { ability: CHARGED, variant: 'swing', hand: 'L', duration: SWING_TIME });
+      ctx.events.emit('ability:used', { ability: CHARGED, variant: 'swing', hand: 'R' });
     } else if (this.swinging !== null) this.swinging += dt;
 
     const aimed = this.swinging !== null;
+    const live = aimed && this.swinging! >= t.swingWindup - 1e-9;
+    if (aimed) {
+      state.swingShare = live
+        ? RELEASE + (1 - RELEASE) * (this.swinging! - t.swingWindup) / t.swingSweet
+        : RELEASE * this.swinging! / t.swingWindup;
+    }
     const velocity = ctx.motor.snapshot.velocity;
     if (aimed || velocity.lengthSq() <= 1) _dir.copy(ctx.intents.cameraForward).normalize();
     else _dir.copy(velocity).normalize();
@@ -57,12 +63,13 @@ export class Charged {
     if (ctx.combat.sweep(from, to, ctx.self.radius + z.pickupReach, ctx.self.id, this.contact)) {
       this.victim = this.contact.combatant;
     }
-    if (!this.victim && aimed) {
+    // The arm reaches ahead of him only as it comes through.
+    if (!this.victim && live) {
       _at.copy(to).addScaledVector(_dir, z.flyPunchReach);
       ctx.combat.forEachInRadius(_at, z.flyPunchRadius, ctx.self.id, this.pick);
     }
-    if (this.victim) this.land(ctx, this.victim);
-    else if (this.swinging !== null && this.swinging >= t.bigWindow) this.end(ctx, state.charge);
+    if (this.victim) this.land(ctx, this.victim, live);
+    else if (live && this.swinging! >= t.swingWindup + t.swingSweet) this.end(ctx, state.charge);
   }
 
   /** Per tick: the gate opens again once the endlag is over. */
@@ -77,15 +84,16 @@ export class Charged {
 
   private readonly pick = (target: Combatant): void => { this.victim ??= target; };
 
-  private land(ctx: AbilityContext, target: Combatant): void {
+  private land(ctx: AbilityContext, target: Combatant, timed: boolean): void {
     const t = this.tuning();
     const state = this.state();
     const m = state.charge;
     const extra = Math.max(0, ctx.motor.snapshot.velocity.length() - this.zoom().zoomSpeed);
     const spec = this.spec;
     spec.damage = t.bigDamage * m;
-    spec.baseKnockback = t.bigBase * m + t.speedGain * extra;
-    spec.knockbackGrowth = t.bigGrowth * m;
+    const bonus = timed ? t.swingBonus : 1;
+    spec.baseKnockback = (t.bigBase * m + t.speedGain * extra) * bonus;
+    spec.knockbackGrowth = t.bigGrowth * m * bonus;
     spec.launchAngle = MathUtils.radToDeg(Math.asin(MathUtils.clamp(_dir.y, -1, 1)));
     spec.landing = 'bounce';
     _flat.set(_dir.x, 0, _dir.z).normalize();
@@ -94,7 +102,7 @@ export class Charged {
     const stop = hitstopFor(m, t.bigHitstop, t.hitstopMax);
     this.end(ctx, m, stop);
     ctx.events.emit('ability:used', {
-      ability: CHARGED, variant: 'hit', duration: stop, x: _at.x, y: _at.y, z: _at.z,
+      ability: CHARGED, variant: timed ? 'timed' : 'hit', duration: stop, x: _at.x, y: _at.y, z: _at.z,
     });
   }
 

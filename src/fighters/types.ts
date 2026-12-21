@@ -211,6 +211,8 @@ export interface AbilityModule {
   readonly icon?: string;
   /** Renames another slot while this module takes its button. */
   slotLabel?(slot: AbilitySlot): string | null;
+  /** A short line under the crosshair (a countdown, a charge). */
+  centreNote?(): string | null;
   /** A slot's whole status while this module takes it over (checked before `slotLabel`). */
   slotStatus?(slot: AbilitySlot): Readonly<AbilityStatus> | null;
   /** A pull-back for the camera, as a multiple of its distances; null for no opinion. */
