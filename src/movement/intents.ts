@@ -10,6 +10,8 @@ export interface MovementIntents {
   readonly wishMag: number;
   /** Full 3D, for abilities. */
   readonly cameraForward: Vector3;
+  /** The strafe and back keys themselves, which opposite keys do not cancel. */
+  readonly moveKeys: Readonly<{ back: boolean; left: boolean; right: boolean }>;
   readonly jumpHeld: boolean;
   readonly slideHeld: boolean;
   readonly sprintHeld: boolean;
@@ -26,6 +28,7 @@ export class IntentResolver implements MovementIntents {
   readonly wishDir = new Vector3();
   wishMag = 0;
   readonly cameraForward = new Vector3(0, 0, -1);
+  readonly moveKeys = { back: false, left: false, right: false };
   jumpHeld = false;
   slideHeld = false;
   sprintHeld = false;
@@ -48,6 +51,10 @@ export class IntentResolver implements MovementIntents {
     this.wishMag = Math.min(1, this.wishDir.length());
     this.wishDir.normalize();
     this.cameraForward.set(-sin * Math.cos(pitch), Math.sin(pitch), -cos * Math.cos(pitch));
+
+    this.moveKeys.back = frame.button('move.back').held;
+    this.moveKeys.left = frame.button('move.left').held;
+    this.moveKeys.right = frame.button('move.right').held;
 
     const jump = frame.button('jump');
     const slide = frame.button('slide');

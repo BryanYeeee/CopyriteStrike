@@ -29,6 +29,8 @@ const STREAM_JOINTS = ['handL', 'handR', 'footL', 'footR', 'upperArmL', 'upperAr
 /** How much of the turn rate a flying turn banks by. */
 const BANK_PER_TURN = 0.25;
 const ROLL_AXIS = new Vector3(0, 0, 1);
+/** The dodges that move fast enough to tear the air. */
+const SPEEDY = /^mman\.dodge\.(left|right|back|slipLeft|slipRight)$/;
 /** Rolls are quick, so the joints take their shape faster. */
 const DODGE_SHARPNESS = 2;
 const _normal = new Vector3();
@@ -146,7 +148,7 @@ export class MManPresenter implements CharacterPresenter {
   private burstRings(snap: MotorSnapshot): void {
     if (snap.pose === this.lastPose) return;
     this.lastPose = snap.pose;
-    const way = /^mman\.dodge\.(left|right|back)$/.exec(snap.pose)?.[1];
+    const way = SPEEDY.exec(snap.pose)?.[1];
     if (!way) return;
     const sin = Math.sin(snap.facingYaw);
     const cos = Math.cos(snap.facingYaw);
@@ -155,14 +157,16 @@ export class MManPresenter implements CharacterPresenter {
       _drift.set(-sin, 0, -cos).multiplyScalar(5);
     } else {
       _normal.set(-sin, 0, -cos);
-      _drift.set(cos, 0, -sin).multiplyScalar(way === 'right' ? -5 : 5);
+      _drift.set(cos, 0, -sin).multiplyScalar(/right/i.test(way) ? -5 : 5);
+      // A slip is a straight dash, so its rings stand across the way he goes.
+      if (way.startsWith('slip')) _normal.set(cos, 0, -sin);
     }
     _centre.copy(snap.position).y += this.ctx.def.body.standingHeight * 0.6;
     this.rings.burst(_centre, _normal, _drift, this.ringTuning.ringCount);
   }
 
   private stream(snap: MotorSnapshot, dt: number): void {
-    const active = snap.pose === FLIGHT || /^mman\.dodge\.(left|right|back)$/.test(snap.pose);
+    const active = snap.pose === FLIGHT || SPEEDY.test(snap.pose);
     if (active) STREAM_JOINTS.forEach((joint, i) => this.rig.jointPosition(joint, this.sources[i]!));
     this.streams.update(
       this.rig.root, this.sources, snap.velocity, active, 1, dt, this.streamTuning,

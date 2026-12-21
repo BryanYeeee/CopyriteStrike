@@ -1,5 +1,5 @@
-// The directional dodge (docs/characters/m-man.md §6.5): a front somersault, a barrel roll to
-// either side, or a braking back roll that ends spread-eagled. He faces the camera throughout.
+// The directional dodge (docs/characters/m-man.md §6.5): a front somersault, a side slip (a
+// barrel roll out of flight), or a braking back roll that ends spread-eagled. He faces the camera.
 import { Vector3 } from 'three';
 import { defineSection, num, type SectionValues } from '../../../config/params';
 import { facingDirection, horizontalSpeed, yawFromDirection } from '../../../movement/states/common';
@@ -42,6 +42,7 @@ export class DodgeState implements MovementState {
   private rollTime = 0;
   private holdTime = 0;
   private braking = false;
+  private flying = false;
   /** From the end of a dodge; the passive ticks it. */
   readonly cooldown = new Cooldown();
 
@@ -53,7 +54,8 @@ export class DodgeState implements MovementState {
     return this.direction === 'forward' && this.grounded ? 'low' : 'standing';
   }
 
-  enter(ctx: MotorContext, _from: string, payload?: unknown): void {
+  enter(ctx: MotorContext, from: string, payload?: unknown): void {
+    this.flying = from === FLIGHT;
     const t = this.tuning;
     const v = ctx.velocity;
     this.direction = payload as DodgeDirection;
@@ -121,7 +123,10 @@ export class DodgeState implements MovementState {
   }
 
   pose(): PoseId {
-    return this.braking ? `${DODGE}.brake` : `${DODGE}.${this.direction}`;
+    if (this.braking) return `${DODGE}.brake`;
+    const side = this.direction === 'left' || this.direction === 'right';
+    if (side && !this.flying) return this.direction === 'left' ? `${DODGE}.slipLeft` : `${DODGE}.slipRight`;
+    return `${DODGE}.${this.direction}`;
   }
 
   /** Through the roll, then through the brake's hold. */

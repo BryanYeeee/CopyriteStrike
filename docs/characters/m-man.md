@@ -100,7 +100,7 @@ Pure math (stroke timing, charge scaling, flank path, dodge direction) goes in i
 
 ### 5.2 Cape (`cape.ts`)
 The cape is a large part of his character: always flowing, majestic, never stiff.
-- Keep the rig's three mantle joints (`scarf1–3`), with the wider cut and gold hem as built.
+- Keep the rig's three mantle joints (`scarf1–3`), with a narrow cut (0.36–0.48 m at model size) and gold hem. It hangs as one sheet from the shoulders and never passes through him.
 - **Spring chain:** each joint has a pitch and a roll angle driven by a damped spring toward a target. Targets come from the root's velocity in body space (speed lifts it toward horizontal, vertical speed lifts or drops it), its acceleration (a burst whips it back, a stop throws it forward over his shoulders), and his turn rate (swings it sideways). Each joint follows the one above with a lag, so motion travels down the cape.
 - **Flutter:** a travelling wave down the chain, amplitude growing with speed, plus a slow idle billow so it moves even when he stands still.
 - **Moments:** it wraps around him in rolls, snaps flat behind him in zoom, billows up when he falls, flares wide on the back-roll X pose and the Sky Breaker flip, and trails straight up in the Meteor Dive.
@@ -120,7 +120,7 @@ He never walks. On the ground the rig root floats `hoverHeight` above the capsul
 - **Float-move (forward and back):** the idle legs, leaning 10–15° into the motion, with the pointed leg trailing a little and the arms loose and swinging gently. Moving backward he leans back with his arms slightly out. No steps, no foot placement.
 - **Strafe (left or right):** the side-lying pose from the reference image. He rolls onto his side so his head leads in the strafe direction, his body near horizontal and his chest turned about 40° toward the camera. The lower arm props his head (elbow out, hand behind the head), the upper fist rests on his hip, and both legs, knees bent, do a lazy, alternating flutter kick. Blend it in by the lateral share of the move: pure left or right is fully lying; diagonals are partly rolled.
 - **Sprint:** the float-move, leaning 25°, legs trailing straighter, one fist slightly forward. Moderate, nothing showy.
-- **Jump:** a springy little hop: knees tuck, then legs snap together with pointed toes, arms lift slightly. **Fall:** arms out to the sides, legs dangling loose, cape billowing up.
+- **Jump:** a springy little hop: knees tuck, then legs snap together with pointed toes, arms lift slightly. **Fall:** a confident hero's descent: chest out, chin up, fists low and wide, one knee drawn up, the other leg straight and pointed, cape billowing up.
 - **Slide:** a lounging skim: he leans back on an invisible sofa, hands behind his head, ankles crossed *(provisional)*.
 - **Crouch:** the float lowers to `hoverHeight / 2`, knees up, arms folded.
 
@@ -139,9 +139,10 @@ Casual and whimsical, not the two-fist superhero line (that's saved for zoom).
 `mman.flightLook` (presentation): takeoffDip 0.08 s · takeoffBlend 0.25 s · flightPitch 65 ° · landingBlend 0.2 s
 
 ### 6.5 Directional dodge (`dodge/`, Shift tap, ground and air)
-`mman.dodge` replaces the core roll and air roll. The direction comes from `wishDir` relative to the **camera** forward: forward (within 45°, or no input), back (beyond 135°), otherwise left or right. **His facing stays on the camera yaw throughout**; he never turns to face the dodge.
+`mman.dodge` replaces the core roll and air roll. The direction comes from `wishDir` relative to the **camera** forward: forward (within 45°, or no input), back (beyond 135°), otherwise left or right. **S, A and D beat W**: holding W, a back or side key still dodges that way. **His facing stays on the camera yaw throughout**; he never turns to face the dodge.
 - **Forward roll:** a tight front somersault: knees hugged to his chest, cape wrapping round him, one full turn about his right axis, opening back into the float. Velocity: the core roll's burst along the direction (`rollSpeed`, decaying). On the ground it keeps the low profile as the core roll does. This replaces the broken first-build animation.
-- **Side roll (barrel roll):** a full 360° roll about his forward axis: arms tucked across his chest, legs together and straight, a burst sideways (`sideSpeed`). In the air it keeps the vertical speed.
+- **Side slip (ground and falling):** no roll: he leans into the dash, lead fist on his hip, the other arm and legs trailing, then rights himself.
+- **Side roll (barrel roll, Space flight only):** a full 360° roll about his forward axis: arms tucked across his chest, legs together and straight, a burst sideways (`sideSpeed`). In the air it keeps the vertical speed.
 - **Back roll (brake):** stops all forward momentum on the press tick: the velocity's component along his facing becomes `−backPush`, other horizontal speed is multiplied by `backKeep`, and in the air `v.y` becomes 0 and gravity is off for the rest of the dodge. He does a backward somersault, still facing forward, and comes out in an **X pose**: arms and legs flung wide like a starfish, chest out, cape flared, held for `brakeHold` as if pushing his limbs out to stop himself. Then he floats (ground), falls (air) or resumes flight (Space held).
 - **Air rings** (`vfx/AirRings.ts`): on side and back rolls, two or three expanding translucent air rings (thin tori with a soft white rim) spawn around his body in the roll plane and drift back, plus a small puff of air streaks. Pooled.
 - Works from ground, air and Space flight (it returns to flight if Space is still held). Not in zoom, flank, carry, meteor, sky breaker or laser. Cooldown `dodgeCooldown` from the end of the dodge; no charges.

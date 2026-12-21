@@ -29,10 +29,11 @@ export type CapeMoment = 'wrap' | 'flare' | null;
 const JOINTS = ['scarf1', 'scarf2', 'scarf3'] as const;
 /** How much lift each m/s² of speeding up or braking adds (rad). */
 const ACCEL_LIFT = 0.014;
-/** How far a stop may throw it forward over his shoulders (rad). */
-const THROWN = -1.6;
 /** How far a side-lying strafe lets it hang toward the floor (rad). */
-const DRAPE = 1.15;
+const DRAPE = 0.35;
+/** The most it swings aside, and the most one panel may bend from the one above (rad). */
+const MAX_SWING = 0.22;
+const MAX_BEND = 0.28;
 const STEP = 1 / 120;
 const WRAP = [0.18, 0.86, 1.3];
 
@@ -70,12 +71,12 @@ export class Cape {
     // Speed lifts it; falling billows it up and rising drags it down.
     let lift = 0.1 + t.speedLift * (Math.max(0, forward) - y * (snap.grounded ? 0 : 0.9));
     lift = Math.min(lift + ACCEL_LIFT * this.accel, t.maxLift);
-    let swing = MathUtils.clamp(t.turnSwing * turn * 0.3 - right * 0.02, -0.7, 0.7);
+    let swing = MathUtils.clamp(t.turnSwing * turn * 0.15 - right * 0.012, -MAX_SWING, MAX_SWING);
     swing = MathUtils.lerp(swing, side * DRAPE, Math.min(1, Math.abs(side)));
     if (moment === 'flare') lift = 1.05;
 
     const lag = t.lag > 0 ? 1 - Math.exp(-dt / t.lag) : 1;
-    let targetLift = Math.max(lift, THROWN);
+    let targetLift = Math.max(lift, 0);
     let targetSwing = swing;
     for (const s of this.segments) {
       for (let left = Math.min(dt, 0.1); left > 0; left -= STEP) {
@@ -95,18 +96,22 @@ export class Cape {
     const speed = snap.velocity.length();
     this.flow += dt * 2 * Math.PI * MathUtils.lerp(0.45, t.flutterRate, Math.min(1, speed / 16));
     const amplitude = t.idleBillow + t.flutter * Math.min(1, speed / 24);
+    // Behind the line of his body, however he leans: it never hangs through him.
+    const behind = Math.min(-0.03, pose.pitch - 0.08);
     let parentLift = pose.pitch;
-    let parentSwing = 0;
+    let previous = 0;
     for (let i = 0; i < JOINTS.length; i++) {
       const s = this.segments[i]!;
       const wave = Math.sin(this.flow - i * t.flutterPhase) * amplitude * (0.5 + 0.25 * i);
-      // Lifting behind him is a negative turn about x. Leaning forward, it stays on his back
-      // instead of hanging through him.
+      // Lifting behind him is a negative turn about x.
       let angle = -s.lift + wave;
-      if (pose.pitch < -0.2) angle = Math.min(angle, pose.pitch - 0.1 - 0.03 * i);
-      setJoint(pose, JOINTS[i]!, angle - parentLift, 0, s.swing - parentSwing);
+      if (i > 0) angle = MathUtils.clamp(angle, previous - MAX_BEND, previous + MAX_BEND);
+      angle = Math.min(angle, behind);
+      previous = angle;
+      // Only the shoulders swing it aside, so the panels stay one sheet.
+      const aside = i === 0 ? MathUtils.clamp(s.swing, -DRAPE, DRAPE) : 0;
+      setJoint(pose, JOINTS[i]!, angle - parentLift, 0, aside);
       parentLift = angle;
-      parentSwing = s.swing;
     }
     // In a roll it curls round the tucked body, whatever the air is doing.
     if (moment === 'wrap') JOINTS.forEach((joint, i) => setJoint(pose, joint, WRAP[i]!));

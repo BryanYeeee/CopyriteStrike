@@ -79,6 +79,8 @@
 
 *Deviation:* `ringCount` is in `mman.airRings` (presentation) so remote figures have it, and the Shift hint already reads "Dodge"; looks were checked on a pose preview, not in play.
 
+*Checkpoint 1 review:* S, A and D dodges beat W; side dodges barrel roll only out of flight (a leaning slip otherwise); narrower one-sheet cape; prouder fall; legs together at rest.
+
 ⏸ **Checkpoint 1: his look and movement.** Try:
 - Stand still, then float forward, back, left and right; sprint; jump and fall.
 - Hold Space to fly, turn hard, climb and dive; hold Shift while flying; release.

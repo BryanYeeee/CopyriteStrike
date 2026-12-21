@@ -74,22 +74,21 @@ function costume(): RigPart[] {
   return parts;
 }
 
-/** The same three mantle joints as the other fighters, with a wider cut and gold hem. */
+/** The same three mantle joints as the other fighters, with a gold hem. */
 function cape(): RigPart[] {
   const parts: RigPart[] = [];
-  for (const [joint, width] of [['scarf1', 0.49], ['scarf2', 0.594], ['scarf3', 0.698]] as const) {
-    parts.push(box(joint, mantle, [width, 0.39, 0.04], [0, -0.174, 0]));
+  for (const [joint, width] of [['scarf1', 0.36], ['scarf2', 0.4], ['scarf3', 0.44]] as const) {
+    parts.push(box(joint, mantle, [width, 0.4, 0.035], [0, -0.177, 0]));
     for (const s of [-1, 1]) {
       const edge = width / 2;
       parts.push(
-        box(joint, shade, [0.094, 0.395, 0.054], [s * edge, -0.174, 0], s * 0.144),
-        box(joint, ivory, [0.05, 0.398, 0.06], [s * (edge + 0.04), -0.174, 0], s * 0.144),
-        box(joint, gold, [0.014, 0.398, 0.064], [s * (edge + 0.025), -0.174, 0], s * 0.144),
-        box(joint, shade, [0.034, 0.39, 0.018], [s * edge * 0.53, -0.174, 0.019], s * 0.076),
+        box(joint, ivory, [0.04, 0.402, 0.044], [s * edge, -0.177, 0]),
+        box(joint, gold, [0.014, 0.404, 0.05], [s * (edge - 0.022), -0.177, 0]),
+        box(joint, shade, [0.03, 0.4, 0.016], [s * edge * 0.45, -0.177, 0.017]),
       );
     }
   }
-  parts.push(box('scarf3', gold, [0.865, 0.023, 0.067], [0, -0.344, 0]));
+  parts.push(box('scarf3', gold, [0.48, 0.023, 0.052], [0, -0.366, 0]));
   return parts;
 }
 

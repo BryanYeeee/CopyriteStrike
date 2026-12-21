@@ -35,17 +35,18 @@ function relative(sim: Sim) {
 }
 
 it('reads the direction against the camera', () => {
-  expect(dodgeDirection(0, 0, 0, YAW)).toBe('forward');
-  expect(dodgeDirection(-Math.sin(YAW), -Math.cos(YAW), 1, YAW)).toBe('forward');
-  expect(dodgeDirection(Math.sin(YAW), Math.cos(YAW), 1, YAW)).toBe('back');
-  expect(dodgeDirection(Math.cos(YAW), -Math.sin(YAW), 1, YAW)).toBe('right');
-  expect(dodgeDirection(-Math.cos(YAW), Math.sin(YAW), 1, YAW)).toBe('left');
+  const none = { back: false, left: false, right: false };
+  expect(dodgeDirection(0, 0, 0, YAW, none)).toBe('forward');
+  expect(dodgeDirection(-Math.sin(YAW), -Math.cos(YAW), 1, YAW, none)).toBe('forward');
+  expect(dodgeDirection(Math.sin(YAW), Math.cos(YAW), 1, YAW, none)).toBe('back');
+  expect(dodgeDirection(Math.cos(YAW), -Math.sin(YAW), 1, YAW, none)).toBe('right');
+  expect(dodgeDirection(-Math.cos(YAW), Math.sin(YAW), 1, YAW, none)).toBe('left');
 });
 
 it.each([
   ['move.forward', 'forward', 13, 0],
-  ['move.right', 'right', 0, 14],
-  ['move.left', 'left', 0, -14],
+  ['move.right', 'slipRight', 0, 14],
+  ['move.left', 'slipLeft', 0, -14],
 ] as [ActionId, string, number, number][])('%s + tap dodges %s, facing unchanged', (key, way, ahead, right) => {
   const sim = setup();
   sim.look.yaw = YAW;
@@ -59,6 +60,26 @@ it.each([
   expect(relative(sim).right).toBeCloseTo(right, 0);
   sim.run(0.5, () => expect(sim.motor.facingYaw).toBeCloseTo(facing, 1));
   expect(sim.motor.stateId).toBe('ground');
+});
+
+it.each([
+  ['move.back', 'back'], ['move.left', 'slipLeft'], ['move.right', 'slipRight'],
+] as [ActionId, string][])('with W held, %s still dodges %s', (key, way) => {
+  const sim = setup();
+  sim.hold('move.forward');
+  sim.run(0.4);
+  sim.hold(key);
+  tapDodge(sim);
+  expect(sim.motor.snapshot.pose).toBe(`mman.dodge.${way}`);
+});
+
+it('barrel rolls only out of flight', () => {
+  const sim = setup(10);
+  sim.hold('jump');
+  sim.run(0.5);
+  sim.hold('move.left');
+  tapDodge(sim);
+  expect(sim.motor.snapshot.pose).toBe('mman.dodge.left');
 });
 
 it('brakes on a back roll: forward speed gone at once, then the X held, no gravity in the air', () => {

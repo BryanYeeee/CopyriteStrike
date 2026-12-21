@@ -8,6 +8,8 @@ import { blendPose, clearPose, createPose, setJoint, type Pose } from '../../pre
 /** Seconds between idle fidgets, and how long one lasts. */
 const FIDGET_EVERY = 6;
 const FIDGET_TIME = 1.2;
+/** A negative spread brings the legs in under him. */
+const CLOSE = -0.045;
 
 function leg(
   pose: Pose, side: 'L' | 'R', thigh: number, shin: number, foot: number, spread = 0,
@@ -39,8 +41,8 @@ export function heroPose(pose: Pose, time: number): void {
   setJoint(pose, 'head', 0.09 - breath);
   handOnHip(pose, 'L', breath);
   handOnHip(pose, 'R', breath);
-  leg(pose, 'L', 0.34, -0.72, -0.45, 0.07);
-  leg(pose, 'R', 0.0, -0.04, -0.75, 0.05);
+  leg(pose, 'L', 0.34, -0.72, -0.45, CLOSE);
+  leg(pose, 'R', 0.0, -0.04, -0.75, CLOSE);
   fidget(pose, time);
 }
 
@@ -54,8 +56,8 @@ function fidget(pose: Pose, time: number): void {
     setJoint(pose, 'head', 0.12, 0.7 * Math.min(1, 1.8 * w), -0.08 * w);
   } else {
     const click = Math.sin(3 * Math.PI * t) * w;
-    leg(pose, 'L', 0.34 * (1 - w), -0.72 * (1 - w), -0.6, 0.07 + 0.22 * click);
-    leg(pose, 'R', 0.0, -0.04, -0.75, 0.05 + 0.22 * click);
+    leg(pose, 'L', 0.34 * (1 - w), -0.72 * (1 - w), -0.6, CLOSE + 0.22 * click);
+    leg(pose, 'R', 0.0, -0.04, -0.75, CLOSE + 0.22 * click);
   }
 }
 
@@ -107,14 +109,17 @@ function jumpPose(pose: Pose, rise: number): void {
   setJoint(pose, 'head', 0.1);
 }
 
-/** Arms out to the sides, legs dangling loose. */
+/** A hero's descent: chest out, chin up, fists held low and wide, one knee drawn up. */
 function fallPose(pose: Pose, time: number): void {
-  const sway = Math.sin(time * 5) * 0.09;
-  arm(pose, 'L', 0.15 + sway, 1.3, 0.25);
-  arm(pose, 'R', 0.15 - sway, 1.3, 0.25);
-  leg(pose, 'L', 0.35 + sway, -0.75, -0.4, 0.14);
-  leg(pose, 'R', 0.05 - sway, -0.4, -0.55, 0.1);
-  setJoint(pose, 'head', -0.08);
+  const breath = Math.sin(time * 2.4) * 0.035;
+  arm(pose, 'L', -0.22, 0.62 + breath, 0.42);
+  arm(pose, 'R', -0.22, 0.62 + breath, 0.42);
+  leg(pose, 'L', 0.95, -1.6 - breath, -0.75, -0.02);
+  leg(pose, 'R', -0.06, -0.06, -0.95, -0.03);
+  setJoint(pose, 'spine', 0.08);
+  setJoint(pose, 'chest', 0.14);
+  setJoint(pose, 'head', 0.05);
+  pose.pitch = 0.06;
 }
 
 /** Knees up and arms folded, sat on nothing. */

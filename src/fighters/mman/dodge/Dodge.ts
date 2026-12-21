@@ -22,9 +22,9 @@ export class Dodge implements AbilityModule {
     // A press just before the cooldown ends stays buffered.
     if (!cooldown.ready) return;
     if (!ctx.intents.consume('dodge', ctx.movement.input.actionBufferTime)) return;
-    const { wishDir, wishMag, cameraForward } = ctx.intents;
+    const { wishDir, wishMag, cameraForward, moveKeys } = ctx.intents;
     const yaw = Math.atan2(-cameraForward.x, -cameraForward.z);
-    ctx.motor.requestState(DODGE, dodgeDirection(wishDir.x, wishDir.z, wishMag, yaw));
+    ctx.motor.requestState(DODGE, dodgeDirection(wishDir.x, wishDir.z, wishMag, yaw, moveKeys));
   }
 
   hint(action: HintAction): string | null { return action === 'sprintDodge' ? 'Dodge' : null; }
