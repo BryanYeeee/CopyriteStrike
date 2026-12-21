@@ -90,7 +90,7 @@ export class GameHud {
     this.clock.element.append(
       ...panelDecor(local.ui.decor, 'gh-clock-left'), ...panelDecor(local.ui.decor, 'gh-clock-right'),
     );
-    this.regions['top-centre'].append(this.clock.element);
+    if (others.length) this.regions['top-centre'].append(this.clock.element);
 
     const popups = new DamagePopups(options.project);
     const bold = !!local.ui.decor?.bold;

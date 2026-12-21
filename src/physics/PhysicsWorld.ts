@@ -58,6 +58,12 @@ export class PhysicsWorld implements PhysicsQueries {
    * character slowly sinks through.
    */
   addBox(center: Vector3, size: Vector3, rotation: Quaternion, layer: number): void {
+    this.addRemovableBox(center, size, rotation, layer);
+  }
+
+  /** Caller batches additions/removals and refreshes queries once before movement. */
+  addRemovableBox(center: Vector3, size: Vector3, rotation: Quaternion, layer: number): () => void {
+    const parts: RAPIER.Collider[] = [];
     const nx = Math.ceil(size.x / MAX_COLLIDER_EXTENT);
     const ny = Math.ceil(size.y / MAX_COLLIDER_EXTENT);
     const nz = Math.ceil(size.z / MAX_COLLIDER_EXTENT);
@@ -68,15 +74,19 @@ export class PhysicsWorld implements PhysicsQueries {
         for (let k = 0; k < nz; k++) {
           offset.set(i + 0.5, j + 0.5, k + 0.5).multiply(tile).addScaledVector(size, -0.5);
           offset.applyQuaternion(rotation).add(center);
-          this.raw.createCollider(
+          parts.push(this.raw.createCollider(
             RAPIER.ColliderDesc.cuboid(tile.x / 2, tile.y / 2, tile.z / 2)
               .setTranslation(offset.x, offset.y, offset.z)
               .setRotation(rotation)
               .setCollisionGroups(interactionGroups(layer, 0xffff)),
-          );
+          ));
         }
       }
     }
+    return () => {
+      for (const part of parts) this.raw.removeCollider(part, false);
+      parts.length = 0;
+    };
   }
 
   step(): void {

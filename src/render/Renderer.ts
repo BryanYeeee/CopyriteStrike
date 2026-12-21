@@ -28,10 +28,15 @@ export class Renderer {
     this.resize();
   }
 
-  render(scene: THREE.Scene, backdropOffset: THREE.Vector3 | null = null): void {
+  render(
+    scene: THREE.Scene,
+    backdropOffset: THREE.Vector3 | null = null,
+    pass?: (webgl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera) => void,
+  ): void {
     this.webgl.toneMappingExposure = this.settings.exposure;
     if (this.targetPixelRatio() !== this.pixelRatio) this.resize();
     if (backdropOffset) this.select.render(this.webgl, scene, this.camera, backdropOffset);
+    else if (pass) pass(this.webgl, scene, this.camera);
     else this.webgl.render(scene, this.camera);
   }
 

@@ -33,6 +33,7 @@ import { SharedPractice } from '../multiplayer/SharedPractice';
 import type { PracticeCommand } from '../multiplayer/dummyProtocol';
 import { RemoteFighters } from '../multiplayer/RemoteFighters';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
+import { VALLEY_NIGHT } from '../render/atmosphere';
 import { Environment } from '../render/Environment';
 import { Renderer } from '../render/Renderer';
 import { GameHud } from '../ui/GameHud';
@@ -43,6 +44,8 @@ import { ProjectileView } from '../vfx/ProjectileView';
 import { WebSplats } from '../vfx/WebSplats';
 import { AnchorRegistry } from '../world/AnchorRegistry';
 import { buildLevel } from '../world/buildLevel';
+import type { createApproach } from '../world/exploration/approach';
+import type { LevelData } from '../world/levelTypes';
 import { urbanSandbox } from '../world/levels/urbanSandbox';
 import { EventBus } from './EventBus';
 import type { GameEvents } from './events';
@@ -53,7 +56,7 @@ import { Roster } from './roster';
 export class Game {
   private readonly loop: GameLoop;
 
-  constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
+  constructor(canvas: HTMLCanvasElement, ui: HTMLElement, approach?: typeof createApproach) {
     const url = new URLSearchParams(window.location.search);
     const debugUrl = url.get('debug') === '1';
     const events = new EventBus<GameEvents>();
@@ -66,21 +69,28 @@ export class Game {
     }
     let def = findFighter(selectedFighter);
     const store = new TuningStore({ storage, events });
-    const tuning = registerCommonSections(store, { debugUrl });
+    const tuning = registerCommonSections(store, {
+      debugUrl,
+      graphics: approach ? {
+        night: true, fogDensity: 0.00025, maxPixelRatio: 1, sunAzimuth: 91.5, sunElevation: 24,
+        sunIntensity: 2.25, ambientIntensity: 1.65,
+      } : undefined,
+    });
     if (debugUrl) store.reset('debug', 'showHud'); // ?debug=1 wins over a stored "hidden"
     window.addEventListener('pagehide', () => store.flush());
 
     const renderer = new Renderer(canvas, tuning.graphics);
     const scene = new Scene();
-    const environment = new Environment(scene, tuning.graphics);
+    const environment = new Environment(scene, tuning.graphics, approach ? VALLEY_NIGHT : undefined);
     const physics = new PhysicsWorld();
     const anchors = new AnchorRegistry();
-    const level = urbanSandbox();
-    buildLevel(level, scene, physics, anchors);
+    const world = approach?.(scene, physics, anchors);
+    const level = world ? null : urbanSandbox();
+    if (level) buildLevel(level, scene, physics, anchors);
     const debugDraw = new DebugDraw(scene, tuning.debug);
     const input = new InputManager(canvas, tuning.input, events);
     const fighters = listFighters();
-    const lobbyEndpoint = lobbyUrl();
+    const lobbyEndpoint = world ? null : lobbyUrl();
     const remotes = lobbyEndpoint ? new RemoteFighters(scene, physics, tuning.vfx, fighters) : null;
     const fighterChoices = fighters.map((f) => ({
       id: f.id,
@@ -97,11 +107,11 @@ export class Game {
     events.on('combat:hit', (hit) => worldEffects.emit('combat:hit', hit));
     events.on('combat:impact', (impact) => worldEffects.emit('combat:impact', impact));
     events.on('combat:explosion', (explosion) => worldEffects.emit('combat:explosion', explosion));
-    const spawnYaw = (level.spawn.yawDeg * Math.PI) / 180;
-    const spawn = { position: new Vector3(...level.spawn.position), yaw: spawnYaw };
+    const spawnYaw = level ? (level.spawn.yawDeg * Math.PI) / 180 : -Math.PI / 2;
+    const spawn = { position: level ? new Vector3(...level.spawn.position) : new Vector3(), yaw: spawnYaw };
     const fighterServices = {
       store, physics, anchors, events, debug: debugDraw, input: tuning.input,
-      combat, combatTuning: tuning.combat, projectiles, vfx: tuning.vfx,
+      combat, combatTuning: tuning.combat, projectiles, vfx: tuning.vfx, onFall: world?.respawn,
     };
     const playerIdentity = { id: 'player', teamId: 'player' };
     let fighter = new Fighter(
@@ -128,37 +138,42 @@ export class Game {
     camera.reset(spawnYaw);
     events.on('movement:landed', ({ impactSpeed }) => camera.land(impactSpeed));
 
-    const dummy = new TrainingDummy(
-      physics, fighter.motor.baseTuning.collision, tuning.combat, events, level.trainingDummy!,
-      { id: 'dummy', teamId: 'practice-opposition' },
-    );
-    combat.add(dummy);
-    const dummyPresenter = new DummyPresenter(dummy, tuning.vfx, worldEffects);
-    const runner = new TrainingDummy(
-      physics, fighter.motor.baseTuning.collision, tuning.combat, events, level.circlingDummy!,
-      { id: 'circling-dummy', teamId: dummy.teamId, displayName: 'Moving dummy' },
-    );
-    combat.add(runner);
-    const runnerPresenter = new DummyPresenter(runner, tuning.vfx, worldEffects, 0xffad83);
-    const ally = new TrainingDummy(
-      physics, fighter.motor.baseTuning.collision, tuning.combat, events,
-      { position: [89, 0, 3], yawDeg: -90 },
-      { id: 'training-ally', teamId: playerIdentity.teamId, displayName: 'Training ally' },
-    );
-    ally.setEnabled(false);
-    const allyPresenter = new DummyPresenter(ally, tuning.vfx, worldEffects, 0x91dbff);
+    const createTargets = (level: LevelData) => {
+      const dummy = new TrainingDummy(
+        physics, fighter.motor.baseTuning.collision, tuning.combat, events, level.trainingDummy!,
+        { id: 'dummy', teamId: 'practice-opposition' },
+      );
+      combat.add(dummy);
+      const dummyPresenter = new DummyPresenter(dummy, tuning.vfx, worldEffects);
+      const runner = new TrainingDummy(
+        physics, fighter.motor.baseTuning.collision, tuning.combat, events, level.circlingDummy!,
+        { id: 'circling-dummy', teamId: dummy.teamId, displayName: 'Moving dummy' },
+      );
+      combat.add(runner);
+      const runnerPresenter = new DummyPresenter(runner, tuning.vfx, worldEffects, 0xffad83);
+      const ally = new TrainingDummy(
+        physics, fighter.motor.baseTuning.collision, tuning.combat, events,
+        { position: [89, 0, 3], yawDeg: -90 },
+        { id: 'training-ally', teamId: playerIdentity.teamId, displayName: 'Training ally' },
+      );
+      ally.setEnabled(false);
+      const allyPresenter = new DummyPresenter(ally, tuning.vfx, worldEffects, 0x91dbff);
+      scene.add(dummyPresenter.root, runnerPresenter.root);
+      return { dummy, dummyPresenter, runner, runnerPresenter, ally, allyPresenter };
+    };
+    const targets = level ? createTargets(level) : null;
     events.on('combat:reset', (reset) => worldEffects.emit('combat:reset', reset));
     let allyEnabled = false;
     let outline: SoulOutlinePass | null = null;
     // The brawlers are local opponents. Shared lobbies keep their synchronized practice targets.
     const random = mulberry32(crypto.getRandomValues(new Uint32Array(1))[0]!);
-    const enemies = CRAWLER_SPAWNS.map((position, i) => {
+    const enemies = targets ? CRAWLER_SPAWNS.map((position, i) => {
       const body = new TrainingDummy(physics, fighter.motor.baseTuning.collision, tuning.combat, events,
         { position, yawDeg: -90, ...CRAWLER_SIZE },
-        { id: 'brawler-' + i, teamId: dummy.teamId, displayName: 'Crawler' });
+        { id: 'brawler-' + i, teamId: targets.dummy.teamId, displayName: 'Crawler' });
       body.setEnabled(false);
       return new BrawlerView(new Brawler(body, physics, combat, tuning.combat, random));
-    });
+    }) : [];
     const swarm = new Swarm(enemies.map(view => view.enemy));
     let fighting = false;
     const resetEnemies = () => {
@@ -169,7 +184,7 @@ export class Game {
       if (target === playerIdentity.id) resetEnemies();
     });
     const updateEnemies = (dt: number) => {
-      const enabled = tuning.combat.enemies && !remotes?.hasPlayers;
+      const enabled = !!targets && tuning.combat.enemies && !remotes?.hasPlayers;
       if (enabled !== fighting) {
         fighting = enabled;
         if (enabled) swarm.reset();
@@ -193,7 +208,7 @@ export class Game {
     const shots = new ProjectileView(projectiles, tuning.vfx, remoteShots);
     const splats = new WebSplats(tuning.vfx, worldEffects, (kind) => projectiles.splats(kind));
     const blasts = new ExplosionFlash(tuning.vfx, worldEffects);
-    scene.add(dummyPresenter.root, runnerPresenter.root, sparks.mesh, shots.root, splats.mesh, blasts.mesh);
+    scene.add(sparks.mesh, shots.root, splats.mesh, blasts.mesh);
     events.on('combat:hit', ({ damage }) => camera.hitShake(damage));
 
     presenter.update(fighter.motor.interpolate(1), 1); // into its idle pose, for the portrait
@@ -237,9 +252,9 @@ export class Game {
       const form = fighter.form();
       return (form && portraitByForm.get(`${def.id}:${form}`)) || portraitById.get(def.id) || null;
     };
-    const dummyPortrait = renderPortrait(
-      renderer.webgl, dummyPresenter.root, DUMMY_UI.portrait, DUMMY_UI.accent,
-    );
+    const dummyPortrait = targets ? renderPortrait(
+      renderer.webgl, targets.dummyPresenter.root, DUMMY_UI.portrait, DUMMY_UI.accent,
+    ) : null;
     const characterChoices = fighterChoices.map((choice) => ({
       ...choice,
       portrait: portraitById.get(choice.id) ?? null,
@@ -253,6 +268,8 @@ export class Game {
         percent: () => fighter.percent,
         status: (out) => fighter.statusTags(out),
       });
+      if (!targets) return roster;
+      const { dummy, runner, ally } = targets;
       roster.add({
         id: dummy.id, name: dummy.displayName, local: false, tag: 'TRAINING', ui: DUMMY_UI,
         portrait: dummyPortrait,
@@ -323,7 +340,8 @@ export class Game {
         const { calls, triangles } = renderer.webgl.info.render;
         return (
           `scale ${tuning.debug.timeScale.toFixed(2)} · draws ${calls}` +
-          ` · tris ${(triangles / 1000).toFixed(1)}k\n${movementReadout(fighter, telemetry)}`
+          ` · tris ${(triangles / 1000).toFixed(1)}k\n${movementReadout(fighter, telemetry)}` +
+          (world ? `\n${world.stats.readout}` : '')
         );
       });
       graph = new SpeedGraph(hud.panel, tuning.debug, telemetry, {
@@ -337,7 +355,8 @@ export class Game {
     };
 
     const setAllyEnabled = (enabled: boolean): void => {
-      if (allyEnabled === enabled) return;
+      if (!targets || allyEnabled === enabled) return;
+      const { ally, allyPresenter } = targets;
       allyEnabled = enabled;
       ally.setEnabled(enabled);
       if (enabled) {
@@ -354,14 +373,16 @@ export class Game {
       gameHud.setPanelOpen(panelOpen);
       rebuildDebugHud();
     };
-    const practice = new SharedPractice([dummy, runner, ally], combat, () => allyEnabled, setAllyEnabled);
-    const lobby = lobbyEndpoint && remotes && remoteShots
+    const practice = targets ? new SharedPractice(
+      [targets.dummy, targets.runner, targets.ally], combat, () => allyEnabled, setAllyEnabled,
+    ) : null;
+    const lobby = practice && lobbyEndpoint && remotes && remoteShots
       ? new LobbyClient(ui, lobbyEndpoint, remotes, practice,
         new LobbyEffects(events, worldEffects, projectiles, remoteShots, remotes))
       : null;
     const practiceCommand = (command: PracticeCommand): void => {
       if (lobby) lobby.practiceCommand(command);
-      else practice.apply(command);
+      else practice?.apply(command);
     };
     events.on('training:resetDummy', () => practiceCommand({ type: 'reset' }));
 
@@ -375,26 +396,26 @@ export class Game {
       storage,
       forceOpen,
       actions: {
-        combat: [
+        combat: targets ? [
           {
             label: () => 'Hit dummy',
-            run: () => testHit(combat, dummy, fighter.motor.position, tuning.combat),
+            run: () => testHit(combat, targets.dummy, fighter.motor.position, tuning.combat),
           },
-          { label: () => 'Set dummy to 100 %', run: () => (dummy.percent = 100) },
+          { label: () => 'Set dummy to 100 %', run: () => (targets.dummy.percent = 100) },
           {
             label: () => allyEnabled ? 'Remove training ally' : 'Enable training ally',
             run: () => practiceCommand({ type: 'toggleAlly' }),
           },
           {
             label: () => 'Injure training ally',
-            run: () => { if (allyEnabled) ally.percent = 50; },
+            run: () => { if (allyEnabled) targets.ally.percent = 50; },
           },
           {
             label: () => 'Hit player',
-            run: () => testHit(combat, fighter, dummy.position, tuning.combat),
+            run: () => testHit(combat, fighter, targets.dummy.position, tuning.combat),
           },
           { label: () => 'Reset dummies (P)', run: () => events.emit('training:resetDummy') },
-        ],
+        ] : [],
         debug: [
           { label: () => (loop.paused ? 'Resume' : 'Pause'), run: () => loop.togglePause() },
           { label: () => 'Step 1 tick', run: () => loop.stepOnce() },
@@ -461,31 +482,56 @@ export class Game {
       return true;
     };
 
-    overlay = new PlayOverlay(ui, input, storage, characterChoices, def.id, pickFighter);
+    overlay = new PlayOverlay(ui, input, storage, characterChoices, def.id, pickFighter, world ? 'Gondor' : undefined);
     characterWheel = new CharacterWheel(
       ui, input, events, characterChoices, def.id, pickFighter,
       (open) => overlay.setWheelOpen(open),
     );
     rebuildDebugHud();
 
+    const beforeMove = new Vector3();
+    if (world) {
+      window.addEventListener('keydown', event => {
+        if (event.repeat || panelOpen || characterWheel.open) return;
+        if (event.code === 'KeyR') world.travel.retry();
+        if (event.code === 'KeyX') world.travel.cancel();
+        if (event.code === 'KeyT' && input.locked) world.jump(fighter.position);
+      });
+    }
     loop = new GameLoop(tuning.debug, {
       beginFrame: (frameDt) => {
+        if (world) {
+          const arrival = world.update(fighter.position, frameDt, tuning.graphics.night);
+          if (arrival) {
+            spawn.position.copy(arrival);
+            fighter.respawn();
+            camera.reset(spawnYaw);
+          }
+          if (world.travel.failed && input.locked) input.releaseLock();
+          overlay.setWorldStatus(world.travel.failed ? 'Terrain unavailable. Press R to retry.' : '');
+        }
         input.beginFrame();
         camera.applyLook(input.mouseDelta.x, input.mouseDelta.y, frameDt);
       },
       fixedUpdate: (dt) => {
+        if (world?.travel.pending) return;
         const frame = input.sampleTick(camera.yaw, camera.pitch, camera.aimPosition);
         physics.flushEdits();
         if (remotes) physics.step();
         combat.tickEffects(dt);
+        if (world) beforeMove.copy(fighter.position);
         fighter.fixedUpdate(frame, dt);
-        practice.tick(dt);
+        if (world && !world.travel.canCross(beforeMove, fighter.position, fighter.radius)) {
+          fighter.motor.teleport(beforeMove);
+        }
+        practice?.tick(dt);
         updateEnemies(dt);
         projectiles.tick(dt);
         remoteShots?.tick(dt);
         telemetry.sample(fighter.motor.snapshot, fighter.motor.simTime);
       },
       render: (alpha, frameDt) => {
+        if (world && !world.ready) return;
         const snap = fighter.motor.interpolate(alpha);
         presenter.update(snap, frameDt);
         lobby?.publish(def.id, fighter.form(), fighter.motor.snapshot, fighter.radius, fighter.height);
@@ -497,9 +543,9 @@ export class Game {
           module.present?.({ snapshot: snap, presenter, alpha }, frameDt);
         }
         if (fighting) for (const view of enemies) view.update(alpha, frameDt);
-        dummyPresenter.update(alpha, frameDt, snap.position);
-        runnerPresenter.update(alpha, frameDt, snap.position);
-        if (allyEnabled) allyPresenter.update(alpha, frameDt, snap.position);
+        targets?.dummyPresenter.update(alpha, frameDt, snap.position);
+        targets?.runnerPresenter.update(alpha, frameDt, snap.position);
+        if (allyEnabled) targets?.allyPresenter.update(alpha, frameDt, snap.position);
         sparks.update(frameDt);
         shots.update(alpha);
         splats.update(frameDt);
@@ -519,8 +565,10 @@ export class Game {
         }
         gameHud.update(frameDt);
         graph.update(frameDt);
-        renderer.render(scene, camera.backdropOffset);
-        if (!camera.backdropOffset && fighter.revealsCombatants) {
+        renderer.render(scene, camera.backdropOffset, world?.render);
+        if (world && tuning.debug.showHud) world.stats.sample(world.travel, physics, frameDt);
+        if (targets && !camera.backdropOffset && fighter.revealsCombatants) {
+          const { dummy, dummyPresenter, runnerPresenter, ally, allyPresenter } = targets;
           outline ??= new SoulOutlinePass();
           if (fighting) for (const view of enemies) {
             outline.track(view.root);
@@ -539,9 +587,10 @@ export class Game {
       },
     });
     this.loop = loop;
-    panel = createTuningPanel(pickFighter, debugUrl);
+    panel = createTuningPanel(pickFighter, debugUrl && !world);
 
     events.on('debug:respawn', () => {
+      if (world) return world.respawn();
       fighter.respawn();
       camera.reset(spawnYaw);
     });

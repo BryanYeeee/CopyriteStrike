@@ -105,6 +105,16 @@ describe('spider drone', () => {
     sim.release('ability.d3');
   };
 
+  it('removes the drone anchor when switching fighters, leaving world anchors intact', () => {
+    const { sim } = setup();
+    const tree = sim.anchors.add(4, 9, 2);
+    call(sim);
+    expect(droneOf(sim)).toBeDefined();
+    sim.fighter.dispose();
+    expect(droneOf(sim)).toBeUndefined();
+    expect(sim.anchors.all).toContain(tree);
+  });
+
   it('flies up, wanders, and comes when called again', () => {
     const { sim } = setup();
     call(sim);

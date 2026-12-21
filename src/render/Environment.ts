@@ -1,7 +1,7 @@
 // Sun, sky and fog move together from the graphics settings.
 import * as THREE from 'three';
 import type { GraphicsTuning } from '../config/sections/graphics';
-import { NIGHT, PALETTE, sunDirection } from './atmosphere';
+import { NIGHT, PALETTE, sunDirection, type LightPalette } from './atmosphere';
 import { Lighting } from './Lighting';
 import { Sky } from './Sky';
 
@@ -17,6 +17,7 @@ export class Environment {
   constructor(
     scene: THREE.Scene,
     private readonly settings: GraphicsTuning,
+    private readonly nightPalette: LightPalette = NIGHT,
   ) {
     this.lighting = new Lighting(scene, settings);
     this.sky = new Sky(scene);
@@ -25,10 +26,10 @@ export class Environment {
 
   update(camera: THREE.Camera): void {
     const g = this.settings;
-    const palette = g.night ? NIGHT : PALETTE;
+    const palette = g.night ? this.nightPalette : PALETTE;
     sunDirection(g.sunAzimuth, g.night ? 17 : g.sunElevation, _sunDir);
-    this.lighting.update(_sunDir);
-    this.sky.update(_sunDir, camera.position, g.night);
+    this.lighting.update(_sunDir, palette);
+    this.sky.update(_sunDir, camera.position, g.night, palette);
 
     // Match the horizon in the view direction. T15 does this per fragment.
     camera.getWorldDirection(_view).setY(0).normalize();

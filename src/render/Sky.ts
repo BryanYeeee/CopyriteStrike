@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { NIGHT, PALETTE } from './atmosphere';
+import { PALETTE, type LightPalette } from './atmosphere';
 
 const VERTEX = /* glsl */ `
   varying vec3 vDir;
@@ -76,9 +76,8 @@ export class Sky {
     scene.add(this.mesh);
   }
 
-  update(sunDir: THREE.Vector3, cameraPosition: THREE.Vector3, night: boolean): void {
+  update(sunDir: THREE.Vector3, cameraPosition: THREE.Vector3, night: boolean, palette: LightPalette): void {
     if (this.uniforms.uNight.value !== night) {
-      const palette = night ? NIGHT : PALETTE;
       this.uniforms.uNight.value = night;
       this.uniforms.uZenith.value.setHex(palette.zenith);
       this.uniforms.uWarm.value.setHex(palette.horizonWarm);

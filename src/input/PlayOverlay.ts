@@ -34,6 +34,7 @@ export class PlayOverlay {
     private readonly fighters: readonly FighterChoice[],
     private currentFighterId: string,
     private readonly onPickFighter: (id: string) => boolean,
+    destination = 'the arena',
   ) {
     this.selectedId = currentFighterId;
     this.root.className = 'play-overlay';
@@ -44,7 +45,7 @@ export class PlayOverlay {
       <section class="play-menu">
         <p class="play-kicker">Copyrite Strike</p>
         <h1 class="play-title" id="play-title">Choose your fighter</h1>
-        <p class="play-subtitle">Pick a fighter before you enter the arena.</p>
+        <p class="play-subtitle"></p>
         <div class="play-fighters" role="group" aria-label="Available fighters"></div>
         <p class="play-status" role="status" aria-live="polite"></p>
         <div class="play-actions">
@@ -55,6 +56,7 @@ export class PlayOverlay {
         <p class="play-note">Windows Sticky Keys opens after five Shift taps. Turn its shortcut off in
           Settings → Accessibility → Keyboard → Sticky keys.</p>
       </section>`;
+    this.root.querySelector('.play-subtitle')!.textContent = 'Pick a fighter before you enter ' + destination + '.';
     parent.append(this.root);
     if (touchDevice()) this.root.querySelector('.play-hint')!.textContent = 'Drag to aim. Tap Menu to change fighters.';
 
@@ -97,6 +99,10 @@ export class PlayOverlay {
       this.refresh();
     });
     this.refresh();
+  }
+
+  setWorldStatus(message: string): void {
+    if (this.status.textContent !== message) this.status.textContent = message;
   }
 
   setPanelOpen(open: boolean): void {
