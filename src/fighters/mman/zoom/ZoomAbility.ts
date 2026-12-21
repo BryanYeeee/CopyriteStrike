@@ -22,7 +22,6 @@ const STRIKE_FROM = 0.03;
 const STRIKE_TO = 0.18;
 /** The length of its pose (s). */
 export const FLY_PUNCH_TIME = 0.3;
-const CENTRED: CameraShift = { shoulder: 0, up: 0, centred: true };
 const STATES = ['ground', 'air', 'slide', FLIGHT, FLANK];
 
 const _dir = new Vector3();
@@ -44,6 +43,7 @@ export class ZoomAbility implements AbilityModule {
   private accel!: AccelTuning;
   private readonly charged = new Charged(() => this.accel, () => this.tuning, () => this.state);
   /** The tray's labels, rebuilt only when their number changes. */
+  private readonly centred: CameraShift = { shoulder: 0, up: 0, centred: true };
   private readonly labels = { big: '', bigAt: -1, accel: '', accelAt: -1, in: '', inAt: -1 };
   private readonly cooldown = new Cooldown();
   private readonly interval = new Cooldown();
@@ -138,20 +138,20 @@ export class ZoomAbility implements AbilityModule {
   /** From the faster gear to the end of its punch, the camera sits square behind him. */
   cameraShift(): Readonly<CameraShift> | null {
     if (!this.active || this.ctx.motor.snapshot.stateId !== ZOOM) return null;
-    return this.state.accelTime > 0 || this.state.phase === 'endlag' ? CENTRED : null;
+    if (this.state.accelTime <= 0 && this.state.phase !== 'endlag') return null;
+    this.centred.up = this.accel.accelCameraUp;
+    return this.centred;
   }
 
-  /** Mid-screen: the countdown to the faster gear, then how big the punch has grown. */
-  centreNote(): string | null {
+  /** Under the mouse: how long until the faster gear, while a zoom counts toward it. */
+  private countdown(): string | null {
     if (!this.active || this.ctx.motor.snapshot.stateId !== ZOOM) return null;
     const left = this.state.accelIn;
+    if (left === null) return null;
     const labels = this.labels;
-    if (left !== null) {
-      const at = Math.ceil(left * 10);
-      if (at !== labels.inAt) labels.in = `ACCEL IN ${((labels.inAt = at) / 10).toFixed(1)}`;
-      return labels.in;
-    }
-    return this.state.accelTime > 0 ? this.slotLabel('primary') : null;
+    const at = Math.ceil(left * 10);
+    if (at !== labels.inAt) labels.in = `Accel in ${((labels.inAt = at) / 10).toFixed(1)} s`;
+    return labels.in;
   }
 
   slotLabel(slot: AbilitySlot): string | null {
@@ -159,7 +159,7 @@ export class ZoomAbility implements AbilityModule {
     const labels = this.labels;
     if (slot === 'secondary') {
       if (this.carry.holding) return 'Throw';
-      if (!accel) return null;
+      if (!accel) return this.countdown();
       const at = Math.floor(this.state.accelTime * 10);
       if (at !== labels.accelAt) labels.accel = `Accel ${((labels.accelAt = at) / 10).toFixed(1)} s`;
       return labels.accel;

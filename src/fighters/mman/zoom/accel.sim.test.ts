@@ -87,9 +87,9 @@ it('hits far harder when the arm comes through on them', () => {
     return { move: s.moves.at(-1), speed: dummy.velocity.length() };
   };
   const early = speed(0.1);
-  const timed = speed(0.68);
+  const timed = speed(0.77);
   expect(early.move).toBe('hit');
-  expect(timed.move).toBe('timed');
+  expect(timed.move).toBe('perfect');
   expect(timed.speed).toBeGreaterThan(early.speed * 1.5);
 });
 

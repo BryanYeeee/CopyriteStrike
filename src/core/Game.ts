@@ -317,7 +317,6 @@ export class Game {
         meter: () => fighter.jumpMeter(),
       },
       simTime: () => fighter.motor.simTime,
-      note: () => fighter.centreNote(),
       onTarget: () => fighter.aim.target !== null,
       project: (x, y, z) => {
         projected.set(x, y, z).project(renderer.camera);

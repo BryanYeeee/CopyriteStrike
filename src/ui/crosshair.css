@@ -59,19 +59,3 @@
 .gh-on-target .gh-tick-right {
   transform: translateX(4px);
 }
-
-.gh-crosshair {
-  position: relative;
-}
-
-.gh-note {
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  transform: translate(-50%, 12px);
-  white-space: nowrap;
-  color: #fff;
-  font: 800 20px/1 system-ui, sans-serif;
-  letter-spacing: 0.06em;
-  text-shadow: 0 0 4px var(--ink), 0 2px 2px var(--ink);
-}

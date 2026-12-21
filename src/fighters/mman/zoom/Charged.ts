@@ -1,5 +1,5 @@
 // The charged punch (docs/characters/m-man.md §8.5). Flying into someone in the accel phase lands
-// it. LMB instead winds up like a pitcher: connect as the arm comes through and it hits far harder.
+// it. LMB instead winds up like a pitcher: connect just as the throw finishes and it hits far harder.
 import { MathUtils, Vector3 } from 'three';
 import type { Combatant, CombatHit, HitSpec } from '../../../combat/types';
 import type { AbilityContext } from '../../types';
@@ -10,7 +10,8 @@ import type { ZoomState } from './ZoomState';
 
 export const CHARGED = 'mman.charged';
 /** Share of the swing's pose spent winding up: the arm comes through from here. */
-export const RELEASE = 0.7;
+export const RELEASE = 0.75;
+const RED = 0xff2a1f;
 
 const _dir = new Vector3();
 const _flat = new Vector3();
@@ -49,12 +50,9 @@ export class Charged {
     } else if (this.swinging !== null) this.swinging += dt;
 
     const aimed = this.swinging !== null;
-    const live = aimed && this.swinging! >= t.swingWindup - 1e-9;
-    if (aimed) {
-      state.swingShare = live
-        ? RELEASE + (1 - RELEASE) * (this.swinging! - t.swingWindup) / t.swingSweet
-        : RELEASE * this.swinging! / t.swingWindup;
-    }
+    // The throw finishes at the windup's end: the moment to meet them, a little either side.
+    const live = aimed && this.swinging! >= t.swingWindup - t.perfectLeeway - 1e-9;
+    if (aimed) state.swingShare = Math.min(1, this.swinging! / t.swingWindup);
     const velocity = ctx.motor.snapshot.velocity;
     if (aimed || velocity.lengthSq() <= 1) _dir.copy(ctx.intents.cameraForward).normalize();
     else _dir.copy(velocity).normalize();
@@ -69,7 +67,7 @@ export class Charged {
       ctx.combat.forEachInRadius(_at, z.flyPunchRadius, ctx.self.id, this.pick);
     }
     if (this.victim) this.land(ctx, this.victim, live);
-    else if (live && this.swinging! >= t.swingWindup + t.swingSweet) this.end(ctx, state.charge);
+    else if (live && this.swinging! >= t.swingWindup + t.perfectLeeway) this.end(ctx, state.charge);
   }
 
   /** Per tick: the gate opens again once the endlag is over. */
@@ -96,13 +94,14 @@ export class Charged {
     spec.knockbackGrowth = t.bigGrowth * m * bonus;
     spec.launchAngle = MathUtils.radToDeg(Math.asin(MathUtils.clamp(_dir.y, -1, 1)));
     spec.landing = 'bounce';
+    spec.sparkColor = timed ? RED : undefined;
     _flat.set(_dir.x, 0, _dir.z).normalize();
     _at.copy(target.position).y += target.height * 0.6;
     ctx.combat.dealHit(target, spec, _flat, ctx.self.id, CHARGED, _at);
     const stop = hitstopFor(m, t.bigHitstop, t.hitstopMax);
     this.end(ctx, m, stop);
     ctx.events.emit('ability:used', {
-      ability: CHARGED, variant: timed ? 'timed' : 'hit', duration: stop, x: _at.x, y: _at.y, z: _at.z,
+      ability: CHARGED, variant: timed ? 'perfect' : 'hit', duration: stop, x: _at.x, y: _at.y, z: _at.z,
     });
   }
 

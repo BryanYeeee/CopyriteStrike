@@ -123,9 +123,10 @@ export class MManPresenter implements CharacterPresenter {
         return;
       }
       if (move.ability === CHARGED) {
-        // The wind-up itself is the zoom's pose. A timed one lands biggest of all.
-        if (move.variant === 'hit' || move.variant === 'timed') {
-          this.impact(move, move.variant === 'timed' ? 3 : Math.min(3, (move.duration ?? 0) / 0.05));
+        // The wind-up itself is the zoom's pose. A perfect one lands biggest of all, in red.
+        if (move.variant === 'hit' || move.variant === 'perfect') {
+          if (move.variant === 'perfect') this.impact(move, 3, 0xff2a1f);
+          else this.impact(move, Math.min(3, (move.duration ?? 0) / 0.05));
           this.sparkle.pop();
         }
         return;
@@ -217,13 +218,13 @@ export class MManPresenter implements CharacterPresenter {
     this.cape.whip(hand === 'L' ? -1 : 1);
   }
 
-  private impact(move: { duration?: number; x?: number; y?: number; z?: number }, size: number): void {
+  private impact(move: { duration?: number; x?: number; y?: number; z?: number }, size: number, color?: number): void {
     this.freeze = move.duration ?? 0;
     _centre.set(move.x ?? 0, move.y ?? 0, move.z ?? 0);
     const yaw = this.rig.root.rotation.y;
     _normal.set(-Math.sin(yaw), 0, -Math.cos(yaw));
     _drift.copy(_normal).multiplyScalar(4);
-    this.rings.burst(_centre, _normal, _drift, this.ringTuning.ringCount * size, size);
+    this.rings.burst(_centre, _normal, _drift, this.ringTuning.ringCount * size, size, color);
   }
 
   /** Swells the punching fist as it flies; true from the strike to the end of the hold. */

@@ -44,11 +44,15 @@ export class AirRings {
   private next = 0;
 
   /** `count` rings around `centre`, facing `normal`, drifting back along `drift`. World space. */
-  burst(centre: THREE.Vector3, normal: THREE.Vector3, drift: THREE.Vector3, count: number, size = 1): void {
+  burst(
+    centre: THREE.Vector3, normal: THREE.Vector3, drift: THREE.Vector3, count: number, size = 1,
+    color = 0xf2f8ff,
+  ): void {
     for (let i = 0; i < Math.min(POOL, Math.round(count)); i++) {
       const ring = this.rings[this.next]!;
       this.next = (this.next + 1) % POOL;
       ring.age = -i * STAGGER;
+      ring.mesh.material.color.setHex(color);
       ring.size = size * (1 + 0.15 * i);
       ring.position.copy(centre).addScaledVector(drift, i * 0.04);
       ring.drift.copy(drift).multiplyScalar(0.25);

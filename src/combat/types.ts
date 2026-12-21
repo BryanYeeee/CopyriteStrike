@@ -23,6 +23,8 @@ export interface HitSpec {
   landing?: Landing;
   /** For presentation. */
   effect?: 'electric';
+  /** A colour for its hit sparks, instead of the usual. */
+  sparkColor?: number;
 }
 
 /** What struck a piece of cover, for the ones that care. Read it at once: it is reused. */

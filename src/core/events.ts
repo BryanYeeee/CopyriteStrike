@@ -36,6 +36,7 @@ export interface GameEvents {
   'combat:hit': {
     source: string; target: string; ability: string; damage: number; percent: number;
     launchSpeed: number; x: number; y: number; z: number;
+    sparkColor?: number;
   };
   /** A projectile hit the world. */
   'combat:impact': {
