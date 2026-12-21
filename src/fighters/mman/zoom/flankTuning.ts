@@ -14,9 +14,9 @@ export const flankSection = defineSection({
     smashBase: num('Smash base knockback', 20, 0, 60, 0.5, 'm/s'),
     smashGrowth: num('Smash growth', 35, 0, 80, 0.5, 'm/s'),
     smashFreeze: num('Smash hitstop', 0.1, 0, 0.3, 0.005, 's'),
-    flankCooldown: num('Cooldown', 0.3, 0, 3, 0.05, 's'),
-    camDelay: num('Camera delay', 0.06, 0, 0.5, 0.01, 's'),
-    camTime: num('Camera turn time', 0.35, 0.05, 1.5, 0.01, 's'),
+    flankCooldown: num('Cooldown', 0.1, 0, 3, 0.05, 's'),
+    camDelay: num('Camera delay', 0, 0, 0.5, 0.01, 's'),
+    camTime: num('Camera turn time', 0.18, 0.05, 1.5, 0.01, 's'),
   },
 });
 export type FlankTuning = SectionValues<typeof flankSection>;

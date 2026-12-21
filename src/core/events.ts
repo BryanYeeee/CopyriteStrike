@@ -1,3 +1,4 @@
+import type { Vector3 } from 'three';
 import type { TuningValue } from '../config/params';
 
 /** Every event on the bus (docs/architecture.md §6). */
@@ -24,7 +25,11 @@ export interface GameEvents {
     width: number; height: number; grain: number; limit?: number;
   };
   /** A move asks the camera to come round to this look (radians), after `delay`, over `time`. */
-  'camera:lookTurn': { yaw: number; pitch: number; delay: number; time: number };
+  'camera:lookTurn': {
+    yaw: number; pitch: number; delay: number; time: number;
+    /** A live point to keep the crosshair on instead, raised by `lift` metres. */
+    at?: Readonly<Vector3>; lift?: number;
+  };
   'ability:charging': { ability: string; active: boolean };
   'ability:attached': { ability: string; anchorId?: string; speed: number };
   'ability:released': { ability: string; anchorId?: string; speed: number };

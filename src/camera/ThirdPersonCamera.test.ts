@@ -102,3 +102,17 @@ it('eases to a requested look after its delay, with the mouse still adding', () 
   expect(camera.yaw).toBeCloseTo(2 - nudge, 5);
   expect(camera.pitch).toBeCloseTo(0.4, 5);
 });
+
+it('puts the crosshair on a point it is asked to look at', () => {
+  const { camera, view, snap } = setup();
+  const at = snap.position.clone().add({ x: 4, y: 3, z: -2 } as never);
+  camera.update(snap, 0.016);
+  camera.lookTurn(0, 0, 0, 0.1, at, 1);
+  for (let i = 0; i < 40; i++) {
+    camera.applyLook(0, 0, 0.016);
+    camera.update(snap, 0.016);
+  }
+  const toPoint = at.clone().setY(at.y + 1).sub(view.position).normalize();
+  const forward = view.getWorldDirection(at.clone());
+  expect(forward.angleTo(toPoint)).toBeLessThan(0.03);
+});

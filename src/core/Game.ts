@@ -206,7 +206,8 @@ export class Game {
     const bigPresenter = new DummyPresenter(big, tuning.vfx, worldEffects, 0xc9a2ff);
     scene.add(bigPresenter.root, dummyPresenter.root, runnerPresenter.root, sparks.mesh, shots.root, splats.mesh, blasts.mesh);
     events.on('combat:hit', ({ damage }) => camera.hitShake(damage));
-    events.on('camera:lookTurn', ({ yaw, pitch, delay, time }) => camera.lookTurn(yaw, pitch, delay, time));
+    events.on('camera:lookTurn', ({ yaw, pitch, delay, time, at, lift }) =>
+      camera.lookTurn(yaw, pitch, delay, time, at, lift));
 
     presenter.update(fighter.motor.interpolate(1), 1); // into its idle pose, for the portrait
     const portraitById = new Map<string, string | null>();

@@ -205,7 +205,7 @@ The heart of the self-rally: get behind the enemy, punch it back toward where yo
 
 **The rally loop:** smash → the enemy flies → tap RMB at it (flank) → arrive behind it → smash it back → it hits the floor and bounces up (§3 floor bounce) → flank again.
 
-`mman.flank`: flankRange 30 m · flankAssist 8 ° · flankTime 0.2 s · flankGap 2.2 m · matchMax 30 m/s · primeTime 1 s · primeReach 5 m · smashDamage 9 % · smashBase 20 m/s · smashGrowth 35 m/s · flankCooldown 0.3 s · camDelay 0.06 s · camTime 0.35 s
+`mman.flank`: flankRange 30 m · flankAssist 8 ° · flankTime 0.2 s · flankGap 2.2 m · matchMax 30 m/s · primeTime 1 s · primeReach 5 m · smashDamage 9 % · smashBase 20 m/s · smashGrowth 35 m/s · flankCooldown 0.1 s · camDelay 0 s · camTime 0.18 s
 
 ### 8.4 Carry
 - **Pickup:** on a zoom contact (§8.1). The target gets a reel with `hold` = ∞, `pinned` and `follow` (§3): its point is a spot `carryReach` in front of his chest each tick. He keeps zooming at cruise speed. Look: the target's held in both arms in front of his chest, the superhero carry.

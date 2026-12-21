@@ -125,12 +125,14 @@ export class FlankState implements MovementState {
     this.from = Math.max(0.01, this.d.length());
     this.d.divideScalar(this.from);
     flankNormal(this.d, this.cameraYaw, this.n);
-    // He ends up looking back the way he came, and the camera follows a beat behind.
+    // He ends up looking back the way he came, and the camera comes round onto the target.
     ctx.emit('camera:lookTurn', {
       yaw: yawFromDirection(-this.d.x, -this.d.z),
       pitch: Math.asin(MathUtils.clamp(-this.d.y, -1, 1)),
       delay: this.tuning.camDelay,
       time: this.tuning.camTime,
+      at: this.target!.position,
+      lift: this.target!.height / 2,
     });
   }
 
