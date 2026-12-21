@@ -180,7 +180,7 @@
 
 *Deviation:* blast growth is 47.5 m/s (the checkpoint 2 knockback raise); no grin beyond the sparkle. Added on request: a mid-air laser dance. Feel not checked in play.
 
-### [ ] T117 — Meteor Dive
+### [x] T117 — Meteor Dive
 **Read:** §10.
 **Scope:** `meteor/MeteorState.ts` (`mman.meteor`); the ground hop; windup, screwdriver dive, impact scaling, superhero kneel and its cancel; the carried drag slam with `'stick'`; vapour cone, shockwave and dust.
 
@@ -188,13 +188,17 @@
 
 **Done when:** 2 flips him head-down into a spinning dive that blasts everything nearby upward; carrying the dummy, he slams it into the floor with him; from the kneel he can chase immediately.
 
-### [ ] T118 — Sky Breaker
+*Deviation:* upward growth is 38 m/s (the checkpoint 2 knockback raise). Feel not checked in play.
+
+### [x] T118 — Sky Breaker
 **Read:** §11.
 **Scope:** `skyBreaker/SkyBreakerState.ts` (`mman.skyBreaker`); the arms-up windup, the stop, the speed-scaled burst, the front flip; the carried spike with the back bend and the V-kick; the cape's flip moment.
 
 **Tests:** §16 "Sky Breaker".
 
 **Done when:** 3 in a fast zoom stops him dead with a big air burst and a front flip; 3 while carrying spikes the dummy into the floor so it bounces back up.
+
+*Deviation:* the burst's push also grows with the target's percent. Feel not checked in play.
 
 ### [ ] T119 — Music Man
 **Read:** §12.

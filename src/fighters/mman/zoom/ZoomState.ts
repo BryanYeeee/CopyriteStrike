@@ -91,7 +91,10 @@ export class ZoomState implements MovementState {
   }
 
   /** Only a flank, once the zoom is on its way out. */
-  canBeInterrupted(byId: string): boolean { return byId === 'mman.flank' && this.ending; }
+  canBeInterrupted(byId: string): boolean {
+    if (byId === 'mman.meteor' || byId === 'mman.skyBreaker') return true;
+    return byId === 'mman.flank' && this.ending;
+  }
 
   burstAgain(): void { this.again = true; }
 

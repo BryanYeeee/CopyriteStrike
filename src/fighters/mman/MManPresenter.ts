@@ -27,6 +27,10 @@ import { FLANK } from './zoom/FlankState';
 import { CARRY } from './zoom/Carry';
 import { CHARGED } from './zoom/Charged';
 import { FistGlow } from './vfx/FistGlow';
+import { Shockwave } from './vfx/Shockwave';
+import { specialPose } from './specialPoses';
+import { METEOR } from './meteor/MeteorState';
+import { SKY_BREAKER } from './skyBreaker/SkyBreakerState';
 import { LaserBeam } from './vfx/LaserBeam';
 import { LASER } from './laser/LaserAbility';
 import { GRILL } from './zoom/Grill';
@@ -77,6 +81,7 @@ export class MManPresenter implements CharacterPresenter {
   private readonly ghosts = new Ghosts();
   private ringWait = 0;
   private readonly glow = new FistGlow();
+  private readonly shock = new Shockwave();
   private readonly beam = new LaserBeam();
   private lastPose = '';
   private readonly pose = createPose();
@@ -124,6 +129,15 @@ export class MManPresenter implements CharacterPresenter {
         // The smash is the right cross, drawn out.
         if (move.variant === 'smash') this.play(1, 'R', move.duration ?? 0.42);
         if (move.variant === 'hit') this.impact(move, 2);
+        return;
+      }
+      if (move.ability === METEOR || move.ability === SKY_BREAKER) {
+        this.shock.burst(move.x ?? 0, move.y ?? 0, move.z ?? 0, move.radius ?? 4);
+        if (move.ability === SKY_BREAKER) {
+          _centre.set(move.x ?? 0, move.y ?? 0, move.z ?? 0);
+          _normal.set(0, 1, 0);
+          this.rings.burst(_centre, _normal, _drift.set(0, 0, 0), 3, (move.radius ?? 4) * 0.6);
+        }
         return;
       }
       if (move.ability === GRILL) {
@@ -177,7 +191,8 @@ export class MManPresenter implements CharacterPresenter {
     this.actions.apply(pose, rig.spin, snap.facingYaw, this.freeze > 0 ? 0 : dt);
     this.flyTime += dt;
     this.flyPunch.progress = this.flyTime / this.flyLength;
-    const zoom = zoomPose(pose, rig.spin, snap, this.flyPunch.progress < 1 ? this.flyPunch : null);
+    const zoom = specialPose(pose, rig.spin, snap) ??
+      zoomPose(pose, rig.spin, snap, this.flyPunch.progress < 1 ? this.flyPunch : null);
     if (!snap.pose.startsWith(ZOOM)) this.flyTime = Infinity;
     const striking = this.smear(this.freeze > 0 ? 0 : dt);
     this.freeze = Math.max(0, this.freeze - dt);
@@ -205,6 +220,7 @@ export class MManPresenter implements CharacterPresenter {
     const charging = snap.pose === `${ZOOM}.accel` || snap.pose === `${ZOOM}.big`;
     this.glow.update(rig, charging, dt);
     this.beam.update(rig, dt);
+    this.shock.update(rig.root, snap.pose === METEOR, snap.position, dt);
   }
 
   getSocket(name: Socket, out: Vector3): Vector3 { return this.rig.socket(name, out); }
@@ -217,6 +233,7 @@ export class MManPresenter implements CharacterPresenter {
     this.ghosts.dispose();
     this.glow.dispose();
     this.beam.dispose();
+    this.shock.dispose();
     this.rig.dispose();
   }
 
@@ -263,7 +280,8 @@ export class MManPresenter implements CharacterPresenter {
     const inMove = snap.pose.endsWith('.fly');
     const flying = snap.pose === FLIGHT || inMove;
     // The zoom is its own pose from the first tick.
-    if (snap.pose.startsWith(ZOOM) || snap.pose.startsWith(FLANK)) this.flightWeight = 0;
+    if (snap.pose.startsWith(ZOOM) || snap.pose.startsWith(FLANK) || snap.pose.startsWith(METEOR) ||
+      snap.pose.startsWith(SKY_BREAKER)) this.flightWeight = 0;
     const turn = this.yaw === null || dt <= 0 ? 0 : angleDelta(this.yaw, snap.facingYaw) / dt;
     this.yaw = snap.facingYaw;
     const max = MathUtils.degToRad(this.look.bankMax);

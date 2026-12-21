@@ -117,17 +117,17 @@ function followThrough(pose: Pose): void {
 /** A little jig in mid-air while he burns: swinging hips, one knee up and then the other kicked out. */
 function dance(pose: Pose, p: number): void {
   const swing = Math.sin(p * Math.PI * 2);
-  setJoint(pose, 'hips', 0, 0.45 * swing, 0.22 * swing);
-  setJoint(pose, 'spine', 0, -0.3 * swing, -0.15 * swing);
+  setJoint(pose, 'hips', 0, 0.14 * swing, 0.07 * swing);
+  setJoint(pose, 'spine', 0, -0.09 * swing, -0.05 * swing);
   for (const side of ['L', 'R'] as const) {
     const s = side === 'L' ? -1 : 1;
     const up = Math.max(0, s * swing);
     const out = Math.max(0, -s * swing);
-    setJoint(pose, `thigh${side}`, 1.3 * up - 0.2 * out, 0, s * (0.1 + 0.75 * out));
-    setJoint(pose, `shin${side}`, -1.9 * up - 0.15);
+    setJoint(pose, `thigh${side}`, 0.4 * up - 0.06 * out, 0, s * (0.08 + 0.18 * out));
+    setJoint(pose, `shin${side}`, -0.55 * up - 0.15);
     setJoint(pose, `foot${side}`, -0.6);
   }
-  pose.drop = 0.06 * Math.abs(Math.sin(p * Math.PI * 4));
+  pose.drop = 0.02 * Math.abs(Math.sin(p * Math.PI * 4));
 }
 
 /** Two fingers to his right temple. */

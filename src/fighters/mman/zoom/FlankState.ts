@@ -43,7 +43,9 @@ export class FlankState implements MovementState {
 
   profile() { return 'standing' as const; }
   /** Only a zoom, asked for by holding RMB, may take over. */
-  canBeInterrupted(byId: string): boolean { return byId === 'mman.zoom'; }
+  canBeInterrupted(byId: string): boolean {
+    return byId === 'mman.zoom' || byId === 'mman.meteor' || byId === 'mman.skyBreaker';
+  }
 
   /** A new flank, from here or from within one. The path starts on the next update. */
   aim(target: Combatant, cameraYaw: number): void {

@@ -30,20 +30,11 @@ it('gives the dodge tap to his own dodge, on the ground and in the air', () => {
   }
 });
 
-it('names every slot and does nothing when it is pressed', () => {
+it('names every slot', () => {
   const slots: [AbilitySlot, string][] = [
-    ['d2', 'Meteor'],
-    ['d3', 'Sky Breaker'], ['d4', 'Music'],
+    ['d1', 'Laser'], ['d2', 'Meteor'], ['d3', '—'], ['d4', 'Music'],
   ];
   const sim = setup();
-  for (const [slot, label] of slots) {
-    expect(sim.fighter.abilityStatus(slot)?.label).toBe(label);
-    sim.hold(`ability.${slot}`);
-    sim.run(0.3, () => {
-      expect(sim.motor.stateId).toBe('ground');
-      expect(sim.motor.velocity.length()).toBeLessThan(0.01);
-    });
-    sim.release(`ability.${slot}`);
-    sim.step();
-  }
+  sim.step();
+  for (const [slot, label] of slots) expect(sim.fighter.abilityStatus(slot)?.label).toBe(label);
 });

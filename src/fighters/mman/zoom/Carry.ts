@@ -20,6 +20,10 @@ const _dir = new Vector3();
 const _flat = new Vector3();
 const _at = new Vector3();
 
+const carries = new WeakMap<object, Carry>();
+/** The fighter's carry, for the moves that take the carried one over. */
+export const carryOf = (self: object): Carry | undefined => carries.get(self);
+
 export class Carry {
   private tuning!: CarryTuning;
   private zoom!: ZoomTuning;
@@ -57,6 +61,7 @@ export class Carry {
   init(ctx: AbilityContext, zoom: ZoomTuning): void {
     this.zoom = zoom;
     this.ctx = ctx;
+    carries.set(ctx.self, this);
     this.tuning = ctx.tuning.register(carrySection, { owner: ctx.def.id });
   }
 
