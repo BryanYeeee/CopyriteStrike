@@ -31,6 +31,7 @@ interface HitSpec {
   fixedLaunch?: number;      // m/s; > 0 replaces the formula (yanks)
   stun?: number;             // s added to hitstun
   effect?: 'electric';       // presentation flag
+  sparkColor?: number;       // overrides the hit sparks' colour
   landing?: 'stick' | 'bounce'; // next ground contact: stop dead, or rebound once
 }
 
@@ -188,3 +189,13 @@ The moves and their values are in `characters/4v4t4r.md`; live defaults are in e
 - Smoke is a sight blocker (`CombatWorld.addSightBlocker`) that never blocks its owner; she still sees enemies in it.
 - Armour landings and the fire dive hit in a radius that grows with the fall.
 - The Avatar State's three streams use the shared projectile pool. Its closing burst pushes without damage.
+
+## M-Man interactions
+
+The moves and their values are in `characters/m-man.md`.
+
+- **Floor bounce:** his punches launch with `landing: 'bounce'`: the next hard ground contact rebounds once (`bounceKeep`, `bounceMinSpeed`, `bounceMinUp`).
+- **Reel follow:** `Reel.follow` pins a carried or raised combatant to its point every tick with collide-and-slide, copying the holder's `velocity`. Only the owner clears it.
+- Aimed hits set `launchAngle` from the hit direction's pitch, so a downward punch or spike sends them down.
+- Music Man's pulses use a near-zero `fixedLaunch` plus stun, which stops a target where it is.
+- A training enemy can be heavier through its own weight override (the big dummy, weight 180). F8 spawns or clears the enemies, which start cleared.

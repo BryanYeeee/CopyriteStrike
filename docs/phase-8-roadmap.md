@@ -234,7 +234,7 @@
 
 *Deviation:* audited by code and still poses, not in play, and frame time was measured for M-Man's figure and effects alone (about 2 ms worst case, 4 ms in a meteor impact). Sky Breaker has no floor dust ripple.
 
-### [ ] T122 — Docs sync
+### [x] T122 — Docs sync
 **Read:** CLAUDE.md; input-and-controls.md, combat.md and gui.md; characters/README.md.
 **Scope:** make `m-man.md` the as-built doc (record deviations as one-liners); add M-Man sections to the docs above; replace the README's M-Man entry (tier, flair, kit link); CLAUDE.md's intro, docs table and controls. Tell the user to press *Reset all* for M-Man once.
 

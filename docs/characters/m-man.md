@@ -1,9 +1,9 @@
-# M-Man (phase 8)
+# M-Man
 
-Character 05. A punchy, fast, whimsical brawler who flies and juggles enemies in the air: punch them one way, fly after them, get behind them, punch them back. `phase-8-roadmap.md` builds this spec.
+Character 05. A punchy, fast, whimsical brawler who flies and juggles enemies in the air: punch them one way, fly after them, get behind them, punch them back. This is the as-built doc (phase 8); where the build differs from the first spec, §15 says how.
 - Everything lives in `fighters/mman/` except the three shared extensions in §3. Spidass, J Christ, George and 4V4T4R don't change in code, tuning or feel.
 - **Focus.** LMB and RMB are the kit. They get the polish budget: every frame of their animation, their timing curves and their hit feel. 1–4 are supporting tools; they must work and look right, not steal the show.
-- **Feel.** He never walks. He floats, flies and poses like a cheerful 1950s comic-book hero: chest out, chin up, cape always moving, every move a little theatrical. Punches are *snappy*: a quick anticipation, an accelerating strike that lands hard, a short hold on contact, then a springy recovery.
+- **Feel.** He never walks. He floats, flies and poses like a cheerful 1950s comic-book hero: chest out, chin up, cape always moving, every move a little theatrical. Punches are *snappy*: a quick anticipation, an accelerating strike that lands hard, the arm hanging out on contact, then easing home.
 - **Look.** A square-jawed, smiling hero (the current `look.ts`) with a sharper jaw, a toothy grin with a sparkle, and a flowing, majestic cape (§5).
 - Each section ends with its tuning: `key default`, with a range in brackets when it isn't 0 to about 3× the default. Sections are fighter-scoped (`mman.<id>`). Values marked *(was x)* change an existing default.
 - *(provisional)* marks a recommendation for playtesting, not settled design. §15 lists them all.
@@ -17,7 +17,7 @@ Character 05. A punchy, fast, whimsical brawler who flies and juggles enemies in
 | Space | tap: jump · hold: fly toward the camera (§6.4); no air jump | ignored | ignored |
 | Shift | hold: sprint (moderate) · tap: directional dodge (§6.5) | ignored | ignored |
 | Ctrl / C | slide (as built, new look) | ignored | ignored |
-| LMB | tap: left jab · hold: 6-punch loop (§7) | fly-by punch, alternating hands (§8.2); in the accel phase: charged punch (§8.5) | launch punch toward the crosshair (§8.4) |
+| LMB | tap: left jab · hold: 6-punch loop (§7) | fly-by punch, alternating hands (§8.1); in the accel phase: the timed pitcher's punch (§8.5) | launch punch toward the crosshair (§8.4) |
 | RMB tap | burst dash; at an enemy: **flank** behind it (§8.3) | — | — |
 | RMB hold | zoom (§8.1) | keep zooming; release: drift to a stop | release: throw the enemy up 80° |
 | 1 hold | laser eyes (§9) | laser along the zoom | heat-vision hold (§9.3) |
@@ -43,7 +43,7 @@ actions: { rules: MMAN_RULES, busy: ['mman.dodge'] },
 - Movement states: `mman.flight` (exists), `mman.dodge`, `mman.zoom`, `mman.flank`, `mman.hover` (laser and heat vision), `mman.meteor`, `mman.skyBreaker`.
 
 ## 2. From the first build
-Kept: the rig, costume and chest emblem in `look.ts`; the 1.2× scale; the purple portrait; `Flight` (hold Space to fly toward the camera, release to coast; it replaces the air jump). Changed: flight speed and pose (§6.4), the jaw and face (§5.1), the idle and every movement look (§6), the cape (§5.2). The README's M-Man entry is replaced in T122.
+Kept: the rig, costume and chest emblem in `look.ts`; the 1.2× scale; the purple portrait; `Flight` (hold Space to fly toward the camera, release to coast; it replaces the air jump).
 
 ## 3. Fit with the existing systems
 
@@ -57,24 +57,25 @@ Kept: the rig, costume and chest emblem in `look.ts`; the 1.2× scale; the purpl
 | `Reel` with `hold` and `pinned` | carrying an enemy (§8.4), with the `follow` extension below |
 | `HitSpec.landing: 'stick'` and `combat:slammed` | the Meteor Dive drag slam (§10.2) |
 | `overlayTuning` + `MotorApi.useTuning` | the Music Man slow profile (§12) |
-| `vfx/Shockwave`, `EnergyParticles`, `HitSparks`, `ExplosionFlash`, `vfx/wind.ts` | impact rings, bursts, air rings, streams. Extend these before writing new effects |
+| `HitSparks` | punch impacts. M-Man's rings, streams, beam, notes and impact effects are his own, in `mman/vfx/` |
 | J Christ's ride lift (`rider.lift` pattern in `SurfRider`/`CloudRide`) | the float lift on the rig root (§6.1) |
-| `Prop` | the guitar (§12) |
 | `camera.hitShake` on `combat:hit` | punch shake (as built) |
 
 **Shared extensions** (each in the task that first needs it; the other fighters must play exactly as before):
 | Extension | What | Task |
 |---|---|---|
-| Floor bounce | `HitSpec.landing` gains `'bounce'`; `Combatant.launch` passes it through. The target's next ground contact with downward speed ≥ `bounceMinSpeed` reflects its vertical speed: `v.y = max(−v.y · bounceKeep, bounceMinUp)`, horizontal kept, once. Implement in `TrainingDummy`, the fighter combatant in `createFighter.ts` and the multiplayer protocol's launch validation. Common `combat` keys: `bounceKeep 0.8` [0–1.2] · `bounceMinSpeed 8` m/s · `bounceMinUp 10` m/s | T110 |
+| Floor bounce | `HitSpec.landing` gains `'bounce'`; `Combatant.launch` passes it through. The target's next ground contact with downward speed ≥ `bounceMinSpeed` reflects its vertical speed: `v.y = max(−v.y · bounceKeep, bounceMinUp)`, horizontal kept, once. Implement in `TrainingDummy`, the fighter combatant in `createFighter.ts` and the multiplayer protocol's launch validation. Common `combat` keys: `bounceKeep 0.8` [0–1.2] · `bounceMinSpeed 5` m/s · `bounceMinUp 13` m/s | T110 |
 | Reel follow | `Reel.follow?: boolean`. A pinned, following reel moves its combatant onto `reel.point` every tick (a collide-and-slide move, so it never ends inside a wall) and copies the holder's velocity into its `velocity` for the camera and remotes. Only the owner clears it (`reel = null`) | T113 |
-| Camera look turn | Event `camera:lookTurn { yaw, pitch, delay, time }`: the follow camera eases its look to that absolute yaw and pitch, starting after `delay`, smoothstep over `time`. Mouse input keeps adding on top, and the pitch stays clamped | T112 |
+| Camera look turn | Event `camera:lookTurn { yaw, pitch, delay, time, at?, lift? }` (`at`: a live point to keep the crosshair on instead): the follow camera eases its look to that absolute yaw and pitch, starting after `delay`, smoothstep over `time`. Mouse input keeps adding on top, and the pitch stays clamped | T112 |
+
+Smaller additions: `HitSpec.sparkColor` (the red perfect punch and laser hits), `centred` on a camera shift (the accel phase), and the F8 enemy toggle with a big dummy (`combat.md` §8).
 
 **Remote players.** Every `ability:used` variant this doc adds replays on remote presenters (`RemoteFighters`, `effectProtocol`, `remotePresenterSections`), in the task that adds it. Remotes see the look; the sim stays local.
 
 **Folder layout**
 ```
 fighters/mman/
-  definition.ts  tuning.ts  actionRules.ts  hud.ts  icons.ts
+  definition.ts  actionRules.ts  hud.ts  icons.ts  lookDown.ts  specialPoses.ts
   look.ts  face.ts  cape.ts  poses.ts  actions.ts  MManPresenter.ts (a thin dispatcher)
   flight.ts  dodge/  punch/  zoom/  laser/  meteor/  skyBreaker/  music/  vfx/
 ```
@@ -83,7 +84,7 @@ Pure math (stroke timing, charge scaling, flank path, dodge direction) goes in i
 ## 4. Movement profile
 - Ground: `runSpeed 8` · `sprintSpeed 11`: moderate, nothing notable. Slide and jump as the shared defaults.
 - No air jump (`maxAirJumps 0`, as built). Space hold is the only way to fly; RMB is the only way to be fast.
-- Space flight is casual: `mman.flight` `speed 24` m/s *(was 30)*, `sprintSpeed 30` m/s while Shift is held (new), `response 12` 1/s *(was 18)*.
+- Space flight is casual: `mman.flight` `speed 24` m/s, `sprintSpeed 30` m/s while Shift is held, `response 12` 1/s.
 - Air control while falling: the shared defaults.
 
 `mman.flight`: holdTime 0.18 s · speed 24 m/s · sprintSpeed 30 m/s · response 12 1/s · bankMax 35 ° (presentation)
@@ -154,8 +155,8 @@ Casual and whimsical, not the two-fist superhero line (that's saved for zoom).
 ## 7. LMB: punch combo (`punch/`, ground, air and Space flight)
 - **Tap:** a left jab. Every tap is a jab; presses during a jab's recovery buffer one more jab.
 - **Hold:** the six-stroke loop, repeating while held: **1 left jab → 2 right cross → 3 big left uppercut → 4 right uppercut → 5 left hook → 6 right hook → 1…** Releasing finishes the current stroke and stops.
-- **Timing:** each stroke has windup, strike and recovery (§7.1 table). The strike is the fast part: the fist follows an accelerating curve (cubic ease-in), reaching full extension *on* the contact tick, with a slight overshoot. The arm hangs out at full reach, then eases home (no spring back). The punching fist swells as it flies, and in Space flight he stays stretched out level. The held loop chains the next windup from the last `chainOverlap` of recovery. One loop takes about 2.8 s, each punch flowing into the next.
-- **Whole body:** every stroke drives through the hips and shoulders: the torso twists up to 40° into a cross or hook, the rear foot kicks back on straights, uppercuts dip at the knees and rise through the body (the big left uppercut lifts him `uppercutRise` m), hooks swing the hips and trailing leg round, the head stays on the target. The non-punching fist guards the chin. The cape whips with each stroke.
+- **Timing:** each stroke has windup, strike and recovery (§7.1 table). The strike is the fast part: the fist follows an accelerating curve (ease-in), reaching full extension *on* the contact tick, with a slight overshoot. The arm hangs out at full reach, then eases home (no spring back). The punching fist swells as it flies, and in Space flight he stays stretched out level. The held loop chains the next windup from the last `chainOverlap` of recovery. One loop takes about 2.8 s, each punch flowing into the next.
+- **Whole body:** every stroke drives through the hips and shoulders: the torso winds far back and turns up to 40° into the hit, so the fist lands out in front where the hit is, the rear foot kicks back on straights, uppercuts dip at the knees and rise through the body (the big left uppercut lifts him `uppercutRise` m), hooks swing the hips and trailing leg round, the head stays on the target. The non-punching fist guards the chin. The cape whips with each stroke.
 - **Hit:** a sphere of radius `punchRadius` at `punchReach` ahead of his chest along the aim (horizontal on the ground, the full aim in the air), once per stroke on its contact tick. Hits use `landing: 'bounce'`.
 - **Lunge:** during each strike he moves `lunge` m/s along the aim; if a combatant is within `lungeAssist` m and 30° of the aim, toward it instead, stopping at `punchReach`.
 - **Chase:** while the combo goes on, he stays with whoever it last hit: within `chaseRange` m he flies (up to `chaseSpeed` m/s) to a punch's length from them and aims at them.
@@ -173,7 +174,7 @@ Casual and whimsical, not the two-fist superhero line (that's saved for zoom).
 | 6 | right hook | 0.18 / 0.13 / 0.34 | 5 | 12 / 34 | 25° | aim rotated 50° to his left |
 Angles are added to the aim's pitch in the air, except that the right hook there spikes the target down (`spikeAngle` −70°) so it bounces. Jab and cross add `jabStun` hitstun so the target stays in range.
 
-`mman.punch`: the table above · chainOverlap 0.1 s · punchReach 2 m · punchRadius 1.7 m · lunge 8 m/s · lungeAssist 5.5 m · selfHitstop 0.05 s · jabStun 0.2 s · uppercutRise 0.6 m · airGravity 0.2 [0–1] · flightPunchSpeed 12 m/s
+`mman.punch`: the table above · chainOverlap 0.1 s · punchReach 2 m · punchRadius 1.7 m · lunge 8 m/s · lungeAssist 5.5 m · selfHitstop 0.05 s · jabStun 0.2 s · uppercutRise 0.6 m · airGravity 0.2 [0–1] · flightPunchSpeed 12 m/s · chaseSpeed 24 m/s · chaseRange 9 m · spikeAngle −70° (strokes live in `mman.punchStroke1–6`)
 
 ## 8. RMB: zoom, flank, carry and the charged punch (`zoom/`)
 RMB is resolved with `PressGesture` at `tapTime`: a tap is a burst or a flank (§8.3); a hold is a zoom (§8.1).
@@ -205,7 +206,7 @@ The heart of the self-rally: get behind the enemy, punch it back toward where yo
 
 **The rally loop:** smash → the enemy flies → tap RMB at it (flank) → arrive behind it → smash it back → it hits the floor and bounces up (§3 floor bounce) → flank again.
 
-`mman.flank`: flankRange 30 m · flankAssist 8 ° · flankTime 0.2 s · flankGap 2.2 m · matchMax 30 m/s · primeTime 1 s · primeReach 5 m · smashDamage 9 % · smashBase 20 m/s · smashGrowth 66.5 m/s · flankCooldown 0.3 s · camDelay 0.06 s · camTime 0.35 s
+`mman.flank`: flankRange 30 m · flankAssist 20 ° · flankTime 0.2 s · flankGap 2.2 m · matchMax 30 m/s · primeTime 1 s · primeReach 5 m · smashFreeze 0.1 s · smashDamage 9 % · smashBase 20 m/s · smashGrowth 66.5 m/s · flankCooldown 0.3 s · camDelay 0.06 s · camTime 0.35 s
 
 ### 8.4 Carry
 - **Pickup:** on a zoom contact (§8.1). The target gets a reel with `hold` = ∞, `pinned` and `follow` (§3): its point is a spot `carryReach` in front of his chest each tick. He keeps zooming at cruise speed. Look: the target's held in both arms in front of his chest, the superhero carry.
@@ -249,8 +250,8 @@ The heart of the self-rally: get behind the enemy, punch it back toward where yo
 ### 10.1 The dive (`mman.meteor`)
 - **Start:** in the air, Space flight or zoom (any accel phase is lost). On the ground he first hops up at `groundHop` m/s and starts the dive at the apex *(provisional)*.
 - **Windup** `windup`: he flips head-down, both fists together pointing at the floor, legs straight up, cape trailing straight up.
-- **Dive:** straight down from `startSpeed`, accelerating at `accel` to `maxSpeed`, with a screwdriver spin about the vertical axis that speeds up with his speed. A white vapour cone and streams trail above him.
-- **Impact** (`postMove` grounded): a ring of radius `radius + radiusPerM · fall` (capped at `radiusMax`), where `fall` is the height dived. Everything in it is knocked upward: `damage + damagePerM · fall` (cap `damageMax`), `upBase`/`upGrowth` knockback at `upAngle`. A shockwave, a dust ring and a crater flash scaled by the fall.
+- **Dive:** straight down from `startSpeed`, accelerating at `accel` to `maxSpeed`, with a screwdriver spin about the vertical axis that speeds up with his speed. A burning nose cone leads him, with a fire trail and wind streaks above. The camera tips down `diveLook` as the dive starts.
+- **Impact** (`postMove` grounded): a ring of radius `radius + radiusPerM · fall` (capped at `radiusMax`), where `fall` is the height dived. Everything in it is knocked upward: `damage + damagePerM · fall` (cap `damageMax`), `upBase`/`upGrowth` knockback at `upAngle`. A flash, a pillar of light, three ground waves, tumbling rubble, sparks, rolling dust and a cracked scorch mark, sized by the radius (`vfx/MeteorFx.ts`).
 - **Landing:** a superhero landing (one knee down, one fist on the floor, head up) for `kneel`; LMB, RMB and Space cancel it after `cancelAfter`, so he can chase what he launched.
 - Cooldown `cooldown` from impact.
 ### 10.2 Dragging a carried enemy
@@ -264,19 +265,19 @@ The heart of the self-rally: get behind the enemy, punch it back toward where yo
 ### 11.1 The stop
 - **Airborne only** (air, Space flight, zoom, burst, flank prime). On the ground the press does nothing and the tray reads "—".
 - **Windup** `windup`: both hands thrown up above his head, back arched, legs together. His velocity decays to 0 at `stopRate` through the windup.
-- **Burst** at the end of the windup: an air burst around him that scales with the speed `s` he had at the press: radius `min(radius + radiusPerSpeed · s, radiusMax)`, outward push and damage likewise (§tuning), each hit along the line from him with `landing: 'bounce'`. Outside zoom it's further scaled by `airScale` (weaker). A big expanding air ring, a ring of streaks and a dust ripple on any nearby floor.
+- **Burst** at the end of the windup: an air burst around him that scales with the speed `s` he had at the press: radius `min(radius + radiusPerSpeed · s, radiusMax)`, outward push and damage likewise (§tuning), each hit along the line from him with `landing: 'bounce'`. Outside zoom it's further scaled by `airScale` (weaker). A small air ring pops on the press; the burst is an expanding ring with a shock wave and puffs.
 - **Flip:** a big front flip over `flipTime` with gravity 0, arms tucking then opening, cape whipping round. Then air (or Space flight if held).
 - Zoom and its accel phase end. No drift. Cooldown `cooldown`.
 ### 11.2 The spike (carrying)
 - Same windup, but deeper: his back bends far backward with the enemy raised overhead in both hands (`spikeWindup`).
-- Instead of tucking into the flip, he swings both fists clasped together (a double-fist hammer) down through the enemy: the reel clears and it launches straight down at `spikeSpeed + spikeSpeedGain · s`, `spikeDamage`, `landing: 'bounce'`. His legs kick up straight in a V in front of him on the contact, showing the size of the spike, held for `spikeHold`. The burst fires as well.
+- Instead of tucking into the flip, he swings both fists clasped together (a double-fist hammer) down through the enemy: the reel clears and it launches straight down at `spikeSpeed + spikeSpeedGain · s`, `spikeDamage`, `landing: 'bounce'`. His legs kick up straight in a V in front of him on the contact, showing the size of the spike, held for `spikeHold`. The burst fires as well. As the hammer lands the camera tips down `spikeLook` after them.
 
 `mman.skyBreaker`: windup 0.07 s · stopRate 60 1/s · radius 5 m · radiusPerSpeed 0.12 m per m/s · radiusMax 14 m · push 8 m/s · pushPerSpeed 0.4 · pushMax 30 m/s · damage 2 % · damagePerSpeed 0.12 % per m/s · damageMax 12 % · airScale 0.5 · flipTime 0.4 s · cooldown 2.5 s · spikeWindup 0.14 s · spikeSpeed 40 m/s · spikeSpeedGain 0.3 · spikeDamage 10 % · spikeHold 0.25 s · spikeLook 48 ° · spikeLookTime 0.2 s
 
 ## 12. 4: Music Man (`music/`, hold)
 - **Allowed** on the ground, in the air and in Space flight. Not while zooming, carrying, flanking, lasering, diving, sky-breaking or dodging, and LMB doesn't punch while he plays.
-- **Look:** a red electric guitar (an original design: offset body, white pickguard, long neck, chrome bridge and tuners; `GuitarView.ts` from boxes, a `Prop` slung low across his hips) pops in with a twirl. He strums with his right arm (a big windmill strum every 4th beat), fingers the neck with his left, sways his shoulders side to side and bounces on the beat (`bpm`), head bobbing, grinning. The cape bounces too.
-- **Notes:** music-note glyphs (instanced quads, a few colours) burst out in all directions over a sphere around him on each beat, travelling out to the radius and fading. Stunned targets get small notes circling their heads (M-Man's own VFX, reading his stun list).
+- **Look:** a red electric guitar (an original design: offset body, white pickguard, long neck, chrome bridge and tuners; `GuitarView.ts` from boxes, mounted low across his hips) pops in with a twirl. He strums with his right arm (a big windmill strum every 4th beat), fingers the neck with his left, sways his shoulders side to side and bounces on the beat (`bpm`), head bobbing, grinning. The cape hops on each beat.
+- **Notes:** music-note glyphs (instanced quavers, a few colours) burst out in all directions over a sphere around him on each beat, travelling out to the radius and fading. Stunned targets get small notes circling their heads (M-Man's own VFX, told where by the ability's events).
 - **Stun:** every `pulse`, every combatant within the radius takes `damage` with a near-zero fixed launch (stopping it where it is) and `stun` hitstun. Radius: `groundRadius` on the ground, `airRadius` airborne.
 - **Movement:** a temporary profile (`useTuning`): run and sprint at `groundSpeed` on the ground; in Space flight `airSpeed`, a tad faster. No dodge.
 - **Limits:** plays up to `maxTime`; the cooldown `cooldown` starts at release.
@@ -288,7 +289,7 @@ The heart of the self-rally: get behind the enemy, punch it back toward where yo
 |---|---|---|
 | `punch` | `music` | a ground or air stroke |
 | `zoom` | `punch`, `dodge`, `music` | windup, zoom, drift |
-| `flank` | `*` except `skyBreaker`, `meteor` | the flank path; priming allows LMB through zoom's claim |
+| `flank` | `punch`, `zoom`, `carry`, `laser`, `music`, `charged`, `dodge` | the flank path and priming |
 | `carry` | `flank`, `music`, `dodge` | while carrying |
 | `laser` | `punch`, `music`, `dodge`, `flank` | while the beam fires |
 | `meteor` | `*` | windup to the end of the kneel's cancel window |
@@ -298,41 +299,33 @@ The heart of the self-rally: get behind the enemy, punch it back toward where yo
 - `busy` is `['mman.dodge']`. Being launched (`combat.launch`) cancels everything, drops a carry and stops the music.
 
 ## 14. HUD (`hud.ts`, `icons.ts`)
-- **Tray:** LMB "Punch" (in zoom "Fly-by"; primed "Smash"; carrying "Launch"; accel "Big ×2.4", the live charge) · RMB "Zoom" (accel "Accel 3.2 s"; carrying "Throw") · 1 "Laser" with fuel as its bar (carrying: "Heat") · 2 "Meteor" with cooldown · 3 "Sky Breaker" with cooldown, "—" on the ground (carrying: "Spike") · 4 "Music" with its time left and cooldown.
+- **Tray and mouse:** LMB "Punch" (in zoom "Fly-by"; primed "Smash"; carrying "Launch"; accel "Big ×2.4", the live charge) · RMB "Zoom" (counting down "Accel in 2.1 s"; in the phase "Accel 3.2 s"; carrying "Throw") · 1 "Laser" with fuel as its bar (carrying: "Heat") · 2 "Meteor" with cooldown · 3 "Sky Breaker" with cooldown (on the ground "—"; carrying: "Spike") · 4 "Music" with its time left and cooldown.
+- A slot that can't act reads "—": everything but 4 while he plays, LMB while lasering, LMB and RMB during heat vision.
 - **Tags:** ACCEL, CARRYING, PRIMED, LASER, MUSIC.
-- **Hints:** Shift reads "Dodge" (roll direction by WASD); in zoom Shift and Ctrl read "Locked".
-- The theme keeps the existing gold-on-purple decor in `definition.ts`.
+- **Hints:** Space reads "Hold to fly", Shift "Dodge"; zooming or flanking, Shift and Ctrl read "Locked".
+- `hud.ts` holds the zoom family's names; the other moves name their own slots. The gold-on-purple decor is in `definition.ts`.
 
-## 15. Open questions and provisional decisions
-1. Space flight speeds (16, Shift 19) and ground speeds (8, 11) (§4).
+## 15. As built, and still open
+**Differences from the first spec**
+- Flank aim is wider (`flankAssist` 20°), and the smash reaches 5 m with its own freeze.
+- Knockback growth was raised about 1.9× after play, so the fun starts around 70 %.
+- A launch punch's speed follows his flying speed, not their percent; an enemy just hit or thrown can't be picked up again for 0.4 s.
+- The accel phase starts at 3 s with a countdown and repeating rings, and LMB in it is a timed pitcher's throw with a perfect window.
+- The Sky Breaker burst's push also grows with the target's percent, and it has no floor dust ripple.
+- The guitar is mounted on the rig rather than being a `Prop`.
+- Added on request: a mid-air laser dance, and the camera tipping down on a dive and a spike.
+- Carrying isn't synchronised in shared lobbies.
+
+**Open for the feel gate (T123)**
+1. Flight 24 m/s (Shift 30) and ground 8 / 11 (§4).
 2. The slide's lounging look (§6.2).
-3. Dodges have no charges, only a short cooldown, so the back-roll brake can be used repeatedly in the air (§6.5).
-4. Air punches scale gravity to 0.2 so air combos keep him up (§7).
-5. Every M-Man punch uses the floor bounce (§7, §8). Alternative: only the smash, launch, charged punch and spike.
-6. The flank arcs over the top of the target, and a wall ends it early (§8.3).
-7. Flanking is not allowed while carrying (§8.3).
-8. Zoom slides along walls and keeps its accel phase (§8.1, §8.5).
-9. The charged punch's damage is unbounded (log growth); only its look, endlag and hitstop are capped (§8.5).
-10. Heat vision ends the carry and needs a fresh RMB press to zoom again (§9.3).
-11. The laser has fuel (§9.1).
-12. Meteor on the ground hops first (§10.1); Sky Breaker on the ground does nothing (§11.1).
-13. The Sky Breaker spike bounces off the floor (§11.2), where the Meteor drag sticks (§10.2).
-14. Music Man has a 6 s limit and a 5 s cooldown (§12).
+3. Dodges have no charges, so the back-roll brake can be repeated in the air (§6.5).
+4. Air punches scale gravity to 0.2 (§7).
+5. Every M-Man punch uses the floor bounce.
+6. Flanking is not allowed while carrying (§8.3).
+7. The charged punch's damage is unbounded; only its look, endlag and hitstop are capped (§8.5).
+8. Heat vision ends the carry and needs a fresh RMB press to zoom (§9.3).
+9. The laser has fuel (§9.1); Music Man has a 6 s limit and 5 s cooldown (§12).
 
 ## 16. Tests
-Sim tests (the existing harness) per task:
-- **Movement:** no air jump; Space hold flies at the new speed and Shift adds the boost; the other fighters' sections are untouched.
-- **Dodge:** direction picked relative to the camera (forward, back, left, right); facing never changes; the back roll zeroes forward speed and, airborne, vertical speed; the dodge returns to flight with Space held; the core roll and air roll states aren't registered.
-- **Punch:** a tap jabs once; a hold loops 1→6→1 with the table's timings; contact on the strike's last tick; one hit per stroke; own hitstop holds his velocity; air strokes scale gravity.
-- **Bounce (shared):** a `'bounce'` launch into the floor rebounds with `bounceKeep` and at least `bounceMinUp`, once; `'stick'` and plain launches behave as before; the other fighters' tests pass.
-- **Zoom:** a tap bursts and a hold zooms after the windup; zoom follows the camera; no dodge or sprint; release drifts then falls; fly-by punches alternate and respect the interval.
-- **Flank:** arrival is `flankGap` past the target on the far side of its *live* position, facing `−d`, in `flankTime`; from below ends above; a wall ends it early; `camera:lookTurn` carries `−d`'s yaw and pitch; the primed smash hits along the target direction; the prime expires.
-- **Carry:** contact without LMB picks up; the target follows the hand point and never enters a wall; the accel timer stays at 0; LMB launches along the aim; release throws at 80°; a hit on M-Man drops the target.
-- **Accel:** starts at `accelDelay`; speed follows the curve; `m` follows the log formula (pure test); the charged punch fires on press or contact, scales damage and caps endlag; the phase resets after it; exit drift scales and caps.
-- **Laser:** hitscan stops at walls; ticks at `laserTick`; ground velocity 0; air hover holds Y; no punches; zoom while lasering never picks up or accelerates; the accel state resumes after; fuel empties and refills; heat vision ticks, then blasts along the beam.
-- **Meteor:** impact radius and damage scale with fall and cap; others go up; a carried target sticks; the kneel cancels after `cancelAfter`; the ground press hops first.
-- **Sky Breaker:** velocity reaches 0 by the burst; the burst scales with speed and `airScale`; nothing on the ground; the spike launches straight down with bounce.
-- **Music:** pulses stun within the ground and air radii only; movement speeds; refused in zoom and carry; the limit and cooldown.
-- **Other fighters:** Spidass, J Christ, George and 4V4T4R sims pass unchanged.
-
-Presentation tests in the style of the existing pose tests: the idle has one knee bent and one leg straight; strafing rolls the body toward horizontal with the head on the move side; the back-roll exit is an X (hands and feet far from the centre line); the cape's lift rises with speed; the zoom pose has both fists ahead of the head; the fly-by punch alternates which fist is forward.
+Sim tests sit beside each move (`*.sim.test.ts`), pure math in `*.test.ts`; `presentation.test.ts` covers the poses and `kit.sim.test.ts` the slots and tags. Feel, look and frame rate are checked in play.

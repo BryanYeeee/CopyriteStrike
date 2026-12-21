@@ -103,3 +103,21 @@ The full kit is in `characters/4v4t4r.md`. LMB = LMB or Q, RMB = RMB or E. Tap a
 - **3** is the current element's stance. It lasts across switches and changes other elements' moves.
 - **4** is Avatar State: WASD fly, Space up, Ctrl down. Hold LMB to stream all three elements, or RMB to rebuild the rings; the button pressed first wins. 1–3 are off. 4 again ends it.
 - Soul sight is always on. P resets the dummies.
+
+## M-Man
+
+The full kit is in `characters/m-man.md`. LMB = LMB or Q, RMB = RMB or E. RMB tap and hold split at 0.18 s.
+
+| Key | On foot or flying | Zooming (RMB held) | Carrying an enemy |
+|---|---|---|---|
+| WASD | float; strafing lies him on his side | steer with the mouse | as zoom |
+| Space | tap: jump · hold: fly toward the camera | — | — |
+| Shift | hold: sprint (boost in flight) · tap: directional dodge | — | — |
+| LMB | tap: jab · hold: six-punch loop | fly-by punch; in the accel phase, the timed throw | launch punch |
+| RMB | tap: burst, or flank an enemy | release: drift to a stop | release: throw them up |
+| 1 (hold) | laser eyes | laser while flying | heat vision |
+| 2 | Meteor Dive | Meteor Dive | dive with them |
+| 3 | Sky Breaker (airborne) | Sky Breaker | spike |
+| 4 (hold) | Music Man | — | — |
+
+LMB while primed behind a flanked enemy smashes. P resets the dummies; F8 spawns or clears enemies.
