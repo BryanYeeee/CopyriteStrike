@@ -154,7 +154,7 @@ Casual and whimsical, not the two-fist superhero line (that's saved for zoom).
 ## 7. LMB: punch combo (`punch/`, ground, air and Space flight)
 - **Tap:** a left jab. Every tap is a jab; presses during a jab's recovery buffer one more jab.
 - **Hold:** the six-stroke loop, repeating while held: **1 left jab → 2 right cross → 3 big left uppercut → 4 right uppercut → 5 left hook → 6 right hook → 1…** Releasing finishes the current stroke and stops.
-- **Timing:** each stroke has windup, strike and recovery (§7.1 table). The strike is the fast part: the fist follows an accelerating curve (cubic ease-in), reaching full extension *on* the contact tick, with a slight overshoot. Recovery springs back (back-out ease). The held loop chains the next windup from the last `chainOverlap` of recovery. One loop takes about 1.7 s: not too fast, not too slow.
+- **Timing:** each stroke has windup, strike and recovery (§7.1 table). The strike is the fast part: the fist follows an accelerating curve (cubic ease-in), reaching full extension *on* the contact tick, with a slight overshoot. The arm hangs out at full reach, then eases home (no spring back). The punching fist swells as it flies, and in Space flight he stays stretched out level. The held loop chains the next windup from the last `chainOverlap` of recovery. One loop takes about 1.7 s: not too fast, not too slow.
 - **Whole body:** every stroke drives through the hips and shoulders: the torso twists up to 40° into a cross or hook, the rear foot kicks back on straights, uppercuts dip at the knees and rise through the body (the big left uppercut lifts him `uppercutRise` m), hooks swing the hips and trailing leg round, the head stays on the target. The non-punching fist guards the chin. The cape whips with each stroke.
 - **Hit:** a sphere of radius `punchRadius` at `punchReach` ahead of his chest along the aim (horizontal on the ground, the full aim in the air), once per stroke on its contact tick. Hits use `landing: 'bounce'`.
 - **Lunge:** during each strike he moves `lunge` m/s along the aim; if a combatant is within `lungeAssist` m and 30° of the aim, toward it instead, stopping at `punchReach`.
@@ -172,7 +172,7 @@ Casual and whimsical, not the two-fist superhero line (that's saved for zoom).
 | 6 | right hook | 0.1 / 0.06 / 0.22 | 5 | 12 / 18 | 25° | aim rotated 50° to his left |
 Angles are added to the aim's pitch in the air. Jab and cross add `jabStun` hitstun so the target stays in range.
 
-`mman.punch`: the table above · chainOverlap 0.05 s · punchReach 1.6 m · punchRadius 0.9 m · lunge 4 m/s · lungeAssist 3.5 m · selfHitstop 0.05 s · jabStun 0.2 s · uppercutRise 0.6 m · airGravity 0.2 [0–1] · flightPunchSpeed 4 m/s
+`mman.punch`: the table above · chainOverlap 0.05 s · punchReach 1.6 m · punchRadius 0.9 m · lunge 8 m/s · lungeAssist 3.5 m · selfHitstop 0.05 s · jabStun 0.2 s · uppercutRise 0.6 m · airGravity 0.2 [0–1] · flightPunchSpeed 12 m/s
 
 ## 8. RMB: zoom, flank, carry and the charged punch (`zoom/`)
 RMB is resolved with `PressGesture` at `tapTime`: a tap is a burst or a flank (§8.3); a hold is a zoom (§8.1).

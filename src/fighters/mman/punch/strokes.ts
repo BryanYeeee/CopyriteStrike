@@ -31,12 +31,14 @@ export const STROKES: readonly Stroke[] = [
 ];
 export const BIG_UPPERCUT = 2;
 /** How far the fist draws back in the windup, and carries past on contact. */
-const PULL = 0.3;
-const OVERSHOOT = 0.1;
+export const PULL = 0.3;
+const OVERSHOOT = 0.12;
+/** Share of the recovery the arm stays out before it comes home. */
+const HELD = 0.45;
 
 /**
  * The punching arm at `time` into a stroke: 0 on guard, −PULL wound up, 1 at full reach (on
- * contact). It accelerates into the hit, carries a little past, then springs back.
+ * contact). It accelerates into the hit, hangs out there, then eases home.
  */
 export function extension(time: number, windup: number, strike: number, recovery: number): number {
   if (time <= 0) return 0;
@@ -46,8 +48,7 @@ export function extension(time: number, windup: number, strike: number, recovery
     return -PULL + (1 + PULL) * p * p * p;
   }
   const q = Math.min(1, (time - windup - strike) / recovery);
-  // A short hold past the target, then a back-out ease home.
-  if (q < 0.25) return 1 + OVERSHOOT * Math.sin((q / 0.25) * (Math.PI / 2));
-  const r = (q - 0.25) / 0.75 - 1;
-  return (1 + OVERSHOOT) * (1 - (1 + 2.7 * r * r * r + 1.7 * r * r));
+  if (q < HELD) return 1 + OVERSHOOT * Math.sin((q / HELD) * (Math.PI / 2));
+  const r = (q - HELD) / (1 - HELD);
+  return (1 + OVERSHOOT) * (1 - r * r * (3 - 2 * r));
 }

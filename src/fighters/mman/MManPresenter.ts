@@ -17,6 +17,7 @@ import { flightLookSection, flightPose, type FlightLookTuning } from './flightPo
 import { createMManRig } from './look';
 import { heroPose, movementPose } from './poses';
 import { PUNCH } from './punch/PunchAbility';
+import { extension, STROKES } from './punch/strokes';
 import { AirRings, airRingsSection, type AirRingsTuning } from './vfx/AirRings';
 import { AirStreams, streamsSection, type StreamsTuning } from './vfx/AirStreams';
 
@@ -36,7 +37,10 @@ const ROLL_AXIS = new Vector3(0, 0, 1);
 const SPEEDY = /^mman\.dodge\.(left|right|back|slipLeft|slipRight)(\.fly)?$/;
 /** Rolls are quick, so the joints take their shape faster. */
 const DODGE_SHARPNESS = 2;
-const PUNCH_SHARPNESS = 30;
+const STRIKE_SHARPNESS = 30;
+const RETURN_SHARPNESS = 1.7;
+/** How much bigger the fist gets at full reach. */
+const SMEAR = 1.3;
 const _normal = new Vector3();
 const _drift = new Vector3();
 const _centre = new Vector3();
@@ -69,6 +73,7 @@ export class MManPresenter implements CharacterPresenter {
   private readonly unsubscribe: () => void;
   /** Seconds the running action stays frozen on contact. */
   private freeze = 0;
+  private readonly punch = { index: -1, time: 0, length: 0 };
   private readonly sparkle = new Sparkle();
   private readonly streams = new AirStreams();
   private readonly sources = STREAM_JOINTS.map(() => new Vector3());
@@ -92,7 +97,10 @@ export class MManPresenter implements CharacterPresenter {
     this.ringTuning = ctx.store.register(airRingsSection, { owner });
     this.unsubscribe = ctx.events.on('ability:used', (move) => {
       if (move.ability !== PUNCH) return;
-      if (move.variant === 'stop') this.actions.stop();
+      if (move.variant === 'stop') {
+        this.actions.stop();
+        this.punch.index = -1;
+      }
       else if (move.variant === 'hit') {
         this.freeze = move.duration ?? 0;
         _centre.set(move.x ?? 0, move.y ?? 0, move.z ?? 0);
@@ -106,6 +114,9 @@ export class MManPresenter implements CharacterPresenter {
         if (!action) return;
         this.freeze = 0;
         this.actions.play(action, move.duration ?? 0.3);
+        this.punch.index = index;
+        this.punch.time = 0;
+        this.punch.length = move.duration ?? 0.3;
         this.cape.whip(move.hand === 'L' ? -1 : 1);
       }
     });
@@ -125,6 +136,7 @@ export class MManPresenter implements CharacterPresenter {
     this.fly(snap, dt);
     const moment = dodgePose(pose, rig.spin, snap);
     this.actions.apply(pose, rig.spin, snap.facingYaw, this.freeze > 0 ? 0 : dt);
+    const striking = this.smear(this.freeze > 0 ? 0 : dt);
     this.freeze = Math.max(0, this.freeze - dt);
     // The float rides on the pose's drop, so the root and its floor stay at the capsule's feet.
     pose.drop -= motion.lift / (this.ctx.def.body.standingHeight / MODEL_HEIGHT);
@@ -132,8 +144,8 @@ export class MManPresenter implements CharacterPresenter {
     this.sparkle.update(dt, snap.pose === 'idle', this.face);
 
     motion.tilt(rig.tilt).multiply(_bank.setFromAxisAngle(ROLL_AXIS, this.bank));
-    // Punches snap: the joints must reach the pose on the contact tick.
-    const quick = this.actions.busy ? PUNCH_SHARPNESS : moment === undefined ? 1 : DODGE_SHARPNESS;
+    // The strike snaps out to its contact; winding up and coming back are eased.
+    const quick = striking ? STRIKE_SHARPNESS : this.actions.busy ? RETURN_SHARPNESS : moment === undefined ? 1 : DODGE_SHARPNESS;
     const sharpness = anim.poseSharpness * quick;
     const alpha = 1 - Math.exp(-sharpness * dt);
     const blend = this.ctx.tuning.slide.slideTransitionTime;
@@ -154,6 +166,21 @@ export class MManPresenter implements CharacterPresenter {
     this.rig.dispose();
   }
 
+  /** Swells the punching fist as it flies; true from the strike to the end of the hold. */
+  private smear(dt: number): boolean {
+    const { punch, rig } = this;
+    const stroke = STROKES[punch.index];
+    punch.time += dt;
+    const p = stroke ? punch.time / punch.length : 1;
+    const total = stroke ? stroke.windup + stroke.strike + stroke.recovery : 0;
+    const e = stroke && p < 1 ? extension(p * total, stroke.windup, stroke.strike, stroke.recovery) : 0;
+    for (const hand of ['L', 'R'] as const) {
+      rig.swell(`hand${hand}`, stroke?.hand === hand ? 1 + SMEAR * Math.max(0, Math.min(1, e)) : 1);
+    }
+    if (!stroke || p >= 1) return false;
+    return p * total >= stroke.windup && p * total <= stroke.windup + stroke.strike + stroke.recovery * 0.4;
+  }
+
   /** Blends the flight pose over the movement pose, in and back out, and banks into turns. */
   private fly(snap: MotorSnapshot, dt: number): void {
     // Any move made out of flight keeps the flying position (its pose id ends in `.fly`).
@@ -170,7 +197,8 @@ export class MManPresenter implements CharacterPresenter {
       this.flightTime = inMove ? Math.max(this.flightTime, 1) : this.flightWeight > 0 ? this.flightTime + dt : 0;
       this.flightWeight = 1;
       clearPose(this.flying);
-      flightPose(this.flying, snap, this.flightTime, this.time, this.look, inMove);
+      // Punching slows him, but he stays stretched out all the same.
+      flightPose(this.flying, snap, this.flightTime, this.time, this.look, inMove || this.actions.busy);
     } else {
       this.flightWeight = Math.max(0, this.flightWeight - dt / this.look.landingBlend);
     }

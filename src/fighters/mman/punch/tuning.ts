@@ -7,13 +7,13 @@ export const punchSection = defineSection({
     chainOverlap: num('Chain overlap', 0.05, 0, 0.12, 0.005, 's'),
     punchReach: num('Reach', 1.6, 0.5, 4, 0.1, 'm'),
     punchRadius: num('Hit radius', 0.9, 0.2, 2, 0.1, 'm'),
-    lunge: num('Lunge', 4, 0, 15, 0.5, 'm/s'),
+    lunge: num('Lunge', 8, 0, 20, 0.5, 'm/s'),
     lungeAssist: num('Lunge assist', 3.5, 0, 8, 0.1, 'm'),
     selfHitstop: num('Own hitstop', 0.05, 0, 0.2, 0.005, 's'),
     jabStun: num('Jab and cross stun', 0.2, 0, 0.6, 0.01, 's'),
     uppercutRise: num('Big uppercut rise', 0.6, 0, 2, 0.05, 'm'),
     airGravity: num('Air gravity', 0.2, 0, 1, 0.05, '×'),
-    flightPunchSpeed: num('Flight punch speed', 4, 0, 20, 0.5, 'm/s'),
+    flightPunchSpeed: num('Flight punch speed', 12, 0, 30, 0.5, 'm/s'),
   },
 });
 export type PunchTuning = SectionValues<typeof punchSection>;
