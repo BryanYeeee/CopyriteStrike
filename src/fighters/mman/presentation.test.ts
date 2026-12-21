@@ -4,8 +4,9 @@ import { TuningStore } from '../../config/TuningStore';
 import { inputSection } from '../../config/sections/input';
 import { EventBus } from '../../core/EventBus';
 import { createSnapshot } from '../../movement/snapshot';
-import { JOINTS, type JointName } from '../../presentation/pose';
+import { createPose, JOINTS, type JointName } from '../../presentation/pose';
 import { registerMovementTuning } from '../createFighter';
+import { Cape, capeSection } from './cape';
 import { mman } from './definition';
 import { FLIGHT } from './flight';
 
@@ -27,13 +28,13 @@ it('leads with one fist in flight and returns both hands to the belt at rest', (
   const snap = createSnapshot();
   try {
     snap.pose = FLIGHT;
-    snap.velocity.set(0, 0, -30);
-    presenter.update(snap, 1);
+    snap.velocity.set(0, 0, -16);
+    settle(presenter, snap);
     const right = presenter.getSocket('handR', new Vector3());
     expect(right.z).toBeLessThan(presenter.getSocket('chest', new Vector3()).z);
     snap.pose = 'idle';
     snap.velocity.set(0, 0, 0);
-    presenter.update(snap, 1);
+    settle(presenter, snap);
     const left = presenter.getSocket('handL', new Vector3());
     presenter.getSocket('handR', right);
     expect(left.x).toBeCloseTo(-right.x);
@@ -81,6 +82,59 @@ it.each([1, -1])('strafing lays him near level with his head leading (side %i)',
     expect((head.x - hips.x) * side).toBeGreaterThan(0.5);
     expect(Math.abs(head.y - hips.y)).toBeLessThan(0.35);
     expect(bone(presenter, 'chest').y).toBeGreaterThan(0.5);
+  } finally {
+    presenter.dispose();
+  }
+});
+
+it('lifts the cape with speed, each joint lagging the one above', () => {
+  const tuning = new TuningStore().register(capeSection, { owner: 'mman' });
+  const still = { ...tuning, flutter: 0, idleBillow: 0 };
+  const lift = (speed: number, frames: number) => {
+    const cape = new Cape();
+    const pose = createPose();
+    const snap = createSnapshot();
+    snap.velocity.set(0, 0, -speed);
+    for (let i = 0; i < frames; i++) cape.update(pose, snap, 1 / 60, still, 0, null);
+    // World angle of each segment: the joints' turns add up down the chain.
+    let angle = 0;
+    return ['scarf1', 'scarf2', 'scarf3'].map((joint) => {
+      angle += pose.angles[JOINTS.indexOf(joint as JointName) * 3]!;
+      return -angle;
+    });
+  };
+  expect(lift(8, 240)[0]!).toBeGreaterThan(lift(0, 240)[0]!);
+  expect(lift(16, 240)[0]!).toBeGreaterThan(lift(8, 240)[0]!);
+  const early = lift(16, 8);
+  expect(early[0]!).toBeGreaterThan(early[1]!);
+  expect(early[1]!).toBeGreaterThan(early[2]!);
+});
+
+it('dips, then rotates into the flight pitch without a jump, and back out', () => {
+  const presenter = createPresenter();
+  const snap = createSnapshot();
+  const lean = () => {
+    const joints = jointsOf(presenter);
+    presenter.root.updateMatrixWorld(true);
+    const spine = joints.neck.getWorldPosition(new Vector3())
+      .sub(joints.hips.getWorldPosition(new Vector3()));
+    return Math.atan2(Math.hypot(spine.x, spine.z), spine.y);
+  };
+  try {
+    settle(presenter, snap);
+    let last = lean();
+    snap.pose = FLIGHT;
+    snap.velocity.set(0, 0, -16);
+    for (let i = 0; i < 90; i++) {
+      if (i === 45) {
+        expect(last).toBeGreaterThan(0.9);
+        snap.pose = 'fall';
+      }
+      presenter.update(snap, 1 / 60);
+      expect(Math.abs(lean() - last), `frame ${i}`).toBeLessThan(0.25);
+      last = lean();
+    }
+    expect(last).toBeLessThan(0.3);
   } finally {
     presenter.dispose();
   }

@@ -1,16 +1,19 @@
 // Thin dispatcher: picks a pose, floats the figure and drives its extras. Presentation only.
-import { Vector3 } from 'three';
+import { MathUtils, Quaternion, Vector3 } from 'three';
+import { angleDelta } from '../../core/math';
 import type { MotorSnapshot } from '../../movement/types';
-import { clearPose, createPose, setJoint, type Pose } from '../../presentation/pose';
-import { legs } from '../../presentation/poses';
+import { blendPose, clearPose, createPose } from '../../presentation/pose';
 import { MODEL_HEIGHT, type FloorContact, type Socket } from '../../presentation/ProceduralRig';
 import { animationSection, type AnimationTuning } from '../../presentation/tuning';
 import type { CharacterPresenter, PresenterContext } from '../types';
+import { Cape, capeSection, type CapeTuning } from './cape';
 import { faceSection, Sparkle, type FaceTuning } from './face';
 import { floatSection, FloatMotion, type FloatTuning } from './floatMotion';
 import { FLIGHT } from './flight';
+import { flightLookSection, flightPose, type FlightLookTuning } from './flightPose';
 import { createMManRig } from './look';
 import { heroPose, movementPose } from './poses';
+import { AirStreams, streamsSection, type StreamsTuning } from './vfx/AirStreams';
 
 // The raised emblem and folded cape both extend beyond the shared rig's roll contacts.
 const contacts: FloorContact[] = [
@@ -20,20 +23,11 @@ const contacts: FloorContact[] = [
   ['handL', -0.04, 0.07], ['handR', -0.04, 0.07], ['shinL', 0, 0.09], ['shinR', 0, 0.09],
   ['footL', 0, 0.055], ['footR', 0, 0.055], ['footL', 0, 0.055, -0.18], ['footR', 0, 0.055, -0.18],
 ];
-
-function flightPose(pose: Pose, snap: MotorSnapshot, time: number): void {
-  const pitch = Math.atan2(snap.velocity.y, Math.hypot(snap.velocity.x, snap.velocity.z));
-  pose.pitch = Math.min(0, pitch - 1.05);
-  setJoint(pose, 'neck', -pose.pitch * 0.32);
-  setJoint(pose, 'head', -pose.pitch * 0.38);
-  setJoint(pose, 'upperArmR', 2.96, 0, 0.18);
-  setJoint(pose, 'upperArmL', -0.35, 0, -0.45);
-  setJoint(pose, 'foreArmL', 0.28);
-  legs(pose, 0.32, -0.58, 0.03, -0.09, false, 0.08);
-  setJoint(pose, 'scarf1', -0.14);
-  setJoint(pose, 'scarf2', 0.13 * Math.sin(time * 8));
-  setJoint(pose, 'scarf3', 0.18 * Math.sin(time * 8 - 1.4));
-}
+const STREAM_JOINTS = ['handL', 'handR', 'footL', 'footR', 'upperArmL', 'upperArmR'] as const;
+/** How much of the turn rate a flying turn banks by. */
+const BANK_PER_TURN = 0.25;
+const ROLL_AXIS = new Vector3(0, 0, 1);
+const _bank = new Quaternion();
 
 export function createMManPortrait(height: number) {
   const rig = createMManRig(height);
@@ -48,18 +42,33 @@ export class MManPresenter implements CharacterPresenter {
   private readonly anim: AnimationTuning;
   private readonly float: FloatTuning;
   private readonly face: FaceTuning;
+  private readonly capeTuning: CapeTuning;
+  private readonly look: FlightLookTuning;
+  private readonly streamTuning: StreamsTuning;
   private readonly pose = createPose();
+  private readonly flying = createPose();
   private readonly motion = new FloatMotion();
+  private readonly cape = new Cape();
   private readonly sparkle = new Sparkle();
+  private readonly streams = new AirStreams();
+  private readonly sources = STREAM_JOINTS.map(() => new Vector3());
   private time = 0;
+  private flightTime = 0;
+  private flightWeight = 0;
+  private bank = 0;
+  private yaw: number | null = null;
 
   constructor(private readonly ctx: PresenterContext) {
     this.rig = createMManPortrait(ctx.def.body.standingHeight);
     this.rig.mount('head', this.sparkle.object);
+    this.rig.root.add(this.streams.mesh);
     const owner = ctx.def.id;
     this.anim = ctx.store.register(animationSection, { owner });
     this.float = ctx.store.register(floatSection, { owner });
     this.face = ctx.store.register(faceSection, { owner });
+    this.capeTuning = ctx.store.register(capeSection, { owner });
+    this.look = ctx.store.register(flightLookSection, { owner });
+    this.streamTuning = ctx.store.register(streamsSection, { owner });
   }
 
   get root() { return this.rig.root; }
@@ -71,23 +80,57 @@ export class MManPresenter implements CharacterPresenter {
     this.time += dt;
     motion.update(snap, dt, this.float, anim.poseSharpness);
     clearPose(pose);
-    if (snap.pose === FLIGHT) flightPose(pose, snap, this.time);
-    else movementPose(pose, snap, this.time, motion.side, motion.ahead);
+    movementPose(pose, snap, this.time, motion.side, motion.ahead);
+    pose.pitch *= 1 - Math.min(1, Math.abs(motion.side));
+    this.fly(snap, dt);
     // The float rides on the pose's drop, so the root and its floor stay at the capsule's feet.
     pose.drop -= motion.lift / (this.ctx.def.body.standingHeight / MODEL_HEIGHT);
-    pose.pitch *= 1 - Math.min(1, Math.abs(motion.side));
+    this.cape.update(pose, snap, dt, this.capeTuning, motion.side, null);
     this.sparkle.update(dt, snap.pose === 'idle', this.face);
+
+    motion.tilt(rig.tilt).multiply(_bank.setFromAxisAngle(ROLL_AXIS, this.bank));
     const alpha = 1 - Math.exp(-anim.poseSharpness * dt);
     const blend = this.ctx.tuning.slide.slideTransitionTime;
-    motion.tilt(rig.tilt);
     rig.apply(pose, alpha, blend > 0 ? 1 - Math.exp(-4 * dt / blend) : 1);
     if (snap.pose === 'slide') rig.settle(contacts);
+    this.stream(snap, dt);
   }
 
   getSocket(name: Socket, out: Vector3): Vector3 { return this.rig.socket(name, out); }
 
   dispose(): void {
     this.sparkle.dispose();
+    this.streams.dispose();
     this.rig.dispose();
+  }
+
+  /** Blends the flight pose over the movement pose, in and back out, and banks into turns. */
+  private fly(snap: MotorSnapshot, dt: number): void {
+    const flying = snap.pose === FLIGHT;
+    const turn = this.yaw === null || dt <= 0 ? 0 : angleDelta(this.yaw, snap.facingYaw) / dt;
+    this.yaw = snap.facingYaw;
+    const max = MathUtils.degToRad(this.look.bankMax);
+    const bank = flying ? MathUtils.clamp(turn * BANK_PER_TURN, -max, max) : 0;
+    this.bank += (bank - this.bank) * (1 - Math.exp(-8 * dt));
+
+    if (flying) {
+      this.flightTime = this.flightWeight > 0 ? this.flightTime + dt : 0;
+      this.flightWeight = 1;
+      clearPose(this.flying);
+      flightPose(this.flying, snap, this.flightTime, this.time, this.look);
+    } else {
+      this.flightWeight = Math.max(0, this.flightWeight - dt / this.look.landingBlend);
+    }
+    if (this.flightWeight > 0) {
+      blendPose(this.pose, this.flying, MathUtils.smoothstep(this.flightWeight, 0, 1));
+    }
+  }
+
+  private stream(snap: MotorSnapshot, dt: number): void {
+    const active = snap.pose === FLIGHT;
+    if (active) STREAM_JOINTS.forEach((joint, i) => this.rig.jointPosition(joint, this.sources[i]!));
+    this.streams.update(
+      this.rig.root, this.sources, snap.velocity, active, 1, dt, this.streamTuning,
+    );
   }
 }

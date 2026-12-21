@@ -56,7 +56,7 @@
 
 *Deviation:* while moving on foot or falling he turns to the camera (`motor.face`, sim), so he can strafe and back away; looks were checked on a pose preview, not in play.
 
-### [ ] T107 — Cape, Space flight look and air streams
+### [x] T107 — Cape, Space flight look and air streams
 **Read:** §5.2, §6.3, §6.4.
 **Scope:**
 - `cape.ts`: the spring chain, travelling flutter, idle billow and the named moments that exist so far (§5.2).
@@ -66,6 +66,8 @@
 **Tests:** the cape's lift rises with speed and its joints lag each other; the flight pose's pitch follows the take-off blend continuously.
 
 **Done when:** the cape flows and ripples at every speed and whips on stops and turns; holding Space he eases into a relaxed, banking flight with wind streaks.
+
+*Deviation:* `bankMax` is in `mman.flightLook` (presentation), not `mman.flight`, so remote figures have it; looks were checked on a pose preview, not in play.
 
 ### [ ] T108 — Directional dodges
 **Read:** §6.5.
