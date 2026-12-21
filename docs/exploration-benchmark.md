@@ -1,6 +1,6 @@
-# The road to Minas Tirith
+# The road to the ruined arena
 
-Choose **Explore Gondor** from the title screen or open `/?world=approach`. Choose a fighter in the standard character picker and press Play. Gondor opens at night. Follow the 3.5 m wide road east through the valley. The gate beacon is 796 m east of the start. The castle starts to emerge from the fog about 110 m from the beacon. Spidass can swing from the cliff faces. The beacon lights automatically when you approach it on the ground. The seven city tiers are scenery. The beacon persists until you reload or leave the single-player session.
+Choose **Explore Gondor** from the title screen or open `/?world=approach`. Choose a fighter and press Play. Follow the 3.5 m wide road east through the valley at night. The path rises 18 m over its final 72 m and opens onto an empty stone arena. Drifting clouds gather around the rim and the sides of the ridge. The ruined walls are 84 m apart. Press **T** from the ridge to start 60 m before the uphill stretch.
 
 | Control | Action |
 | --- | --- |
@@ -17,9 +17,9 @@ Choose **Explore Gondor** from the title screen or open `/?world=approach`. Choo
 
 ## Narrow valley desktop check
 
-The cliff bases are 8.6 to 11.4 m apart along the main route and widen over the final approach to the gate. The road, collision strips and fog share the same height function. The mist samples 14 depths at half the screen width and height. The composite uses scene depth to keep fog behind the fighter from bleeding over the silhouette. It also shades the upper fog without a second ray march.
+The cliff bases are 8.6 to 11.4 m apart along the main route and widen over the final approach to the ridge. The road, collision strips and fog share the same height function. The mist samples 14 depths at half the screen width and height. The composite uses scene depth to keep fog behind the fighter from bleeding over the silhouette. It also shades the upper fog without a second ray march.
 
-In a local headless Chrome run at 1920 × 1080 and pixel ratio 1, the Vite development build averaged 60 FPS at the ridge, during a sprint and at the gate. The respective 95th-percentile frame intervals were 16.8, 16.7 and 16.7 ms. Each sample covered 120 animation frames after a 1.3-second warmup. These short samples exclude initial shader compilation and do not measure an entire traversal.
+Before the arena was added, in a local headless Chrome run at 1920 × 1080 and pixel ratio 1, the Vite development build averaged 60 FPS at the ridge, during a sprint and at the gate. The respective 95th-percentile frame intervals were 16.8, 16.7 and 16.7 ms. Each sample covered 120 animation frames after a 1.3-second warmup. These short samples exclude initial shader compilation and do not measure an entire traversal.
 
 ## Historical desktop observations before the valley and fighter integration
 
@@ -45,7 +45,7 @@ These are individual runs using elapsed time between animation callbacks, includ
 
 1. Run `node scripts/bake-route.mjs` with Node 22.18 or newer after editing terrain. Run `npm run check` and `npm run build`, then `npx vite preview`.
 2. Open `/?world=approach&debug=1` in a fresh browser context at 1280 × 720 and choose a fighter. Record initial JSON requests and note the first frame with two active tiles and zero requests. The HUD measures the most recent fetch, peak mount time in each 300-frame window, and cumulative decoded bytes including cached responses.
-3. Follow the winding road between the cliffs, cross the bridge and approach the beacon. Try a diagonal shortcut, reverse direction near a seam and return to the ridge. Check the camera and footing throughout.
+3. Follow the winding road between the cliffs and climb the path to the arena. Try a diagonal shortcut, reverse direction near a seam and return to the ridge. Check the camera and footing throughout.
 4. Use T to travel back and forth 20 times. Wait for two active tiles and zero requests at each end. Compare settled resource counts at matching viewpoints. Use browser frame traces for an entire run since the HUD resets its frame window.
 5. Block `/world/approach/-2_0.json` on reload, unblock it and press R. Add network latency, then press T and X during loading. Confirm a safe return. Repeat on the target PC before expanding the map.
 

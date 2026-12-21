@@ -30,6 +30,7 @@ it('bakes matching shared edges and valid triangles on all five tiles', () => {
         expect(positions[i + 1]).toBe(heights.get(id));
         overlaps++;
       }
+      expect(positions[i + 1]).toBeCloseTo(floorHeight(positions[i], positions[i + 2]), 2);
       heights.set(id, positions[i + 1]);
     }
   }
@@ -44,7 +45,7 @@ it('keeps a narrow lane with room for a fighter on each side until the gate', ()
       expect(Math.abs(bank(x, side) - road(x))).toBeGreaterThan(3.8);
       if (x <= 425) expect(Math.abs(bank(x, side) - road(x))).toBeLessThan(6.2);
       const rise = floorHeight(x, section(x, 3 * side)) - floorHeight(x, road(x));
-      expect(rise).toBeLessThan(0.1);
+      expect(Math.abs(rise)).toBeLessThan(0.1);
     }
   }
 });

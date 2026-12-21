@@ -13,7 +13,7 @@ export function mountTile(data: TileData, physics: PhysicsWorld, anchors?: Ancho
   const release = [addTerrain(physics, points, indices)];
   if (anchors) {
     const start = data.tile.x * SIZE;
-    for (let x = start + 10; x < Math.min(start + SIZE, EAST); x += 20) {
+    for (let x = start + 10; x < Math.min(start + SIZE, EAST - 20); x += 20) {
       for (const side of [-1, 1]) {
         const z = bank(x, side) - side * 0.15;
         const anchor = anchors.add(x, floorHeight(x, z) + 14, z);

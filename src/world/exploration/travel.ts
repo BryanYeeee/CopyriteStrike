@@ -3,6 +3,7 @@ import { createHit, type PhysicsWorld } from '../../physics/PhysicsWorld';
 import type { AnchorRegistry } from '../AnchorRegistry';
 import { Layer } from '../../physics/collisionGroups';
 import { bank, EAST, WEST, inside, key, neighborhood, SIZE, tileAt, type Tile } from './grid';
+import type { Destination } from './destination';
 import { mountTile, terrainMaterial } from './mountTile';
 import type { createStream } from './stream';
 
@@ -24,6 +25,7 @@ export class Travel {
     readonly stream: ReturnType<typeof createStream>,
     private physics: PhysicsWorld,
     private anchors?: AnchorRegistry,
+    private contains: Destination['contains'] = () => false,
   ) {}
 
   get active() {
@@ -60,9 +62,11 @@ export class Travel {
   }
 
   canCross(from: Vector3, to: Vector3, radius: number) {
+    // Destination colliders take over beyond the valley floor.
+    if (to.x >= EAST) return this.canEnter(GATE) && this.contains(to.x, to.z);
     // The plane colliders handle ordinary contact. Also reject positions beyond
     // the strip after a teleport or a move above the visible crest.
-    if (to.x < WEST || to.x > EAST || to.z < bank(to.x, -1) || to.z > bank(to.x, 1)) return false;
+    if (to.x < WEST || to.z < bank(to.x, -1) || to.z > bank(to.x, 1)) return false;
     // Keep Retry tappable when the player stops pushing against a failed boundary.
     if (this.blocked && this.canEnter(this.blocked)) this.blocked = null;
     const min = tileAt(Math.min(from.x, to.x) - radius, Math.min(from.z, to.z) - radius);
@@ -83,7 +87,7 @@ export class Travel {
   }
 
   update(player: Vector3): Vector3 | null {
-    const center = this.destination ?? tileAt(player.x, player.z);
+    const center = this.destination ?? (player.x >= EAST ? GATE : tileAt(player.x, player.z));
     const id = key(center);
     if (id !== this.focus) {
       this.focus = id;

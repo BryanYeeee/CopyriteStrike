@@ -1,7 +1,5 @@
 import * as T from 'three';
-import { Batch } from './geometry';
 import { bank, clamp, EAST, floorHeight, floorStrip, road, STEP, WEST } from './grid';
-import { Layer } from '../../physics/collisionGroups';
 import { addTerrain } from '../../physics/TerrainColliders';
 import type { PhysicsWorld } from '../../physics/PhysicsWorld';
 import { valleyMaterial } from './valleyMaterial';
@@ -65,18 +63,9 @@ function wallSurface(scene: T.Scene, physics: PhysicsWorld, material: T.Material
   addTerrain(physics, new Float32Array(plane), new Uint32Array(collision));
 }
 
-export function landscape(scene: T.Scene, material: T.Material, physics: PhysicsWorld) {
+export function landscape(scene: T.Scene, physics: PhysicsWorld) {
   const cliff = valleyMaterial(true);
   for (const side of [-1, 1, 0]) wallSurface(scene, physics, cliff, side);
-  // The fortress closes the east end. No floor or playable space behind it.
-  const minZ = bank(EAST, -1),
-    maxZ = bank(EAST, 1);
-  addTerrain(
-    physics,
-    new Float32Array([EAST, -30, minZ, EAST, 600, minZ, EAST, -30, maxZ, EAST, 600, maxZ]),
-    new Uint32Array([0, 2, 1, 2, 3, 1]),
-  );
-
   // Continuous floor above the streamed collision strips, including distant bends.
   const { positions: points, indices } = floorStrip(WEST, EAST);
   const uv = [];
@@ -88,20 +77,6 @@ export function landscape(scene: T.Scene, material: T.Material, physics: Physics
   ground.computeVertexNormals();
   const soil = valleyMaterial(false);
   scene.add(new T.Mesh(ground, soil));
-  const bridge = new Batch();
-  bridge.box(300, -3.87, 100, 42, 0.2, 10, 0x408497);
-  bridge.box(300, -0.49, 100, 60, 1.08, 4.4, 0xac9f8b);
-  const rot = new T.Quaternion();
-  for (const z of [98, 102]) {
-    bridge.box(300, 0.4, z, 60, 1, 0.55, 0xa0937c);
-    bridge.box(300, 0.95, z, 60, 0.16, 0.7, 0xeee0bc);
-    physics.addBox(new T.Vector3(300, 0.47, z), new T.Vector3(60, 1.15, 0.6), rot, Layer.WORLD);
-    for (let x = 270; x <= 330; x += 10) {
-      bridge.box(x, -1.6, z, 0.7, 6, 0.7, 0xaaa18e);
-      bridge.box(x, 1.44, z, 0.86, 0.2, 0.86, 0xe7d6b1);
-    }
-  }
-  scene.add(new T.Mesh(bridge.finish(), material));
   return (night: boolean, position: T.Vector3) => {
     soil.uniforms.feet.value.copy(position);
     cliff.uniforms.night.value = soil.uniforms.night.value = night;

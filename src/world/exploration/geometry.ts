@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-function tint(geometry: T.BufferGeometry, hex: number) {
+export function tint(geometry: T.BufferGeometry, hex: number) {
   const color = new T.Color(hex);
   const rgb = new Float32Array(geometry.attributes.position.count * 3);
   for (let i = 0; i < rgb.length; i += 3) color.toArray(rgb, i);

@@ -21,7 +21,7 @@ export function neighborhood(center: Tile, radius: number): Tile[] {
 
 // Shared by the terrain bake, wall planes and mist height field.
 export const WEST = -400;
-export const EAST = 530;
+export const EAST = 510;
 export const clamp = (v: number) => Math.max(0, Math.min(1, v));
 export function road(x: number) {
   const u = x - RIDGE_X;
@@ -47,9 +47,7 @@ export function floorHeight(x: number, z: number) {
   const shoulders = clamp((d - 2.5) / 4) * clamp((425 - x) / 30);
   const slope =
     shoulders * shoulders * (0.48 + 0.13 * Math.sin(x / 7 + z / 4) + 0.1 * Math.cos(z / 3 - x / 5));
-  const river =
-    -4.5 * clamp((32 - Math.abs(x - 300)) / 18) * clamp((d - ROAD_HALF_WIDTH) / (2.5 - ROAD_HALF_WIDTH));
-  return river + (ridge + 2 * Math.sin(x / 43)) * clamp((260 - x) / 80) + slope;
+  return (ridge + 2 * Math.sin(x / 43)) * clamp((260 - x) / 80) + slope;
 }
 
 export const EDGE_ROW = 6;

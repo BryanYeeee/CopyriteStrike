@@ -15,7 +15,7 @@ beforeAll(async () => {
   await RAPIER.init();
 });
 
-it('follows the entire baked road and returns over the bridge with real collision', async () => {
+it('follows the continuous baked valley road in both directions with real collision', async () => {
   const level = testLevel([]);
   level.solids = [];
   const sim = createSim({ level });
@@ -27,7 +27,7 @@ it('follows the entire baked road and returns over the bridge with real collisio
     sim.physics,
   );
   const scene = new Scene();
-  landscape(scene, travel.material, sim.physics);
+  landscape(scene, sim.physics);
   const city = landmarks(scene, travel.material, sim.physics);
   travel.requestTravel(RIDGE);
   await new Promise((r) => setTimeout(r, 0));
@@ -53,25 +53,28 @@ it('follows the entire baked road and returns over the bridge with real collisio
   travel.dispose();
 }, 20000);
 
-it('closes both cliff faces and the two ends even above the visible crest', () => {
+it('closes both cliff faces and the western end even above the visible crest', () => {
   const level = testLevel([]);
   level.solids = [];
   const { physics } = createSim({ level });
-  landscape(new Scene(), terrainMaterial(), physics);
+  landscape(new Scene(), physics);
   physics.refreshQueries();
-  const ray = (x: number, dx: number, dz: number, distance: number) => {
+  const ray = (x: number, dx: number, dz: number, distance: number, y = 340) => {
     const hit = createHit();
-    expect(physics.raycast(new Vector3(x, 340, road(x)), new Vector3(dx, 0, dz), 100, 1, hit)).toBe(true);
+    expect(physics.raycast(new Vector3(x, y, road(x)), new Vector3(dx, 0, dz), 100, 1, hit)).toBe(true);
     expect(hit.distance).toBeCloseTo(distance, 1);
   };
   for (let x = WEST + 5; x < EAST; x += 10) {
-    for (const side of [-1, 1]) ray(x, 0, side, Math.abs(bank(x, side) - road(x)));
+    for (const side of [-1, 1]) {
+      const width = Math.abs(bank(x, side) - road(x));
+      ray(x, 0, side, width);
+      ray(x, 0, side, width, floorHeight(x, road(x)) + 0.8);
+    }
   }
   ray(WEST + 5, -1, 0, 5);
-  ray(EAST - 5, 1, 0, 5);
 });
 
-it('keeps the gate aligned with the road from the bridge through the detail switch', () => {
+it('leaves a passable opening under the gate arch after streaming', () => {
   const scene = new Scene();
   const sim = createSim();
   const city = landmarks(scene, terrainMaterial(), sim.physics);
@@ -84,7 +87,10 @@ it('keeps the gate aligned with the road from the bridge through the detail swit
     city(distance, ready, false, 0);
     scene.updateMatrixWorld();
     const hit = ray.intersectObjects(scene.children)[0];
-    expect(Math.abs(hit.point.x - 500)).toBeLessThan(1);
+    expect(hit.point.x).toBeGreaterThan(EAST);
+    expect(sim.physics.raycast(new Vector3(490, 2, 100), new Vector3(1, 0, 0), 30, 1, createHit())).toBe(
+      false,
+    );
   }
 });
 

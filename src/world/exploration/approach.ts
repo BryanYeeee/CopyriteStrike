@@ -3,8 +3,9 @@ import type { PhysicsWorld } from '../../physics/PhysicsWorld';
 import type { AnchorRegistry } from '../AnchorRegistry';
 import { valleyFog } from './valleyFog';
 import { landscape } from './landscape';
-import { landmarks } from './landmarks';
-import { Visits } from './visits';
+import type { Destination } from './destination';
+// import { minasTirith as destination } from './landmarks';
+import { weathertop as destination } from './weathertop';
 import { createStream } from './stream';
 import { StreamingStats } from '../../debug/StreamingStats';
 import { GATE, RIDGE, Travel } from './travel';
@@ -15,14 +16,14 @@ export function createApproach(
   physics: PhysicsWorld,
   anchors: AnchorRegistry,
   load?: Parameters<typeof createStream>[0],
+  end: Destination = destination,
 ) {
-  const fog = valleyFog();
+  const fog = valleyFog(end.height, end.cloudRim);
   const stats = new StreamingStats();
-  const travel = new Travel(createStream(load ?? stats.load), physics, anchors);
-  const updateLandscape = landscape(scene, travel.material, physics);
-  const updateCity = landmarks(scene, travel.material, physics);
+  const travel = new Travel(createStream(load ?? stats.load), physics, anchors, end.contains);
+  const updateLandscape = landscape(scene, physics);
+  const updateDestination = end.mount(scene, travel.material, physics, anchors);
   const active = travel.canEnter.bind(travel);
-  const visits = new Visits();
   let elapsed = 0;
   let ready = false;
   travel.requestTravel(RIDGE);
@@ -45,12 +46,10 @@ export function createApproach(
       if (ready) {
         elapsed += dt;
         updateLandscape(night, arrival ?? position);
-        const { x, y, z } = arrival ?? position;
-        const gateDistance = Math.hypot(x - 496, z - 100);
-        fog.update(elapsed, night, gateDistance);
-        // Proximity frees E and both mouse buttons for fighter abilities.
-        const lit = visits.visit(x, z, Math.abs(y) < 5);
-        updateCity(gateDistance, active(GATE), lit, elapsed);
+        const { x, z } = arrival ?? position;
+        const gateDistance = x >= 500 ? 0 : Math.hypot(x - 496, z - 100);
+        fog.update(elapsed, night, gateDistance, x);
+        updateDestination(gateDistance, active(GATE), elapsed, night, arrival ?? position);
       }
       return arrival;
     },
