@@ -21,10 +21,12 @@ export interface DummySpawn {
   circleRadius?: number;
   scale?: number;
   lowHeight?: number;
+  /** Its own weight, for one heavier than the usual dummy. */
+  weight?: number;
 }
 
 const RADIUS = 0.4;
-const HEIGHT = 1.9;
+export const HEIGHT = 1.9;
 /** How far below the feet still counts as standing (m). */
 const GROUND_PROBE = 0.06;
 
@@ -70,6 +72,7 @@ export class TrainingDummy implements Combatant {
   landedSpeed = 0;
   private readonly body: CharacterBody;
   private readonly circleRadius: number;
+  private readonly ownWeight: number | undefined;
   private readonly spawn = new Vector3();
   private readonly ground = createHit();
 
@@ -89,6 +92,7 @@ export class TrainingDummy implements Combatant {
     const dimensions = { radius: this.radius, standingHeight: this.standingHeight, lowHeight: spawn.lowHeight ?? this.standingHeight };
     this.body = new CharacterBody(physics, dimensions, collision);
     this.circleRadius = spawn.circleRadius ?? 0;
+    this.ownWeight = spawn.weight;
     this.spawn.fromArray(spawn.position);
     this.facingYaw = MathUtils.degToRad(spawn.yawDeg);
     this.reset();
@@ -107,7 +111,7 @@ export class TrainingDummy implements Combatant {
   }
 
   get weight(): number {
-    return this.tuning.dummyWeight;
+    return this.ownWeight ?? this.tuning.dummyWeight;
   }
 
   launch(velocity: Vector3, hitstun: number, hitstop: number, effect?: string, landing?: Landing): void {

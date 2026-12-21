@@ -6,7 +6,7 @@ export const ACTION_IDS = [
   'ability.primary', 'ability.secondary', 'ability.tertiary', 'ability.q', 'ability.e',
   'ability.d1', 'ability.d2', 'ability.d3', 'ability.d4', 'ability.d5',
   'ability.d6', 'ability.d7', 'ability.d8', 'ability.d9', 'ability.d0',
-  'training.resetDummy', 'graphics.night',
+  'training.resetDummy', 'training.toggleEnemies', 'graphics.night',
   'debug.panel', 'debug.hud', 'debug.draw', 'debug.respawn',
   'ui.characterWheel.toggle', 'ui.characterWheel.previous', 'ui.characterWheel.next',
   'ui.characterWheel.confirm',

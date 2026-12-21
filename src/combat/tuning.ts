@@ -13,7 +13,7 @@ export const combatSection = defineSection({
     bounceMinSpeed: num('Floor bounce from', 5, 0, 40, 0.5, 'm/s'),
     bounceMinUp: num('Floor bounce least rise', 13, 0, 40, 0.5, 'm/s'),
     aimRange: num('Aim range', 150, 20, 400, 5, 'm'),
-    enemies: bool('Solo enemies', true),
+    enemies: bool('Solo enemies (F8)', false),
     enemySpeed: num('Enemy pursuit', 16.2, 1, 24, 0.1, 'm/s'),
     enemyLeapChance: num('Enemy leap chance', 35, 0, 100, 1, '%'),
     enemyPunchDamage: num('Enemy punch damage', 6, 0, 30, 1, '%'),

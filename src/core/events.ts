@@ -40,6 +40,8 @@ export interface GameEvents {
   'combat:reset': { target: string };
   'combat:slammed': { target: string; x: number; y: number; z: number };
   'training:resetDummy': void;
+  /** Spawns the enemies, or clears them all away. */
+  'training:toggleEnemies': void;
   'tuning:changed': { section: string; key: string; value: TuningValue };
   'debug:respawn': void;
   'graphics:toggleNight': void;
