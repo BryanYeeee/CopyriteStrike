@@ -15,6 +15,7 @@ export interface DummyState {
   effect: string | null;
   reset: number;
   stick?: boolean;
+  bounce?: boolean;
 }
 
 export interface PracticeState {
@@ -24,7 +25,7 @@ export interface PracticeState {
 
 export type DummyMotion =
   | { type: 'percent'; delta: number }
-  | { type: 'launch'; velocity: Vec3; hitstun: number; hitstop: number; effect?: string; landing?: 'stick' }
+  | { type: 'launch'; velocity: Vec3; hitstun: number; hitstop: number; effect?: string; landing?: 'stick' | 'bounce' }
   | { type: 'push'; velocity: Vec3 };
 
 export type PracticeCommand =

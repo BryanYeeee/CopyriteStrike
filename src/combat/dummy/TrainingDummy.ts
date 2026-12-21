@@ -11,7 +11,8 @@ import { CharacterBody, type KccTuning } from '../../physics/CharacterBody';
 import { createHit, type PhysicsWorld } from '../../physics/PhysicsWorld';
 import { chestOf } from '../hitTests';
 import type { CombatTuning } from '../tuning';
-import type { CombatIdentity, Combatant, Reel, Tethered } from '../types';
+import { bounceSpeed } from '../bounce';
+import type { CombatIdentity, Combatant, Landing, Reel, Tethered } from '../types';
 
 export interface DummySpawn {
   position: readonly [number, number, number];
@@ -63,6 +64,8 @@ export class TrainingDummy implements Combatant {
   effect: string | undefined;
   /** Coming down from a slam: it will stick where it lands. */
   private stick = false;
+  /** Its next landing throws it back up. */
+  private bounce = false;
   /** Downward speed of the latest touchdown, for presentation (m/s). */
   landedSpeed = 0;
   private readonly body: CharacterBody;
@@ -107,7 +110,7 @@ export class TrainingDummy implements Combatant {
     return this.tuning.dummyWeight;
   }
 
-  launch(velocity: Vector3, hitstun: number, hitstop: number, effect?: string, landing?: 'stick'): void {
+  launch(velocity: Vector3, hitstun: number, hitstop: number, effect?: string, landing?: Landing): void {
     this.onMotion?.({ type: 'launch', velocity: velocity.toArray(), hitstun, hitstop, effect, landing });
     if (this.reel?.pinned) {
       this.hitstun = hitstun;
@@ -116,6 +119,7 @@ export class TrainingDummy implements Combatant {
       return;
     }
     this.stick = landing === 'stick';
+    this.bounce = landing === 'bounce';
     this.velocity.copy(velocity);
     this.hitstun = hitstun;
     this.hitstop = hitstop;
@@ -136,7 +140,7 @@ export class TrainingDummy implements Combatant {
     this.damage = 0;
     this.resetCount++;
     this.hitstun = this.hitstop = this.landedSpeed = 0;
-    this.stick = false;
+    this.stick = this.bounce = false;
     this.tether = null;
     this.reel = null;
     this.effect = undefined;
@@ -152,6 +156,7 @@ export class TrainingDummy implements Combatant {
       position: this.position.toArray(), velocity: this.velocity.toArray(), percent: this.percent,
       grounded: this.grounded, hitstun: this.hitstun, hitstop: this.hitstop,
       landedSpeed: this.landedSpeed, effect: this.effect ?? null, reset: this.resetCount, stick: this.stick,
+      bounce: this.bounce,
     };
   }
 
@@ -170,6 +175,7 @@ export class TrainingDummy implements Combatant {
     this.landedSpeed = state.landedSpeed;
     this.effect = state.effect ?? undefined;
     this.stick = state.stick ?? false;
+    this.bounce = state.bounce ?? false;
     if (reset) {
       this.tether = this.reel = null;
       this.events.emit('combat:reset', { target: this.id });
@@ -313,6 +319,14 @@ export class TrainingDummy implements Combatant {
       const n = this.body.normals[i]!;
       const into = v.dot(n);
       if (into >= 0) continue;
+      if (this.bounce && n.y > 0.5) {
+        this.bounce = false;
+        const up = bounceSpeed(-v.y, this.tuning);
+        if (up > 0) {
+          v.y = up;
+          return;
+        }
+      }
       if (this.stick && n.y > 0.5) {
         this.stick = false;
         v.set(0, 0, 0);

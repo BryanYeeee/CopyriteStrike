@@ -201,6 +201,7 @@ export class PunchAbility implements AbilityModule {
     spec.baseKnockback = t.base;
     spec.knockbackGrowth = t.growth;
     spec.launchAngle = MathUtils.clamp(t.angle + pitch, -90, 90);
+    spec.landing = 'bounce';
     spec.stun = this.index < BIG_UPPERCUT ? tune.jabStun : 0;
     const turn = MathUtils.degToRad(stroke.turn);
     _dir.set(

@@ -31,6 +31,7 @@ interface HitSpec {
   fixedLaunch?: number;      // m/s; > 0 replaces the formula (yanks)
   stun?: number;             // s added to hitstun
   effect?: 'electric';       // presentation flag
+  landing?: 'stick' | 'bounce'; // next ground contact: stop dead, or rebound once
 }
 
 interface Combatant {
@@ -48,6 +49,8 @@ interface Combatant {
 }
 ```
 An ability fills a preallocated `HitSpec` from its live tuning at hit time. It never caches the values.
+
+A `'bounce'` launch that meets the floor falling at `bounceMinSpeed` or more rebounds at `max(fall · bounceKeep, bounceMinUp)`, keeping its horizontal speed. It applies to the next contact only; a fighter who recovers from hitstun first loses it.
 
 ## 4. Knockback (`knockback.ts`, pure, tested)
 ```
@@ -162,6 +165,9 @@ Events: `architecture.md` §6.
 | hitstopBase | s | 0.03 | 0–0.2 |
 | hitstopPerDamage | s per % | 0.004 | 0–0.02 |
 | launchDrag | 1/s | 0.8 | 0–5 |
+| bounceKeep | × | 0.8 | 0–1.2 |
+| bounceMinSpeed | m/s | 8 | 0–40 |
+| bounceMinUp | m/s | 10 | 0–40 |
 | aimRange | m | 150 | 20–400 |
 | dummyWeight | — | 100 | 50–200 |
 | dummyGravity | m/s² | 30 | 5–80 |

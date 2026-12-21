@@ -98,7 +98,7 @@
 **Done when:** tapping jabs; holding throws a snappy jab, cross, big uppercut, uppercut, hook, hook loop that moves his whole body and juggles the dummy, on the ground and in the air.
 *Deviation:* stroke values are in `mman.punchStroke1–6`; contact rings reuse `AirRings`; in flight the strokes move only the trunk and arms. Feel not checked in play.
 
-### [ ] T110 — Floor bounce (shared)
+### [x] T110 — Floor bounce (shared)
 **Read:** §3 (shared extensions, floor bounce); combat.md §3, §8.
 **Scope:** `landing: 'bounce'` on `HitSpec` and `Combatant.launch`; `TrainingDummy`, the fighter combatant in `createFighter.ts` and the multiplayer protocol; the three common `combat` keys; combat.md's §3 and §11 entries. All M-Man punches so far use it.
 
