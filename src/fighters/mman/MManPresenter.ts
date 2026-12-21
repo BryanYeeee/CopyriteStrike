@@ -28,6 +28,10 @@ import { CARRY } from './zoom/Carry';
 import { CHARGED } from './zoom/Charged';
 import { FistGlow } from './vfx/FistGlow';
 import { Shockwave } from './vfx/Shockwave';
+import { Notes } from './vfx/Notes';
+import { GuitarView } from './music/GuitarView';
+import { MUSIC } from './music/MusicAbility';
+import { playPose } from './music/playPose';
 import { specialPose } from './specialPoses';
 import { METEOR } from './meteor/MeteorState';
 import { SKY_BREAKER } from './skyBreaker/SkyBreakerState';
@@ -82,6 +86,11 @@ export class MManPresenter implements CharacterPresenter {
   private ringWait = 0;
   private readonly glow = new FistGlow();
   private readonly shock = new Shockwave();
+  private readonly notes = new Notes();
+  private readonly guitar = new GuitarView();
+  private playing = false;
+  private beats = 0;
+  private beatLength = 0.45;
   private readonly beam = new LaserBeam();
   private lastPose = '';
   private readonly pose = createPose();
@@ -108,6 +117,7 @@ export class MManPresenter implements CharacterPresenter {
   constructor(private readonly ctx: PresenterContext) {
     this.rig = createMManPortrait(ctx.def.body.standingHeight);
     this.rig.mount('head', this.sparkle.object);
+    this.rig.mount('hips', this.guitar.object);
     this.rig.root.add(this.streams.mesh);
     const owner = ctx.def.id;
     this.anim = ctx.store.register(animationSection, { owner });
@@ -129,6 +139,20 @@ export class MManPresenter implements CharacterPresenter {
         // The smash is the right cross, drawn out.
         if (move.variant === 'smash') this.play(1, 'R', move.duration ?? 0.42);
         if (move.variant === 'hit') this.impact(move, 2);
+        return;
+      }
+      if (move.ability === MUSIC) {
+        if (move.variant === 'on') {
+          this.playing = true;
+          this.beats = 0;
+          this.beatLength = move.duration ?? 0.45;
+        } else if (move.variant === 'off') this.playing = false;
+        else if (move.variant === 'daze') {
+          this.notes.daze(move.x ?? 0, move.y ?? 0, move.z ?? 0, move.duration ?? 0.7);
+        }
+        if (move.variant === 'beat') {
+          this.notes.burst(move.x ?? 0, move.y ?? 0, move.z ?? 0, move.radius ?? 5, move.charge ?? 12);
+        }
         return;
       }
       if (move.ability === METEOR || move.ability === SKY_BREAKER) {
@@ -191,8 +215,15 @@ export class MManPresenter implements CharacterPresenter {
     this.actions.apply(pose, rig.spin, snap.facingYaw, this.freeze > 0 ? 0 : dt);
     this.flyTime += dt;
     this.flyPunch.progress = this.flyTime / this.flyLength;
-    const zoom = specialPose(pose, rig.spin, snap) ??
+    let zoom = specialPose(pose, rig.spin, snap) ??
       zoomPose(pose, rig.spin, snap, this.flyPunch.progress < 1 ? this.flyPunch : null);
+    if (this.playing) {
+      this.beats += dt / this.beatLength;
+      playPose(pose, this.beats, Math.hypot(snap.velocity.x, snap.velocity.z) > 0.5);
+      rig.spin.identity();
+      this.flightWeight = 0;
+      zoom = null;
+    }
     if (!snap.pose.startsWith(ZOOM)) this.flyTime = Infinity;
     const striking = this.smear(this.freeze > 0 ? 0 : dt);
     this.freeze = Math.max(0, this.freeze - dt);
@@ -220,10 +251,17 @@ export class MManPresenter implements CharacterPresenter {
     const charging = snap.pose === `${ZOOM}.accel` || snap.pose === `${ZOOM}.big`;
     this.glow.update(rig, charging, dt);
     this.beam.update(rig, dt);
+    this.playBeat(dt);
     this.shock.update(rig.root, snap.pose === METEOR, snap.position, dt);
   }
 
   getSocket(name: Socket, out: Vector3): Vector3 { return this.rig.socket(name, out); }
+
+  /** The guitar, and the notes round it. */
+  private playBeat(dt: number): void {
+    this.guitar.update(this.playing, dt);
+    this.notes.update(this.rig.root, dt);
+  }
 
   dispose(): void {
     this.unsubscribe();
@@ -234,6 +272,8 @@ export class MManPresenter implements CharacterPresenter {
     this.glow.dispose();
     this.beam.dispose();
     this.shock.dispose();
+    this.notes.dispose();
+    this.guitar.dispose();
     this.rig.dispose();
   }
 

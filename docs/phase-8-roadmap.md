@@ -200,13 +200,15 @@
 
 *Deviation:* the burst's push also grows with the target's percent. Feel not checked in play.
 
-### [ ] T119 — Music Man
+### [x] T119 — Music Man
 **Read:** §12.
 **Scope:** `music/MusicAbility.ts`, `GuitarView.ts` (the prop), the playing pose and sway, the note bursts and dazed notes, stun pulses, the slow profile, limits.
 
 **Tests:** §16 "Music".
 
 **Done when:** holding 4 whips out a guitar; he sways and strums, notes burst out around him, and the dummy freezes dazed inside the radius, which is smaller in the air.
+
+*Deviation:* the guitar is mounted on the hips rather than a `Prop`; the cape has no beat bounce of its own. Feel not checked in play.
 
 ⏸ **Checkpoint 4: the specials.** Try:
 - Laser on the ground, in the air and while zooming; heat vision while carrying.
