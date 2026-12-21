@@ -139,3 +139,22 @@ it('dips, then rotates into the flight pitch without a jump, and back out', () =
     presenter.dispose();
   }
 });
+
+it('comes out of the back roll in an X: hands and feet flung wide', () => {
+  const presenter = createPresenter();
+  const snap = createSnapshot();
+  snap.pose = 'mman.dodge.brake';
+  try {
+    settle(presenter, snap);
+    const joints = jointsOf(presenter);
+    const at = (name: JointName) => joints[name].getWorldPosition(new Vector3());
+    const middle = at('chest').y;
+    for (const [name, side] of [['handL', -1], ['handR', 1], ['footL', -1], ['footR', 1]] as const) {
+      expect(at(name).x * side, name).toBeGreaterThan(0.55);
+    }
+    expect(at('handL').y).toBeGreaterThan(middle);
+    expect(at('footL').y).toBeLessThan(middle);
+  } finally {
+    presenter.dispose();
+  }
+});

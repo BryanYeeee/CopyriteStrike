@@ -34,6 +34,7 @@ const THROWN = -1.6;
 /** How far a side-lying strafe lets it hang toward the floor (rad). */
 const DRAPE = 1.15;
 const STEP = 1 / 120;
+const WRAP = [0.18, 0.86, 1.3];
 
 /** A segment's angle from hanging: `lift` behind him, `swing` to his right. */
 interface Segment { lift: number; liftSpeed: number; swing: number; swingSpeed: number; lagLift: number; lagSwing: number }
@@ -71,8 +72,7 @@ export class Cape {
     lift = Math.min(lift + ACCEL_LIFT * this.accel, t.maxLift);
     let swing = MathUtils.clamp(t.turnSwing * turn * 0.3 - right * 0.02, -0.7, 0.7);
     swing = MathUtils.lerp(swing, side * DRAPE, Math.min(1, Math.abs(side)));
-    if (moment === 'flare') lift = t.maxLift;
-    if (moment === 'wrap') lift = -0.35;
+    if (moment === 'flare') lift = 1.05;
 
     const lag = t.lag > 0 ? 1 - Math.exp(-dt / t.lag) : 1;
     let targetLift = Math.max(lift, THROWN);
@@ -108,5 +108,7 @@ export class Cape {
       parentLift = angle;
       parentSwing = s.swing;
     }
+    // In a roll it curls round the tucked body, whatever the air is doing.
+    if (moment === 'wrap') JOINTS.forEach((joint, i) => setJoint(pose, joint, WRAP[i]!));
   }
 }

@@ -18,7 +18,7 @@ it('registers neither core roll', () => {
   expect(motor.state('airRoll')).toBeUndefined();
 });
 
-it('leaves a dodge tap buffered for the dodge passive, on the ground and in the air', () => {
+it('gives the dodge tap to his own dodge, on the ground and in the air', () => {
   for (const airborne of [false, true]) {
     const sim = setup();
     if (airborne) sim.motor.teleport(sim.motor.position.clone().setY(6));
@@ -26,8 +26,7 @@ it('leaves a dodge tap buffered for the dodge passive, on the ground and in the 
     sim.step();
     sim.release('sprintDodge');
     sim.run(0.05);
-    expect(sim.motor.stateId).toBe(airborne ? 'air' : 'ground');
-    expect(sim.fighter.intents.consume('dodge', 0.15)).toBe(true);
+    expect(sim.motor.stateId).toBe('mman.dodge');
   }
 });
 

@@ -22,7 +22,7 @@ class FlightState implements MovementState {
   readonly id = FLIGHT;
   readonly snapToGround = false;
   readonly collisionResponse = 'project';
-  readonly hints = { sprintDodge: 'Boost', slide: '' };
+  readonly hints = { slide: '' };
 
   constructor(private readonly tuning: FlightTuning) {}
 

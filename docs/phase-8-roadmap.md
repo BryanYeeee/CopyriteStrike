@@ -69,13 +69,15 @@
 
 *Deviation:* `bankMax` is in `mman.flightLook` (presentation), not `mman.flight`, so remote figures have it; looks were checked on a pose preview, not in play.
 
-### [ ] T108 — Directional dodges
+### [x] T108 — Directional dodges
 **Read:** §6.5.
 **Scope:** `dodge/DodgeState.ts` (`mman.dodge`) and the `Dodge` passive: direction from the camera, forward somersault, side barrel rolls, the back-roll brake with its X-pose exit, facing kept, ground, air and Space flight, cooldown. `vfx/AirRings.ts`. The cape's roll and X-pose moments.
 
 **Tests:** §16 "Dodge"; a pose test that the back-roll exit is an X.
 
 **Done when:** Shift-tapping with W, A, D and S gives a clean front roll, two barrel rolls and a back roll that kills his momentum and ends in a starfish pose, all facing forward, with air rings on the side and back rolls.
+
+*Deviation:* `ringCount` is in `mman.airRings` (presentation) so remote figures have it, and the Shift hint already reads "Dodge"; looks were checked on a pose preview, not in play.
 
 ⏸ **Checkpoint 1: his look and movement.** Try:
 - Stand still, then float forward, back, left and right; sprint; jump and fall.
