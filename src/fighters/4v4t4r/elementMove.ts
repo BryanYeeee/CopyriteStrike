@@ -5,7 +5,7 @@ import type { AbilityContext, AbilityModule, AbilityStatus, PresentContext } fro
 import { ELEMENT_TINT, selection } from './ElementSelection';
 import { AVATAR_ICONS } from './icons';
 import { ELEMENTS, type Element } from './movementProfiles';
-import { PressGesture, type GesturePhase } from './PressGesture';
+import { PressGesture, type GesturePhase } from '../PressGesture';
 
 export interface ElementMove {
   /** Every tick, whichever element is selected: cooldowns, and anything already thrown. */

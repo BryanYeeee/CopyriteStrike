@@ -8,7 +8,7 @@ import { angleDelta } from '../../core/math';
 import { PALETTE } from '../../render/atmosphere';
 import { boltMesh, setBolt } from '../../vfx/bolt';
 import type { VfxTuning } from '../../vfx/tuning';
-import type { TrainingDummy } from './TrainingDummy';
+import { HEIGHT, type TrainingDummy } from './TrainingDummy';
 
 /** Its HUD card: colours and portrait framing, no decor (docs/gui.md §3). */
 export const DUMMY_UI: FighterUi = {
@@ -94,7 +94,8 @@ export class DummyPresenter {
     }
     this.wasGrounded = dummy.grounded;
     this.squash *= Math.exp(-SQUASH_RECOVERY * frameDt);
-    root.scale.set(1 + this.squash / 2, 1 - this.squash, 1 + this.squash / 2);
+    const size = dummy.standingHeight / HEIGHT;
+    root.scale.set(1 + this.squash / 2, 1 - this.squash, 1 + this.squash / 2).multiplyScalar(size);
 
     this.flash = Math.max(0, this.flash - frameDt);
     this.glow();
@@ -121,7 +122,7 @@ export class DummyPresenter {
   }
 
   getSocket(_name: 'chest', out: THREE.Vector3): THREE.Vector3 {
-    return out.copy(this.root.position).addScaledVector(UP, CHEST);
+    return out.copy(this.root.position).addScaledVector(UP, CHEST * this.dummy.standingHeight / HEIGHT);
   }
 
   /** End over end, about the axis across its flight, faster when flying faster. */

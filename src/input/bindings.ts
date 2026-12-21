@@ -27,6 +27,7 @@ export const DEFAULT_BINDINGS: Bindings = {
   'ability.d9': ['Digit9'],
   'ability.d0': ['Digit0'],
   'training.resetDummy': ['KeyP'],
+  'training.toggleEnemies': ['F8'],
   'graphics.night': ['KeyN'],
   'debug.panel': ['F1'],
   'debug.hud': ['F2'],

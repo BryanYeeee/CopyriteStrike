@@ -6,6 +6,8 @@ import type { MotorSnapshot } from '../movement/types';
 import { Layer } from '../physics/collisionGroups';
 import { createHit, type PhysicsQueries } from '../physics/PhysicsWorld';
 
+/** How long a tracked look is held past its turn (s). */
+const TRACK_HOLD = 0.15;
 const MIN_DISTANCE = 0.6;
 const MAX_DIP = 0.35;
 const DIP_RECOVERY = 14;
@@ -36,6 +38,8 @@ export interface FollowContext {
 }
 
 export interface CameraShift {
+  /** Takes the shoulder offset away, whatever it is tuned to. */
+  centred?: boolean;
   shoulder: number;
   up: number;
 }
@@ -62,6 +66,11 @@ export class ThirdPersonCamera {
   private dip = 0;
   private shake = 0;
   private shakeLeft = 0;
+  /** A move's look turn. */
+  private readonly turn = {
+    on: false, yaw: 0, pitch: 0, delay: 0, time: 0, age: 0, fromYaw: 0, fromPitch: 0,
+    mouseYaw: 0, mousePitch: 0, at: null as Readonly<Vector3> | null, lift: 0,
+  };
   private readonly hit = createHit();
 
   constructor(
@@ -85,23 +94,65 @@ export class ThirdPersonCamera {
     this.following = false;
     this.dip = this.lowBlend = 0;
     this.shakeLeft = 0;
+    this.turn.on = false;
     this.scale = this.follow.scale();
     this.shift.shoulder = this.shift.up = 0;
+  }
+
+  /**
+   * Eases the look to `yaw` and `pitch` (radians), starting after `delay`, over `time`. With `at`
+   * (a live point, raised by `lift`) it puts the crosshair on that instead, following it.
+   * The mouse keeps adding on top.
+   */
+  lookTurn(
+    yaw: number, pitch: number, delay: number, time: number, at?: Readonly<Vector3>, lift = 0,
+  ): void {
+    Object.assign(this.turn, {
+      yaw, pitch, delay, time, at: at ?? null, lift, age: 0, on: true,
+      fromYaw: this.targetYaw, fromPitch: this.targetPitch, mouseYaw: 0, mousePitch: 0,
+    });
   }
 
   /** Runs every rendered frame, so look has the lowest possible latency. */
   applyLook(dx: number, dy: number, frameDt: number): void {
     const c = this.tuning;
     const sensitivity = MathUtils.degToRad(c.sensitivity);
-    this.targetYaw -= dx * sensitivity;
+    const yawStep = -dx * sensitivity;
+    const pitchStep = -dy * sensitivity * (c.invertY ? -1 : 1);
+    let yaw = this.targetYaw + yawStep;
+    let pitch = this.targetPitch + pitchStep;
+    const t = this.turn;
+    if (t.on) {
+      t.age += frameDt;
+      t.mouseYaw += yawStep;
+      t.mousePitch += pitchStep;
+      const share = t.time > 0 ? (t.age - t.delay) / t.time : t.age >= t.delay ? 1 : 0;
+      const done = MathUtils.smoothstep(share, 0, 1);
+      if (t.at) this.lookAt(t.at, t.lift);
+      yaw = t.fromYaw + angleDelta(t.fromYaw, t.yaw) * done + t.mouseYaw;
+      pitch = t.fromPitch + (t.pitch - t.fromPitch) * done + t.mousePitch;
+      // A tracked point is held a moment longer, while the pivot catches up with him.
+      t.on = t.age < t.delay + t.time + (t.at ? TRACK_HOLD : 0);
+    }
+    this.targetYaw = yaw;
     this.targetPitch = clamp(
-      this.targetPitch - dy * sensitivity * (c.invertY ? -1 : 1),
-      MathUtils.degToRad(c.pitchMin),
-      MathUtils.degToRad(c.pitchMax),
+      pitch, MathUtils.degToRad(c.pitchMin), MathUtils.degToRad(c.pitchMax),
     );
     const keep = c.lookSmoothing > 0 ? Math.pow(c.lookSmoothing, frameDt * 60) : 0;
     this.yaw = lerp(this.targetYaw, this.yaw, keep);
     this.pitch = lerp(this.targetPitch, this.pitch, keep);
+  }
+
+  /** The look that puts the crosshair on `at`, allowing for the shoulder offset. */
+  private lookAt(at: Readonly<Vector3>, lift: number): void {
+    const x = at.x - this.pivot.x;
+    const z = at.z - this.pivot.z;
+    const flat = Math.hypot(x, z);
+    const shoulder = (this.tuning.shoulderOffset + this.shift.shoulder) * this.scale;
+    if (flat <= Math.abs(shoulder) + 0.1) return;
+    this.turn.yaw = Math.atan2(-x, -z) + Math.asin(shoulder / flat);
+    const along = Math.sqrt(flat * flat - shoulder * shoulder);
+    this.turn.pitch = Math.atan2(at.y + lift - this.pivot.y - this.shift.up * this.scale, along);
   }
 
   land(impactSpeed: number): void {
@@ -125,7 +176,7 @@ export class ThirdPersonCamera {
 
     this.scale = damp(this.scale, this.follow.scale(), SCALE_SHARPNESS, frameDt);
     const wanted = this.follow.shift?.();
-    this.shift.shoulder = damp(this.shift.shoulder, wanted?.shoulder ?? 0, SCALE_SHARPNESS, frameDt);
+    this.shift.shoulder = damp(this.shift.shoulder, wanted?.centred ? -c.shoulderOffset : wanted?.shoulder ?? 0, SCALE_SHARPNESS, frameDt);
     this.shift.up = damp(this.shift.up, wanted?.up ?? 0, SCALE_SHARPNESS, frameDt);
     const low = snap.profile === 'low' ? 1 : 0;
     const blendTime = this.follow.transitionTime();

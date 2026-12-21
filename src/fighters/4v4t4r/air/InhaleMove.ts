@@ -10,7 +10,7 @@ import { visible } from '../aiming';
 import type { ElementMove } from '../elementMove';
 import { ELEMENT_TINT, selection } from '../ElementSelection';
 import { AVATAR_ICONS } from '../icons';
-import type { GesturePhase } from '../PressGesture';
+import type { GesturePhase } from '../../PressGesture';
 import type { AirTuning } from './tuning';
 import { SteamView } from './SteamView';
 

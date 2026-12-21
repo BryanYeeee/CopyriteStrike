@@ -75,7 +75,7 @@ export interface FighterUi {
   accent: string;
   /** Fine secondary lines. */
   accent2: string;
-  portrait: { height: number; distance: number };
+  portrait: { height: number; distance: number; background?: string };
   /** Null: plain panels. */
   decor: HudDecor | null;
 }
@@ -211,12 +211,14 @@ export interface AbilityModule {
   readonly icon?: string;
   /** Renames another slot while this module takes its button. */
   slotLabel?(slot: AbilitySlot): string | null;
+  /** A short line under the crosshair (a countdown, a charge). */
+  centreNote?(): string | null;
   /** A slot's whole status while this module takes it over (checked before `slotLabel`). */
   slotStatus?(slot: AbilitySlot): Readonly<AbilityStatus> | null;
   /** A pull-back for the camera, as a multiple of its distances; null for no opinion. */
   cameraScale?(): number | null;
   /** Moves the view over the shoulder and up; null leaves it. */
-  cameraShift?(): Readonly<{ shoulder: number; up: number }> | null;
+  cameraShift?(): Readonly<{ shoulder: number; up: number; centred?: boolean }> | null;
   /** A 0..1 reserve drawn under the Space key; null for none. */
   jumpMeter?(): number | null;
   /** The HUD form this fighter is in right now (a key of `def.forms`), or null for the usual one. */

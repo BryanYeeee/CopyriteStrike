@@ -147,5 +147,6 @@ export function urbanSandbox(): LevelData {
     spawn: { position: [100, 0, 0], yawDeg: 90 },
     circlingDummy: { position: [89, 0, -6], yawDeg: -90, circleRadius: 3 },
     trainingDummy: { position: [86, 0, 0], yawDeg: -90 }, // 14 m ahead, facing the spawn
+    bigDummy: { position: [90, 0, 7], yawDeg: -90, scale: 2.2, weight: 180 },
   };
 }

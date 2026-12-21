@@ -5,7 +5,7 @@ import type { AbilityContext, AbilityStatus } from '../../types';
 import type { ElementMove } from '../elementMove';
 import { ELEMENT_TINT } from '../ElementSelection';
 import { AVATAR_ICONS } from '../icons';
-import type { GesturePhase } from '../PressGesture';
+import type { GesturePhase } from '../../PressGesture';
 import { waterField } from './WaterField';
 
 /** Water's RMB: freeze whatever is water, or else thaw whatever is ice. */

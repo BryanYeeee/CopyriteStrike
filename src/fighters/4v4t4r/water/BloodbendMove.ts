@@ -12,7 +12,7 @@ import type { AbilityContext, AbilityStatus, PresentContext } from '../../types'
 import type { ElementMove } from '../elementMove';
 import { ELEMENT_TINT, selection } from '../ElementSelection';
 import { AVATAR_ICONS } from '../icons';
-import type { GesturePhase } from '../PressGesture';
+import type { GesturePhase } from '../../PressGesture';
 import { BloodView } from './BloodView';
 import { waterField } from './WaterField';
 

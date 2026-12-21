@@ -1,4 +1,4 @@
-import type { ButtonState } from '../../input/actions';
+import type { ButtonState } from '../input/actions';
 
 export type GesturePhase = 'idle' | 'tap' | 'holdStart' | 'held' | 'holdRelease' | 'cancel';
 

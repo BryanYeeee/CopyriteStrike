@@ -225,7 +225,7 @@ export class CombatWorld {
     );
     this.events.emit('combat:hit', {
       source, target: target.id, ability, damage, percent: target.percent,
-      launchSpeed: speed, x: at.x, y: at.y, z: at.z,
+      launchSpeed: speed, x: at.x, y: at.y, z: at.z, sparkColor: spec.sparkColor,
     });
   }
 

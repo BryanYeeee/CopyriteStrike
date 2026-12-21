@@ -88,6 +88,7 @@ export class Game {
       tier: f.tier,
       accent: f.ui.accent,
       accent2: f.ui.accent2,
+      portraitBackground: f.ui.portrait.background,
     }));
 
     const combat = new CombatWorld(tuning.combat, events);
@@ -139,6 +140,12 @@ export class Game {
       { id: 'circling-dummy', teamId: dummy.teamId, displayName: 'Moving dummy' },
     );
     combat.add(runner);
+    // Local only: shared lobbies don't synchronise it.
+    const big = new TrainingDummy(
+      physics, fighter.motor.baseTuning.collision, tuning.combat, events, level.bigDummy!,
+      { id: 'big-dummy', teamId: dummy.teamId, displayName: 'Big dummy' },
+    );
+    combat.add(big);
     const runnerPresenter = new DummyPresenter(runner, tuning.vfx, worldEffects, 0xffad83);
     const ally = new TrainingDummy(
       physics, fighter.motor.baseTuning.collision, tuning.combat, events,
@@ -164,6 +171,9 @@ export class Game {
     const resetEnemies = () => {
       swarm.reset();
     };
+    events.on('training:resetDummy', () => big.reset());
+    events.on('training:toggleEnemies', () => store.set('combat', 'enemies', !tuning.combat.enemies));
+    let bigPresent = true;
     events.on('training:resetDummy', resetEnemies);
     events.on('combat:reset', ({ target }) => {
       if (target === playerIdentity.id) resetEnemies();
@@ -193,8 +203,11 @@ export class Game {
     const shots = new ProjectileView(projectiles, tuning.vfx, remoteShots);
     const splats = new WebSplats(tuning.vfx, worldEffects, (kind) => projectiles.splats(kind));
     const blasts = new ExplosionFlash(tuning.vfx, worldEffects);
-    scene.add(dummyPresenter.root, runnerPresenter.root, sparks.mesh, shots.root, splats.mesh, blasts.mesh);
+    const bigPresenter = new DummyPresenter(big, tuning.vfx, worldEffects, 0xc9a2ff);
+    scene.add(bigPresenter.root, dummyPresenter.root, runnerPresenter.root, sparks.mesh, shots.root, splats.mesh, blasts.mesh);
     events.on('combat:hit', ({ damage }) => camera.hitShake(damage));
+    events.on('camera:lookTurn', ({ yaw, pitch, delay, time, at, lift }) =>
+      camera.lookTurn(yaw, pitch, delay, time, at, lift));
 
     presenter.update(fighter.motor.interpolate(1), 1); // into its idle pose, for the portrait
     const portraitById = new Map<string, string | null>();
@@ -258,6 +271,12 @@ export class Game {
         portrait: dummyPortrait,
         percent: () => dummy.percent,
         status: (out) => dummy.statusTags(out),
+      });
+      roster.add({
+        id: big.id, name: big.displayName, local: false, tag: 'BIG', ui: DUMMY_UI,
+        portrait: dummyPortrait,
+        percent: () => big.percent,
+        status: (out) => big.statusTags(out),
       });
       roster.add({
         id: runner.id, name: runner.displayName, local: false, tag: 'MOVING', ui: DUMMY_UI,
@@ -430,7 +449,7 @@ export class Game {
       const previousFighter = fighter;
       const previousPresenter = presenter;
       renderer.select.subject.remove(previousPresenter.root);
-      scene.remove(...previousFighter.visuals);
+      for (const visual of previousFighter.visuals) scene.remove(visual);
       previousPresenter.dispose();
       previousFighter.dispose();
       store.unregisterOwner(previousDef.id);
@@ -447,7 +466,7 @@ export class Game {
       shownForm = fighter.form();
       presenter = def.createPresenter({ def, events, tuning: fighter.motor.baseTuning, store });
       renderer.select.subject.add(presenter.root);
-      scene.add(...fighter.visuals);
+      for (const visual of fighter.visuals) scene.add(visual);
       presenter.update(fighter.motor.interpolate(1), 1);
       overlay.setCurrentFighter(def.id);
       characterWheel.setCurrentFighter(def.id);
@@ -480,6 +499,22 @@ export class Game {
         combat.tickEffects(dt);
         fighter.fixedUpdate(frame, dt);
         practice.tick(dt);
+        if (bigPresent === !!remotes?.hasPlayers) {
+          bigPresent = !bigPresent;
+          big.setEnabled(bigPresent);
+          if (bigPresent) {
+            combat.add(big);
+            scene.add(bigPresenter.root);
+          } else {
+            combat.remove(big);
+            scene.remove(bigPresenter.root);
+            outline?.untrack(bigPresenter.root);
+          }
+        }
+        if (bigPresent) {
+          const effects = combat.effectsFor(big.id);
+          big.tick(dt, effects.root > 0, effects.slow);
+        }
         updateEnemies(dt);
         projectiles.tick(dt);
         remoteShots?.tick(dt);
@@ -499,6 +534,7 @@ export class Game {
         if (fighting) for (const view of enemies) view.update(alpha, frameDt);
         dummyPresenter.update(alpha, frameDt, snap.position);
         runnerPresenter.update(alpha, frameDt, snap.position);
+        if (bigPresent) bigPresenter.update(alpha, frameDt, snap.position);
         if (allyEnabled) allyPresenter.update(alpha, frameDt, snap.position);
         sparks.update(frameDt);
         shots.update(alpha);
@@ -525,6 +561,10 @@ export class Game {
           if (fighting) for (const view of enemies) {
             outline.track(view.root);
             outline.classify(view.root, 'enemy', fighter.revealFill(view.enemy.body));
+          }
+          if (bigPresent) {
+            outline.track(bigPresenter.root);
+            outline.classify(bigPresenter.root, 'enemy', fighter.revealFill(big));
           }
           outline.track(runnerPresenter.root);
           outline.classify(runnerPresenter.root, 'enemy');

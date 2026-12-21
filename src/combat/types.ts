@@ -1,6 +1,12 @@
 // What hits are and what can be hit (docs/combat.md §3).
 import type { Vector3 } from 'three';
 
+/**
+ * What the next ground contact does: 'stick' stops the target dead and it stays down; 'bounce'
+ * sends a hard enough fall back up, once.
+ */
+export type Landing = 'stick' | 'bounce';
+
 export interface HitSpec {
   /** Percent added. */
   damage: number;
@@ -14,10 +20,11 @@ export interface HitSpec {
   fixedLaunch?: number;
   /** Seconds added to hitstun. */
   stun?: number;
-  /** 'stick': the next ground contact stops the target dead, and it stays down. */
-  landing?: 'stick';
+  landing?: Landing;
   /** For presentation. */
   effect?: 'electric';
+  /** A colour for its hit sparks, instead of the usual. */
+  sparkColor?: number;
 }
 
 /** What struck a piece of cover, for the ones that care. Read it at once: it is reused. */
@@ -47,6 +54,10 @@ export interface Reel {
   hold?: number;
   /** Set on arrival: hits still hurt but can't move it. Only the reel's owner frees it early. */
   pinned?: boolean;
+  /** Pinned to a moving point: moved onto it every tick (stopping at walls). */
+  follow?: boolean;
+  /** The holder's velocity, for one that follows. */
+  readonly velocity?: Readonly<Vector3>;
 }
 
 export interface CombatIdentity {
@@ -71,7 +82,7 @@ export interface Combatant extends CombatIdentity {
   tether: Tethered | null;
   /** Set by whoever yanks it; any launch or reset clears it. */
   reel: Reel | null;
-  launch(velocity: Vector3, hitstun: number, hitstop: number, effect?: string, landing?: 'stick'): void;
+  launch(velocity: Vector3, hitstun: number, hitstop: number, effect?: string, landing?: Landing): void;
   /**
    * A sustained push (a wind): adds velocity and nothing else, with no damage, hitstun,
    * hitstop or event. It clears a reel, and leaves the ground only when `dv.y > 0`.

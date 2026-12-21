@@ -91,3 +91,28 @@ describe('fighter selection camera', () => {
     expect(view.position.distanceTo(start)).toBeLessThan(1e-6);
   });
 });
+
+it('eases to a requested look after its delay, with the mouse still adding', () => {
+  const { camera } = setup();
+  camera.lookTurn(2, 0.4, 0.1, 0.3);
+  camera.applyLook(0, 0, 0.1);
+  expect(camera.yaw).toBeCloseTo(0);
+  for (let i = 0; i < 30; i++) camera.applyLook(i === 5 ? 100 : 0, 0, 0.011);
+  const nudge = 100 * (new TuningStore().register(cameraSection).sensitivity * Math.PI) / 180;
+  expect(camera.yaw).toBeCloseTo(2 - nudge, 5);
+  expect(camera.pitch).toBeCloseTo(0.4, 5);
+});
+
+it('puts the crosshair on a point it is asked to look at', () => {
+  const { camera, view, snap } = setup();
+  const at = snap.position.clone().add({ x: 4, y: 3, z: -2 } as never);
+  camera.update(snap, 0.016);
+  camera.lookTurn(0, 0, 0, 0.1, at, 1);
+  for (let i = 0; i < 40; i++) {
+    camera.applyLook(0, 0, 0.016);
+    camera.update(snap, 0.016);
+  }
+  const toPoint = at.clone().setY(at.y + 1).sub(view.position).normalize();
+  const forward = view.getWorldDirection(at.clone());
+  expect(forward.angleTo(toPoint)).toBeLessThan(0.03);
+});

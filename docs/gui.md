@@ -382,3 +382,10 @@ interface AbilityStatus {
 - **Keyboard:** jet fuel draws as a bar under Space in Air (`jumpMeter`). Avatar State captions Space "Fly up" and Ctrl "Fly down".
 
 Soul sight draws an actor-only mask over the arena, with enemies behind smoke filled in.
+
+## M-Man HUD
+
+- **Theme:** gold on purple, decor in `fighters/mman/definition.ts`; icons in `fighters/mman/icons.ts`.
+- **Tray and mouse:** names follow what each button will do now (`characters/m-man.md` §14), with "—" where it can't act. 1 shows laser fuel as its bar; 4 shows its time left.
+- **Card tags:** ACCEL, CARRYING, PRIMED, LASER, MUSIC.
+- **Keyboard:** Space "Hold to fly", Shift "Dodge"; zooming or flanking, Shift and Ctrl read "Locked".

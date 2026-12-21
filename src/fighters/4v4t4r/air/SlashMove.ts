@@ -11,7 +11,7 @@ import { shotDirection } from '../aiming';
 import type { ElementMove } from '../elementMove';
 import { ELEMENT_TINT } from '../ElementSelection';
 import { AVATAR_ICONS } from '../icons';
-import type { GesturePhase } from '../PressGesture';
+import type { GesturePhase } from '../../PressGesture';
 import { SlashView } from './SlashView';
 import type { AirTuning } from './tuning';
 

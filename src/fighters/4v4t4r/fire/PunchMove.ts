@@ -8,7 +8,7 @@ import { shotDirection } from '../aiming';
 import type { ElementMove } from '../elementMove';
 import { ELEMENT_TINT, selection } from '../ElementSelection';
 import { AVATAR_ICONS } from '../icons';
-import type { GesturePhase } from '../PressGesture';
+import type { GesturePhase } from '../../PressGesture';
 import { applyBurn } from './burn';
 
 export const PUNCH_KIND = '4v4t4r.punch';
