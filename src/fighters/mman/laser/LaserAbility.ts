@@ -6,7 +6,8 @@ import type { HitSpec } from '../../../combat/types';
 import type { ButtonState } from '../../../input/actions';
 import { SOLIDS } from '../../../physics/collisionGroups';
 import { createHit } from '../../../physics/PhysicsWorld';
-import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
+import { MMAN_ICONS } from '../icons';
+import type { AbilityContext, AbilityModule, AbilityStatus, AbilitySlot } from '../../types';
 import { FLIGHT } from '../flight';
 import { ZOOM } from '../zoom/ZoomState';
 import { HOVER, HoverState } from './HoverState';
@@ -26,6 +27,7 @@ const _dir = new Vector3();
 const _flat = new Vector3();
 
 export class LaserAbility implements AbilityModule {
+  readonly icon = MMAN_ICONS.laser;
   readonly id = LASER;
   private readonly shown: AbilityStatus = { label: 'Laser', cooldown: 0, active: false, hold: true, progress: 1 };
   private tuning!: LaserTuning;
@@ -80,6 +82,9 @@ export class LaserAbility implements AbilityModule {
   }
 
   status(): Readonly<AbilityStatus> { return this.shown; }
+  statusTag(): string | null { return this.firing ? 'LASER' : null; }
+  /** Rooted or flying, he can't punch with the beam on. */
+  slotLabel(slot: AbilitySlot): string | null { return this.firing && slot === 'primary' ? '—' : null; }
 
   reset(): void {
     this.stop();

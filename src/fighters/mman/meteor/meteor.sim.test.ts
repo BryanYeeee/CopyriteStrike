@@ -109,8 +109,7 @@ it('takes a carried one down with the dive, or spikes them', () => {
     expect(dummy.reel).toBeNull();
     expect(dummy.percent).toBeGreaterThanOrEqual(10);
     expect(down).toBeLessThan(-20);
-    // Only the spike tips the camera down after them.
-    if (move === 'ability.d3') expect(looks[0]).toBeLessThan(-0.5);
-    else expect(looks).toEqual([]);
+    // Either way the camera tips down after them.
+    expect(looks[0]).toBeLessThan(-0.5);
   }
 });

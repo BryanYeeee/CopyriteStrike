@@ -6,7 +6,8 @@ import type { ButtonState } from '../../../input/actions';
 import { overlayTuning } from '../../../movement/tuningOverlay';
 import type { MovementTuningSet } from '../../../movement/tuning';
 import { Cooldown } from '../../Cooldown';
-import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
+import { MMAN_ICONS } from '../icons';
+import type { AbilityContext, AbilityModule, AbilityStatus, AbilitySlot } from '../../types';
 import { FLIGHT, type Flight } from '../flight';
 import { musicSection, type MusicTuning } from './tuning';
 
@@ -20,6 +21,7 @@ const _at = new Vector3();
 const _centre = new Vector3();
 
 export class MusicAbility implements AbilityModule {
+  readonly icon = MMAN_ICONS.music;
   readonly id = MUSIC;
   private readonly shown: AbilityStatus = { label: 'Music', cooldown: 0, active: false };
   private readonly cooldown = new Cooldown();
@@ -53,10 +55,14 @@ export class MusicAbility implements AbilityModule {
       this.beat(ctx, dt);
     }
     this.shown.active = this.playing;
+    this.shown.timer = this.playing ? this.tuning.maxTime - this.time : undefined;
     this.shown.cooldown = this.cooldown.share;
   }
 
   status(): Readonly<AbilityStatus> { return this.shown; }
+  statusTag(): string | null { return this.playing ? 'MUSIC' : null; }
+  /** Both hands are on the guitar. */
+  slotLabel(slot: AbilitySlot): string | null { return this.playing && slot !== 'd4' ? '—' : null; }
 
   reset(): void {
     this.stop();

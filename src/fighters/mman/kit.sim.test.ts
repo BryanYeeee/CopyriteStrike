@@ -38,3 +38,16 @@ it('names every slot', () => {
   sim.step();
   for (const [slot, label] of slots) expect(sim.fighter.abilityStatus(slot)?.label).toBe(label);
 });
+
+it('tags music and names the other slots dead while it plays', () => {
+  const sim = setup();
+  const tags: string[] = [];
+  sim.hold('ability.d4');
+  sim.run(0.2);
+  sim.fighter.statusTags(tags);
+  expect(tags).toContain('MUSIC');
+  for (const slot of ['primary', 'secondary', 'd1', 'd2', 'd3'] as const) {
+    expect(sim.fighter.abilityStatus(slot)?.label).toBe('—');
+  }
+  expect(sim.fighter.abilityStatus('d4')!.timer).toBeGreaterThan(5);
+});

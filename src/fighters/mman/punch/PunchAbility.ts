@@ -3,6 +3,7 @@ import { MathUtils, Vector3 } from 'three';
 import type { Combatant, HitSpec } from '../../../combat/types';
 import type { ButtonState } from '../../../input/actions';
 import { yawFromDirection } from '../../../movement/states/common';
+import { MMAN_ICONS } from '../icons';
 import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
 import { FLIGHT, type Flight } from '../flight';
 import { BIG_UPPERCUT, FINISHER, STROKES } from './strokes';
@@ -25,6 +26,7 @@ const _want = new Vector3();
 const _held = new Vector3();
 
 export class PunchAbility implements AbilityModule {
+  readonly icon = MMAN_ICONS.punch;
   readonly id = PUNCH;
   private readonly shown: AbilityStatus = { label: 'Punch', cooldown: 0, active: false };
   private tuning!: PunchTuning;

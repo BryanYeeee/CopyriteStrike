@@ -4,8 +4,10 @@ import { Vector3 } from 'three';
 import type { Combatant, HitSpec, Reel } from '../../../combat/types';
 import type { ButtonState } from '../../../input/actions';
 import { Cooldown } from '../../Cooldown';
+import { MMAN_ICONS } from '../icons';
 import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
 import { FLIGHT } from '../flight';
+import { lookDown } from '../lookDown';
 import { carryOf } from '../zoom/Carry';
 import { FLANK } from '../zoom/FlankState';
 import { ZOOM } from '../zoom/ZoomState';
@@ -17,6 +19,7 @@ const _dir = new Vector3();
 const _at = new Vector3();
 
 export class MeteorAbility implements AbilityModule {
+  readonly icon = MMAN_ICONS.meteor;
   readonly id = METEOR;
   private readonly shown: AbilityStatus = { label: 'Meteor', cooldown: 0, active: false };
   private readonly cooldown = new Cooldown();
@@ -77,6 +80,7 @@ export class MeteorAbility implements AbilityModule {
     }
     ctx.gate.begin('meteor', () => this.stop());
     ctx.motor.requestState(METEOR);
+    lookDown(ctx, this.tuning.diveLook, this.tuning.diveLookTime);
   }
 
   private stop(): void {

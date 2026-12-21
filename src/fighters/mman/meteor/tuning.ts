@@ -19,6 +19,8 @@ export const meteorSection = defineSection({
     upAngle: num('Launch angle', 85, 0, 90, 1, '°'),
     kneel: num('Kneel', 0.22, 0, 1, 0.01, 's'),
     cancelAfter: num('Cancel after', 0.08, 0, 0.5, 0.01, 's'),
+    diveLook: num('Dive look down', 48, 0, 85, 1, '°'),
+    diveLookTime: num('Dive look takes', 0.2, 0.02, 1, 0.01, 's'),
     cooldown: num('Cooldown', 3, 0, 15, 0.5, 's'),
     dragSlamSpeed: num('Drag slam speed', 40, 10, 100, 1, 'm/s'),
     dragDownTime: num('Slammed for', 1.2, 0.2, 4, 0.1, 's'),

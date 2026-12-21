@@ -258,7 +258,7 @@ The heart of the self-rally: get behind the enemy, punch it back toward where yo
 - On impact it's slammed into the floor, not knocked up: the reel clears and it launches straight down at `dragSlamSpeed` with `landing: 'stick'` and `dragDownTime` hitstun, `dragDamage`. Others in the ring still go up.
 - **Combo:** Sky Breaker spike (§11.2) → Meteor Dive onto the bounce → they fly up → flank.
 
-`mman.meteor`: groundHop 14 m/s · windup 0.12 s · startSpeed 20 m/s · accel 90 m/s² · maxSpeed 70 m/s · radius 4 m · radiusPerM 0.15 m · radiusMax 9 m · damage 8 % · damagePerM 0.1 % · damageMax 14 % · upBase 16 m/s · upGrowth 38 m/s · upAngle 85 ° · kneel 0.22 s · cancelAfter 0.08 s · cooldown 3 s · dragSlamSpeed 40 m/s · dragDownTime 1.2 s · dragDamage 12 %
+`mman.meteor`: groundHop 14 m/s · windup 0.12 s · startSpeed 20 m/s · accel 90 m/s² · maxSpeed 70 m/s · radius 4 m · radiusPerM 0.15 m · radiusMax 9 m · damage 8 % · damagePerM 0.1 % · damageMax 14 % · upBase 16 m/s · upGrowth 38 m/s · upAngle 85 ° · kneel 0.22 s · cancelAfter 0.08 s · cooldown 3 s · diveLook 48 ° · diveLookTime 0.2 s · dragSlamSpeed 40 m/s · dragDownTime 1.2 s · dragDamage 12 %
 
 ## 11. 3: Sky Breaker (`skyBreaker/`, airborne only)
 ### 11.1 The stop

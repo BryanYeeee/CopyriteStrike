@@ -216,13 +216,15 @@
 - Sky Breaker at cruise, in the accel phase and while carrying; then Meteor onto the bounce and flank.
 - Music on the ground and in flight next to the dummy.
 
-### [ ] T120 — HUD
+### [x] T120 — HUD
 **Read:** §14; gui.md (tray, tags, hints).
 **Scope:** `hud.ts` and `icons.ts`: every tray label by context, the live charge, laser fuel, cooldowns, tags and hints.
 
 **Tests:** labels per context; DOM writes only on change.
 
 **Done when:** the tray always says what LMB, RMB and 1–4 will do right now.
+
+*Deviation:* `hud.ts` covers the zoom family; the other moves name their own slots. Slots that can't act (music, heat vision) read "—".
 
 ### [ ] T121 — Look and animation polish
 **Read:** §5–§12 (look lines); visual-direction.md (performance budget).

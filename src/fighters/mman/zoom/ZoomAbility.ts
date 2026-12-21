@@ -7,8 +7,10 @@ import type { ButtonState } from '../../../input/actions';
 import type { CameraShift } from '../../../camera/ThirdPersonCamera';
 import { Cooldown } from '../../Cooldown';
 import { PressGesture } from '../../PressGesture';
-import type { AbilityContext, AbilityModule, AbilitySlot, AbilityStatus } from '../../types';
+import { MMAN_ICONS } from '../icons';
+import type { AbilityContext, AbilityModule, AbilitySlot, AbilityStatus, HintAction } from '../../types';
 import { FLIGHT } from '../flight';
+import { ZoomReadout, type ZoomView } from '../hud';
 import { HOVER } from '../laser/HoverState';
 import { accelSection, type AccelTuning } from './accelTuning';
 import { Carry } from './Carry';
@@ -33,6 +35,7 @@ const _from = new Vector3();
 const _to = new Vector3();
 
 export class ZoomAbility implements AbilityModule {
+  readonly icon = MMAN_ICONS.zoom;
   readonly id = ZOOM;
   private readonly shown: AbilityStatus = { label: 'Zoom', cooldown: 0, active: false };
   private tuning!: ZoomTuning;
@@ -47,9 +50,12 @@ export class ZoomAbility implements AbilityModule {
   /** Key 1 is heat vision's until it is let go. */
   private heatKey = false;
   private readonly charged = new Charged(() => this.accel, () => this.tuning, () => this.state);
-  /** The tray's labels, rebuilt only when their number changes. */
   private readonly centred: CameraShift = { shoulder: 0, up: 0, centred: true };
-  private readonly labels = { big: '', bigAt: -1, accel: '', accelAt: -1, in: '', inAt: -1 };
+  private readonly readout = new ZoomReadout();
+  private readonly view: ZoomView = {
+    zooming: false, flanking: false, carrying: false, grilling: false, lasering: false,
+    accelTime: 0, accelIn: null, charge: 1,
+  };
   private readonly cooldown = new Cooldown();
   private readonly interval = new Cooldown();
   /** Asked for and not yet begun. */
@@ -154,36 +160,21 @@ export class ZoomAbility implements AbilityModule {
     return this.centred;
   }
 
-  /** Under the mouse: how long until the faster gear, while a zoom counts toward it. */
-  private countdown(): string | null {
-    if (!this.active || this.ctx.motor.snapshot.stateId !== ZOOM) return null;
-    const left = this.state.accelIn;
-    if (left === null) return null;
-    const labels = this.labels;
-    const at = Math.ceil(left * 10);
-    if (at !== labels.inAt) labels.in = `Accel in ${((labels.inAt = at) / 10).toFixed(1)} s`;
-    return labels.in;
-  }
+  slotLabel(slot: AbilitySlot): string | null { return this.readout.label(slot, this.look()); }
+  statusTag(): string | null { return this.readout.tag(this.look()); }
+  hint(action: HintAction): string | null { return this.readout.hint(action, this.look()); }
 
-  slotLabel(slot: AbilitySlot): string | null {
-    if (slot === 'd1') return this.carry.holding ? 'Heat' : null;
-    const accel = this.active && this.state.accelTime > 0;
-    const labels = this.labels;
-    if (slot === 'secondary') {
-      if (this.carry.holding) return 'Throw';
-      if (!accel) return this.countdown();
-      const at = Math.floor(this.state.accelTime * 10);
-      if (at !== labels.accelAt) labels.accel = `Accel ${((labels.accelAt = at) / 10).toFixed(1)} s`;
-      return labels.accel;
-    }
-    if (slot !== 'primary') return null;
-    if (accel) {
-      const at = Math.floor(this.state.charge * 10);
-      if (at !== labels.bigAt) labels.big = `Big ×${((labels.bigAt = at) / 10).toFixed(1)}`;
-      return labels.big;
-    }
-    if (this.flank.active) return 'Smash';
-    return this.carry.holding ? 'Launch' : this.active ? 'Fly-by' : null;
+  private look(): Readonly<ZoomView> {
+    const view = this.view;
+    view.zooming = this.active && this.ctx.motor.snapshot.stateId === ZOOM;
+    view.flanking = this.flank.active;
+    view.carrying = this.carry.holding;
+    view.grilling = this.grill.active;
+    view.lasering = this.ctx.gate.isRunning('laser');
+    view.accelTime = view.zooming ? this.state.accelTime : 0;
+    view.accelIn = view.zooming ? this.state.accelIn : null;
+    view.charge = view.zooming ? this.state.charge : 1;
+    return view;
   }
 
   reset(): void {

@@ -3,10 +3,11 @@
 import { MathUtils, Vector3 } from 'three';
 import type { Combatant, HitSpec, Reel } from '../../../combat/types';
 import type { ButtonState } from '../../../input/actions';
-import { yawFromDirection } from '../../../movement/states/common';
 import { Cooldown } from '../../Cooldown';
+import { MMAN_ICONS } from '../icons';
 import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
 import { FLIGHT } from '../flight';
+import { lookDown } from '../lookDown';
 import { carryOf } from '../zoom/Carry';
 import { FLANK } from '../zoom/FlankState';
 import { ZOOM } from '../zoom/ZoomState';
@@ -20,6 +21,7 @@ const _chest = new Vector3();
 const _at = new Vector3();
 
 export class SkyBreakerAbility implements AbilityModule {
+  readonly icon = MMAN_ICONS.skyBreaker;
   readonly id = SKY_BREAKER;
   private readonly shown: AbilityStatus = { label: 'Sky Breaker', cooldown: 0, active: false };
   private readonly cooldown = new Cooldown();
@@ -55,7 +57,7 @@ export class SkyBreakerAbility implements AbilityModule {
       STATES.includes(snap.stateId) && ctx.gate.allows('skyBreaker')) this.start(ctx);
     if (this.running && this.entered) this.run(ctx);
     const carrying = !!carryOf(ctx.self)?.held;
-    this.shown.label = carrying ? 'Spike' : snap.grounded ? '—' : 'Sky Breaker';
+    this.shown.label = snap.grounded ? '—' : carrying ? 'Spike' : 'Sky Breaker';
     this.shown.active = this.running;
     this.shown.cooldown = this.cooldown.share;
   }
@@ -115,20 +117,9 @@ export class SkyBreakerAbility implements AbilityModule {
     this.release();
     if (held) {
       this.spike(ctx, held);
-      this.watch(ctx);
+      lookDown(ctx, this.tuning.spikeLook, this.tuning.spikeLookTime);
     }
     this.burst(ctx, held);
-  }
-
-  /** The camera tips down after them, keeping its heading. */
-  private watch(ctx: AbilityContext): void {
-    const look = ctx.intents.cameraForward;
-    const down = -MathUtils.degToRad(this.tuning.spikeLook);
-    ctx.events.emit('camera:lookTurn', {
-      yaw: yawFromDirection(look.x, look.z),
-      pitch: Math.min(Math.asin(MathUtils.clamp(look.y, -1, 1)), down),
-      delay: 0, time: this.tuning.spikeLookTime,
-    });
   }
 
   /** Overhead in both hands. */
