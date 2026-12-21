@@ -106,7 +106,7 @@
 
 **Done when:** an M-Man uppercut that comes down hard on the floor bounces the dummy back up like a ping-pong ball; every other fighter's hits land exactly as before.
 
-### [ ] T111 — RMB: zoom, burst and fly-by punches
+### [x] T111 — RMB: zoom, burst and fly-by punches
 **Read:** §8.1, §8.2.
 **Scope:**
 - `zoom/ZoomAbility.ts` (the tap/hold dispatcher; claims LMB while zooming) and `zoom/ZoomState.ts`.
@@ -117,6 +117,7 @@
 **Tests:** §16 "Zoom".
 
 **Done when:** tapping RMB bursts; holding it winds up and rockets him toward the crosshair, turning with the mouse; LMB while zooming throws alternating fist-pump punches; letting go drifts him to a stop.
+*Deviation:* every RMB tap bursts until T112 adds the flank; no contact drag or slam yet. Feel not checked in play.
 
 ⏸ **Checkpoint 2: punches and zoom.** Try:
 - Tap and hold LMB on the dummy on the ground and in the air; uppercut it high and let it bounce.

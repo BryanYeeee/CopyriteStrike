@@ -24,7 +24,7 @@ export const capeSection = defineSection({
 export type CapeTuning = SectionValues<typeof capeSection>;
 
 /** A shape the cape takes for a move; null lets the air decide. */
-export type CapeMoment = 'wrap' | 'flare' | null;
+export type CapeMoment = 'wrap' | 'flare' | 'flat' | null;
 
 const JOINTS = ['scarf1', 'scarf2', 'scarf3'] as const;
 /** How much lift each m/s² of speeding up or braking adds (rad). */
@@ -122,6 +122,11 @@ export class Cape {
       parentLift = angle;
     }
     // In a roll it curls round the tucked body, whatever the air is doing.
+    // At full zoom it snaps out flat along his back, with only a tremble.
+    if (moment === 'flat') {
+      JOINTS.forEach((joint, i) => setJoint(pose, joint,
+        (i === 0 ? -0.14 : 0) + Math.sin(this.time * 40 - i * 1.4) * 0.03));
+    }
     if (moment === 'wrap') JOINTS.forEach((joint, i) => setJoint(pose, joint, WRAP[i]!));
   }
 }

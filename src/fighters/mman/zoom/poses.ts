@@ -1,0 +1,79 @@
+// The zoom's looks (docs/characters/m-man.md §8.1, §8.2): the cocked windup, two fists leading
+// with the body along the way he flies, and the sideways fist-pump punch. Presentation only.
+import { MathUtils, Quaternion, Vector3 } from 'three';
+import type { MotorSnapshot } from '../../../movement/types';
+import { clearPose, setJoint, type Pose } from '../../../presentation/pose';
+import type { CapeMoment } from '../cape';
+import { ZOOM } from './ZoomState';
+
+/** How far a fly-by punch rolls him onto his side (rad). */
+const BANK = MathUtils.degToRad(70);
+const _long = new Vector3();
+
+/** The running fly-by punch: its hand, and how far through it is (0..1). */
+export interface FlyPunch { hand: 'L' | 'R'; progress: number }
+
+function windup(pose: Pose): void {
+  setJoint(pose, 'upperArmL', 1.55, 0, -0.1);
+  setJoint(pose, 'upperArmR', 1.1, 0, 1.35);
+  setJoint(pose, 'foreArmR', 2.4);
+  setJoint(pose, 'spine', 0, -0.35);
+  setJoint(pose, 'chest', 0, -0.55);
+  setJoint(pose, 'head', 0, 0.8);
+  setJoint(pose, 'thighL', 0.7);
+  setJoint(pose, 'shinL', -1.2);
+  setJoint(pose, 'thighR', -0.3);
+  setJoint(pose, 'shinR', -0.5);
+  setJoint(pose, 'footL', -0.6);
+  setJoint(pose, 'footR', -0.8);
+}
+
+/** Both fists forward, legs together straight back, body along the velocity. */
+function rocket(pose: Pose, snap: MotorSnapshot): void {
+  const { x, y, z } = snap.velocity;
+  const climb = Math.hypot(x, y, z) > 1 ? Math.atan2(y, Math.hypot(x, z)) : 0;
+  pose.pitch = -(Math.PI / 2 - climb);
+  for (const side of ['L', 'R'] as const) {
+    setJoint(pose, `upperArm${side}`, 3.0, 0, side === 'L' ? -0.12 : 0.12);
+    setJoint(pose, `thigh${side}`, 0, 0, side === 'L' ? 0.04 : -0.04);
+    setJoint(pose, `shin${side}`, -0.05);
+    setJoint(pose, `foot${side}`, -0.95);
+  }
+  setJoint(pose, 'neck', 0.45);
+  setJoint(pose, 'head', 0.55);
+}
+
+/** One fist stays out front; the other comes back to the hip as its knee drives up. */
+function pump(pose: Pose, punch: FlyPunch, weight: number): void {
+  const back = punch.hand === 'L' ? 'R' : 'L';
+  const s = back === 'R' ? 1 : -1;
+  setJoint(pose, `upperArm${punch.hand}`, 3.05, 0, -s * 0.05);
+  setJoint(pose, `upperArm${back}`, MathUtils.lerp(3.0, -0.2, weight), 0, s * (0.12 + 0.4 * weight));
+  setJoint(pose, `foreArm${back}`, 2.1 * weight);
+  setJoint(pose, `thigh${back}`, 1.5 * weight);
+  setJoint(pose, `shin${back}`, -2.1 * weight);
+  setJoint(pose, 'spine', 0, -s * 0.25 * weight);
+  setJoint(pose, 'chest', 0, -s * 0.45 * weight);
+}
+
+/** Takes over the pose while he zooms; undefined when he isn't. */
+export function zoomPose(
+  pose: Pose, spin: Quaternion, snap: MotorSnapshot, punch: FlyPunch | null,
+): CapeMoment | undefined {
+  if (!snap.pose.startsWith(ZOOM)) return undefined;
+  clearPose(pose);
+  if (snap.pose === `${ZOOM}.windup`) {
+    windup(pose);
+    return null;
+  }
+  rocket(pose, snap);
+  if (punch) {
+    // Quick in, a beat held, then back level.
+    const p = punch.progress;
+    const weight = MathUtils.smoothstep(p, 0, 0.2) * (1 - MathUtils.smoothstep(p, 0.65, 1));
+    pump(pose, punch, weight);
+    _long.set(0, Math.cos(pose.pitch), Math.sin(pose.pitch));
+    spin.setFromAxisAngle(_long, (punch.hand === 'L' ? -1 : 1) * BANK * weight);
+  }
+  return 'flat';
+}

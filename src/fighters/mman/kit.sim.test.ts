@@ -32,7 +32,7 @@ it('gives the dodge tap to his own dodge, on the ground and in the air', () => {
 
 it('names every slot and does nothing when it is pressed', () => {
   const slots: [AbilitySlot, string][] = [
-    ['secondary', 'Zoom'], ['d1', 'Laser'], ['d2', 'Meteor'],
+    ['d1', 'Laser'], ['d2', 'Meteor'],
     ['d3', 'Sky Breaker'], ['d4', 'Music'],
   ];
   const sim = setup();

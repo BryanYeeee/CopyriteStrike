@@ -20,6 +20,8 @@ import { PUNCH } from './punch/PunchAbility';
 import { extension, STROKES } from './punch/strokes';
 import { AirRings, airRingsSection, type AirRingsTuning } from './vfx/AirRings';
 import { AirStreams, streamsSection, type StreamsTuning } from './vfx/AirStreams';
+import { zoomPose, type FlyPunch } from './zoom/poses';
+import { ZOOM } from './zoom/ZoomState';
 
 // The raised emblem and folded cape both extend beyond the shared rig's roll contacts.
 const contacts: FloorContact[] = [
@@ -74,6 +76,9 @@ export class MManPresenter implements CharacterPresenter {
   /** Seconds the running action stays frozen on contact. */
   private freeze = 0;
   private readonly punch = { index: -1, time: 0, length: 0 };
+  private readonly flyPunch: FlyPunch = { hand: 'L', progress: 0 };
+  private flyTime = Infinity;
+  private flyLength = 0.3;
   private readonly sparkle = new Sparkle();
   private readonly streams = new AirStreams();
   private readonly sources = STREAM_JOINTS.map(() => new Vector3());
@@ -96,6 +101,12 @@ export class MManPresenter implements CharacterPresenter {
     this.streamTuning = ctx.store.register(streamsSection, { owner });
     this.ringTuning = ctx.store.register(airRingsSection, { owner });
     this.unsubscribe = ctx.events.on('ability:used', (move) => {
+      if (move.ability === ZOOM && move.variant === 'punch') {
+        this.flyPunch.hand = move.hand ?? 'L';
+        this.flyTime = 0;
+        this.flyLength = move.duration ?? 0.3;
+        this.cape.whip(move.hand === 'L' ? -1 : 1);
+      }
       if (move.ability !== PUNCH) return;
       if (move.variant === 'stop') {
         this.actions.stop();
@@ -136,16 +147,21 @@ export class MManPresenter implements CharacterPresenter {
     this.fly(snap, dt);
     const moment = dodgePose(pose, rig.spin, snap);
     this.actions.apply(pose, rig.spin, snap.facingYaw, this.freeze > 0 ? 0 : dt);
+    this.flyTime += dt;
+    this.flyPunch.progress = this.flyTime / this.flyLength;
+    const zoom = zoomPose(pose, rig.spin, snap, this.flyPunch.progress < 1 ? this.flyPunch : null);
+    if (!snap.pose.startsWith(ZOOM)) this.flyTime = Infinity;
     const striking = this.smear(this.freeze > 0 ? 0 : dt);
     this.freeze = Math.max(0, this.freeze - dt);
     // The float rides on the pose's drop, so the root and its floor stay at the capsule's feet.
     pose.drop -= motion.lift / (this.ctx.def.body.standingHeight / MODEL_HEIGHT);
-    this.cape.update(pose, snap, dt, this.capeTuning, motion.side, moment ?? null);
+    this.cape.update(pose, snap, dt, this.capeTuning, motion.side, zoom ?? moment ?? null);
     this.sparkle.update(dt, snap.pose === 'idle', this.face);
 
     motion.tilt(rig.tilt).multiply(_bank.setFromAxisAngle(ROLL_AXIS, this.bank));
     // The strike snaps out to its contact; winding up and coming back are eased.
-    const quick = striking ? STRIKE_SHARPNESS : this.actions.busy ? RETURN_SHARPNESS : moment === undefined ? 1 : DODGE_SHARPNESS;
+    const quick = striking ? STRIKE_SHARPNESS : this.actions.busy ? RETURN_SHARPNESS
+      : moment === undefined && zoom === undefined ? 1 : DODGE_SHARPNESS;
     const sharpness = anim.poseSharpness * quick;
     const alpha = 1 - Math.exp(-sharpness * dt);
     const blend = this.ctx.tuning.slide.slideTransitionTime;
@@ -186,6 +202,8 @@ export class MManPresenter implements CharacterPresenter {
     // Any move made out of flight keeps the flying position (its pose id ends in `.fly`).
     const inMove = snap.pose.endsWith('.fly');
     const flying = snap.pose === FLIGHT || inMove;
+    // The zoom is its own pose from the first tick.
+    if (snap.pose.startsWith(ZOOM)) this.flightWeight = 0;
     const turn = this.yaw === null || dt <= 0 ? 0 : angleDelta(this.yaw, snap.facingYaw) / dt;
     this.yaw = snap.facingYaw;
     const max = MathUtils.degToRad(this.look.bankMax);
@@ -211,6 +229,12 @@ export class MManPresenter implements CharacterPresenter {
   private burstRings(snap: MotorSnapshot): void {
     if (snap.pose === this.lastPose) return;
     this.lastPose = snap.pose;
+    _centre.copy(snap.position).y += this.ctx.def.body.standingHeight * 0.6;
+    if (snap.pose === `${ZOOM}.burst` && snap.velocity.lengthSq() > 1) {
+      _normal.copy(snap.velocity).normalize();
+      this.rings.burst(_centre, _normal, _drift.copy(_normal).multiplyScalar(-6), this.ringTuning.ringCount);
+      return;
+    }
     const way = SPEEDY.exec(snap.pose)?.[1];
     if (!way) return;
     const sin = Math.sin(snap.facingYaw);
@@ -224,15 +248,15 @@ export class MManPresenter implements CharacterPresenter {
       // A slip is a straight dash, so its rings stand across the way he goes.
       if (way.startsWith('slip')) _normal.set(cos, 0, -sin);
     }
-    _centre.copy(snap.position).y += this.ctx.def.body.standingHeight * 0.6;
     this.rings.burst(_centre, _normal, _drift, this.ringTuning.ringCount);
   }
 
   private stream(snap: MotorSnapshot, dt: number): void {
-    const active = snap.pose === FLIGHT || SPEEDY.test(snap.pose);
+    const zooming = snap.pose === ZOOM || snap.pose === `${ZOOM}.burst`;
+    const active = zooming || snap.pose === FLIGHT || SPEEDY.test(snap.pose);
     if (active) STREAM_JOINTS.forEach((joint, i) => this.rig.jointPosition(joint, this.sources[i]!));
     this.streams.update(
-      this.rig.root, this.sources, snap.velocity, active, 1, dt, this.streamTuning,
+      this.rig.root, this.sources, snap.velocity, active, zooming ? 2 : 1, dt, this.streamTuning,
     );
   }
 }

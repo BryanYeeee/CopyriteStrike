@@ -1,6 +1,164 @@
-// RMB zoom, flank and carry (docs/characters/m-man.md §8). Inert until T111.
-import { InertAbility } from '../InertAbility';
+// RMB (docs/characters/m-man.md §8): a hold zooms, a tap bursts. While zooming, LMB throws
+// fly-by punches. Flank, carry and the accel phase come with their own tasks.
+import { MathUtils, Vector3 } from 'three';
+import type { Combatant, CombatHit, HitSpec } from '../../../combat/types';
+import type { ButtonState } from '../../../input/actions';
+import { Cooldown } from '../../Cooldown';
+import { PressGesture } from '../../PressGesture';
+import type { AbilityContext, AbilityModule, AbilitySlot, AbilityStatus } from '../../types';
+import { FLIGHT } from '../flight';
+import { burstSection, zoomSection, type BurstTuning, type ZoomTuning } from './tuning';
+import { ZOOM, ZoomState, type ZoomEntry } from './ZoomState';
 
-export class ZoomAbility extends InertAbility {
-  constructor() { super('mman.zoom', 'Zoom'); }
+/** How long after the press a fly-by punch starts to connect, and stops (s). */
+const STRIKE_FROM = 0.03;
+const STRIKE_TO = 0.18;
+/** The length of its pose (s). */
+export const FLY_PUNCH_TIME = 0.3;
+const STATES = ['ground', 'air', 'slide', FLIGHT];
+
+const _dir = new Vector3();
+const _flat = new Vector3();
+const _at = new Vector3();
+const _from = new Vector3();
+const _to = new Vector3();
+
+export class ZoomAbility implements AbilityModule {
+  readonly id = ZOOM;
+  private readonly shown: AbilityStatus = { label: 'Zoom', cooldown: 0, active: false };
+  private tuning!: ZoomTuning;
+  private burst!: BurstTuning;
+  private state!: ZoomState;
+  private ctx!: AbilityContext;
+  private readonly gesture = new PressGesture();
+  private readonly cooldown = new Cooldown();
+  private readonly interval = new Cooldown();
+  /** Asked for and not yet begun. */
+  private wanted: ZoomEntry | null = null;
+  /** A zoom or burst is under way (or about to be, this tick). */
+  private active = false;
+  private hand: 'L' | 'R' = 'L';
+  /** Seconds since the running fly-by punch began, or null. */
+  private punching: number | null = null;
+  private readonly struck: Combatant[] = [];
+  private readonly last = new Vector3();
+  private readonly spec: HitSpec = { damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: 0 };
+  private readonly contact: CombatHit = { combatant: null, distance: 0, point: new Vector3() };
+
+  init(ctx: AbilityContext): void {
+    this.ctx = ctx;
+    this.tuning = ctx.tuning.register(zoomSection, { owner: ctx.def.id });
+    this.burst = ctx.tuning.register(burstSection, { owner: ctx.def.id });
+    this.state = new ZoomState(this.tuning, this.burst);
+    ctx.motor.registerState(this.state);
+  }
+
+  fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
+    this.cooldown.tick(dt);
+    this.interval.tick(dt);
+    const snap = ctx.motor.snapshot;
+    // Something else took the motor (a hit, a respawn) or the zoom ran out.
+    if (this.active && snap.stateId !== ZOOM) this.stop();
+
+    const phase = this.gesture.update(button, this.tuning.tapTime, 0);
+    if (phase === 'tap' && this.cooldown.ready) this.wanted = 'burst';
+    else if (phase === 'holdStart') this.wanted = 'zoom';
+    else if (phase === 'holdRelease' || phase === 'cancel') {
+      if (this.wanted === 'zoom') this.wanted = null;
+      if (this.active) this.state.released = true;
+    }
+
+    if (this.wanted && !this.active && STATES.includes(snap.stateId) && ctx.gate.allows('zoom')) {
+      this.start(ctx, this.wanted);
+    }
+    // A tap that can't burst now is dropped; a held zoom waits for its chance.
+    if (this.wanted === 'burst') this.wanted = null;
+
+    if (this.active) this.fly(ctx, dt);
+    this.shown.active = this.active;
+    this.shown.cooldown = this.burst.burstCooldown > 0 ? this.cooldown.share : 0;
+  }
+
+  status(): Readonly<AbilityStatus> { return this.shown; }
+
+  slotLabel(slot: AbilitySlot): string | null {
+    return slot === 'primary' && this.active ? 'Fly-by' : null;
+  }
+
+  reset(): void {
+    this.stop();
+    this.gesture.reset();
+    this.cooldown.start(0);
+  }
+
+  dispose(): void {}
+
+  private start(ctx: AbilityContext, entry: ZoomEntry): void {
+    this.wanted = null;
+    this.active = true;
+    this.punching = null;
+    this.hand = 'L';
+    this.last.copy(ctx.self.position);
+    ctx.gate.begin('zoom', () => this.stop());
+    ctx.motor.requestState(ZOOM, entry);
+    if (entry === 'burst') this.cooldown.start(this.burst.burstCooldown);
+  }
+
+  private stop(): void {
+    this.active = false;
+    this.punching = null;
+    this.ctx.gate.end('zoom');
+  }
+
+  /** While zooming: LMB is his, and whatever he flies into is swept for. */
+  private fly(ctx: AbilityContext, dt: number): void {
+    const press = ctx.buttons.raw('primary').pressed;
+    ctx.buttons.claim('primary');
+    const t = this.tuning;
+    if (this.punching !== null) {
+      this.punching += dt;
+      if (this.punching >= FLY_PUNCH_TIME) this.punching = null;
+    }
+    if (press && this.interval.ready) {
+      this.punching = 0;
+      this.struck.length = 0;
+      this.interval.start(t.flyPunchInterval);
+      ctx.events.emit('ability:used', {
+        ability: ZOOM, variant: 'punch', hand: this.hand, duration: FLY_PUNCH_TIME,
+      });
+      this.hand = this.hand === 'L' ? 'R' : 'L';
+    }
+
+    const live = this.punching !== null && this.punching >= STRIKE_FROM && this.punching <= STRIKE_TO;
+    const half = ctx.self.height / 2;
+    _from.copy(this.last).y += half;
+    _to.copy(ctx.self.position).y += half;
+    this.last.copy(ctx.self.position);
+    if (!live) return; // picking up and the charged punch are later tasks
+    const velocity = ctx.motor.snapshot.velocity;
+    if (velocity.lengthSq() > 1) _dir.copy(velocity).normalize();
+    else _dir.copy(ctx.intents.cameraForward);
+    _at.copy(_to).addScaledVector(_dir, t.flyPunchReach);
+    ctx.combat.forEachInRadius(_at, t.flyPunchRadius, ctx.self.id, this.strike);
+    const radius = ctx.self.radius + t.pickupReach;
+    if (ctx.combat.sweep(_from, _to, radius, ctx.self.id, this.contact) && this.contact.combatant) {
+      this.strike(this.contact.combatant);
+    }
+  }
+
+  /** Once per punch per target, along the way he is flying. */
+  private readonly strike = (target: Combatant): void => {
+    if (this.struck.includes(target)) return;
+    this.struck.push(target);
+    const t = this.tuning;
+    const spec = this.spec;
+    spec.damage = t.flyPunchDamage;
+    spec.baseKnockback = t.flyPunchBase;
+    spec.knockbackGrowth = t.flyPunchGrowth;
+    spec.launchAngle = MathUtils.radToDeg(Math.asin(MathUtils.clamp(_dir.y, -1, 1)));
+    spec.landing = 'bounce';
+    _flat.set(_dir.x, 0, _dir.z).normalize();
+    _at.copy(target.position).y += target.height * 0.6;
+    this.ctx.combat.dealHit(target, spec, _flat, this.ctx.self.id, ZOOM, _at);
+  };
 }
