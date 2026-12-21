@@ -38,6 +38,8 @@ export interface FollowContext {
 }
 
 export interface CameraShift {
+  /** Takes the shoulder offset away, whatever it is tuned to. */
+  centred?: boolean;
   shoulder: number;
   up: number;
 }
@@ -174,7 +176,7 @@ export class ThirdPersonCamera {
 
     this.scale = damp(this.scale, this.follow.scale(), SCALE_SHARPNESS, frameDt);
     const wanted = this.follow.shift?.();
-    this.shift.shoulder = damp(this.shift.shoulder, wanted?.shoulder ?? 0, SCALE_SHARPNESS, frameDt);
+    this.shift.shoulder = damp(this.shift.shoulder, wanted?.centred ? -c.shoulderOffset : wanted?.shoulder ?? 0, SCALE_SHARPNESS, frameDt);
     this.shift.up = damp(this.shift.up, wanted?.up ?? 0, SCALE_SHARPNESS, frameDt);
     const low = snap.profile === 'low' ? 1 : 0;
     const blendTime = this.follow.transitionTime();

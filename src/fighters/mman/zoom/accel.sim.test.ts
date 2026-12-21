@@ -58,7 +58,7 @@ it('charges the punch on contact, more the longer he flew, then starts over', ()
   expect(long.moves).toEqual(['hit']);
   expect(long.sim.motor.snapshot.pose).toBe('mman.zoom.endlag');
   long.sim.combat.remove(b);
-  long.sim.run(0.7);
+  long.sim.run(1.1);
   expect(long.sim.motor.snapshot.pose).toBe('mman.zoom');
 });
 
@@ -72,7 +72,7 @@ it('winds up slowly, and still pays the endlag on a miss', () => {
   sim.run(0.45);
   expect(moves).toEqual(['swing']);
   expect(sim.motor.snapshot.pose).toBe('mman.zoom.endlag');
-  sim.run(0.35);
+  sim.run(0.7);
   expect(sim.motor.snapshot.pose).toBe('mman.zoom');
 });
 

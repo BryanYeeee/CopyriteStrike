@@ -218,7 +218,7 @@ export interface AbilityModule {
   /** A pull-back for the camera, as a multiple of its distances; null for no opinion. */
   cameraScale?(): number | null;
   /** Moves the view over the shoulder and up; null leaves it. */
-  cameraShift?(): Readonly<{ shoulder: number; up: number }> | null;
+  cameraShift?(): Readonly<{ shoulder: number; up: number; centred?: boolean }> | null;
   /** A 0..1 reserve drawn under the Space key; null for none. */
   jumpMeter?(): number | null;
   /** The HUD form this fighter is in right now (a key of `def.forms`), or null for the usual one. */

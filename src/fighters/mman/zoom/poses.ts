@@ -68,34 +68,40 @@ function cradle(pose: Pose): void {
 }
 
 /**
- * The pitcher's throw, without leaving the flight: the front knee kicks up, the right arm winds far
- * back, then whips over the top (from RELEASE) as the leg drives down.
+ * The pitcher's wind-up, standing straight up in mid-air: hands together as the front knee comes
+ * high, the right arm drawn far back, then whipped over the top (from RELEASE) into a long stride.
  */
 function pitch(pose: Pose, p: number): void {
   const { lerp, smoothstep } = MathUtils;
-  const kick = smoothstep(p, 0, 0.3);
-  const wind = smoothstep(p, 0.2, 0.62);
-  const throwing = smoothstep(p, RELEASE - 0.04, RELEASE + 0.14);
-  const coil = wind * (1 - throwing);
-  // Rears back to load, and dives back into the line as it comes through.
-  pose.pitch *= lerp(1, 0.55, coil);
-  setJoint(pose, 'upperArmR', lerp(lerp(3.0, -1.7, wind), 2.9, throwing), 0, lerp(0.12, 1.0, coil));
-  setJoint(pose, 'foreArmR', 1.9 * coil);
-  setJoint(pose, 'upperArmL', lerp(lerp(3.0, 1.6, kick), -0.6, throwing), 0, -0.3 * kick);
-  setJoint(pose, 'foreArmL', lerp(1.2 * kick, 1.5, throwing));
-  const twist = lerp(-1.1 * wind, 1.2, throwing);
-  setJoint(pose, 'spine', 0.2 * coil - 0.3 * throwing, twist * 0.45);
-  setJoint(pose, 'chest', 0.15 * coil - 0.2 * throwing, twist * 0.75);
-  setJoint(pose, 'head', 0.55, -twist);
-  setJoint(pose, 'thighL', lerp(2.1 * kick, 0.5, throwing), 0, 0.04);
-  setJoint(pose, 'shinL', lerp(-2.0 * kick, -0.2, throwing));
-  setJoint(pose, 'thighR', lerp(-0.3 * wind, -0.9, throwing), 0, -0.04);
-  setJoint(pose, 'shinR', lerp(-0.4 * wind, -1.6, throwing));
+  const kick = smoothstep(p, 0, 0.32);
+  const wind = smoothstep(p, 0.25, 0.62);
+  const throwing = smoothstep(p, RELEASE - 0.04, RELEASE + 0.16);
+  // Right arm: hands together at the chest, far back and out, then over the top and down across.
+  setJoint(pose, 'upperArmR',
+    lerp(lerp(1.0 * kick, -1.5, wind), 1.0, throwing) + 1.8 * Math.sin(Math.PI * throwing),
+    0, lerp(lerp(-0.2 * kick, 1.3, wind), -0.3, throwing));
+  setJoint(pose, 'foreArmR', lerp(lerp(1.9 * kick, 1.3, wind), 0.1, throwing));
+  // The glove arm points where he is throwing, then tucks.
+  setJoint(pose, 'upperArmL', lerp(lerp(1.0 * kick, 1.6, wind), -0.5, throwing), 0, 0.2 * kick - 0.5 * wind);
+  setJoint(pose, 'foreArmL', lerp(lerp(1.9 * kick, 0.2, wind), 1.8, throwing));
+  // Side-on as he loads, then the hips and shoulders tear through and he folds over the front leg.
+  const twist = lerp(-1.15 * wind, 1.1, throwing);
+  const lean = lerp(0.25 * wind, -0.55, throwing);
+  setJoint(pose, 'hips', 0, twist * 0.4);
+  setJoint(pose, 'spine', lean, twist * 0.4);
+  setJoint(pose, 'chest', lean * 0.6, twist * 0.7);
+  setJoint(pose, 'head', -lean * 0.8, -twist);
+  // Front knee up high, then stepping down and forward.
+  setJoint(pose, 'thighL', lerp(1.9 * kick, 0.9, throwing), 0, -0.05);
+  setJoint(pose, 'shinL', lerp(-2.0 * kick, -0.5, throwing));
+  setJoint(pose, 'footL', -0.5 * kick * (1 - throwing));
+  setJoint(pose, 'thighR', lerp(-0.1 * wind, -0.8, throwing), 0, 0.08);
+  setJoint(pose, 'shinR', lerp(-0.15 * wind, -1.3, throwing));
 }
 
 /** Held where the big throw ended: fist out, shoulders turned through, legs trailing. */
 function followThrough(pose: Pose): void {
-  pose.pitch = -0.5;
+  pose.pitch = -0.15;
   setJoint(pose, 'upperArmR', 1.6, 0, -0.1);
   setJoint(pose, 'upperArmL', -0.9, 0, -0.5);
   setJoint(pose, 'foreArmL', 1.4);
@@ -135,11 +141,12 @@ export function zoomPose(
     followThrough(pose);
     return null;
   }
-  rocket(pose, snap);
+  // The big wind-up is the one move that stands him up.
   if (snap.pose === `${ZOOM}.big`) {
     pitch(pose, snap.stateProgress);
-    return 'flat';
+    return null;
   }
+  rocket(pose, snap);
   if (snap.pose === `${ZOOM}.carry`) {
     cradle(pose);
     return 'flat';

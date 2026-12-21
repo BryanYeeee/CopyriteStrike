@@ -4,6 +4,7 @@
 import { MathUtils, Vector3 } from 'three';
 import type { Combatant, CombatHit, HitSpec } from '../../../combat/types';
 import type { ButtonState } from '../../../input/actions';
+import type { CameraShift } from '../../../camera/ThirdPersonCamera';
 import { Cooldown } from '../../Cooldown';
 import { PressGesture } from '../../PressGesture';
 import type { AbilityContext, AbilityModule, AbilitySlot, AbilityStatus } from '../../types';
@@ -21,6 +22,7 @@ const STRIKE_FROM = 0.03;
 const STRIKE_TO = 0.18;
 /** The length of its pose (s). */
 export const FLY_PUNCH_TIME = 0.3;
+const CENTRED: CameraShift = { shoulder: 0, up: 0, centred: true };
 const STATES = ['ground', 'air', 'slide', FLIGHT, FLANK];
 
 const _dir = new Vector3();
@@ -132,6 +134,12 @@ export class ZoomAbility implements AbilityModule {
   }
 
   status(): Readonly<AbilityStatus> { return this.shown; }
+
+  /** From the faster gear to the end of its punch, the camera sits square behind him. */
+  cameraShift(): Readonly<CameraShift> | null {
+    if (!this.active || this.ctx.motor.snapshot.stateId !== ZOOM) return null;
+    return this.state.accelTime > 0 || this.state.phase === 'endlag' ? CENTRED : null;
+  }
 
   /** Mid-screen: the countdown to the faster gear, then how big the punch has grown. */
   centreNote(): string | null {

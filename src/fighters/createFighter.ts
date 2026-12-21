@@ -264,7 +264,7 @@ export class Fighter implements Combatant {
     return 1;
   }
 
-  cameraShift(): Readonly<{ shoulder: number; up: number }> | null {
+  cameraShift(): Readonly<{ shoulder: number; up: number; centred?: boolean }> | null {
     for (const { module } of this.abilities) {
       const shift = module.cameraShift?.();
       if (shift) return shift;

@@ -133,7 +133,8 @@ export class ZoomState implements MovementState {
         return;
       }
       case 'endlag':
-        v.multiplyScalar(Math.exp(-this.zoom.windupDrag * dt));
+        // Dead stop: he hangs where the big one left him.
+        v.set(0, 0, 0);
         if (this.time < this.endlag) return;
         // Still holding RMB: off he goes again, and the delay starts over.
         if (this.released) this.finish(ctx);
