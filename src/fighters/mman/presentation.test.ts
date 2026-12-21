@@ -158,3 +158,32 @@ it('comes out of the back roll in an X: hands and feet flung wide', () => {
     presenter.dispose();
   }
 });
+
+it.each(['left', 'right'])('barrel rolls %s in flight without leaving the flying position', (way) => {
+  const presenter = createPresenter();
+  const snap = createSnapshot();
+  snap.pose = FLIGHT;
+  snap.velocity.set(0, 0, -16);
+  try {
+    settle(presenter, snap);
+    const joints = jointsOf(presenter);
+    const at = (name: JointName) => joints[name].getWorldPosition(new Vector3());
+    snap.pose = `mman.dodge.${way}.fly`;
+    snap.velocity.set(way === 'right' ? 14 : -14, 0, 0);
+    let rolled = false;
+    for (let i = 0; i <= 20; i++) {
+      snap.stateProgress = i / 20;
+      presenter.update(snap, 1 / 60);
+      presenter.root.updateMatrixWorld(true);
+      const along = at('neck').sub(at('hips')).normalize();
+      // Head stays ahead of the hips and never swings out to a side or overhead.
+      expect(along.z, `frame ${i}`).toBeLessThan(-0.7);
+      expect(Math.abs(along.x), `frame ${i}`).toBeLessThan(0.3);
+      // Halfway round, his left and right have swapped.
+      if (at('upperArmL').x > at('upperArmR').x) rolled = true;
+    }
+    expect(rolled).toBe(true);
+  } finally {
+    presenter.dispose();
+  }
+});

@@ -79,7 +79,7 @@ it('barrel rolls only out of flight', () => {
   sim.run(0.5);
   sim.hold('move.left');
   tapDodge(sim);
-  expect(sim.motor.snapshot.pose).toBe('mman.dodge.left');
+  expect(sim.motor.snapshot.pose).toBe('mman.dodge.left.fly');
 });
 
 it('brakes on a back roll: forward speed gone at once, then the X held, no gravity in the air', () => {

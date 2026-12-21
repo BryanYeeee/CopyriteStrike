@@ -21,14 +21,18 @@ export type FlightLookTuning = SectionValues<typeof flightLookSection>;
 const FULL_SPEED = 14;
 const BOOST_FLATTER = MathUtils.degToRad(10);
 
-/** `time` since take-off drives the dip and the rotation into the flight pitch. */
+/**
+ * `time` since take-off drives the dip and the rotation into the flight pitch. `full` holds the
+ * stretched-out level flight whatever the velocity, for moves made while flying.
+ */
 export function flightPose(
   pose: Pose, snap: MotorSnapshot, time: number, clock: number, tuning: FlightLookTuning,
+  full = false,
 ): void {
   const { x, y, z } = snap.velocity;
   const flat = Math.hypot(x, z);
-  const fast = Math.min(1, Math.hypot(flat, y) / FULL_SPEED);
-  const climb = flat + Math.abs(y) > 0.1 ? Math.atan2(y, flat) : 0;
+  const fast = full ? 1 : Math.min(1, Math.hypot(flat, y) / FULL_SPEED);
+  const climb = !full && flat + Math.abs(y) > 0.1 ? Math.atan2(y, flat) : 0;
   const rise = MathUtils.smoothstep(time, tuning.takeoffDip, tuning.takeoffDip + tuning.takeoffBlend);
   const boost = snap.sprintHeld ? 1 : 0;
   const lean = MathUtils.clamp(

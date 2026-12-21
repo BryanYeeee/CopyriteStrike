@@ -138,6 +138,8 @@ Casual and whimsical, not the two-fist superhero line (that's saved for zoom).
 
 `mman.flightLook` (presentation): takeoffDip 0.08 s · takeoffBlend 0.25 s · flightPitch 65 ° · landingBlend 0.2 s
 
+**Moves made while flying keep the flying position.** Any dodge, punch or other move out of Space flight stays leaning head-first; it never stands him upright first. The flight barrel roll turns about his head-to-toe line, and the somersaults and the X brake start from the flying lean.
+
 ### 6.5 Directional dodge (`dodge/`, Shift tap, ground and air)
 `mman.dodge` replaces the core roll and air roll. The direction comes from `wishDir` relative to the **camera** forward: forward (within 45°, or no input), back (beyond 135°), otherwise left or right. **S, A and D beat W**: holding W, a back or side key still dodges that way. **His facing stays on the camera yaw throughout**; he never turns to face the dodge.
 - **Forward roll:** a tight front somersault: knees hugged to his chest, cape wrapping round him, one full turn about his right axis, opening back into the float. Velocity: the core roll's burst along the direction (`rollSpeed`, decaying). On the ground it keeps the low profile as the core roll does. This replaces the broken first-build animation.

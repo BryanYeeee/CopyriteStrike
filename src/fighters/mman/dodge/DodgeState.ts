@@ -122,11 +122,13 @@ export class DodgeState implements MovementState {
     this.cooldown.start(this.tuning.dodgeCooldown);
   }
 
+  /** A `.fly` suffix marks a dodge out of flight, which keeps him in the flying position. */
   pose(): PoseId {
-    if (this.braking) return `${DODGE}.brake`;
-    const side = this.direction === 'left' || this.direction === 'right';
-    if (side && !this.flying) return this.direction === 'left' ? `${DODGE}.slipLeft` : `${DODGE}.slipRight`;
-    return `${DODGE}.${this.direction}`;
+    const way = this.braking ? 'brake' : this.direction;
+    if (this.flying) return `${DODGE}.${way}.fly`;
+    if (way === 'left') return `${DODGE}.slipLeft`;
+    if (way === 'right') return `${DODGE}.slipRight`;
+    return `${DODGE}.${way}`;
   }
 
   /** Through the roll, then through the brake's hold. */

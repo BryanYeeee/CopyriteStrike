@@ -7,6 +7,7 @@ import { DODGE } from './DodgeState';
 
 const RIGHT = new Vector3(1, 0, 0);
 const BACK = new Vector3(0, 0, 1);
+const _long = new Vector3();
 const SLIP_LEAN = 0.6;
 
 /** A tight front somersault, knees hugged to his chest. */
@@ -21,15 +22,6 @@ function tuck(pose: Pose): void {
   setJoint(pose, 'spine', -0.6);
   setJoint(pose, 'chest', -0.35);
   setJoint(pose, 'neck', -0.35);
-}
-
-/** Arms across the chest, legs together and straight: a barrel. */
-function barrel(pose: Pose): void {
-  setJoint(pose, 'upperArmL', 0.5, 0, -0.1);
-  setJoint(pose, 'foreArmL', 0.5, 0, 1.75);
-  setJoint(pose, 'upperArmR', 0.38, 0, 0.1);
-  setJoint(pose, 'foreArmR', 0.62, 0, -1.75);
-  for (const side of ['L', 'R'] as const) setJoint(pose, `foot${side}`, -0.8);
 }
 
 /** A side slip: lead shoulder first, fist on that hip, the other arm and both legs trailing. */
@@ -70,15 +62,22 @@ function starfish(pose: Pose): void {
 export function dodgePose(pose: Pose, spin: Quaternion, snap: MotorSnapshot): CapeMoment | undefined {
   spin.identity();
   if (!snap.pose.startsWith(DODGE)) return undefined;
-  clearPose(pose); // nothing of the movement pose underneath
+  const [way, flying] = snap.pose.slice(DODGE.length + 1).split('.');
+  // Out of flight the flying pose stays underneath, lean and all; otherwise start clean.
+  if (!flying) clearPose(pose);
   const p = snap.stateProgress;
   const turn = 2 * Math.PI * p * p * (3 - 2 * p);
-  const way = snap.pose.slice(DODGE.length + 1);
   if (way === 'slipLeft' || way === 'slipRight') {
     const side = way === 'slipRight' ? 1 : -1;
     slip(pose, side);
     // Into the dodge and upright again by the end.
     spin.setFromAxisAngle(BACK, -side * SLIP_LEAN * Math.sin(Math.PI * p) ** 0.6);
+    return null;
+  }
+  // A barrel roll turns him about his own head-to-toe line, so he stays flying.
+  if (flying && (way === 'left' || way === 'right')) {
+    _long.set(0, Math.cos(pose.pitch), Math.sin(pose.pitch));
+    spin.setFromAxisAngle(_long, way === 'right' ? turn : -turn);
     return null;
   }
   if (way === 'brake') {
@@ -88,12 +87,9 @@ export function dodgePose(pose: Pose, spin: Quaternion, snap: MotorSnapshot): Ca
   if (way === 'forward') {
     tuck(pose);
     spin.setFromAxisAngle(RIGHT, -turn);
-  } else if (way === 'back') {
+  } else {
     tuck(pose);
     spin.setFromAxisAngle(RIGHT, turn);
-  } else {
-    barrel(pose);
-    spin.setFromAxisAngle(BACK, way === 'right' ? -turn : turn);
   }
   return 'wrap';
 }

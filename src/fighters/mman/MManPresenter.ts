@@ -30,7 +30,7 @@ const STREAM_JOINTS = ['handL', 'handR', 'footL', 'footR', 'upperArmL', 'upperAr
 const BANK_PER_TURN = 0.25;
 const ROLL_AXIS = new Vector3(0, 0, 1);
 /** The dodges that move fast enough to tear the air. */
-const SPEEDY = /^mman\.dodge\.(left|right|back|slipLeft|slipRight)$/;
+const SPEEDY = /^mman\.dodge\.(left|right|back|slipLeft|slipRight)(\.fly)?$/;
 /** Rolls are quick, so the joints take their shape faster. */
 const DODGE_SHARPNESS = 2;
 const _normal = new Vector3();
@@ -124,18 +124,21 @@ export class MManPresenter implements CharacterPresenter {
 
   /** Blends the flight pose over the movement pose, in and back out, and banks into turns. */
   private fly(snap: MotorSnapshot, dt: number): void {
-    const flying = snap.pose === FLIGHT;
+    // Any move made out of flight keeps the flying position (its pose id ends in `.fly`).
+    const inMove = snap.pose.endsWith('.fly');
+    const flying = snap.pose === FLIGHT || inMove;
     const turn = this.yaw === null || dt <= 0 ? 0 : angleDelta(this.yaw, snap.facingYaw) / dt;
     this.yaw = snap.facingYaw;
     const max = MathUtils.degToRad(this.look.bankMax);
-    const bank = flying ? MathUtils.clamp(turn * BANK_PER_TURN, -max, max) : 0;
+    const bank = snap.pose === FLIGHT ? MathUtils.clamp(turn * BANK_PER_TURN, -max, max) : 0;
     this.bank += (bank - this.bank) * (1 - Math.exp(-8 * dt));
 
     if (flying) {
-      this.flightTime = this.flightWeight > 0 ? this.flightTime + dt : 0;
+      // A move arriving from flight is already past the take-off.
+      this.flightTime = inMove ? Math.max(this.flightTime, 1) : this.flightWeight > 0 ? this.flightTime + dt : 0;
       this.flightWeight = 1;
       clearPose(this.flying);
-      flightPose(this.flying, snap, this.flightTime, this.time, this.look);
+      flightPose(this.flying, snap, this.flightTime, this.time, this.look, inMove);
     } else {
       this.flightWeight = Math.max(0, this.flightWeight - dt / this.look.landingBlend);
     }
