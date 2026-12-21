@@ -107,3 +107,36 @@ it('takes a tap straight after a held zoom is let go', () => {
   expect(sim.motor.snapshot.pose).toBe('mman.zoom.burst');
   expect(sim.motor.velocity.length()).toBeCloseTo(48, 0);
 });
+
+it('holds a punch asked for in the startup until the windup ends, then repeats while held', () => {
+  const sim = setup(15);
+  let punches = 0;
+  let strokes = 0;
+  sim.events.on('ability:used', ({ ability }) => {
+    if (ability === 'mman.zoom') punches++;
+    if (ability === 'mman.punch') strokes++;
+  });
+  sim.hold('ability.secondary');
+  sim.run(0.05);
+  sim.hold('ability.primary');
+  sim.run(0.18);
+  expect(punches).toBe(0);
+  sim.run(0.12);
+  expect(punches).toBe(1);
+  sim.run(0.65);
+  expect(punches).toBe(3);
+  expect(strokes).toBe(0);
+});
+
+it('keeps a tapped LMB from the startup for when the zoom begins', () => {
+  const sim = setup(15);
+  let punches = 0;
+  sim.events.on('ability:used', ({ ability }) => { if (ability === 'mman.zoom') punches++; });
+  sim.hold('ability.secondary');
+  sim.run(0.05);
+  sim.hold('ability.primary');
+  sim.run(0.03);
+  sim.release('ability.primary');
+  sim.run(0.5);
+  expect(punches).toBe(1);
+});

@@ -68,6 +68,9 @@ export class Flank {
     return true;
   }
 
+  /** An LMB that came before the flank did: smash on arrival. */
+  queueSmash(): void { this.buffered = true; }
+
   stop(): void {
     if (!this.running) return;
     this.running = false;

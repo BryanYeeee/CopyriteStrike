@@ -1,5 +1,5 @@
 // RMB (docs/characters/m-man.md §8): a hold zooms; a tap flanks an enemy, else bursts. While
-// zooming, LMB throws fly-by punches. Carry and the accel phase come with their own tasks.
+// zooming, LMB throws fly-by punches, repeating while held; one asked for in the startup waits. Carry and the accel phase come with their own tasks.
 import { MathUtils, Vector3 } from 'three';
 import type { Combatant, CombatHit, HitSpec } from '../../../combat/types';
 import type { ButtonState } from '../../../input/actions';
@@ -43,6 +43,8 @@ export class ZoomAbility implements AbilityModule {
   private hand: 'L' | 'R' = 'L';
   /** Seconds since the running fly-by punch began, or null. */
   private punching: number | null = null;
+  /** LMB asked for a punch before he could throw it. */
+  private queued = false;
   private readonly struck: Combatant[] = [];
   private readonly last = new Vector3();
   private readonly spec: HitSpec = { damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: 0 };
@@ -84,6 +86,16 @@ export class ZoomAbility implements AbilityModule {
 
     // A hold out of a flank ends it and zooms from rest.
     if (this.wanted === 'zoom' && this.flank.active) this.flank.stop();
+    // LMB during RMB's startup is for what RMB is about to do.
+    const primary = ctx.buttons.raw('primary');
+    if (!this.active && !this.flank.active && (button.held || this.wanted) && ctx.gate.allows('zoom')) {
+      this.queued ||= primary.pressed || primary.held;
+      ctx.buttons.claim('primary');
+    }
+    if (flanked && this.queued) {
+      this.flank.queueSmash();
+      this.queued = false;
+    }
     this.flank.update(ctx, flanked);
 
     if (this.wanted && !this.active && STATES.includes(snap.stateId) && ctx.gate.allows('zoom')) {
@@ -98,6 +110,7 @@ export class ZoomAbility implements AbilityModule {
     if (this.wanted === 'burst') this.wanted = null;
 
     if (this.active) this.fly(ctx, dt);
+    else if (!button.held && !this.wanted) this.queued = false;
     this.shown.active = this.active || this.flank.active;
     this.shown.cooldown = Math.max(this.cooldown.share, this.flank.cooldown.share);
   }
@@ -114,6 +127,7 @@ export class ZoomAbility implements AbilityModule {
     this.flank.stop();
     this.flank.cooldown.start(0);
     this.gesture.reset();
+    this.queued = false;
     this.cooldown.start(0);
   }
 
@@ -138,14 +152,19 @@ export class ZoomAbility implements AbilityModule {
 
   /** While zooming: LMB is his, and whatever he flies into is swept for. */
   private fly(ctx: AbilityContext, dt: number): void {
-    const press = ctx.buttons.raw('primary').pressed;
+    const { pressed, held } = ctx.buttons.raw('primary');
     ctx.buttons.claim('primary');
     const t = this.tuning;
     if (this.punching !== null) {
       this.punching += dt;
       if (this.punching >= FLY_PUNCH_TIME) this.punching = null;
     }
-    if (press && this.interval.ready) {
+    const snap = ctx.motor.snapshot;
+    // Not until the windup is over; held, one follows another as each finishes.
+    const ready = snap.stateId === ZOOM && snap.pose !== `${ZOOM}.windup`;
+    if (pressed) this.queued = true;
+    if (ready && this.interval.ready && (this.queued || (held && this.punching === null))) {
+      this.queued = false;
       this.punching = 0;
       this.struck.length = 0;
       this.interval.start(t.flyPunchInterval);
