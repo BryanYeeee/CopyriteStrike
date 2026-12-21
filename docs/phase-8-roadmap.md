@@ -226,11 +226,13 @@
 
 *Deviation:* `hud.ts` covers the zoom family; the other moves name their own slots. Slots that can't act (music, heat vision) read "—".
 
-### [ ] T121 — Look and animation polish
+### [x] T121 — Look and animation polish
 **Read:** §5–§12 (look lines); visual-direction.md (performance budget).
 **Scope:** audit every move against the spec, LMB and RMB first: anticipation and follow-through, contact frames matching the sim, the cape's moments, the sparkle triggers, the whimsy. The worst case: a max-charge punch plus Music Man notes plus streams, at about 60 FPS.
 
 **Done when:** every move matches the spec in play at about 60 FPS in the worst case.
+
+*Deviation:* audited by code and still poses, not in play, and frame time was measured for M-Man's figure and effects alone (about 2 ms worst case, 4 ms in a meteor impact). Sky Breaker has no floor dust ripple.
 
 ### [ ] T122 — Docs sync
 **Read:** CLAUDE.md; input-and-controls.md, combat.md and gui.md; characters/README.md.

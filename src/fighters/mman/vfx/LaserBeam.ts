@@ -35,12 +35,13 @@ export class LaserBeam {
     return line;
   });
   private readonly glow = new THREE.Mesh(this.ball, this.red);
+  private readonly sparks = Array.from({ length: 7 }, () => new THREE.Mesh(this.box, this.red));
   private readonly end = new THREE.Vector3();
   private left = 0;
   private time = 0;
 
   constructor() {
-    this.group.add(this.glow);
+    this.group.add(this.glow, ...this.sparks);
     this.group.traverse((o) => { o.frustumCulled = false; });
   }
 
@@ -79,6 +80,19 @@ export class LaserBeam {
     this.stretch(this.lines[2]!, meet, target);
     this.glow.position.copy(target);
     this.glow.scale.setScalar((0.22 + 0.07 * Math.sin(this.time * 47)) / (root.scale.x || 1));
+    this.scatter(target, root.scale.x || 1);
+  }
+
+  /** Short flicks of fire flying off the burn. */
+  private scatter(at: THREE.Vector3, scale: number): void {
+    this.sparks.forEach((spark, i) => {
+      const phase = (this.time * 5 + i * 0.37) % 1;
+      const angle = i * 2.4 + Math.floor(this.time * 5 + i * 0.37) * 1.9;
+      _way.set(Math.cos(angle), Math.sin(angle * 1.7) * 0.6 + 0.5, Math.sin(angle)).normalize();
+      spark.position.copy(at).addScaledVector(_way, (0.15 + phase * 0.7) / scale);
+      spark.quaternion.setFromUnitVectors(FORWARD, _way);
+      spark.scale.set(0.03, 0.03, Math.max(1e-3, 0.3 * (1 - phase))).divideScalar(scale);
+    });
   }
 
   dispose(): void {

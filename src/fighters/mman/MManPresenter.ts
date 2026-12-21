@@ -7,10 +7,12 @@ import { blendPose, clearPose, createPose } from '../../presentation/pose';
 import { MODEL_HEIGHT, type FloorContact, type Socket } from '../../presentation/ProceduralRig';
 import { animationSection, type AnimationTuning } from '../../presentation/tuning';
 import type { CharacterPresenter, PresenterContext } from '../types';
-import { FLYING_PUNCH_ACTIONS, PUNCH_ACTIONS, THROW_ACTION } from './actions';
+import {
+  BIG_ACTION, FLYING_BIG_ACTION, FLYING_PUNCH_ACTIONS, PUNCH_ACTIONS, RELEASE_ACTION, THROW_ACTION,
+} from './actions';
 import { Cape, capeSection, type CapeTuning } from './cape';
 import { dodgePose } from './dodge/poses';
-import { faceSection, Sparkle, type FaceTuning } from './face';
+import { EyeGlow, faceSection, Sparkle, type FaceTuning } from './face';
 import { floatSection, FloatMotion, type FloatTuning } from './floatMotion';
 import { FLIGHT } from './flight';
 import { flightLookSection, flightPose, type FlightLookTuning } from './flightPose';
@@ -54,6 +56,9 @@ const BANK_PER_TURN = 0.25;
 const ROLL_AXIS = new Vector3(0, 0, 1);
 /** The dodges that move fast enough to tear the air. */
 const SPEEDY = /^mman\.dodge\.(left|right|back|slipLeft|slipRight)(\.fly)?$/;
+const BANKING = /^mman\.zoom(\.(accel|burst|carry|laser))?$/;
+/** His eyes burn through laser eyes and heat vision. */
+const LASING = /^mman\.(laser|zoom\.(laser|grill))/;
 /** Rolls are quick, so the joints take their shape faster. */
 const DODGE_SHARPNESS = 2;
 const STRIKE_SHARPNESS = 2.5;
@@ -108,6 +113,7 @@ export class MManPresenter implements CharacterPresenter {
   private flyTime = Infinity;
   private flyLength = 0.3;
   private readonly sparkle = new Sparkle();
+  private readonly eyes = new EyeGlow();
   private readonly streams = new AirStreams();
   private readonly sources = STREAM_JOINTS.map(() => new Vector3());
   private time = 0;
@@ -119,6 +125,7 @@ export class MManPresenter implements CharacterPresenter {
   constructor(private readonly ctx: PresenterContext) {
     this.rig = createMManPortrait(ctx.def.body.standingHeight);
     this.rig.mount('head', this.sparkle.object);
+    this.rig.mount('head', this.eyes.object);
     this.rig.mount('hips', this.guitar.object);
     this.rig.root.add(this.streams.mesh);
     const owner = ctx.def.id;
@@ -138,8 +145,7 @@ export class MManPresenter implements CharacterPresenter {
       }
       if (move.ability === FLANK) {
         if (move.variant === 'arrive') this.sparkle.pop();
-        // The smash is the right cross, drawn out.
-        if (move.variant === 'smash') this.play(1, 'R', move.duration ?? 0.42);
+        if (move.variant === 'smash') this.bigPunch(move.duration ?? 0.42);
         if (move.variant === 'hit') this.impact(move, 2);
         return;
       }
@@ -153,6 +159,7 @@ export class MManPresenter implements CharacterPresenter {
           this.notes.daze(move.x ?? 0, move.y ?? 0, move.z ?? 0, move.duration ?? 0.7);
         }
         if (move.variant === 'beat') {
+          this.cape.bounce();
           this.notes.burst(move.x ?? 0, move.y ?? 0, move.z ?? 0, move.radius ?? 5, move.charge ?? 12);
         }
         return;
@@ -172,6 +179,7 @@ export class MManPresenter implements CharacterPresenter {
       }
       if (move.ability === GRILL) {
         this.sparkle.pop();
+        this.actions.play(RELEASE_ACTION, 0.4);
         return;
       }
       if (move.ability === LASER) {
@@ -189,8 +197,7 @@ export class MManPresenter implements CharacterPresenter {
         return;
       }
       if (move.ability === CARRY) {
-        // The launch punch is the right cross, drawn out.
-        if (move.variant === 'launch') this.play(1, 'R', move.duration ?? 0.46);
+        if (move.variant === 'launch') this.bigPunch(move.duration ?? 0.46);
         if (move.variant === 'throw') this.actions.play(THROW_ACTION, move.duration ?? 0.4);
         if (move.variant === 'hit') this.impact(move, 2);
         return;
@@ -237,6 +244,7 @@ export class MManPresenter implements CharacterPresenter {
     pose.drop -= motion.lift / (this.ctx.def.body.standingHeight / MODEL_HEIGHT);
     this.cape.update(pose, snap, dt, this.capeTuning, motion.side, zoom ?? moment ?? null);
     this.sparkle.update(dt, snap.pose === 'idle', this.face);
+    this.eyes.update(dt, LASING.test(snap.pose));
 
     motion.tilt(rig.tilt).multiply(_bank.setFromAxisAngle(ROLL_AXIS, this.bank));
     // The strike snaps out to its contact; winding up and coming back are eased.
@@ -274,6 +282,7 @@ export class MManPresenter implements CharacterPresenter {
   dispose(): void {
     this.unsubscribe();
     this.sparkle.dispose();
+    this.eyes.dispose();
     this.streams.dispose();
     this.rings.dispose();
     this.ghosts.dispose();
@@ -286,8 +295,22 @@ export class MManPresenter implements CharacterPresenter {
     this.rig.dispose();
   }
 
+  /** The flank smash and the launch punch: the big right, with the cross's swollen fist. */
+  private bigPunch(duration: number): void {
+    this.freeze = 0;
+    this.actions.play(this.inFlight() ? FLYING_BIG_ACTION : BIG_ACTION, duration);
+    this.punch.index = 1;
+    this.punch.time = 0;
+    this.punch.length = duration;
+    this.cape.whip(1);
+  }
+
+  private inFlight(): boolean {
+    return this.lastPose === FLIGHT || this.lastPose.startsWith(ZOOM);
+  }
+
   private play(index: number, hand: 'L' | 'R', duration: number): void {
-    const flying = this.lastPose === FLIGHT || this.lastPose.startsWith(ZOOM);
+    const flying = this.inFlight();
     const set = flying ? FLYING_PUNCH_ACTIONS : PUNCH_ACTIONS;
     const action = set[index];
     if (!action) return;
@@ -334,7 +357,8 @@ export class MManPresenter implements CharacterPresenter {
     const turn = this.yaw === null || dt <= 0 ? 0 : angleDelta(this.yaw, snap.facingYaw) / dt;
     this.yaw = snap.facingYaw;
     const max = MathUtils.degToRad(this.look.bankMax);
-    const bank = snap.pose === FLIGHT ? MathUtils.clamp(turn * BANK_PER_TURN, -max, max) : 0;
+    // Zooming flat out, he leans into his turns too.
+    const bank = snap.pose === FLIGHT || BANKING.test(snap.pose) ? MathUtils.clamp(turn * BANK_PER_TURN, -max, max) : 0;
     this.bank += (bank - this.bank) * (1 - Math.exp(-8 * dt));
 
     if (flying) {

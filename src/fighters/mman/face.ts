@@ -67,6 +67,48 @@ export function headParts(): RigPart[] {
   return parts;
 }
 
+/** Red fire in his eyes for laser eyes and heat vision. Mount it on the head joint. */
+export class EyeGlow {
+  readonly object = new THREE.Group();
+  private readonly geometry = new THREE.SphereGeometry(1, 10, 8);
+  private readonly core = new THREE.MeshBasicMaterial({ color: 0xffd9c8 });
+  private readonly halo = new THREE.MeshBasicMaterial({
+    color: 0xff2a1f, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  private readonly halos: THREE.Mesh[] = [];
+  private lit = 0;
+  private time = 0;
+
+  constructor() {
+    for (const s of [-1, 1]) {
+      const eye = new THREE.Group();
+      eye.position.set(s * 0.054, 0.134, -0.138);
+      const core = new THREE.Mesh(this.geometry, this.core);
+      core.scale.set(0.019, 0.01, 0.008);
+      const halo = new THREE.Mesh(this.geometry, this.halo);
+      this.halos.push(halo);
+      eye.add(core, halo);
+      this.object.add(eye);
+    }
+    this.object.visible = false;
+  }
+
+  update(dt: number, on: boolean): void {
+    this.time += dt;
+    this.lit = THREE.MathUtils.clamp(this.lit + (on ? dt : -dt) / 0.12, 0, 1);
+    this.object.visible = this.lit > 0;
+    const flicker = 1 + 0.18 * Math.sin(this.time * 38);
+    for (const halo of this.halos) halo.scale.set(0.032 * flicker, 0.018 * flicker, 0.012).multiplyScalar(this.lit);
+  }
+
+  dispose(): void {
+    this.object.removeFromParent();
+    this.geometry.dispose();
+    this.core.dispose();
+    this.halo.dispose();
+  }
+}
+
 /** A four-point glint that pops, turns a little and goes. Mount it on the head joint. */
 export class Sparkle {
   readonly object = new THREE.Group();

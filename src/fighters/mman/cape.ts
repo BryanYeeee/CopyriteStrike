@@ -58,6 +58,11 @@ export class Cape {
     }
   }
 
+  /** A hop on the beat of his music. */
+  bounce(): void {
+    for (const s of this.segments) s.liftSpeed += 1.8;
+  }
+
   /** Writes the mantle joints into `pose`, whose pitch must already be final. */
   update(
     pose: Pose, snap: MotorSnapshot, dt: number, t: CapeTuning, side: number, moment: CapeMoment,

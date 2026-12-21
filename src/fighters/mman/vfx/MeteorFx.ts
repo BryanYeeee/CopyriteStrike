@@ -3,11 +3,11 @@
 // and placed in world space although held in the figure. Render only.
 import * as THREE from 'three';
 
-const DUST = 44;
+const DUST = 28;
 const ROCKS = 36;
 const SPARKS = 48;
 const STREAKS = 18;
-const TRAIL = 26;
+const TRAIL = 16;
 const CRACKS = 18;
 const GRAVITY = 26;
 const WAVE = 0.5;
@@ -54,6 +54,36 @@ function fade(geometry: THREE.BufferGeometry, from: number, to: number): THREE.B
   return geometry;
 }
 
+/** One draw for many of the same shape, each placed by a stand-in that is never in the scene. */
+class Batch {
+  readonly mesh: THREE.InstancedMesh;
+  readonly parts: THREE.Object3D[];
+
+  constructor(geometry: THREE.BufferGeometry, material: THREE.Material, count: number) {
+    this.mesh = new THREE.InstancedMesh(geometry, material, count);
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+    this.parts = Array.from({ length: count }, () => {
+      const part = new THREE.Object3D();
+      part.visible = false;
+      return part;
+    });
+  }
+
+  /** Call once the stand-ins have moved. */
+  write(): void {
+    let any = false;
+    this.parts.forEach((part, i) => {
+      any ||= part.visible;
+      if (part.visible) part.updateMatrix();
+      else part.matrix.makeScale(0, 0, 0);
+      this.mesh.setMatrixAt(i, part.matrix);
+    });
+    this.mesh.visible = any;
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
 interface Bit<T extends THREE.Object3D = THREE.Object3D> {
   readonly object: T;
   readonly velocity: THREE.Vector3;
@@ -77,13 +107,14 @@ export class MeteorFx {
   private readonly pillar: THREE.Mesh;
   private readonly waves: THREE.Mesh[];
   private readonly scorch: THREE.Mesh;
-  private readonly cracks: THREE.Mesh[];
+  private readonly cracks: Batch;
+  private readonly batches: Batch[];
   private readonly nose: THREE.Group;
   private readonly dust: Bit<THREE.Sprite>[];
   private readonly rocks: Bit[];
   private readonly sparks: Bit[];
   private readonly trail: Bit<THREE.Sprite>[];
-  private readonly streaks: THREE.Mesh[];
+  private readonly streaks: Batch;
 
   private readonly centre = new THREE.Vector3();
   private radius = 0;
@@ -134,18 +165,21 @@ export class MeteorFx {
     this.pillar = mesh(this.tube, beam);
     this.waves = [flat(0xffffff), flat(0xffa040), flat(0xd9c3a0, false)].map((m) => mesh(this.band, m));
     this.scorch = mesh(this.disc, flat(0x17100c, false));
-    const dark = flat(0x0d0906, false);
-    this.cracks = Array.from({ length: CRACKS }, () => mesh(this.box, dark));
+    this.cracks = new Batch(this.box, flat(0x0d0906, false), CRACKS);
     const stone = new THREE.MeshStandardMaterial({ color: 0x6d625a, roughness: 1, flatShading: true });
     this.materials.push(stone);
-    this.rocks = Array.from({ length: ROCKS }, () => bit(new THREE.Mesh(this.rock, stone)));
-    const ember = flat(0xffc560);
-    this.sparks = Array.from({ length: SPARKS }, () => bit(new THREE.Mesh(this.box, ember)));
+    const rubble = new Batch(this.rock, stone, ROCKS);
+    const embers = new Batch(this.box, flat(0xffc560), SPARKS);
+    const still = (object: THREE.Object3D): Bit => ({ object, velocity: new THREE.Vector3(), age: 0, life: 0, size: 1 });
+    this.rocks = rubble.parts.map(still);
+    this.sparks = embers.parts.map(still);
     this.dust = Array.from({ length: DUST }, (_, i) => bit(sprite(i % 3 === 0 ? 0x6f5c48 : 0xa8927a, false)));
     this.trail = Array.from({ length: TRAIL }, (_, i) => bit(sprite(i % 2 === 0 ? 0xff7a1f : 0xffc14a, true)));
     const wind = flat(0xeaf6ff);
     wind.opacity = 0.55;
-    this.streaks = Array.from({ length: STREAKS }, () => mesh(this.box, wind));
+    this.streaks = new Batch(this.box, wind, STREAKS);
+    this.batches = [rubble, embers, this.cracks, this.streaks];
+    for (const batch of this.batches) this.group.add(batch.mesh);
 
     // The burning shock round his leading fists.
     this.nose = new THREE.Group();
@@ -204,7 +238,7 @@ export class MeteorFx {
       d.life = 0.8 + noise(i, 14) * 0.9;
     });
     // Jagged: each crack is two lengths, the outer bent off the inner.
-    this.cracks.forEach((crack, i) => {
+    this.cracks.parts.forEach((crack, i) => {
       const arm = Math.floor(i / 2);
       const outer = i % 2 === 1;
       const base = (arm / (CRACKS / 2)) * Math.PI * 2 + noise(arm, 15) * 0.6;
@@ -241,11 +275,13 @@ export class MeteorFx {
     this.group.matrixWorldNeedsUpdate = true;
     this.fall(diving, position, dt);
     this.burst(dt);
+    for (const batch of this.batches) batch.write();
   }
 
   dispose(): void {
     this.group.removeFromParent();
     this.texture.dispose();
+    for (const batch of this.batches) batch.mesh.dispose();
     for (const item of [this.box, this.rock, this.disc, this.band, this.tube, this.cone, ...this.materials]) {
       item.dispose();
     }
@@ -259,7 +295,7 @@ export class MeteorFx {
       this.nose.scale.setScalar(1 + 0.08 * Math.sin(this.clock * 60));
       this.trailIn -= dt;
       if (this.trailIn <= 0) {
-        this.trailIn = 0.016;
+        this.trailIn = TRAIL_LIFE / TRAIL;
         const t = this.trail[this.nextTrail]!;
         const i = this.nextTrail;
         this.nextTrail = (i + 1) % TRAIL;
@@ -272,7 +308,7 @@ export class MeteorFx {
         t.life = TRAIL_LIFE;
       }
     }
-    this.streaks.forEach((streak, i) => {
+    this.streaks.parts.forEach((streak, i) => {
       streak.visible = diving;
       if (!diving) return;
       const angle = i * GOLDEN;
@@ -322,8 +358,8 @@ export class MeteorFx {
       this.scorch.scale.setScalar(radius * 0.38);
       (this.scorch.material as THREE.MeshBasicMaterial).opacity = 0.65 * fade;
     }
-    for (const crack of this.cracks) crack.visible = crater;
-    if (crater) (this.cracks[0]!.material as THREE.MeshBasicMaterial).opacity = 0.85 * fade;
+    for (const crack of this.cracks.parts) crack.visible = crater;
+    if (crater) (this.cracks.mesh.material as THREE.MeshBasicMaterial).opacity = 0.85 * fade;
 
     for (const r of this.rocks) {
       r.age += dt;
