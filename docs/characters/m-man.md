@@ -316,7 +316,7 @@ The heart of the self-rally: get behind the enemy, punch it back toward where yo
 - Added on request: a mid-air laser dance, and the camera tipping down on a dive and a spike.
 - Carrying isn't synchronised in shared lobbies.
 
-**Open for the feel gate (T123)**
+**Kept as built at sign-off (T123)**
 1. Flight 24 m/s (Shift 30) and ground 8 / 11 (§4).
 2. The slide's lounging look (§6.2).
 3. Dodges have no charges, so the back-roll brake can be repeated in the air (§6.5).

@@ -242,7 +242,9 @@
 
 ⏸ **Checkpoint 5: full kit review.**
 
-### [ ] T123 — Feel gate
+### [x] T123 — Feel gate
 **Scope:** the user plays the whole kit and tunes with F1. Bake the exported JSON as CLAUDE.md describes. Settle or keep each §15 item.
 
 **Done when:** the user signs off M-Man.
+
+*Deviation:* signed off with the current defaults; no tuned values were exported, and the §15 items stay as built.
