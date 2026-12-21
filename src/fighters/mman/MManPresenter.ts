@@ -25,6 +25,8 @@ import { zoomPose, type FlyPunch } from './zoom/poses';
 import { ZOOM } from './zoom/ZoomState';
 import { FLANK } from './zoom/FlankState';
 import { CARRY } from './zoom/Carry';
+import { CHARGED } from './zoom/Charged';
+import { FistGlow } from './vfx/FistGlow';
 
 // The raised emblem and folded cape both extend beyond the shared rig's roll contacts.
 const contacts: FloorContact[] = [
@@ -70,6 +72,7 @@ export class MManPresenter implements CharacterPresenter {
   private readonly ringTuning: AirRingsTuning;
   private readonly rings = new AirRings();
   private readonly ghosts = new Ghosts();
+  private readonly glow = new FistGlow();
   private lastPose = '';
   private readonly pose = createPose();
   private readonly flying = createPose();
@@ -116,6 +119,15 @@ export class MManPresenter implements CharacterPresenter {
         // The smash is the right cross, drawn out.
         if (move.variant === 'smash') this.play(1, 'R', move.duration ?? 0.42);
         if (move.variant === 'hit') this.impact(move, 2);
+        return;
+      }
+      if (move.ability === CHARGED) {
+        // A huge straight left.
+        if (move.variant === 'swing') this.play(0, 'L', move.duration ?? 0.45);
+        if (move.variant === 'hit') {
+          this.impact(move, Math.min(3, (move.duration ?? 0) / 0.05));
+          this.sparkle.pop();
+        }
         return;
       }
       if (move.ability === CARRY) {
@@ -175,6 +187,8 @@ export class MManPresenter implements CharacterPresenter {
     _drift.copy(snap.velocity).normalize();
     this.ghosts.update(rig.root, snap.pose === FLANK, _centre, _drift, dt);
     this.stream(snap, dt);
+    const charging = snap.pose === `${ZOOM}.accel` || snap.pose === `${ZOOM}.big`;
+    this.glow.update(rig, charging, dt);
   }
 
   getSocket(name: Socket, out: Vector3): Vector3 { return this.rig.socket(name, out); }
@@ -185,6 +199,7 @@ export class MManPresenter implements CharacterPresenter {
     this.streams.dispose();
     this.rings.dispose();
     this.ghosts.dispose();
+    this.glow.dispose();
     this.rig.dispose();
   }
 
@@ -258,6 +273,12 @@ export class MManPresenter implements CharacterPresenter {
     if (snap.pose === this.lastPose) return;
     this.lastPose = snap.pose;
     _centre.copy(snap.position).y += this.ctx.def.body.standingHeight * 0.6;
+    // The sonic ring as he kicks into the faster gear.
+    if (snap.pose === `${ZOOM}.accel` && snap.velocity.lengthSq() > 1) {
+      _normal.copy(snap.velocity).normalize();
+      this.rings.burst(_centre, _normal, _drift.copy(_normal).multiplyScalar(-8), 3, 2.2);
+      return;
+    }
     if (snap.pose === `${ZOOM}.burst` && snap.velocity.lengthSq() > 1) {
       _normal.copy(snap.velocity).normalize();
       this.rings.burst(_centre, _normal, _drift.copy(_normal).multiplyScalar(-6), this.ringTuning.ringCount);
@@ -280,11 +301,13 @@ export class MManPresenter implements CharacterPresenter {
   }
 
   private stream(snap: MotorSnapshot, dt: number): void {
-    const zooming = snap.pose === ZOOM || snap.pose === `${ZOOM}.burst`;
+    const fast = snap.pose === `${ZOOM}.accel` || snap.pose === `${ZOOM}.big`;
+    const zooming = fast || snap.pose === ZOOM || snap.pose === `${ZOOM}.burst` ||
+      snap.pose === `${ZOOM}.carry`;
     const active = zooming || snap.pose === FLANK || snap.pose === FLIGHT || SPEEDY.test(snap.pose);
     if (active) STREAM_JOINTS.forEach((joint, i) => this.rig.jointPosition(joint, this.sources[i]!));
     this.streams.update(
-      this.rig.root, this.sources, snap.velocity, active, zooming || snap.pose === FLANK ? 2 : 1, dt, this.streamTuning,
+      this.rig.root, this.sources, snap.velocity, active, fast ? 3.5 : zooming || snap.pose === FLANK ? 2 : 1, dt, this.streamTuning,
     );
   }
 }

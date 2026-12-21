@@ -225,7 +225,7 @@ The heart of the self-rally: get behind the enemy, punch it back toward where yo
 - After it the phase ends: speed resets to `zoomSpeed`, `t` to 0. If RMB is still held he keeps zooming (and the delay starts again).
 - **Exit drift in the accel phase:** `min(drift + driftPerSpeed · (v − zoomSpeed), driftMax)`.
 
-`mman.accel`: accelDelay 5 s · accelTau 6 s · accelMaxSpeed 70 m/s [30–120] · chargeGain 1 · chargeHalf 3 s · bigDamage 10 % · bigBase 18 m/s · bigGrowth 25 m/s · speedGain 0.3 · bigEndlag 0.3 s · endlagMax 0.9 s · hitstopMax 0.25 s · vfxMax 3 · driftPerSpeed 0.012 s per m/s · driftMax 0.8 s
+`mman.accel`: accelDelay 5 s · accelTau 6 s · accelMaxSpeed 70 m/s [30–120] · chargeGain 1 · chargeHalf 3 s · bigDamage 10 % · bigBase 18 m/s · bigGrowth 47.5 m/s · speedGain 0.3 · bigWindow 0.2 s (a pressed punch stays live this long) · bigHitstop 0.05 s · bigEndlag 0.3 s · endlagMax 0.9 s · hitstopMax 0.25 s · vfxMax 3 · driftPerSpeed 0.012 s per m/s · driftMax 0.8 s
 
 ## 9. 1: Laser eyes (`laser/`, hold)
 ### 9.1 The beam

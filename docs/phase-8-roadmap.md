@@ -145,13 +145,15 @@
 
 *Deviation:* the launch speed follows his flying speed, not their percent (asked for in play); the launch punch draws as the right cross; an enemy just hit or thrown can't be picked up again for 0.4 s; carrying isn't synchronised in shared lobbies. Feel not checked in play.
 
-### [ ] T114 — Accel phase and the charged punch
+### [x] T114 — Accel phase and the charged punch
 **Read:** §8.5.
 **Scope:** `zoom/charge.ts` (pure: the speed curve, `m`, endlag, hitstop, drift, all capped where the spec says); the accel phase with its sonic ring, thicker streams and fist glow; the charged punch on press or contact; the scaled, capped impact look; the reset after it.
 
 **Tests:** §16 "Accel"; `charge.ts` against the example values in §8.5.
 
 **Done when:** after 5 s of zooming he visibly kicks into a faster gear; the next punch or contact sends the dummy flying with a huge impact that grows with how long he flew, and longer laps make it bigger with less and less gain.
+
+*Deviation:* big growth is 47.5 m/s (the checkpoint 2 knockback raise); a pressed charged punch stays live for `bigWindow`; it draws as the left jab. Feel not checked in play.
 
 ⏸ **Checkpoint 3: the air rally.** This is the kit's core; spend the review here. Try:
 - Pick up, launch-punch, chase, flank, smash, bounce, flank again.

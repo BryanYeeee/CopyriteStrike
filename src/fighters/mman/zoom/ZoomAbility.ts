@@ -1,6 +1,6 @@
 // RMB (docs/characters/m-man.md §8): a hold zooms; a tap flanks an enemy, else bursts. While
 // zooming, LMB throws fly-by punches, repeating while held; one asked for in the startup waits.
-// Flying into an enemy picks them up (Carry). The accel phase comes with its own task.
+// Flying into an enemy picks them up (Carry); after long enough, the punch is charged (Charged).
 import { MathUtils, Vector3 } from 'three';
 import type { Combatant, CombatHit, HitSpec } from '../../../combat/types';
 import type { ButtonState } from '../../../input/actions';
@@ -8,7 +8,9 @@ import { Cooldown } from '../../Cooldown';
 import { PressGesture } from '../../PressGesture';
 import type { AbilityContext, AbilityModule, AbilitySlot, AbilityStatus } from '../../types';
 import { FLIGHT } from '../flight';
+import { accelSection, type AccelTuning } from './accelTuning';
 import { Carry } from './Carry';
+import { Charged } from './Charged';
 import { Flank } from './Flank';
 import { FLANK } from './FlankState';
 import { burstSection, zoomSection, type BurstTuning, type ZoomTuning } from './tuning';
@@ -37,6 +39,10 @@ export class ZoomAbility implements AbilityModule {
   private readonly gesture = new PressGesture();
   private readonly flank = new Flank();
   private readonly carry = new Carry();
+  private accel!: AccelTuning;
+  private readonly charged = new Charged(() => this.accel, () => this.tuning, () => this.state);
+  /** The tray's labels, rebuilt only when their number changes. */
+  private readonly labels = { big: '', bigAt: -1, accel: '', accelAt: -1 };
   private readonly cooldown = new Cooldown();
   private readonly interval = new Cooldown();
   /** Asked for and not yet begun. */
@@ -57,10 +63,12 @@ export class ZoomAbility implements AbilityModule {
     this.ctx = ctx;
     this.tuning = ctx.tuning.register(zoomSection, { owner: ctx.def.id });
     this.burst = ctx.tuning.register(burstSection, { owner: ctx.def.id });
-    this.state = new ZoomState(this.tuning, this.burst);
+    this.accel = ctx.tuning.register(accelSection, { owner: ctx.def.id });
+    this.state = new ZoomState(this.tuning, this.burst, this.accel);
     ctx.motor.registerState(this.state);
     this.flank.init(ctx);
     this.carry.init(ctx, this.tuning);
+    this.charged.init(ctx);
   }
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
@@ -118,6 +126,7 @@ export class ZoomAbility implements AbilityModule {
     if (this.active) this.fly(ctx, dt);
     else if (!button.held && !this.wanted) this.queued = false;
     this.state.carrying = this.carry.holding;
+    this.charged.sync();
     this.shown.active = this.active || this.flank.active;
     this.shown.cooldown = Math.max(this.cooldown.share, this.flank.cooldown.share);
   }
@@ -125,7 +134,21 @@ export class ZoomAbility implements AbilityModule {
   status(): Readonly<AbilityStatus> { return this.shown; }
 
   slotLabel(slot: AbilitySlot): string | null {
+    const accel = this.active && this.state.accelTime > 0;
+    const labels = this.labels;
+    if (slot === 'secondary') {
+      if (this.carry.holding) return 'Throw';
+      if (!accel) return null;
+      const at = Math.floor(this.state.accelTime * 10);
+      if (at !== labels.accelAt) labels.accel = `Accel ${((labels.accelAt = at) / 10).toFixed(1)} s`;
+      return labels.accel;
+    }
     if (slot !== 'primary') return null;
+    if (accel) {
+      const at = Math.floor(this.state.charge * 10);
+      if (at !== labels.bigAt) labels.big = `Big ×${((labels.bigAt = at) / 10).toFixed(1)}`;
+      return labels.big;
+    }
     if (this.flank.active) return 'Smash';
     return this.carry.holding ? 'Launch' : this.active ? 'Fly-by' : null;
   }
@@ -154,6 +177,7 @@ export class ZoomAbility implements AbilityModule {
 
   private stop(): void {
     this.carry.drop();
+    this.charged.reset();
     this.active = false;
     this.punching = null;
     this.ctx.gate.end('zoom');
@@ -177,6 +201,19 @@ export class ZoomAbility implements AbilityModule {
       this.last.copy(ctx.self.position);
       return;
     }
+    const half = ctx.self.height / 2;
+    _from.copy(this.last).y += half;
+    _to.copy(ctx.self.position).y += half;
+    this.last.copy(ctx.self.position);
+    // Hanging after the big one: nothing to do. In the accel phase, LMB and contact are the big one.
+    const zooming = snap.stateId === ZOOM;
+    const hanging = zooming && this.state.phase === 'endlag';
+    if (hanging || (zooming && this.charged.armed)) {
+      this.queued = false;
+      this.punching = null;
+      if (!hanging) this.charged.update(ctx, dt, pressed, _from, _to);
+      return;
+    }
     // Not until the windup is over; held, one follows another as each finishes.
     const ready = snap.stateId === ZOOM && snap.pose !== `${ZOOM}.windup`;
     if (pressed) this.queued = true;
@@ -192,10 +229,6 @@ export class ZoomAbility implements AbilityModule {
     }
 
     const live = this.punching !== null && this.punching >= STRIKE_FROM && this.punching <= STRIKE_TO;
-    const half = ctx.self.height / 2;
-    _from.copy(this.last).y += half;
-    _to.copy(ctx.self.position).y += half;
-    this.last.copy(ctx.self.position);
     const radius = ctx.self.radius + t.pickupReach;
     if (!live) {
       // Flown into without a punch: into his arms.

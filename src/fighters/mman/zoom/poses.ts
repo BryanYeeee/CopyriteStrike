@@ -66,6 +66,21 @@ function cradle(pose: Pose): void {
   }
 }
 
+/** Held where the big left ended: fist out, shoulders turned through, legs trailing. */
+function followThrough(pose: Pose): void {
+  pose.pitch = -0.5;
+  setJoint(pose, 'upperArmL', 1.6, 0, 0.1);
+  setJoint(pose, 'upperArmR', -0.9, 0, 0.5);
+  setJoint(pose, 'foreArmR', 1.4);
+  setJoint(pose, 'spine', -0.2, -0.5);
+  setJoint(pose, 'chest', -0.15, -0.8);
+  setJoint(pose, 'head', 0.3, 1.1);
+  setJoint(pose, 'thighL', -0.2);
+  setJoint(pose, 'shinL', -0.4);
+  setJoint(pose, 'thighR', 0.8);
+  setJoint(pose, 'shinR', -1.4);
+}
+
 /** Stretched along the arc on the way round; cocked and waiting once there. */
 function flankPose(pose: Pose, snap: MotorSnapshot): CapeMoment {
   clearPose(pose);
@@ -87,6 +102,10 @@ export function zoomPose(
   clearPose(pose);
   if (snap.pose === `${ZOOM}.windup`) {
     windup(pose);
+    return null;
+  }
+  if (snap.pose === `${ZOOM}.endlag`) {
+    followThrough(pose);
     return null;
   }
   rocket(pose, snap);

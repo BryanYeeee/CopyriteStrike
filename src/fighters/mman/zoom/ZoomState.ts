@@ -1,14 +1,16 @@
 // The zoom and the burst (docs/characters/m-man.md §8.1, §8.2): a windup, a rocket toward the
-// camera, and a short drift out of it.
+// camera, a faster gear after long enough (§8.5), and a drift out of it.
 import { Vector3 } from 'three';
 import { yawFromDirection } from '../../../movement/states/common';
 import type { MotorContext, MovementState, PoseId } from '../../../movement/types';
 import { FLIGHT } from '../flight';
+import type { AccelTuning } from './accelTuning';
+import { chargeAt, driftFor, speedAt } from './charge';
 import type { BurstTuning, ZoomTuning } from './tuning';
 
 export const ZOOM = 'mman.zoom';
 export type ZoomEntry = 'zoom' | 'burst';
-type Phase = 'windup' | 'zoom' | 'drift' | 'burst' | 'decay';
+type Phase = 'windup' | 'zoom' | 'drift' | 'burst' | 'decay' | 'endlag';
 
 const _want = new Vector3();
 
@@ -22,18 +24,47 @@ export class ZoomState implements MovementState {
   released = false;
   /** Someone is in his arms. */
   carrying = false;
+  /** The charged punch is live. */
+  swinging = false;
+  /** Seconds of unbroken zoom; held at none while he carries. */
+  private flown = 0;
+  private driftTime = 0;
+  private endlag = 0;
+  private freeze = 0;
   /** A burst asked for while he is still coming out of the last zoom. */
   private again = false;
   private time = 0;
   private speed = 0;
   private readonly dir = new Vector3();
 
-  constructor(private readonly zoom: ZoomTuning, private readonly burst: BurstTuning) {}
+  constructor(
+    private readonly zoom: ZoomTuning,
+    private readonly burst: BurstTuning,
+    private readonly accel: AccelTuning,
+  ) {}
+
+  /** Seconds into the accel phase. */
+  get accelTime(): number { return Math.max(0, this.flown - this.accel.accelDelay); }
+
+  /** How big the charged punch would be now. */
+  get charge(): number { return chargeAt(this.accelTime, this.accel.chargeGain, this.accel.chargeHalf); }
+
+  /** After the charged punch: he hangs in its follow-through, hitstop first. */
+  startEndlag(time: number, freeze: number): void {
+    this.phase = 'endlag';
+    this.time = this.flown = 0;
+    this.swinging = false;
+    this.endlag = time;
+    this.freeze = freeze;
+  }
 
   profile() { return 'standing' as const; }
 
   /** On the way out: a new tap may take over. */
-  get ending(): boolean { return this.released || this.phase === 'drift' || this.phase === 'decay'; }
+  get ending(): boolean {
+    if (this.phase === 'endlag') return false;
+    return this.released || this.phase === 'drift' || this.phase === 'decay';
+  }
 
   /** Only a flank, once the zoom is on its way out. */
   canBeInterrupted(byId: string): boolean { return byId === 'mman.flank' && this.ending; }
@@ -41,8 +72,8 @@ export class ZoomState implements MovementState {
   burstAgain(): void { this.again = true; }
 
   enter(ctx: MotorContext, _from: string, payload?: unknown): void {
-    this.released = this.again = false;
-    this.time = 0;
+    this.released = this.again = this.swinging = false;
+    this.time = this.flown = this.freeze = 0;
     this.phase = payload === 'burst' ? 'burst' : 'windup';
     this.dir.copy(ctx.intents.cameraForward);
     // Off the floor he can't dive into it.
@@ -55,6 +86,11 @@ export class ZoomState implements MovementState {
 
   update(ctx: MotorContext, dt: number): void {
     if (this.again) this.enter(ctx, ZOOM, 'burst');
+    if (this.freeze > 0) {
+      this.freeze -= dt;
+      ctx.velocity.set(0, 0, 0);
+      return;
+    }
     this.time += dt;
     ctx.intents.consume('jump', ctx.tuning.air.jumpBufferTime);
     const v = ctx.velocity;
@@ -67,23 +103,36 @@ export class ZoomState implements MovementState {
         if (this.time >= this.zoom.windup) this.next(this.released ? 'drift' : 'zoom', v);
         return;
       case 'zoom': {
-        if (this.released) {
+        if (this.released && !this.swinging) {
           this.next('drift', v);
           return;
         }
         // The faster he goes, the wider he turns.
         const rate = this.zoom.turnResponse * Math.sqrt(this.zoom.zoomSpeed / Math.max(1, v.length()));
         this.dir.lerp(look, 1 - Math.exp(-rate * dt)).normalize();
-        v.copy(this.dir).multiplyScalar(this.zoom.zoomSpeed * ctx.moveSpeedScale);
+        this.flown = this.carrying ? 0 : this.flown + dt;
+        const a = this.accel;
+        const speed = speedAt(this.accelTime, this.zoom.zoomSpeed, a.accelMaxSpeed, a.accelTau);
+        v.copy(this.dir).multiplyScalar(speed * ctx.moveSpeedScale);
         this.face(ctx);
         return;
       }
       case 'drift': {
-        const left = 1 - this.time / this.zoom.drift;
+        const left = 1 - this.time / this.driftTime;
         if (left <= 0) this.finish(ctx);
         else v.copy(this.dir).multiplyScalar(this.speed * left);
         return;
       }
+      case 'endlag':
+        v.multiplyScalar(Math.exp(-this.zoom.windupDrag * dt));
+        if (this.time < this.endlag) return;
+        // Still holding RMB: off he goes again, and the delay starts over.
+        if (this.released) this.finish(ctx);
+        else {
+          this.dir.copy(look);
+          this.next('zoom', v);
+        }
+        return;
       case 'burst':
         v.copy(this.dir).multiplyScalar(this.burst.burstSpeed * ctx.moveSpeedScale);
         if (this.time >= this.burst.burstTime) this.next('decay', v);
@@ -110,12 +159,16 @@ export class ZoomState implements MovementState {
     if (this.phase === 'windup') return `${ZOOM}.windup`;
     if (this.phase === 'drift' || this.phase === 'decay') return `${ZOOM}.drift`;
     if (this.phase === 'burst') return `${ZOOM}.burst`;
-    return this.carrying ? `${ZOOM}.carry` : ZOOM;
+    if (this.phase === 'endlag') return `${ZOOM}.endlag`;
+    if (this.carrying) return `${ZOOM}.carry`;
+    if (this.swinging) return `${ZOOM}.big`;
+    return this.accelTime > 0 ? `${ZOOM}.accel` : ZOOM;
   }
 
   progress(): number {
     const length = this.phase === 'windup' ? this.zoom.windup
-      : this.phase === 'drift' ? this.zoom.drift
+      : this.phase === 'drift' ? this.driftTime
+      : this.phase === 'endlag' ? this.endlag
       : this.phase === 'decay' ? this.burst.burstDecay : this.burst.burstTime;
     return length > 0 ? Math.min(1, this.time / length) : 1;
   }
@@ -124,6 +177,10 @@ export class ZoomState implements MovementState {
     this.phase = phase;
     this.time = 0;
     this.speed = velocity.length();
+    if (phase !== 'drift') return;
+    const a = this.accel;
+    this.driftTime = driftFor(this.speed, this.zoom.zoomSpeed, this.zoom.drift, a.driftPerSpeed, a.driftMax);
+    this.flown = 0;
   }
 
   private face(ctx: MotorContext): void {
