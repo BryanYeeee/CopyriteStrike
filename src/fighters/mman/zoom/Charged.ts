@@ -34,7 +34,7 @@ export class Charged {
   /** Swinging, or ready to: the zoom's LMB and contacts are this punch's. */
   get armed(): boolean {
     const state = this.state();
-    return this.swinging !== null || (state.phase === 'zoom' && state.accelTime > 0);
+    return this.swinging !== null || (state.phase === 'zoom' && state.accelTime > 0 && !state.lasering);
   }
 
   init(ctx: AbilityContext): void { this.ctx = ctx; }

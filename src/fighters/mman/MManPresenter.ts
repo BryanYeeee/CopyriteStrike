@@ -27,6 +27,8 @@ import { FLANK } from './zoom/FlankState';
 import { CARRY } from './zoom/Carry';
 import { CHARGED } from './zoom/Charged';
 import { FistGlow } from './vfx/FistGlow';
+import { LaserBeam } from './vfx/LaserBeam';
+import { LASER } from './laser/LaserAbility';
 
 // The raised emblem and folded cape both extend beyond the shared rig's roll contacts.
 const contacts: FloorContact[] = [
@@ -74,6 +76,7 @@ export class MManPresenter implements CharacterPresenter {
   private readonly ghosts = new Ghosts();
   private ringWait = 0;
   private readonly glow = new FistGlow();
+  private readonly beam = new LaserBeam();
   private lastPose = '';
   private readonly pose = createPose();
   private readonly flying = createPose();
@@ -120,6 +123,11 @@ export class MManPresenter implements CharacterPresenter {
         // The smash is the right cross, drawn out.
         if (move.variant === 'smash') this.play(1, 'R', move.duration ?? 0.42);
         if (move.variant === 'hit') this.impact(move, 2);
+        return;
+      }
+      if (move.ability === LASER) {
+        if (move.variant === 'off') this.beam.off();
+        else this.beam.report(move.x ?? 0, move.y ?? 0, move.z ?? 0);
         return;
       }
       if (move.ability === CHARGED) {
@@ -191,6 +199,7 @@ export class MManPresenter implements CharacterPresenter {
     this.stream(snap, dt);
     const charging = snap.pose === `${ZOOM}.accel` || snap.pose === `${ZOOM}.big`;
     this.glow.update(rig, charging, dt);
+    this.beam.update(rig, dt);
   }
 
   getSocket(name: Socket, out: Vector3): Vector3 { return this.rig.socket(name, out); }
@@ -202,6 +211,7 @@ export class MManPresenter implements CharacterPresenter {
     this.rings.dispose();
     this.ghosts.dispose();
     this.glow.dispose();
+    this.beam.dispose();
     this.rig.dispose();
   }
 

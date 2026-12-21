@@ -9,6 +9,7 @@ import { Cooldown } from '../../Cooldown';
 import { PressGesture } from '../../PressGesture';
 import type { AbilityContext, AbilityModule, AbilitySlot, AbilityStatus } from '../../types';
 import { FLIGHT } from '../flight';
+import { HOVER } from '../laser/HoverState';
 import { accelSection, type AccelTuning } from './accelTuning';
 import { Carry } from './Carry';
 import { Charged } from './Charged';
@@ -22,7 +23,7 @@ const STRIKE_FROM = 0.03;
 const STRIKE_TO = 0.18;
 /** The length of its pose (s). */
 export const FLY_PUNCH_TIME = 0.3;
-const STATES = ['ground', 'air', 'slide', FLIGHT, FLANK];
+const STATES = ['ground', 'air', 'slide', FLIGHT, FLANK, HOVER];
 
 const _dir = new Vector3();
 const _flat = new Vector3();
@@ -128,6 +129,7 @@ export class ZoomAbility implements AbilityModule {
     if (this.active) this.fly(ctx, dt);
     else if (!button.held && !this.wanted) this.queued = false;
     this.state.carrying = this.carry.holding;
+    this.state.lasering = ctx.gate.isRunning('laser');
     this.charged.sync();
     this.shown.active = this.active || this.flank.active;
     this.shown.cooldown = Math.max(this.cooldown.share, this.flank.cooldown.share);
@@ -226,6 +228,12 @@ export class ZoomAbility implements AbilityModule {
     _from.copy(this.last).y += half;
     _to.copy(ctx.self.position).y += half;
     this.last.copy(ctx.self.position);
+    // With the beam on, he only flies: no punches, no pickups.
+    if (ctx.gate.isRunning('laser')) {
+      this.queued = false;
+      this.punching = null;
+      return;
+    }
     // Hanging after the big one: nothing to do. In the accel phase, LMB and contact are the big one.
     const zooming = snap.stateId === ZOOM;
     const hanging = zooming && this.state.phase === 'endlag';

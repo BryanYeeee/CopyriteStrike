@@ -114,6 +114,13 @@ function followThrough(pose: Pose): void {
   setJoint(pose, 'shinL', -1.4);
 }
 
+/** Two fingers to his right temple. */
+function temple(pose: Pose): void {
+  setJoint(pose, 'upperArmR', 1.35, 0, 0.75);
+  setJoint(pose, 'foreArmR', 2.45, 0, -0.35);
+  setJoint(pose, 'handR', 0.3);
+}
+
 /** Stretched along the arc on the way round; cocked and waiting once there. */
 function flankPose(pose: Pose, snap: MotorSnapshot): CapeMoment {
   clearPose(pose);
@@ -130,6 +137,13 @@ function flankPose(pose: Pose, snap: MotorSnapshot): CapeMoment {
 export function zoomPose(
   pose: Pose, spin: Quaternion, snap: MotorSnapshot, punch: FlyPunch | null,
 ): CapeMoment | undefined {
+  if (snap.pose === 'mman.laser') {
+    clearPose(pose);
+    temple(pose);
+    setJoint(pose, 'upperArmL', -0.15, 0, -0.75);
+    setJoint(pose, 'foreArmL', 0.5, 0, 1.5);
+    return null;
+  }
   if (snap.pose.startsWith(FLANK)) return flankPose(pose, snap);
   if (!snap.pose.startsWith(ZOOM)) return undefined;
   clearPose(pose);
@@ -147,6 +161,10 @@ export function zoomPose(
     return null;
   }
   rocket(pose, snap);
+  if (snap.pose === `${ZOOM}.laser`) {
+    temple(pose);
+    return 'flat';
+  }
   if (snap.pose === `${ZOOM}.carry`) {
     cradle(pose);
     return 'flat';

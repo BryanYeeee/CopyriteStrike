@@ -160,13 +160,15 @@
 - Lap the arena for 10 s, 30 s and a minute, then punch the dummy.
 - Release RMB at cruise and in the accel phase and feel the drift.
 
-### [ ] T115 — Laser eyes
+### [x] T115 — Laser eyes
 **Read:** §9.1, §9.2.
 **Scope:** `laser/LaserAbility.ts`, `mman.hover`, the beam view (eye beams merging, scorch and sparks), hitscan ticks, rooting and hovering, fuel, the zoom interplay (plain flight, freeze and resume of the accel phase).
 
 **Tests:** §16 "Laser" (all but heat vision).
 
 **Done when:** holding 1 roots him with fingers to his temple and a beam that follows the mouse; in the air he hovers; with RMB he flies while lasering ahead, and an accel phase picks up where it left off.
+
+*Deviation:* 1 does nothing while carrying until T116; no grin or eye glow yet. Feel not checked in play.
 
 ### [ ] T116 — Heat-vision hold
 **Read:** §9.3.

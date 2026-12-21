@@ -24,6 +24,8 @@ export class ZoomState implements MovementState {
   released = false;
   /** Someone is in his arms. */
   carrying = false;
+  /** The beam is on: plain flight, with the accel clock stopped. */
+  lasering = false;
   /** The charged punch is live. */
   swinging = false;
   /** How far through the swing's pose (0..1). */
@@ -119,7 +121,8 @@ export class ZoomState implements MovementState {
         // The faster he goes, the wider he turns.
         const rate = this.zoom.turnResponse * Math.sqrt(this.zoom.zoomSpeed / Math.max(1, v.length()));
         this.dir.lerp(look, 1 - Math.exp(-rate * dt)).normalize();
-        this.flown = this.carrying ? 0 : this.flown + dt;
+        if (this.carrying) this.flown = 0;
+        else if (!this.lasering) this.flown += dt;
         const a = this.accel;
         const speed = speedAt(this.accelTime, this.zoom.zoomSpeed, a.accelMaxSpeed, a.accelTau);
         v.copy(this.dir).multiplyScalar(speed * ctx.moveSpeedScale);
@@ -171,6 +174,7 @@ export class ZoomState implements MovementState {
     if (this.phase === 'burst') return `${ZOOM}.burst`;
     if (this.phase === 'endlag') return `${ZOOM}.endlag`;
     if (this.carrying) return `${ZOOM}.carry`;
+    if (this.lasering) return `${ZOOM}.laser`;
     if (this.swinging) return `${ZOOM}.big`;
     return this.accelTime > 0 ? `${ZOOM}.accel` : ZOOM;
   }
