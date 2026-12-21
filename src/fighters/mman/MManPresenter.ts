@@ -1,11 +1,13 @@
 // Thin dispatcher: picks a pose, floats the figure and drives its extras. Presentation only.
 import { MathUtils, Quaternion, Vector3 } from 'three';
 import { angleDelta } from '../../core/math';
+import { ActionLayer } from '../../presentation/ActionLayer';
 import type { MotorSnapshot } from '../../movement/types';
 import { blendPose, clearPose, createPose } from '../../presentation/pose';
 import { MODEL_HEIGHT, type FloorContact, type Socket } from '../../presentation/ProceduralRig';
 import { animationSection, type AnimationTuning } from '../../presentation/tuning';
 import type { CharacterPresenter, PresenterContext } from '../types';
+import { FLYING_PUNCH_ACTIONS, PUNCH_ACTIONS } from './actions';
 import { Cape, capeSection, type CapeTuning } from './cape';
 import { dodgePose } from './dodge/poses';
 import { faceSection, Sparkle, type FaceTuning } from './face';
@@ -14,6 +16,7 @@ import { FLIGHT } from './flight';
 import { flightLookSection, flightPose, type FlightLookTuning } from './flightPose';
 import { createMManRig } from './look';
 import { heroPose, movementPose } from './poses';
+import { PUNCH } from './punch/PunchAbility';
 import { AirRings, airRingsSection, type AirRingsTuning } from './vfx/AirRings';
 import { AirStreams, streamsSection, type StreamsTuning } from './vfx/AirStreams';
 
@@ -33,6 +36,7 @@ const ROLL_AXIS = new Vector3(0, 0, 1);
 const SPEEDY = /^mman\.dodge\.(left|right|back|slipLeft|slipRight)(\.fly)?$/;
 /** Rolls are quick, so the joints take their shape faster. */
 const DODGE_SHARPNESS = 2;
+const PUNCH_SHARPNESS = 30;
 const _normal = new Vector3();
 const _drift = new Vector3();
 const _centre = new Vector3();
@@ -61,6 +65,10 @@ export class MManPresenter implements CharacterPresenter {
   private readonly flying = createPose();
   private readonly motion = new FloatMotion();
   private readonly cape = new Cape();
+  private readonly actions = new ActionLayer();
+  private readonly unsubscribe: () => void;
+  /** Seconds the running action stays frozen on contact. */
+  private freeze = 0;
   private readonly sparkle = new Sparkle();
   private readonly streams = new AirStreams();
   private readonly sources = STREAM_JOINTS.map(() => new Vector3());
@@ -82,6 +90,25 @@ export class MManPresenter implements CharacterPresenter {
     this.look = ctx.store.register(flightLookSection, { owner });
     this.streamTuning = ctx.store.register(streamsSection, { owner });
     this.ringTuning = ctx.store.register(airRingsSection, { owner });
+    this.unsubscribe = ctx.events.on('ability:used', (move) => {
+      if (move.ability !== PUNCH) return;
+      if (move.variant === 'stop') this.actions.stop();
+      else if (move.variant === 'hit') {
+        this.freeze = move.duration ?? 0;
+        _centre.set(move.x ?? 0, move.y ?? 0, move.z ?? 0);
+        const yaw = this.rig.root.rotation.y;
+        _normal.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+        this.rings.burst(_centre, _normal, _drift.copy(_normal).multiplyScalar(4), this.ringTuning.ringCount);
+      } else {
+        const index = Number(move.variant?.slice(1));
+        const set = this.lastPose === FLIGHT ? FLYING_PUNCH_ACTIONS : PUNCH_ACTIONS;
+        const action = set[index];
+        if (!action) return;
+        this.freeze = 0;
+        this.actions.play(action, move.duration ?? 0.3);
+        this.cape.whip(move.hand === 'L' ? -1 : 1);
+      }
+    });
   }
 
   get root() { return this.rig.root; }
@@ -97,13 +124,17 @@ export class MManPresenter implements CharacterPresenter {
     pose.pitch *= 1 - Math.min(1, Math.abs(motion.side));
     this.fly(snap, dt);
     const moment = dodgePose(pose, rig.spin, snap);
+    this.actions.apply(pose, rig.spin, snap.facingYaw, this.freeze > 0 ? 0 : dt);
+    this.freeze = Math.max(0, this.freeze - dt);
     // The float rides on the pose's drop, so the root and its floor stay at the capsule's feet.
     pose.drop -= motion.lift / (this.ctx.def.body.standingHeight / MODEL_HEIGHT);
     this.cape.update(pose, snap, dt, this.capeTuning, motion.side, moment ?? null);
     this.sparkle.update(dt, snap.pose === 'idle', this.face);
 
     motion.tilt(rig.tilt).multiply(_bank.setFromAxisAngle(ROLL_AXIS, this.bank));
-    const sharpness = anim.poseSharpness * (moment === undefined ? 1 : DODGE_SHARPNESS);
+    // Punches snap: the joints must reach the pose on the contact tick.
+    const quick = this.actions.busy ? PUNCH_SHARPNESS : moment === undefined ? 1 : DODGE_SHARPNESS;
+    const sharpness = anim.poseSharpness * quick;
     const alpha = 1 - Math.exp(-sharpness * dt);
     const blend = this.ctx.tuning.slide.slideTransitionTime;
     rig.apply(pose, alpha, blend > 0 ? 1 - Math.exp(-4 * dt / blend) : 1);
@@ -116,6 +147,7 @@ export class MManPresenter implements CharacterPresenter {
   getSocket(name: Socket, out: Vector3): Vector3 { return this.rig.socket(name, out); }
 
   dispose(): void {
+    this.unsubscribe();
     this.sparkle.dispose();
     this.streams.dispose();
     this.rings.dispose();

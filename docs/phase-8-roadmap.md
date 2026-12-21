@@ -86,7 +86,7 @@
 - Hold Space to fly, turn hard, climb and dive; hold Shift while flying; release.
 - Dodge in all four directions on the ground, in the air and while flying.
 
-### [ ] T109 — LMB: the punch combo
+### [x] T109 — LMB: the punch combo
 **Read:** §7; combat.md §3–§5.
 **Scope:**
 - `punch/strokes.ts` (pure: the §7.1 table, phases, the cubic strike and back-out recovery curves, the loop and chain overlap) and `punch/PunchAbility.ts`.
@@ -96,6 +96,7 @@
 **Tests:** §16 "Punch"; the stroke curves are monotonic in the strike and reach full extension on the contact time.
 
 **Done when:** tapping jabs; holding throws a snappy jab, cross, big uppercut, uppercut, hook, hook loop that moves his whole body and juggles the dummy, on the ground and in the air.
+*Deviation:* stroke values are in `mman.punchStroke1–6`; contact rings reuse `AirRings`; in flight the strokes move only the trunk and arms. Feel not checked in play.
 
 ### [ ] T110 — Floor bounce (shared)
 **Read:** §3 (shared extensions, floor bounce); combat.md §3, §8.

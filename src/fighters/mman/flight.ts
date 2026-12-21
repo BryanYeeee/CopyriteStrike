@@ -24,6 +24,9 @@ class FlightState implements MovementState {
   readonly collisionResponse = 'project';
   readonly hints = { slide: '' };
 
+  /** Set by a move that slows him, such as a punch. */
+  speedCap: number | null = null;
+
   constructor(private readonly tuning: FlightTuning) {}
 
   profile() { return 'standing' as const; }
@@ -40,7 +43,7 @@ class FlightState implements MovementState {
     }
     const look = ctx.intents.cameraForward;
     const blend = 1 - Math.exp(-this.tuning.response * dt);
-    const speed = ctx.intents.sprintHeld ? this.tuning.sprintSpeed : this.tuning.speed;
+    const speed = this.speedCap ?? (ctx.intents.sprintHeld ? this.tuning.sprintSpeed : this.tuning.speed);
     ctx.velocity.multiplyScalar(1 - blend).addScaledVector(look, blend * speed * ctx.moveSpeedScale);
     rotateFacingToward(ctx, look, ctx.tuning.ground.rotationSpeed, dt);
   }
@@ -57,10 +60,15 @@ export class Flight implements AbilityModule {
   private tuning!: FlightTuning;
   private held = 0;
 
+  private state!: FlightState;
+
   init(ctx: AbilityContext): void {
     this.tuning = ctx.tuning.register(flightSection, { owner: ctx.def.id });
-    ctx.motor.registerState(new FlightState(this.tuning));
+    this.state = new FlightState(this.tuning);
+    ctx.motor.registerState(this.state);
   }
+
+  set speedCap(value: number | null) { this.state.speedCap = value; }
 
   fixedUpdate(ctx: AbilityContext, _button: Readonly<ButtonState>, dt: number): void {
     const snap = ctx.motor.snapshot;

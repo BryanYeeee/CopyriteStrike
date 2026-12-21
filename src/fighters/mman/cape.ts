@@ -50,6 +50,14 @@ export class Cape {
   private accel = 0;
   private yaw: number | null = null;
 
+  /** A sharp flick from a punch: he throws it up and to one side. */
+  whip(side: number): void {
+    for (const s of this.segments) {
+      s.liftSpeed += 2.5;
+      s.swingSpeed += side * 2;
+    }
+  }
+
   /** Writes the mantle joints into `pose`, whose pitch must already be final. */
   update(
     pose: Pose, snap: MotorSnapshot, dt: number, t: CapeTuning, side: number, moment: CapeMoment,

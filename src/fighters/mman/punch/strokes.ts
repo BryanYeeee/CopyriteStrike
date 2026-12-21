@@ -1,0 +1,53 @@
+// The six strokes and their timing curve (docs/characters/m-man.md §7). Pure.
+
+export interface Stroke {
+  readonly label: string;
+  readonly hand: 'L' | 'R';
+  readonly shape: 'straight' | 'uppercut' | 'hook';
+  readonly windup: number;
+  readonly strike: number;
+  readonly recovery: number;
+  readonly damage: number;
+  readonly base: number;
+  readonly growth: number;
+  readonly angle: number;
+  /** How far the hit turns from the aim (degrees, positive to his right). */
+  readonly turn: number;
+}
+
+const stroke = (
+  label: string, hand: 'L' | 'R', shape: Stroke['shape'],
+  [windup, strike, recovery]: [number, number, number],
+  [damage, base, growth, angle]: [number, number, number, number], turn = 0,
+): Stroke => ({ label, hand, shape, windup, strike, recovery, damage, base, growth, angle, turn });
+
+export const STROKES: readonly Stroke[] = [
+  stroke('Left jab', 'L', 'straight', [0.06, 0.05, 0.14], [2, 3, 4, 10]),
+  stroke('Right cross', 'R', 'straight', [0.07, 0.05, 0.14], [2.5, 3, 5, 10]),
+  stroke('Big uppercut', 'L', 'uppercut', [0.12, 0.07, 0.2], [5, 9, 12, 75]),
+  stroke('Right uppercut', 'R', 'uppercut', [0.09, 0.06, 0.16], [4, 7, 10, 65]),
+  stroke('Left hook', 'L', 'hook', [0.08, 0.06, 0.15], [3.5, 6, 9, 20], 50),
+  stroke('Right hook', 'R', 'hook', [0.1, 0.06, 0.22], [5, 12, 18, 25], -50),
+];
+export const BIG_UPPERCUT = 2;
+/** How far the fist draws back in the windup, and carries past on contact. */
+const PULL = 0.3;
+const OVERSHOOT = 0.1;
+
+/**
+ * The punching arm at `time` into a stroke: 0 on guard, −PULL wound up, 1 at full reach (on
+ * contact). It accelerates into the hit, carries a little past, then springs back.
+ */
+export function extension(time: number, windup: number, strike: number, recovery: number): number {
+  if (time <= 0) return 0;
+  if (time < windup) return -PULL * Math.sin((time / windup) * (Math.PI / 2));
+  if (time < windup + strike) {
+    const p = (time - windup) / strike;
+    return -PULL + (1 + PULL) * p * p * p;
+  }
+  const q = Math.min(1, (time - windup - strike) / recovery);
+  // A short hold past the target, then a back-out ease home.
+  if (q < 0.25) return 1 + OVERSHOOT * Math.sin((q / 0.25) * (Math.PI / 2));
+  const r = (q - 0.25) / 0.75 - 1;
+  return (1 + OVERSHOOT) * (1 - (1 + 2.7 * r * r * r + 1.7 * r * r));
+}
