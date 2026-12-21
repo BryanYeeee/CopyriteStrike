@@ -42,7 +42,7 @@
 
 *Deviation:* pointer lock does not engage in the in-app browser, so movement was checked by sim tests only.
 
-### [ ] T106 — Face, float and the whimsical movement looks
+### [x] T106 — Face, float and the whimsical movement looks
 **Read:** §5.1, §6.1, §6.2; visual-direction.md (character look).
 **Scope:**
 - `face.ts`: the sharp jaw, cleft chin, grin and teeth, catchlights, and the sparkle (§5.1).
@@ -53,6 +53,8 @@
 **Tests:** §16's idle and strafe pose tests; the float lift is presentation only (the capsule's feet stay on the floor).
 
 **Done when:** standing, he floats proudly with a sharp jaw and a sparkling grin; moving forward he glides with a pointed toe; strafing he lies on his side propping his head and kicking his feet.
+
+*Deviation:* while moving on foot or falling he turns to the camera (`motor.face`, sim), so he can strafe and back away; looks were checked on a pose preview, not in play.
 
 ### [ ] T107 — Cape, Space flight look and air streams
 **Read:** §5.2, §6.3, §6.4.

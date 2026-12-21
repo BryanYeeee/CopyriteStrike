@@ -98,3 +98,17 @@ it('flies casually and boosts a little while Shift is held', () => {
   sim.run(1);
   expect(sim.motor.velocity.length()).toBeCloseTo(19, 1);
 });
+
+it('keeps facing the camera while he strafes and backs away, and holds it standing', () => {
+  const sim = setup();
+  for (const move of ['move.right', 'move.back'] as const) {
+    sim.hold(move);
+    sim.run(0.5);
+    expect(sim.motor.facingYaw).toBeCloseTo(0);
+    sim.releaseAll();
+    sim.run(0.5);
+  }
+  sim.look.yaw = 1;
+  sim.run(0.3);
+  expect(sim.motor.facingYaw).toBeCloseTo(0);
+});

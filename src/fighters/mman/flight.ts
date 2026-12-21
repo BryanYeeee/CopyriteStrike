@@ -1,6 +1,7 @@
 import { defineSection, num, type SectionValues } from '../../config/params';
 import type { ButtonState } from '../../input/actions';
-import { rotateFacingToward } from '../../movement/states/common';
+import { angleDelta } from '../../core/math';
+import { rotateFacingToward, yawFromDirection } from '../../movement/states/common';
 import type { MotorContext, MovementState } from '../../movement/types';
 import type { AbilityContext, AbilityModule, HintAction } from '../types';
 
@@ -63,10 +64,21 @@ export class Flight implements AbilityModule {
 
   fixedUpdate(ctx: AbilityContext, _button: Readonly<ButtonState>, dt: number): void {
     const snap = ctx.motor.snapshot;
+    this.faceTheCamera(ctx, dt);
     this.held = ctx.intents.jumpHeld ? this.held + dt : 0;
     if (this.held >= this.tuning.holdTime && snap.stateId === 'air' && !snap.grounded && !snap.headBlocked) {
       ctx.motor.requestState(FLIGHT);
     }
+  }
+
+  /** Moving, he keeps facing where the camera looks, so he can back away and lie into a strafe. */
+  private faceTheCamera(ctx: AbilityContext, dt: number): void {
+    const { stateId, facingYaw } = ctx.motor.snapshot;
+    if (ctx.intents.wishMag === 0 || (stateId !== 'ground' && stateId !== 'air')) return;
+    const look = ctx.intents.cameraForward;
+    const delta = angleDelta(facingYaw, yawFromDirection(look.x, look.z));
+    const limit = ((ctx.movement.ground.rotationSpeed * Math.PI) / 180) * dt;
+    ctx.motor.face(facingYaw + Math.max(-limit, Math.min(limit, delta)));
   }
 
   hint(action: HintAction): string | null { return action === 'jump' ? 'Hold to fly' : null; }
