@@ -40,7 +40,7 @@ function kneel(pose: Pose): void {
 
 /** Arms thrown up, back arched; `deep` bends him far back under someone's weight. */
 function raise(pose: Pose, p: number, deep: number): void {
-  const up = MathUtils.smoothstep(p, 0, 0.6);
+  const up = MathUtils.smoothstep(p, 0, 0.2);
   both(pose, 'upperArm', 3.0 * up, 0.25);
   both(pose, 'foreArm', 0.25);
   setJoint(pose, 'spine', 0.3 * up * deep);

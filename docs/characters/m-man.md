@@ -271,7 +271,7 @@ The heart of the self-rally: get behind the enemy, punch it back toward where yo
 - Same windup, but deeper: his back bends far backward with the enemy raised overhead in both hands (`spikeWindup`).
 - Instead of tucking into the flip, he swings both fists clasped together (a double-fist hammer) down through the enemy: the reel clears and it launches straight down at `spikeSpeed + spikeSpeedGain · s`, `spikeDamage`, `landing: 'bounce'`. His legs kick up straight in a V in front of him on the contact, showing the size of the spike, held for `spikeHold`. The burst fires as well.
 
-`mman.skyBreaker`: windup 0.18 s · stopRate 30 1/s · radius 5 m · radiusPerSpeed 0.12 m per m/s · radiusMax 14 m · push 8 m/s · pushPerSpeed 0.4 · pushMax 30 m/s · damage 2 % · damagePerSpeed 0.12 % per m/s · damageMax 12 % · airScale 0.5 · flipTime 0.4 s · cooldown 2.5 s · spikeWindup 0.24 s · spikeSpeed 40 m/s · spikeSpeedGain 0.3 · spikeDamage 10 % · spikeHold 0.25 s
+`mman.skyBreaker`: windup 0.07 s · stopRate 60 1/s · radius 5 m · radiusPerSpeed 0.12 m per m/s · radiusMax 14 m · push 8 m/s · pushPerSpeed 0.4 · pushMax 30 m/s · damage 2 % · damagePerSpeed 0.12 % per m/s · damageMax 12 % · airScale 0.5 · flipTime 0.4 s · cooldown 2.5 s · spikeWindup 0.14 s · spikeSpeed 40 m/s · spikeSpeedGain 0.3 · spikeDamage 10 % · spikeHold 0.25 s · spikeLook 48 ° · spikeLookTime 0.2 s
 
 ## 12. 4: Music Man (`music/`, hold)
 - **Allowed** on the ground, in the air and in Space flight. Not while zooming, carrying, flanking, lasering, diving, sky-breaking or dodging, and LMB doesn't punch while he plays.

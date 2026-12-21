@@ -3,6 +3,7 @@
 import { MathUtils, Vector3 } from 'three';
 import type { Combatant, HitSpec, Reel } from '../../../combat/types';
 import type { ButtonState } from '../../../input/actions';
+import { yawFromDirection } from '../../../movement/states/common';
 import { Cooldown } from '../../Cooldown';
 import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
 import { FLIGHT } from '../flight';
@@ -86,6 +87,10 @@ export class SkyBreakerAbility implements AbilityModule {
     }
     ctx.gate.begin('skyBreaker', () => this.stop());
     ctx.motor.requestState(SKY_BREAKER);
+    const { x, y, z } = ctx.self.position;
+    ctx.events.emit('ability:used', {
+      ability: SKY_BREAKER, variant: 'start', x, y: y + ctx.self.height / 2, z, radius: 2.5,
+    });
   }
 
   private stop(): void {
@@ -108,8 +113,22 @@ export class SkyBreakerAbility implements AbilityModule {
     this.cooldown.start(this.tuning.cooldown);
     const held = this.held;
     this.release();
-    if (held) this.spike(ctx, held);
+    if (held) {
+      this.spike(ctx, held);
+      this.watch(ctx);
+    }
     this.burst(ctx, held);
+  }
+
+  /** The camera tips down after them, keeping its heading. */
+  private watch(ctx: AbilityContext): void {
+    const look = ctx.intents.cameraForward;
+    const down = -MathUtils.degToRad(this.tuning.spikeLook);
+    ctx.events.emit('camera:lookTurn', {
+      yaw: yawFromDirection(look.x, look.z),
+      pitch: Math.min(Math.asin(MathUtils.clamp(look.y, -1, 1)), down),
+      delay: 0, time: this.tuning.spikeLookTime,
+    });
   }
 
   /** Overhead in both hands. */

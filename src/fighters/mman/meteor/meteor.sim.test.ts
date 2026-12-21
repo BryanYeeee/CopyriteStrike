@@ -100,6 +100,8 @@ it('takes a carried one down with the dive, or spikes them', () => {
       taken = dummy.reel !== null;
     }
     expect(taken).toBe(true);
+    const looks: number[] = [];
+    sim.events.on('camera:lookTurn', (turn) => looks.push(turn.pitch));
     press(move);
     let down = 0;
     sim.events.on('combat:hit', () => { down = Math.min(down, dummy.velocity.y); });
@@ -107,5 +109,8 @@ it('takes a carried one down with the dive, or spikes them', () => {
     expect(dummy.reel).toBeNull();
     expect(dummy.percent).toBeGreaterThanOrEqual(10);
     expect(down).toBeLessThan(-20);
+    // Only the spike tips the camera down after them.
+    if (move === 'ability.d3') expect(looks[0]).toBeLessThan(-0.5);
+    else expect(looks).toEqual([]);
   }
 });

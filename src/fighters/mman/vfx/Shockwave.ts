@@ -1,10 +1,9 @@
-// Impacts (docs/characters/m-man.md §10.1, §11.1): a flat shock ring, dust round it and a flash,
-// plus the vapour cone that trails a dive. Held in the figure, placed in world space.
+// Sky Breaker's air burst (docs/characters/m-man.md §11.1): a flat shock ring, puffs round it and
+// a flash. Held in the figure, placed in world space.
 import * as THREE from 'three';
 
 const LIFE = 0.55;
 const PUFFS = 18;
-const UP = new THREE.Vector3(0, 1, 0);
 const _inverse = new THREE.Quaternion();
 const _at = new THREE.Vector3();
 
@@ -12,9 +11,8 @@ export class Shockwave {
   private readonly geometries = [
     new THREE.TorusGeometry(1, 0.05, 6, 48).rotateX(Math.PI / 2),
     new THREE.SphereGeometry(1, 12, 10),
-    new THREE.ConeGeometry(0.8, 2.6, 16, 1, true),
   ] as const;
-  private readonly materials = [0xfff2d0, 0xd8c6a8, 0xffffff, 0xdfefff].map((color, i) =>
+  private readonly materials = [0xfff2d0, 0xd8c6a8, 0xffffff].map((color, i) =>
     new THREE.MeshBasicMaterial({
       color, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       blending: i === 1 ? THREE.NormalBlending : THREE.AdditiveBlending,
@@ -22,7 +20,6 @@ export class Shockwave {
   private readonly ring = new THREE.Mesh(this.geometries[0], this.materials[0]!);
   private readonly puffs = Array.from({ length: PUFFS }, () => new THREE.Mesh(this.geometries[1], this.materials[1]!));
   private readonly flash = new THREE.Mesh(this.geometries[1], this.materials[2]!);
-  private readonly cone = new THREE.Mesh(this.geometries[2], this.materials[3]!);
   private readonly group = new THREE.Group();
   private readonly centre = new THREE.Vector3();
   private radius = 0;
@@ -39,18 +36,10 @@ export class Shockwave {
     this.age = 0;
   }
 
-  /** `diving` shows the cone above him. */
-  update(root: THREE.Object3D, diving: boolean, position: THREE.Vector3, dt: number): void {
+  update(root: THREE.Object3D, dt: number): void {
     root.updateWorldMatrix(true, false);
     const scale = root.scale.x || 1;
     _inverse.copy(root.quaternion).invert();
-    if (diving) {
-      if (this.cone.parent !== root) root.add(this.cone);
-      root.worldToLocal(this.cone.position.copy(position).addScaledVector(UP, 2.4));
-      this.cone.quaternion.copy(_inverse);
-      this.cone.scale.setScalar(1 / scale);
-      this.materials[3]!.opacity = 0.22;
-    } else this.cone.removeFromParent();
     this.age += dt;
     if (this.age >= LIFE) {
       this.group.removeFromParent();
@@ -77,7 +66,6 @@ export class Shockwave {
 
   dispose(): void {
     this.group.removeFromParent();
-    this.cone.removeFromParent();
     for (const item of [...this.geometries, ...this.materials]) item.dispose();
   }
 }

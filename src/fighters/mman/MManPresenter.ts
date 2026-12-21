@@ -28,6 +28,7 @@ import { CARRY } from './zoom/Carry';
 import { CHARGED } from './zoom/Charged';
 import { FistGlow } from './vfx/FistGlow';
 import { Shockwave } from './vfx/Shockwave';
+import { MeteorFx } from './vfx/MeteorFx';
 import { Notes } from './vfx/Notes';
 import { GuitarView } from './music/GuitarView';
 import { MUSIC } from './music/MusicAbility';
@@ -86,6 +87,7 @@ export class MManPresenter implements CharacterPresenter {
   private ringWait = 0;
   private readonly glow = new FistGlow();
   private readonly shock = new Shockwave();
+  private readonly meteor = new MeteorFx();
   private readonly notes = new Notes();
   private readonly guitar = new GuitarView();
   private playing = false;
@@ -155,13 +157,17 @@ export class MManPresenter implements CharacterPresenter {
         }
         return;
       }
-      if (move.ability === METEOR || move.ability === SKY_BREAKER) {
-        this.shock.burst(move.x ?? 0, move.y ?? 0, move.z ?? 0, move.radius ?? 4);
-        if (move.ability === SKY_BREAKER) {
-          _centre.set(move.x ?? 0, move.y ?? 0, move.z ?? 0);
-          _normal.set(0, 1, 0);
-          this.rings.burst(_centre, _normal, _drift.set(0, 0, 0), 3, (move.radius ?? 4) * 0.6);
-        }
+      if (move.ability === METEOR) {
+        this.meteor.impact(move.x ?? 0, move.y ?? 0, move.z ?? 0, move.radius ?? 4);
+        return;
+      }
+      if (move.ability === SKY_BREAKER) {
+        _centre.set(move.x ?? 0, move.y ?? 0, move.z ?? 0);
+        _normal.set(0, 1, 0);
+        const radius = move.radius ?? 4;
+        // A small pop on the press, the real burst when he strikes.
+        if (move.variant === 'burst') this.shock.burst(_centre.x, _centre.y, _centre.z, radius);
+        this.rings.burst(_centre, _normal, _drift.set(0, 0, 0), 3, radius * 0.6);
         return;
       }
       if (move.ability === GRILL) {
@@ -234,7 +240,8 @@ export class MManPresenter implements CharacterPresenter {
 
     motion.tilt(rig.tilt).multiply(_bank.setFromAxisAngle(ROLL_AXIS, this.bank));
     // The strike snaps out to its contact; winding up and coming back are eased.
-    const quick = striking ? STRIKE_SHARPNESS : this.actions.busy ? RETURN_SHARPNESS
+    // Sky Breaker's arms are up the moment he presses.
+    const quick = striking || snap.pose.startsWith(`${SKY_BREAKER}.`) ? STRIKE_SHARPNESS : this.actions.busy ? RETURN_SHARPNESS
       : moment === undefined && zoom === undefined ? 1 : DODGE_SHARPNESS;
     const sharpness = anim.poseSharpness * quick;
     const alpha = 1 - Math.exp(-sharpness * dt);
@@ -252,7 +259,8 @@ export class MManPresenter implements CharacterPresenter {
     this.glow.update(rig, charging, dt);
     this.beam.update(rig, dt);
     this.playBeat(dt);
-    this.shock.update(rig.root, snap.pose === METEOR, snap.position, dt);
+    this.shock.update(rig.root, dt);
+    this.meteor.update(rig.root, snap.pose === METEOR, snap.position, dt);
   }
 
   getSocket(name: Socket, out: Vector3): Vector3 { return this.rig.socket(name, out); }
@@ -272,6 +280,7 @@ export class MManPresenter implements CharacterPresenter {
     this.glow.dispose();
     this.beam.dispose();
     this.shock.dispose();
+    this.meteor.dispose();
     this.notes.dispose();
     this.guitar.dispose();
     this.rig.dispose();
