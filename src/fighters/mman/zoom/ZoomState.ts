@@ -20,6 +20,8 @@ export class ZoomState implements MovementState {
   phase: Phase = 'windup';
   /** RMB has been let go. */
   released = false;
+  /** Someone is in his arms. */
+  carrying = false;
   /** A burst asked for while he is still coming out of the last zoom. */
   private again = false;
   private time = 0;
@@ -107,7 +109,8 @@ export class ZoomState implements MovementState {
   pose(): PoseId {
     if (this.phase === 'windup') return `${ZOOM}.windup`;
     if (this.phase === 'drift' || this.phase === 'decay') return `${ZOOM}.drift`;
-    return this.phase === 'burst' ? `${ZOOM}.burst` : ZOOM;
+    if (this.phase === 'burst') return `${ZOOM}.burst`;
+    return this.carrying ? `${ZOOM}.carry` : ZOOM;
   }
 
   progress(): number {

@@ -254,6 +254,12 @@ export class TrainingDummy implements Combatant {
   /** Straight to the point, then a small hop so it hangs there for a follow-up. */
   private reelIn(reel: Reel, dt: number): void {
     this.grounded = false;
+    if (reel.follow) {
+      this.hitstun = Math.max(0, this.hitstun - dt);
+      this.body.move(_offset.copy(reel.point).sub(this.position), false, false);
+      if (reel.velocity) this.velocity.copy(reel.velocity);
+      return;
+    }
     if (reel.pinned) {
       this.hitstun = Math.max(0, this.hitstun - dt);
       this.velocity.set(0, 0, 0);

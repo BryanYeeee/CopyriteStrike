@@ -1,5 +1,6 @@
 // RMB (docs/characters/m-man.md §8): a hold zooms; a tap flanks an enemy, else bursts. While
-// zooming, LMB throws fly-by punches, repeating while held; one asked for in the startup waits. Carry and the accel phase come with their own tasks.
+// zooming, LMB throws fly-by punches, repeating while held; one asked for in the startup waits.
+// Flying into an enemy picks them up (Carry). The accel phase comes with its own task.
 import { MathUtils, Vector3 } from 'three';
 import type { Combatant, CombatHit, HitSpec } from '../../../combat/types';
 import type { ButtonState } from '../../../input/actions';
@@ -7,6 +8,7 @@ import { Cooldown } from '../../Cooldown';
 import { PressGesture } from '../../PressGesture';
 import type { AbilityContext, AbilityModule, AbilitySlot, AbilityStatus } from '../../types';
 import { FLIGHT } from '../flight';
+import { Carry } from './Carry';
 import { Flank } from './Flank';
 import { FLANK } from './FlankState';
 import { burstSection, zoomSection, type BurstTuning, type ZoomTuning } from './tuning';
@@ -34,6 +36,7 @@ export class ZoomAbility implements AbilityModule {
   private ctx!: AbilityContext;
   private readonly gesture = new PressGesture();
   private readonly flank = new Flank();
+  private readonly carry = new Carry();
   private readonly cooldown = new Cooldown();
   private readonly interval = new Cooldown();
   /** Asked for and not yet begun. */
@@ -57,12 +60,14 @@ export class ZoomAbility implements AbilityModule {
     this.state = new ZoomState(this.tuning, this.burst);
     ctx.motor.registerState(this.state);
     this.flank.init(ctx);
+    this.carry.init(ctx);
   }
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
     this.cooldown.tick(dt);
     this.interval.tick(dt);
     this.flank.cooldown.tick(dt);
+    this.carry.tick(dt);
     const snap = ctx.motor.snapshot;
     // Something else took the motor (a hit, a respawn) or the zoom ran out.
     if (this.active && snap.stateId !== ZOOM) this.stop();
@@ -82,6 +87,7 @@ export class ZoomAbility implements AbilityModule {
     else if (phase === 'holdRelease' || phase === 'cancel') {
       if (this.wanted === 'zoom') this.wanted = null;
       if (this.active) this.state.released = true;
+      if (phase === 'holdRelease') this.carry.throwAway(ctx);
     }
 
     // A hold out of a flank ends it and zooms from rest.
@@ -111,6 +117,7 @@ export class ZoomAbility implements AbilityModule {
 
     if (this.active) this.fly(ctx, dt);
     else if (!button.held && !this.wanted) this.queued = false;
+    this.state.carrying = this.carry.holding;
     this.shown.active = this.active || this.flank.active;
     this.shown.cooldown = Math.max(this.cooldown.share, this.flank.cooldown.share);
   }
@@ -119,7 +126,8 @@ export class ZoomAbility implements AbilityModule {
 
   slotLabel(slot: AbilitySlot): string | null {
     if (slot !== 'primary') return null;
-    return this.flank.active ? 'Smash' : this.active ? 'Fly-by' : null;
+    if (this.flank.active) return 'Smash';
+    return this.carry.holding ? 'Launch' : this.active ? 'Fly-by' : null;
   }
 
   reset(): void {
@@ -145,6 +153,7 @@ export class ZoomAbility implements AbilityModule {
   }
 
   private stop(): void {
+    this.carry.drop();
     this.active = false;
     this.punching = null;
     this.ctx.gate.end('zoom');
@@ -160,6 +169,14 @@ export class ZoomAbility implements AbilityModule {
       if (this.punching >= FLY_PUNCH_TIME) this.punching = null;
     }
     const snap = ctx.motor.snapshot;
+    // With someone in his arms, LMB is the launch punch and nothing else.
+    if (this.carry.holding) {
+      this.queued = false;
+      this.punching = null;
+      this.carry.update(ctx, dt, pressed);
+      this.last.copy(ctx.self.position);
+      return;
+    }
     // Not until the windup is over; held, one follows another as each finishes.
     const ready = snap.stateId === ZOOM && snap.pose !== `${ZOOM}.windup`;
     if (pressed) this.queued = true;
@@ -179,13 +196,20 @@ export class ZoomAbility implements AbilityModule {
     _from.copy(this.last).y += half;
     _to.copy(ctx.self.position).y += half;
     this.last.copy(ctx.self.position);
-    if (!live) return; // picking up and the charged punch are later tasks
+    const radius = ctx.self.radius + t.pickupReach;
+    if (!live) {
+      // Flown into without a punch: into his arms.
+      if (snap.pose === ZOOM && this.punching === null && !this.state.released &&
+        ctx.combat.sweep(_from, _to, radius, ctx.self.id, this.contact) && this.contact.combatant) {
+        this.carry.pick(ctx, this.contact.combatant, dt);
+      }
+      return;
+    }
     const velocity = ctx.motor.snapshot.velocity;
     if (velocity.lengthSq() > 1) _dir.copy(velocity).normalize();
     else _dir.copy(ctx.intents.cameraForward);
     _at.copy(_to).addScaledVector(_dir, t.flyPunchReach);
     ctx.combat.forEachInRadius(_at, t.flyPunchRadius, ctx.self.id, this.strike);
-    const radius = ctx.self.radius + t.pickupReach;
     if (ctx.combat.sweep(_from, _to, radius, ctx.self.id, this.contact) && this.contact.combatant) {
       this.strike(this.contact.combatant);
     }
@@ -195,6 +219,7 @@ export class ZoomAbility implements AbilityModule {
   private readonly strike = (target: Combatant): void => {
     if (this.struck.includes(target)) return;
     this.struck.push(target);
+    this.carry.letBe();
     const t = this.tuning;
     const spec = this.spec;
     spec.damage = t.flyPunchDamage;

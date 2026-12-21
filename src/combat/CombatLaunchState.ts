@@ -39,6 +39,11 @@ export class CombatLaunchState implements MovementState {
 
   update(ctx: MotorContext, dt: number): void {
     const reel = this.target.reel;
+    if (reel?.follow) {
+      this.target.hitstun = Math.max(0, this.target.hitstun - dt);
+      ctx.velocity.copy(reel.point).sub(ctx.position).multiplyScalar(1 / dt);
+      return;
+    }
     if (reel?.pinned) {
       this.target.hitstun = Math.max(0, this.target.hitstun - dt);
       ctx.velocity.set(0, 0, 0);

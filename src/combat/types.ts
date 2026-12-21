@@ -52,6 +52,10 @@ export interface Reel {
   hold?: number;
   /** Set on arrival: hits still hurt but can't move it. Only the reel's owner frees it early. */
   pinned?: boolean;
+  /** Pinned to a moving point: moved onto it every tick (stopping at walls). */
+  follow?: boolean;
+  /** The holder's velocity, for one that follows. */
+  readonly velocity?: Readonly<Vector3>;
 }
 
 export interface CombatIdentity {

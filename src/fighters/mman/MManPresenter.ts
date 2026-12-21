@@ -7,7 +7,7 @@ import { blendPose, clearPose, createPose } from '../../presentation/pose';
 import { MODEL_HEIGHT, type FloorContact, type Socket } from '../../presentation/ProceduralRig';
 import { animationSection, type AnimationTuning } from '../../presentation/tuning';
 import type { CharacterPresenter, PresenterContext } from '../types';
-import { FLYING_PUNCH_ACTIONS, PUNCH_ACTIONS } from './actions';
+import { FLYING_PUNCH_ACTIONS, PUNCH_ACTIONS, THROW_ACTION } from './actions';
 import { Cape, capeSection, type CapeTuning } from './cape';
 import { dodgePose } from './dodge/poses';
 import { faceSection, Sparkle, type FaceTuning } from './face';
@@ -24,6 +24,7 @@ import { AirStreams, streamsSection, type StreamsTuning } from './vfx/AirStreams
 import { zoomPose, type FlyPunch } from './zoom/poses';
 import { ZOOM } from './zoom/ZoomState';
 import { FLANK } from './zoom/FlankState';
+import { CARRY } from './zoom/Carry';
 
 // The raised emblem and folded cape both extend beyond the shared rig's roll contacts.
 const contacts: FloorContact[] = [
@@ -117,6 +118,13 @@ export class MManPresenter implements CharacterPresenter {
         if (move.variant === 'hit') this.impact(move, 2);
         return;
       }
+      if (move.ability === CARRY) {
+        // The launch punch is the right cross, drawn out.
+        if (move.variant === 'launch') this.play(1, 'R', move.duration ?? 0.46);
+        if (move.variant === 'throw') this.actions.play(THROW_ACTION, move.duration ?? 0.4);
+        if (move.variant === 'hit') this.impact(move, 2);
+        return;
+      }
       if (move.ability !== PUNCH) return;
       if (move.variant === 'stop') {
         this.actions.stop();
@@ -181,7 +189,8 @@ export class MManPresenter implements CharacterPresenter {
   }
 
   private play(index: number, hand: 'L' | 'R', duration: number): void {
-    const set = this.lastPose === FLIGHT ? FLYING_PUNCH_ACTIONS : PUNCH_ACTIONS;
+    const flying = this.lastPose === FLIGHT || this.lastPose.startsWith(ZOOM);
+    const set = flying ? FLYING_PUNCH_ACTIONS : PUNCH_ACTIONS;
     const action = set[index];
     if (!action) return;
     this.freeze = 0;

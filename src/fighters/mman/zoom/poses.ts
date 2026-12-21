@@ -57,6 +57,15 @@ function pump(pose: Pose, punch: FlyPunch, weight: number): void {
   setJoint(pose, 'chest', 0, -s * 0.45 * weight);
 }
 
+/** The superhero carry: both arms wrapped round them, ahead of his chest. */
+function cradle(pose: Pose): void {
+  for (const side of ['L', 'R'] as const) {
+    const s = side === 'L' ? -1 : 1;
+    setJoint(pose, `upperArm${side}`, 2.6, 0, s * 0.45);
+    setJoint(pose, `foreArm${side}`, 0.3, 0, -s * 0.9);
+  }
+}
+
 /** Stretched along the arc on the way round; cocked and waiting once there. */
 function flankPose(pose: Pose, snap: MotorSnapshot): CapeMoment {
   clearPose(pose);
@@ -81,6 +90,10 @@ export function zoomPose(
     return null;
   }
   rocket(pose, snap);
+  if (snap.pose === `${ZOOM}.carry`) {
+    cradle(pose);
+    return 'flat';
+  }
   if (punch) {
     // Quick in, a beat held, then back level.
     const p = punch.progress;

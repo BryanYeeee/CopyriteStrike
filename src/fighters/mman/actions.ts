@@ -103,5 +103,22 @@ function strokeAction(index: number, flying: boolean): ActionDef {
   };
 }
 
+/** Both arms from his chest up over his head: the throw. */
+export const THROW_ACTION: ActionDef = {
+  mask: 'upper',
+  blendIn: 0,
+  blendOut: 0.15,
+  pose: (out, t) => {
+    const heave = MathUtils.smoothstep(t, 0, 0.35);
+    for (const side of ['L', 'R'] as const) {
+      setJoint(out, `upperArm${side}`, lerp(1.3, 3.0, heave), 0, side === 'L' ? -0.2 : 0.2);
+      setJoint(out, `foreArm${side}`, lerp(1.4, 0.1, heave));
+    }
+    setJoint(out, 'spine', lerp(-0.3, 0.3, heave));
+    setJoint(out, 'chest', lerp(-0.2, 0.3, heave));
+    setJoint(out, 'head', 0.3 * heave);
+  },
+};
+
 export const PUNCH_ACTIONS = STROKES.map((_, i) => strokeAction(i, false));
 export const FLYING_PUNCH_ACTIONS = STROKES.map((_, i) => strokeAction(i, true));

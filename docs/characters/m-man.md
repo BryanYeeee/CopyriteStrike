@@ -214,7 +214,7 @@ The heart of the self-rally: get behind the enemy, punch it back toward where yo
 - **RMB release: the throw.** Zoom stops (with its drift) and he throws the enemy up and ahead: `throwAngle` above his horizontal facing, `throwSpeed` fixed launch, `throwDamage`. A two-handed overhead heave.
 - **Ends** on launch punch, throw, heat vision's release (§9.3), meteor (§10.2), spike (§11.2), M-Man being hit, respawn, or the target's reset. Each clears the reel.
 
-`mman.carry`: carryReach 1.1 m · launchDamage 7 % · launchBase 16 m/s · launchGrowth 14 m/s · throwAngle 80 ° · throwSpeed 22 m/s · throwDamage 3 %
+`mman.carry`: carryReach 1.1 m · launchDamage 7 % · launchBase 16 m/s · launchGrowth 26.5 m/s · throwAngle 80 ° · throwSpeed 22 m/s · throwDamage 3 %
 
 ### 8.5 Accel phase and the charged punch
 - After `accelDelay` of continuous zoom (not carrying, not lasering), he enters the **accel phase**: a sonic ring bursts off him, the streams thicken, and a glow builds on his fists.

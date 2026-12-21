@@ -135,13 +135,15 @@
 **Done when:** tapping RMB at the dummy whips him round behind it (from below he ends above), the camera swings round a beat later, and LMB smashes it back the way he came; the self-rally loop (smash, flank, smash, floor bounce) works.
 *Deviation:* smash reach is 5 m and its hitstop is its own `smashFreeze`; the smash draws as the right cross. Feel not checked in play.
 
-### [ ] T113 — Carry, launch punch and throw
+### [x] T113 — Carry, launch punch and throw
 **Read:** §8.4; §3 (reel follow).
 **Scope:** the `Reel.follow` shared extension (dummy, fighter combatant, multiplayer); `zoom/carry.ts`; pickup on contact; the carry pose; the launch punch (full body); the RMB-release throw at 80°; every end condition.
 
 **Tests:** §16 "Carry".
 
 **Done when:** zooming into the dummy picks it up in his arms; LMB punches it away toward the crosshair and he can zoom after it; letting go of RMB heaves it up high.
+
+*Deviation:* launch growth is 26.5 m/s (the checkpoint 2 knockback raise); the launch punch draws as the right cross; an enemy just hit or thrown can't be picked up again for 0.4 s; carrying isn't synchronised in shared lobbies. Feel not checked in play.
 
 ### [ ] T114 — Accel phase and the charged punch
 **Read:** §8.5.
