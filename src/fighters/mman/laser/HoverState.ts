@@ -6,6 +6,8 @@ import { FLIGHT } from '../flight';
 import type { LaserTuning } from './tuning';
 
 export const HOVER = 'mman.hover';
+/** Seconds round the air dance. */
+const DANCE = 1;
 
 export class HoverState implements MovementState {
   readonly id = HOVER;
@@ -14,18 +16,27 @@ export class HoverState implements MovementState {
   readonly hints = { sprintDodge: '', slide: '', jump: '' };
   /** The beam has stopped. */
   done = false;
+  private grounded = true;
+  private time = 0;
 
   constructor(private readonly tuning: LaserTuning) {}
 
   profile() { return 'standing' as const; }
-  pose() { return 'mman.laser' as const; }
+  pose() { return this.grounded ? 'mman.laser' as const : 'mman.laser.air' as const; }
+  /** Round the air dance. */
+  progress(): number { return (this.time / DANCE) % 1; }
   /** A zoom or a burst may carry him off. */
   canBeInterrupted(byId: string): boolean { return byId === 'mman.zoom'; }
-  enter(): void { this.done = false; }
+  enter(): void {
+    this.done = false;
+    this.time = 0;
+  }
   exit(): void {}
 
   update(ctx: MotorContext, dt: number): void {
     ctx.intents.consume('jump', ctx.tuning.air.jumpBufferTime);
+    this.grounded = ctx.ground.grounded;
+    this.time += dt;
     if (this.done) {
       if (ctx.intents.jumpHeld && !ctx.ground.grounded) ctx.transition(FLIGHT);
       else if (ctx.ground.grounded) ctx.transition('ground');

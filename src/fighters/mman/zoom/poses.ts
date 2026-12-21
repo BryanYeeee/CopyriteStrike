@@ -114,6 +114,22 @@ function followThrough(pose: Pose): void {
   setJoint(pose, 'shinL', -1.4);
 }
 
+/** A little jig in mid-air while he burns: swinging hips, one knee up and then the other kicked out. */
+function dance(pose: Pose, p: number): void {
+  const swing = Math.sin(p * Math.PI * 2);
+  setJoint(pose, 'hips', 0, 0.45 * swing, 0.22 * swing);
+  setJoint(pose, 'spine', 0, -0.3 * swing, -0.15 * swing);
+  for (const side of ['L', 'R'] as const) {
+    const s = side === 'L' ? -1 : 1;
+    const up = Math.max(0, s * swing);
+    const out = Math.max(0, -s * swing);
+    setJoint(pose, `thigh${side}`, 1.3 * up - 0.2 * out, 0, s * (0.1 + 0.75 * out));
+    setJoint(pose, `shin${side}`, -1.9 * up - 0.15);
+    setJoint(pose, `foot${side}`, -0.6);
+  }
+  pose.drop = 0.06 * Math.abs(Math.sin(p * Math.PI * 4));
+}
+
 /** Two fingers to his right temple. */
 function temple(pose: Pose): void {
   setJoint(pose, 'upperArmR', 1.35, 0, 0.75);
@@ -137,11 +153,12 @@ function flankPose(pose: Pose, snap: MotorSnapshot): CapeMoment {
 export function zoomPose(
   pose: Pose, spin: Quaternion, snap: MotorSnapshot, punch: FlyPunch | null,
 ): CapeMoment | undefined {
-  if (snap.pose === 'mman.laser') {
+  if (snap.pose.startsWith('mman.laser')) {
     clearPose(pose);
     temple(pose);
     setJoint(pose, 'upperArmL', -0.15, 0, -0.75);
     setJoint(pose, 'foreArmL', 0.5, 0, 1.5);
+    if (snap.pose === 'mman.laser.air') dance(pose, snap.stateProgress);
     return null;
   }
   if (snap.pose.startsWith(FLANK)) return flankPose(pose, snap);
@@ -161,6 +178,18 @@ export function zoomPose(
     return null;
   }
   rocket(pose, snap);
+  if (snap.pose === `${ZOOM}.grill`) {
+    pose.pitch = 0;
+    for (const side of ['L', 'R'] as const) {
+      setJoint(pose, `upperArm${side}`, 1.35, 0, side === 'L' ? -0.2 : 0.2);
+      setJoint(pose, `foreArm${side}`, 0.35);
+    }
+    setJoint(pose, 'head', -0.35);
+    setJoint(pose, 'thighL', 0.15, 0, -0.08);
+    setJoint(pose, 'shinL', -0.3);
+    setJoint(pose, 'shinR', -0.15);
+    return null;
+  }
   if (snap.pose === `${ZOOM}.laser`) {
     temple(pose);
     return 'flat';

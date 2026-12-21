@@ -243,7 +243,7 @@ The heart of the self-rally: get behind the enemy, punch it back toward where yo
 - It ticks `grillTickDamage` every `laserTick` for up to `grillTime` or until 1 is released.
 - **Release:** his hands open, the beam keeps firing for `grillBlast` and blasts the enemy away along the beam (eyes to chest, so forward and down): `grillLaunchBase`/`grillLaunchGrowth`, `landing: 'bounce'`. Then the beam stops and a sparkle pops. Carry ends; RMB must be pressed again to zoom.
 
-`mman.laser`: laserRange 60 m · laserTick 0.1 s · tickDamage 0.8 % · laserPush 3 m/s · laserStun 0.25 s · stopTime 0.15 s · laserFuel 4 s · laserRegen 1 · regenDelay 0.6 s · restartFuel 1 s · grillStop 0.25 s · grillTime 2 s · grillTickDamage 1.2 % · grillBlast 0.25 s · grillLaunchBase 18 m/s · grillLaunchGrowth 25 m/s
+`mman.laser`: laserRange 60 m · laserTick 0.1 s · tickDamage 0.8 % · laserPush 3 m/s · laserStun 0.25 s · stopTime 0.15 s · laserFuel 4 s · laserRegen 1 · regenDelay 0.6 s · restartFuel 1 s · grillStop 0.25 s · grillTime 2 s · grillTickDamage 1.2 % · grillBlast 0.25 s · grillLaunchBase 18 m/s · grillLaunchGrowth 47.5 m/s · grillTick 0.1 s
 
 ## 10. 2: Meteor Dive (`meteor/`)
 ### 10.1 The dive (`mman.meteor`)

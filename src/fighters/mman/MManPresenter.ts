@@ -29,6 +29,7 @@ import { CHARGED } from './zoom/Charged';
 import { FistGlow } from './vfx/FistGlow';
 import { LaserBeam } from './vfx/LaserBeam';
 import { LASER } from './laser/LaserAbility';
+import { GRILL } from './zoom/Grill';
 
 // The raised emblem and folded cape both extend beyond the shared rig's roll contacts.
 const contacts: FloorContact[] = [
@@ -123,6 +124,10 @@ export class MManPresenter implements CharacterPresenter {
         // The smash is the right cross, drawn out.
         if (move.variant === 'smash') this.play(1, 'R', move.duration ?? 0.42);
         if (move.variant === 'hit') this.impact(move, 2);
+        return;
+      }
+      if (move.ability === GRILL) {
+        this.sparkle.pop();
         return;
       }
       if (move.ability === LASER) {

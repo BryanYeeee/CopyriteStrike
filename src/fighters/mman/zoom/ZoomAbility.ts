@@ -15,6 +15,7 @@ import { Carry } from './Carry';
 import { Charged } from './Charged';
 import { Flank } from './Flank';
 import { FLANK } from './FlankState';
+import { Grill } from './Grill';
 import { burstSection, zoomSection, type BurstTuning, type ZoomTuning } from './tuning';
 import { ZOOM, ZoomState, type ZoomEntry } from './ZoomState';
 
@@ -42,6 +43,9 @@ export class ZoomAbility implements AbilityModule {
   private readonly flank = new Flank();
   private readonly carry = new Carry();
   private accel!: AccelTuning;
+  private readonly grill = new Grill(this.carry, () => this.state);
+  /** Key 1 is heat vision's until it is let go. */
+  private heatKey = false;
   private readonly charged = new Charged(() => this.accel, () => this.tuning, () => this.state);
   /** The tray's labels, rebuilt only when their number changes. */
   private readonly centred: CameraShift = { shoulder: 0, up: 0, centred: true };
@@ -72,6 +76,7 @@ export class ZoomAbility implements AbilityModule {
     this.flank.init(ctx);
     this.carry.init(ctx, this.tuning);
     this.charged.init(ctx);
+    this.grill.init(ctx);
   }
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
@@ -98,7 +103,7 @@ export class ZoomAbility implements AbilityModule {
     else if (phase === 'holdRelease' || phase === 'cancel') {
       if (this.wanted === 'zoom') this.wanted = null;
       if (this.active) this.state.released = true;
-      if (phase === 'holdRelease') this.carry.throwAway(ctx);
+      if (phase === 'holdRelease' && !this.grill.active) this.carry.throwAway(ctx);
     }
 
     // A hold out of a flank ends it and zooms from rest.
@@ -131,6 +136,10 @@ export class ZoomAbility implements AbilityModule {
     this.state.carrying = this.carry.holding;
     this.state.lasering = ctx.gate.isRunning('laser');
     this.charged.sync();
+    if (this.heatKey) {
+      this.heatKey = ctx.buttons.raw('d1').held;
+      ctx.buttons.claim('d1');
+    }
     this.shown.active = this.active || this.flank.active;
     this.shown.cooldown = Math.max(this.cooldown.share, this.flank.cooldown.share);
   }
@@ -157,6 +166,7 @@ export class ZoomAbility implements AbilityModule {
   }
 
   slotLabel(slot: AbilitySlot): string | null {
+    if (slot === 'd1') return this.carry.holding ? 'Heat' : null;
     const accel = this.active && this.state.accelTime > 0;
     const labels = this.labels;
     if (slot === 'secondary') {
@@ -199,6 +209,7 @@ export class ZoomAbility implements AbilityModule {
   }
 
   private stop(): void {
+    this.grill.reset(this.ctx);
     this.carry.drop();
     this.charged.reset();
     this.active = false;
@@ -216,6 +227,18 @@ export class ZoomAbility implements AbilityModule {
       if (this.punching >= FLY_PUNCH_TIME) this.punching = null;
     }
     const snap = ctx.motor.snapshot;
+    // Heat vision has him: nothing else until it is over.
+    if (this.grill.active) {
+      this.queued = false;
+      this.punching = null;
+      this.grill.update(ctx, dt, ctx.buttons.raw('d1').held);
+      return;
+    }
+    if (this.carry.holding && ctx.buttons.raw('d1').pressed) {
+      this.heatKey = true;
+      this.grill.start();
+      return;
+    }
     // With someone in his arms, LMB is the launch punch and nothing else.
     if (this.carry.holding) {
       this.queued = false;

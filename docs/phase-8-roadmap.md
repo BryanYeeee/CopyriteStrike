@@ -170,13 +170,15 @@
 
 *Deviation:* 1 does nothing while carrying until T116; no grin or eye glow yet. Feel not checked in play.
 
-### [ ] T116 — Heat-vision hold
+### [x] T116 — Heat-vision hold
 **Read:** §9.3.
 **Scope:** 1 while carrying: the stop, the two-handed hold, the downward beam and grin, the ticks, the release blast with bounce, the sparkle.
 
 **Tests:** §16 "Laser" (heat-vision items).
 
 **Done when:** carrying the dummy, holding 1 stops him, he holds it out and lasers it while smiling, then lets go and blasts it into the floor.
+
+*Deviation:* blast growth is 47.5 m/s (the checkpoint 2 knockback raise); no grin beyond the sparkle. Added on request: a mid-air laser dance. Feel not checked in play.
 
 ### [ ] T117 — Meteor Dive
 **Read:** §10.

@@ -105,3 +105,34 @@ it('never drags them into the level', () => {
   for (let i = 0; i < 60; i++) dummy.tick(SIM_DT);
   expect(dummy.position.y).toBeGreaterThan(-0.1);
 });
+
+it('stops and burns the one he carries with 1, then blasts them down and away', () => {
+  const { sim, dummy, run, used } = setup();
+  run(0.2);
+  sim.hold('ability.d1');
+  run(0.5);
+  expect(sim.motor.snapshot.pose).toBe('mman.zoom.grill');
+  expect(sim.motor.velocity.length()).toBeLessThan(0.1);
+  run(0.5);
+  expect(dummy.percent).toBeGreaterThan(6);
+  expect(dummy.reel).not.toBeNull();
+  const before = dummy.percent;
+  sim.release('ability.d1');
+  run(0.05);
+  expect(dummy.reel).toBeNull();
+  expect(dummy.percent).toBeGreaterThan(before);
+  expect(dummy.velocity.y).toBeLessThan(0);
+  expect(used.every((ability) => ability === 'mman.grill')).toBe(true);
+  // Still holding RMB, but the zoom is over.
+  run(0.4);
+  expect(sim.motor.stateId).not.toBe('mman.zoom');
+});
+
+it('burns no longer than its limit, and no laser follows while 1 stays down', () => {
+  const { sim, dummy, run } = setup();
+  run(0.2);
+  sim.hold('ability.d1');
+  run(2.8);
+  expect(dummy.reel).toBeNull();
+  expect(sim.motor.stateId).not.toBe('mman.hover');
+});

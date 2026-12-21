@@ -10,7 +10,7 @@ import type { BurstTuning, ZoomTuning } from './tuning';
 
 export const ZOOM = 'mman.zoom';
 export type ZoomEntry = 'zoom' | 'burst';
-type Phase = 'windup' | 'zoom' | 'drift' | 'burst' | 'decay' | 'endlag';
+type Phase = 'windup' | 'zoom' | 'drift' | 'burst' | 'decay' | 'endlag' | 'grill';
 
 const _want = new Vector3();
 
@@ -35,6 +35,8 @@ export class ZoomState implements MovementState {
   private driftTime = 0;
   private endlag = 0;
   private freeze = 0;
+  private stopTime = 0;
+  private grillDone = false;
   /** A burst asked for while he is still coming out of the last zoom. */
   private again = false;
   private time = 0;
@@ -46,6 +48,18 @@ export class ZoomState implements MovementState {
     private readonly burst: BurstTuning,
     private readonly accel: AccelTuning,
   ) {}
+
+  /** Heat vision: he comes to a stop over `time` and stays until it is over. */
+  startGrill(time: number): void {
+    this.phase = 'grill';
+    this.time = this.flown = 0;
+    this.swinging = false;
+    this.stopTime = time;
+    this.grillDone = false;
+    this.speed = -1;
+  }
+
+  endGrill(): void { this.grillDone = true; }
 
   /** Seconds left before the accel phase, or null when it isn't counting. */
   get accelIn(): number | null {
@@ -72,7 +86,7 @@ export class ZoomState implements MovementState {
 
   /** On the way out: a new tap may take over. */
   get ending(): boolean {
-    if (this.phase === 'endlag') return false;
+    if (this.phase === 'endlag' || this.phase === 'grill') return false;
     return this.released || this.phase === 'drift' || this.phase === 'decay';
   }
 
@@ -135,6 +149,16 @@ export class ZoomState implements MovementState {
         else v.copy(this.dir).multiplyScalar(this.speed * left);
         return;
       }
+      case 'grill': {
+        if (this.grillDone) {
+          this.finish(ctx);
+          return;
+        }
+        if (this.speed < 0) this.speed = v.length();
+        v.copy(this.dir).multiplyScalar(this.speed * Math.max(0, 1 - this.time / this.stopTime));
+        this.face(ctx);
+        return;
+      }
       case 'endlag':
         // Dead stop: he hangs where the big one left him.
         v.set(0, 0, 0);
@@ -173,6 +197,7 @@ export class ZoomState implements MovementState {
     if (this.phase === 'drift' || this.phase === 'decay') return `${ZOOM}.drift`;
     if (this.phase === 'burst') return `${ZOOM}.burst`;
     if (this.phase === 'endlag') return `${ZOOM}.endlag`;
+    if (this.phase === 'grill') return `${ZOOM}.grill`;
     if (this.carrying) return `${ZOOM}.carry`;
     if (this.lasering) return `${ZOOM}.laser`;
     if (this.swinging) return `${ZOOM}.big`;

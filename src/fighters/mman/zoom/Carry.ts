@@ -36,6 +36,23 @@ export class Carry {
   private readonly spec: HitSpec = { damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: 0 };
 
   get holding(): boolean { return this.target !== null; }
+  get held(): Combatant | null { return this.target; }
+
+  /** Out in front of his chest in both hands, level with where he faces. */
+  holdOut(ctx: AbilityContext, dt: number): void {
+    const target = this.target;
+    if (!target) return;
+    if (target.reel !== this.reel) {
+      this.drop();
+      return;
+    }
+    this.velocity.copy(ctx.motor.snapshot.velocity);
+    _dir.set(-Math.sin(ctx.self.facingYaw), 0, -Math.cos(ctx.self.facingYaw));
+    const point = this.reel.point;
+    point.copy(ctx.self.position).addScaledVector(this.velocity, dt)
+      .addScaledVector(_dir, this.tuning.carryReach + target.radius);
+    point.y += ctx.self.height * 0.55 - target.height / 2;
+  }
 
   init(ctx: AbilityContext, zoom: ZoomTuning): void {
     this.zoom = zoom;
