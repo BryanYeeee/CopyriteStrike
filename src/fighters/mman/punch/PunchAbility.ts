@@ -5,7 +5,7 @@ import type { ButtonState } from '../../../input/actions';
 import { yawFromDirection } from '../../../movement/states/common';
 import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
 import { FLIGHT, type Flight } from '../flight';
-import { BIG_UPPERCUT, STROKES } from './strokes';
+import { BIG_UPPERCUT, FINISHER, STROKES } from './strokes';
 import { punchSection, strokeSections, type PunchTuning, type StrokeTuning } from './tuning';
 
 export const PUNCH = 'mman.punch';
@@ -43,6 +43,8 @@ export class PunchAbility implements AbilityModule {
   private fallSpeed = 0;
   private rising = false;
   private percent = 0;
+  /** Whoever the combo last hit: he stays on them while it goes on. */
+  private chased: Combatant | null = null;
   private landed = false;
   private readonly spec: HitSpec = { damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: 0 };
 
@@ -115,6 +117,7 @@ export class PunchAbility implements AbilityModule {
   private stop(): void {
     this.index = -1;
     this.freeze = 0;
+    this.chased = null;
     this.queued = this.through = this.rising = this.shown.active = false;
     this.ctx.gate.end('punch');
     const flight = this.ctx.module<Flight>(FLIGHT);
@@ -129,10 +132,34 @@ export class PunchAbility implements AbilityModule {
   /** The direction he punches: at what the crosshair rests on, flat while he is on his feet. */
   private aim(ctx: AbilityContext, out: Vector3): Vector3 {
     _chest.copy(ctx.self.position).y += ctx.self.height * 0.65;
-    out.copy(ctx.aim.point).sub(_chest);
+    const chased = this.near(ctx);
+    if (chased) out.copy(chased.position).setY(chased.position.y + chased.height * 0.5).sub(_chest);
+    else out.copy(ctx.aim.point).sub(_chest);
     if (ctx.motor.snapshot.grounded) out.y = 0;
     if (out.lengthSq() < 1e-6) out.copy(ctx.intents.cameraForward);
     return out.normalize();
+  }
+
+  private near(ctx: AbilityContext): Combatant | null {
+    const c = this.chased;
+    return c && c.position.distanceTo(ctx.self.position) <= this.tuning.chaseRange ? c : null;
+  }
+
+  /** Keeps level with them, a punch's length short, wherever the last hit sent them. */
+  private chase(ctx: AbilityContext, target: Combatant, want: Vector3): void {
+    const snap = ctx.motor.snapshot;
+    const tune = this.tuning;
+    _dir.copy(target.position).sub(ctx.self.position);
+    if (snap.grounded && _dir.y > 1) ctx.motor.requestState('air', { powered: true });
+    else if (snap.grounded) _dir.y = 0;
+    const gap = _dir.length() - tune.punchReach;
+    // Closes the gap over a few ticks, never faster than the chase.
+    _dir.setLength(MathUtils.clamp(gap * 10, 0, tune.chaseSpeed));
+    want.x = _dir.x;
+    want.z = _dir.z;
+    if (!snap.grounded || _dir.y > 0) want.y = _dir.y;
+    this.fallSpeed = 0;
+    this.rising = false;
   }
 
   /** Facing, lunge, the uppercut's rise and the slow fall that keeps him up. */
@@ -148,8 +175,10 @@ export class PunchAbility implements AbilityModule {
 
     // Every change to his velocity goes into one target, applied once.
     const want = _want.copy(snap.velocity);
-    const up = this.index === BIG_UPPERCUT && striking && !flying && tune.uppercutRise > 0;
-    if (up) {
+    const chased = this.near(ctx);
+    const up = !chased && this.index === BIG_UPPERCUT && striking && !flying && tune.uppercutRise > 0;
+    if (chased) this.chase(ctx, chased, want);
+    else if (up) {
       if (snap.stateId !== 'air') ctx.motor.requestState('air', { powered: true });
       this.rising = true;
       want.y = tune.uppercutRise / t.strike;
@@ -162,7 +191,7 @@ export class PunchAbility implements AbilityModule {
       want.y = this.fallSpeed;
       this.fallSpeed -= ctx.movement.air.gravity * tune.airGravity * dt;
     }
-    if (striking && tune.lunge > 0) this.lunge(ctx, aim, want, up);
+    if (!chased && striking && tune.lunge > 0) this.lunge(ctx, aim, want, up);
     ctx.motor.addVelocity(want.sub(snap.velocity));
   }
 
@@ -200,7 +229,8 @@ export class PunchAbility implements AbilityModule {
     spec.damage = t.damage;
     spec.baseKnockback = t.base;
     spec.knockbackGrowth = t.growth;
-    spec.launchAngle = MathUtils.clamp(t.angle + pitch, -90, 90);
+    spec.launchAngle = this.index === FINISHER && !ctx.motor.snapshot.grounded
+      ? tune.spikeAngle : MathUtils.clamp(t.angle + pitch, -90, 90);
     spec.landing = 'bounce';
     spec.stun = this.index < BIG_UPPERCUT ? tune.jabStun : 0;
     const turn = MathUtils.degToRad(stroke.turn);
@@ -214,6 +244,7 @@ export class PunchAbility implements AbilityModule {
     const ctx = this.ctx;
     _held.copy(target.position).y += target.height * 0.6;
     ctx.combat.dealHit(target, this.spec, _dir, ctx.self.id, PUNCH, _held);
+    this.chased = target;
     if (this.landed) return;
     this.landed = true;
     this.freeze = this.tuning.selfHitstop * (this.index === BIG_UPPERCUT ? BIG_FREEZE : 1);

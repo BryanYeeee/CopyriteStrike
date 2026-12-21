@@ -166,8 +166,8 @@ Events: `architecture.md` §6.
 | hitstopPerDamage | s per % | 0.004 | 0–0.02 |
 | launchDrag | 1/s | 0.8 | 0–5 |
 | bounceKeep | × | 0.8 | 0–1.2 |
-| bounceMinSpeed | m/s | 8 | 0–40 |
-| bounceMinUp | m/s | 10 | 0–40 |
+| bounceMinSpeed | m/s | 5 | 0–40 |
+| bounceMinUp | m/s | 13 | 0–40 |
 | aimRange | m | 150 | 20–400 |
 | dummyWeight | — | 100 | 50–200 |
 | dummyGravity | m/s² | 30 | 5–80 |

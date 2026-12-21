@@ -10,12 +10,14 @@ export const zoomSection = defineSection({
     turnResponse: num('Turn response', 8, 1, 30, 0.5, '1/s'),
     drift: num('Drift', 0.12, 0.02, 1, 0.01, 's'),
     flyPunchInterval: num('Fly-by interval', 0.16, 0.05, 0.6, 0.01, 's'),
-    flyPunchReach: num('Fly-by reach', 2.2, 0.5, 5, 0.1, 'm'),
-    flyPunchRadius: num('Fly-by radius', 1.2, 0.3, 3, 0.1, 'm'),
+    flyPunchReach: num('Fly-by reach', 2.5, 0.5, 5, 0.1, 'm'),
+    flyPunchRadius: num('Fly-by radius', 2.4, 0.3, 5, 0.1, 'm'),
     flyPunchDamage: num('Fly-by damage', 3, 0, 30, 0.5, '%'),
-    flyPunchBase: num('Fly-by base knockback', 10, 0, 60, 0.5, 'm/s'),
+    flyPunchBase: num('Fly-by base knockback', 26, 0, 60, 0.5, 'm/s'),
     flyPunchGrowth: num('Fly-by growth', 12, 0, 80, 0.5, 'm/s'),
-    pickupReach: num('Contact reach', 0.4, 0, 2, 0.05, 'm'),
+    flyPunchLift: num('Fly-by least lift', 25, -90, 90, 1, '°'),
+    flyPunchStun: num('Fly-by stun', 0.35, 0, 1.5, 0.05, 's'),
+    pickupReach: num('Contact reach', 1.1, 0, 3, 0.05, 'm'),
   },
 });
 export type ZoomTuning = SectionValues<typeof zoomSection>;

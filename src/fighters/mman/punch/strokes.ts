@@ -30,6 +30,8 @@ export const STROKES: readonly Stroke[] = [
   stroke('Right hook', 'R', 'hook', [0.18, 0.13, 0.34], [5, 12, 18, 25], -50),
 ];
 export const BIG_UPPERCUT = 2;
+/** The last of the six: off the ground it spikes them down, for the floor bounce. */
+export const FINISHER = 5;
 /** How far the fist draws back in the windup, and carries past on contact. */
 export const PULL = 0.3;
 const OVERSHOOT = 0.12;

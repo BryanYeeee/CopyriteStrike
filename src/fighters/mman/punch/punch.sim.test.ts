@@ -86,3 +86,19 @@ it('falls far slower while punching in the air, and rises with the big uppercut'
   expect(top).toBeGreaterThan(0.4);
   expect(top).toBeLessThan(0.9);
 });
+
+it('spikes with the last punch off the ground, so the target bounces back up', () => {
+  const { sim } = setup();
+  sim.motor.teleport(sim.motor.position.clone().setY(14));
+  const yaw = sim.look.yaw;
+  const at = sim.motor.position;
+  const dummy = new TrainingDummy(sim.physics, sim.motor.baseTuning.collision, sim.combatTuning, sim.events, {
+    position: [at.x - Math.sin(yaw) * 2, 13.5, at.z - Math.cos(yaw) * 2], yawDeg: 0,
+  });
+  sim.combat.add(dummy);
+  let lowest = Infinity;
+  sim.events.on('combat:hit', () => { lowest = Math.min(lowest, dummy.velocity.y); });
+  sim.hold('ability.primary');
+  sim.run(3, () => dummy.tick(SIM_DT));
+  expect(lowest).toBeLessThan(-8);
+});

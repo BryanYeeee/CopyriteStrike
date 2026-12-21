@@ -155,7 +155,10 @@ export class ZoomAbility implements AbilityModule {
     spec.damage = t.flyPunchDamage;
     spec.baseKnockback = t.flyPunchBase;
     spec.knockbackGrowth = t.flyPunchGrowth;
-    spec.launchAngle = MathUtils.radToDeg(Math.asin(MathUtils.clamp(_dir.y, -1, 1)));
+    // Never flatter than the lift unless he is diving, so they stay up to be caught again.
+    const pitch = MathUtils.radToDeg(Math.asin(MathUtils.clamp(_dir.y, -1, 1)));
+    spec.launchAngle = pitch < -20 ? pitch : Math.max(pitch, t.flyPunchLift);
+    spec.stun = t.flyPunchStun;
     spec.landing = 'bounce';
     _flat.set(_dir.x, 0, _dir.z).normalize();
     _at.copy(target.position).y += target.height * 0.6;

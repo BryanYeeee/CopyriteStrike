@@ -158,6 +158,7 @@ Casual and whimsical, not the two-fist superhero line (that's saved for zoom).
 - **Whole body:** every stroke drives through the hips and shoulders: the torso twists up to 40° into a cross or hook, the rear foot kicks back on straights, uppercuts dip at the knees and rise through the body (the big left uppercut lifts him `uppercutRise` m), hooks swing the hips and trailing leg round, the head stays on the target. The non-punching fist guards the chin. The cape whips with each stroke.
 - **Hit:** a sphere of radius `punchRadius` at `punchReach` ahead of his chest along the aim (horizontal on the ground, the full aim in the air), once per stroke on its contact tick. Hits use `landing: 'bounce'`.
 - **Lunge:** during each strike he moves `lunge` m/s along the aim; if a combatant is within `lungeAssist` m and 30° of the aim, toward it instead, stopping at `punchReach`.
+- **Chase:** while the combo goes on, he stays with whoever it last hit: within `chaseRange` m he flies (up to `chaseSpeed` m/s) to a punch's length from them and aims at them.
 - **Own hitstop:** when a stroke connects he freezes (velocity held, action clock paused) for `selfHitstop` (big uppercut: × 1.6). The target gets the usual hitstop.
 - **Air:** while a stroke runs in the air, gravity is scaled by `airGravity` so air combos keep him up. In Space flight he keeps flying slowly forward (`flightPunchSpeed`).
 
@@ -170,9 +171,9 @@ Casual and whimsical, not the two-fist superhero line (that's saved for zoom).
 | 4 | right uppercut | 0.17 / 0.12 / 0.26 | 4 | 7 / 10 | 65° | aim |
 | 5 | left hook | 0.16 / 0.12 / 0.25 | 3.5 | 6 / 9 | 20° | aim rotated 50° to his right |
 | 6 | right hook | 0.18 / 0.13 / 0.34 | 5 | 12 / 18 | 25° | aim rotated 50° to his left |
-Angles are added to the aim's pitch in the air. Jab and cross add `jabStun` hitstun so the target stays in range.
+Angles are added to the aim's pitch in the air, except that the right hook there spikes the target down (`spikeAngle` −70°) so it bounces. Jab and cross add `jabStun` hitstun so the target stays in range.
 
-`mman.punch`: the table above · chainOverlap 0.1 s · punchReach 1.6 m · punchRadius 0.9 m · lunge 8 m/s · lungeAssist 3.5 m · selfHitstop 0.05 s · jabStun 0.2 s · uppercutRise 0.6 m · airGravity 0.2 [0–1] · flightPunchSpeed 12 m/s
+`mman.punch`: the table above · chainOverlap 0.1 s · punchReach 2 m · punchRadius 1.7 m · lunge 8 m/s · lungeAssist 5.5 m · selfHitstop 0.05 s · jabStun 0.2 s · uppercutRise 0.6 m · airGravity 0.2 [0–1] · flightPunchSpeed 12 m/s
 
 ## 8. RMB: zoom, flank, carry and the charged punch (`zoom/`)
 RMB is resolved with `PressGesture` at `tapTime`: a tap is a burst or a flank (§8.3); a hold is a zoom (§8.1).
@@ -185,7 +186,7 @@ RMB is resolved with `PressGesture` at `tapTime`: a tap is a burst or a flank (�
 - **Fly-by punch (LMB, no carry, not in the accel phase):** spammable, one per press, no hold repeat, at most one every `flyPunchInterval`. Alternating hands, starting with the left: he rolls onto his side (about 70° bank), pulls the right fist back to his hip and bends the right knee up, and throws the left fist forward in a big fist-pump punch, like a sideways victory cheer. The next press mirrors it. Hit: a sphere of `flyPunchRadius` at `flyPunchReach` ahead along his velocity; launches along his velocity (angle from its pitch) with `landing: 'bounce'`. Zoom continues.
 - **Contact:** each tick his path is swept against combatants (`combat.sweep`, radius = body radius + `pickupReach`). A combatant touched while a fly-by punch's strike is live takes that punch. Otherwise: in the accel phase it takes the charged punch (§8.5); not in the accel phase, he picks it up (§8.4). While carrying, contacts are ignored.
 
-`mman.zoom`: tapTime 0.18 s · windup 0.1 s · windupDrag 12 1/s · zoomSpeed 34 m/s [15–80] · turnResponse 8 1/s · drift 0.12 s · flyPunchInterval 0.16 s · flyPunchReach 2.2 m · flyPunchRadius 1.2 m · flyPunchDamage 3 % · flyPunchBase 10 m/s · flyPunchGrowth 12 m/s · pickupReach 0.4 m
+`mman.zoom`: tapTime 0.18 s · windup 0.1 s · windupDrag 12 1/s · zoomSpeed 34 m/s [15–80] · turnResponse 8 1/s · drift 0.12 s · flyPunchInterval 0.16 s · flyPunchReach 2.5 m · flyPunchRadius 2.4 m · flyPunchDamage 3 % · flyPunchBase 26 m/s · flyPunchLift 25° · flyPunchStun 0.35 s · flyPunchGrowth 12 m/s · pickupReach 1.1 m
 
 ### 8.2 Burst (RMB tap, no enemy targeted)
 One fast dash toward the camera forward: velocity set to `burstSpeed` (faster than the zoom), held for `burstTime`, then decaying to the flight or fall speed over `burstDecay`. Pose: the zoom pose, snapped in and out. A sonic ring (`AirRings`) at the start. Cooldown `burstCooldown`. Works from ground, air and Space flight; from the ground it leaves along the camera's pitch (a downward pitch is lifted to 0).
