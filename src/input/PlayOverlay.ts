@@ -1,6 +1,7 @@
 import { touchDevice } from './TouchControls';
 import type { StorageLike } from '../config/storage';
 import { STORAGE_KEYS } from '../core/constants';
+import { showTitle } from '../title/start';
 import { DEFAULT_BINDINGS, keyboardCodes } from './bindings';
 import { enterFullscreen, isTextEntry } from './domHelpers';
 import type { InputManager } from './InputManager';
@@ -27,6 +28,7 @@ export class PlayOverlay {
   private menuOpen = true;
   private panelOpen = false;
   private wheelOpen = false;
+  private titleOpen = false;
 
   constructor(
     parent: HTMLElement,
@@ -51,6 +53,7 @@ export class PlayOverlay {
         <div class="play-actions">
           <button type="button" class="play-start"></button>
           <button type="button" class="play-fullscreen">Fullscreen + keyboard lock</button>
+          <button type="button" class="play-title-screen">Show start screen</button>
         </div>
         <p class="play-hint">Press Esc during a match to return here.</p>
         <p class="play-note">Windows Sticky Keys opens after five Shift taps. Turn its shortcut off in
@@ -67,6 +70,10 @@ export class PlayOverlay {
     this.renderChoices();
 
     this.playButton.addEventListener('click', () => this.play());
+    this.root.querySelector<HTMLButtonElement>('.play-title-screen')!.addEventListener(
+      'click',
+      () => void this.showTitleScreen(),
+    );
     this.root.querySelector<HTMLButtonElement>('.play-fullscreen')!.addEventListener(
       'click',
       async (event) => {
@@ -186,7 +193,16 @@ export class PlayOverlay {
     this.input.requestLock();
   }
 
+  /** Shows the title screen over the character select; its Start Game returns here. */
+  private async showTitleScreen(): Promise<void> {
+    this.titleOpen = true;
+    this.refresh();
+    await showTitle(this.root.parentElement!);
+    this.titleOpen = false;
+    this.refresh();
+  }
+
   private refresh(): void {
-    this.root.hidden = !this.menuOpen || this.input.locked || this.panelOpen || this.wheelOpen;
+    this.root.hidden = !this.menuOpen || this.input.locked || this.panelOpen || this.wheelOpen || this.titleOpen;
   }
 }

@@ -153,7 +153,8 @@
   font-weight: 900;
 }
 .play-actions button:hover { transform: translateY(-2px); }
-.play-actions .play-fullscreen {
+.play-actions .play-fullscreen,
+.play-actions .play-title-screen {
   color: #f3ead8;
   background: #282b35;
 }
