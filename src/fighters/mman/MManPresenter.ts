@@ -19,9 +19,11 @@ import { heroPose, movementPose } from './poses';
 import { PUNCH } from './punch/PunchAbility';
 import { extension, STROKES } from './punch/strokes';
 import { AirRings, airRingsSection, type AirRingsTuning } from './vfx/AirRings';
+import { Ghosts } from './vfx/Ghosts';
 import { AirStreams, streamsSection, type StreamsTuning } from './vfx/AirStreams';
 import { zoomPose, type FlyPunch } from './zoom/poses';
 import { ZOOM } from './zoom/ZoomState';
+import { FLANK } from './zoom/FlankState';
 
 // The raised emblem and folded cape both extend beyond the shared rig's roll contacts.
 const contacts: FloorContact[] = [
@@ -66,6 +68,7 @@ export class MManPresenter implements CharacterPresenter {
   private readonly streamTuning: StreamsTuning;
   private readonly ringTuning: AirRingsTuning;
   private readonly rings = new AirRings();
+  private readonly ghosts = new Ghosts();
   private lastPose = '';
   private readonly pose = createPose();
   private readonly flying = createPose();
@@ -107,29 +110,20 @@ export class MManPresenter implements CharacterPresenter {
         this.flyLength = move.duration ?? 0.3;
         this.cape.whip(move.hand === 'L' ? -1 : 1);
       }
+      if (move.ability === FLANK) {
+        if (move.variant === 'arrive') this.sparkle.pop();
+        // The smash is the right cross, drawn out.
+        if (move.variant === 'smash') this.play(1, 'R', move.duration ?? 0.42);
+        if (move.variant === 'hit') this.impact(move, 2);
+        return;
+      }
       if (move.ability !== PUNCH) return;
       if (move.variant === 'stop') {
         this.actions.stop();
         this.punch.index = -1;
       }
-      else if (move.variant === 'hit') {
-        this.freeze = move.duration ?? 0;
-        _centre.set(move.x ?? 0, move.y ?? 0, move.z ?? 0);
-        const yaw = this.rig.root.rotation.y;
-        _normal.set(-Math.sin(yaw), 0, -Math.cos(yaw));
-        this.rings.burst(_centre, _normal, _drift.copy(_normal).multiplyScalar(4), this.ringTuning.ringCount);
-      } else {
-        const index = Number(move.variant?.slice(1));
-        const set = this.lastPose === FLIGHT ? FLYING_PUNCH_ACTIONS : PUNCH_ACTIONS;
-        const action = set[index];
-        if (!action) return;
-        this.freeze = 0;
-        this.actions.play(action, move.duration ?? 0.3);
-        this.punch.index = index;
-        this.punch.time = 0;
-        this.punch.length = move.duration ?? 0.3;
-        this.cape.whip(move.hand === 'L' ? -1 : 1);
-      }
+      else if (move.variant === 'hit') this.impact(move, 1);
+      else this.play(Number(move.variant?.slice(1)), move.hand ?? 'L', move.duration ?? 0.3);
     });
   }
 
@@ -169,6 +163,9 @@ export class MManPresenter implements CharacterPresenter {
     if (snap.pose === 'slide') rig.settle(contacts);
     this.burstRings(snap);
     this.rings.update(rig.root, dt);
+    _centre.copy(snap.position).y += this.ctx.def.body.standingHeight * 0.5;
+    _drift.copy(snap.velocity).normalize();
+    this.ghosts.update(rig.root, snap.pose === FLANK, _centre, _drift, dt);
     this.stream(snap, dt);
   }
 
@@ -179,7 +176,29 @@ export class MManPresenter implements CharacterPresenter {
     this.sparkle.dispose();
     this.streams.dispose();
     this.rings.dispose();
+    this.ghosts.dispose();
     this.rig.dispose();
+  }
+
+  private play(index: number, hand: 'L' | 'R', duration: number): void {
+    const set = this.lastPose === FLIGHT ? FLYING_PUNCH_ACTIONS : PUNCH_ACTIONS;
+    const action = set[index];
+    if (!action) return;
+    this.freeze = 0;
+    this.actions.play(action, duration);
+    this.punch.index = index;
+    this.punch.time = 0;
+    this.punch.length = duration;
+    this.cape.whip(hand === 'L' ? -1 : 1);
+  }
+
+  private impact(move: { duration?: number; x?: number; y?: number; z?: number }, size: number): void {
+    this.freeze = move.duration ?? 0;
+    _centre.set(move.x ?? 0, move.y ?? 0, move.z ?? 0);
+    const yaw = this.rig.root.rotation.y;
+    _normal.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+    _drift.copy(_normal).multiplyScalar(4);
+    this.rings.burst(_centre, _normal, _drift, this.ringTuning.ringCount * size, size);
   }
 
   /** Swells the punching fist as it flies; true from the strike to the end of the hold. */
@@ -203,7 +222,7 @@ export class MManPresenter implements CharacterPresenter {
     const inMove = snap.pose.endsWith('.fly');
     const flying = snap.pose === FLIGHT || inMove;
     // The zoom is its own pose from the first tick.
-    if (snap.pose.startsWith(ZOOM)) this.flightWeight = 0;
+    if (snap.pose.startsWith(ZOOM) || snap.pose.startsWith(FLANK)) this.flightWeight = 0;
     const turn = this.yaw === null || dt <= 0 ? 0 : angleDelta(this.yaw, snap.facingYaw) / dt;
     this.yaw = snap.facingYaw;
     const max = MathUtils.degToRad(this.look.bankMax);
@@ -253,10 +272,10 @@ export class MManPresenter implements CharacterPresenter {
 
   private stream(snap: MotorSnapshot, dt: number): void {
     const zooming = snap.pose === ZOOM || snap.pose === `${ZOOM}.burst`;
-    const active = zooming || snap.pose === FLIGHT || SPEEDY.test(snap.pose);
+    const active = zooming || snap.pose === FLANK || snap.pose === FLIGHT || SPEEDY.test(snap.pose);
     if (active) STREAM_JOINTS.forEach((joint, i) => this.rig.jointPosition(joint, this.sources[i]!));
     this.streams.update(
-      this.rig.root, this.sources, snap.velocity, active, zooming ? 2 : 1, dt, this.streamTuning,
+      this.rig.root, this.sources, snap.velocity, active, zooming || snap.pose === FLANK ? 2 : 1, dt, this.streamTuning,
     );
   }
 }

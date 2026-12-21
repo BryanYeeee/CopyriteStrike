@@ -4,6 +4,7 @@ import { MathUtils, Quaternion, Vector3 } from 'three';
 import type { MotorSnapshot } from '../../../movement/types';
 import { clearPose, setJoint, type Pose } from '../../../presentation/pose';
 import type { CapeMoment } from '../cape';
+import { FLANK } from './FlankState';
 import { ZOOM } from './ZoomState';
 
 /** How far a fly-by punch rolls him onto his side (rad). */
@@ -56,10 +57,23 @@ function pump(pose: Pose, punch: FlyPunch, weight: number): void {
   setJoint(pose, 'chest', 0, -s * 0.45 * weight);
 }
 
-/** Takes over the pose while he zooms; undefined when he isn't. */
+/** Stretched along the arc on the way round; cocked and waiting once there. */
+function flankPose(pose: Pose, snap: MotorSnapshot): CapeMoment {
+  clearPose(pose);
+  if (snap.pose === FLANK) {
+    rocket(pose, snap);
+    return 'flat';
+  }
+  // The smash itself is a punch action over this.
+  windup(pose);
+  return null;
+}
+
+/** Takes over the pose while he zooms or flanks; undefined when he isn't. */
 export function zoomPose(
   pose: Pose, spin: Quaternion, snap: MotorSnapshot, punch: FlyPunch | null,
 ): CapeMoment | undefined {
+  if (snap.pose.startsWith(FLANK)) return flankPose(pose, snap);
   if (!snap.pose.startsWith(ZOOM)) return undefined;
   clearPose(pose);
   if (snap.pose === `${ZOOM}.windup`) {

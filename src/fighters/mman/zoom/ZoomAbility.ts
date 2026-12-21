@@ -1,5 +1,5 @@
-// RMB (docs/characters/m-man.md §8): a hold zooms, a tap bursts. While zooming, LMB throws
-// fly-by punches. Flank, carry and the accel phase come with their own tasks.
+// RMB (docs/characters/m-man.md §8): a hold zooms; a tap flanks an enemy, else bursts. While
+// zooming, LMB throws fly-by punches. Carry and the accel phase come with their own tasks.
 import { MathUtils, Vector3 } from 'three';
 import type { Combatant, CombatHit, HitSpec } from '../../../combat/types';
 import type { ButtonState } from '../../../input/actions';
@@ -7,6 +7,8 @@ import { Cooldown } from '../../Cooldown';
 import { PressGesture } from '../../PressGesture';
 import type { AbilityContext, AbilityModule, AbilitySlot, AbilityStatus } from '../../types';
 import { FLIGHT } from '../flight';
+import { Flank } from './Flank';
+import { FLANK } from './FlankState';
 import { burstSection, zoomSection, type BurstTuning, type ZoomTuning } from './tuning';
 import { ZOOM, ZoomState, type ZoomEntry } from './ZoomState';
 
@@ -15,7 +17,7 @@ const STRIKE_FROM = 0.03;
 const STRIKE_TO = 0.18;
 /** The length of its pose (s). */
 export const FLY_PUNCH_TIME = 0.3;
-const STATES = ['ground', 'air', 'slide', FLIGHT];
+const STATES = ['ground', 'air', 'slide', FLIGHT, FLANK];
 
 const _dir = new Vector3();
 const _flat = new Vector3();
@@ -31,6 +33,7 @@ export class ZoomAbility implements AbilityModule {
   private state!: ZoomState;
   private ctx!: AbilityContext;
   private readonly gesture = new PressGesture();
+  private readonly flank = new Flank();
   private readonly cooldown = new Cooldown();
   private readonly interval = new Cooldown();
   /** Asked for and not yet begun. */
@@ -51,22 +54,32 @@ export class ZoomAbility implements AbilityModule {
     this.burst = ctx.tuning.register(burstSection, { owner: ctx.def.id });
     this.state = new ZoomState(this.tuning, this.burst);
     ctx.motor.registerState(this.state);
+    this.flank.init(ctx);
   }
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
     this.cooldown.tick(dt);
     this.interval.tick(dt);
+    this.flank.cooldown.tick(dt);
     const snap = ctx.motor.snapshot;
     // Something else took the motor (a hit, a respawn) or the zoom ran out.
     if (this.active && snap.stateId !== ZOOM) this.stop();
 
     const phase = this.gesture.update(button, this.tuning.tapTime, 0);
-    if (phase === 'tap' && this.cooldown.ready) this.wanted = 'burst';
+    let flanked = false;
+    const behind = phase === 'tap' && !this.active ? this.flank.find(ctx) : null;
+    if (behind) {
+      if (STATES.includes(snap.stateId)) flanked = this.flank.start(ctx, behind, () => this.stop());
+    } else if (phase === 'tap' && this.cooldown.ready && !this.flank.active) this.wanted = 'burst';
     else if (phase === 'holdStart') this.wanted = 'zoom';
     else if (phase === 'holdRelease' || phase === 'cancel') {
       if (this.wanted === 'zoom') this.wanted = null;
       if (this.active) this.state.released = true;
     }
+
+    // A hold out of a flank ends it and zooms from rest.
+    if (this.wanted === 'zoom' && this.flank.active) this.flank.stop();
+    this.flank.update(ctx, flanked);
 
     if (this.wanted && !this.active && STATES.includes(snap.stateId) && ctx.gate.allows('zoom')) {
       this.start(ctx, this.wanted);
@@ -75,18 +88,21 @@ export class ZoomAbility implements AbilityModule {
     if (this.wanted === 'burst') this.wanted = null;
 
     if (this.active) this.fly(ctx, dt);
-    this.shown.active = this.active;
-    this.shown.cooldown = this.burst.burstCooldown > 0 ? this.cooldown.share : 0;
+    this.shown.active = this.active || this.flank.active;
+    this.shown.cooldown = Math.max(this.cooldown.share, this.flank.cooldown.share);
   }
 
   status(): Readonly<AbilityStatus> { return this.shown; }
 
   slotLabel(slot: AbilitySlot): string | null {
-    return slot === 'primary' && this.active ? 'Fly-by' : null;
+    if (slot !== 'primary') return null;
+    return this.flank.active ? 'Smash' : this.active ? 'Fly-by' : null;
   }
 
   reset(): void {
     this.stop();
+    this.flank.stop();
+    this.flank.cooldown.start(0);
     this.gesture.reset();
     this.cooldown.start(0);
   }

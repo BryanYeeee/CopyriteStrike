@@ -123,7 +123,7 @@
 - Tap and hold LMB on the dummy on the ground and in the air; uppercut it high and let it bounce.
 - Burst with RMB taps; zoom around the arena; fly-by punch the dummy repeatedly.
 
-### [ ] T112 — Flank, the camera turn and the primed smash
+### [x] T112 — Flank, the camera turn and the primed smash
 **Read:** §8.3; §3 (camera look turn); movement-system.md §11.
 **Scope:**
 - `zoom/flankPath.ts` (pure: `d`, `B`, the half-circle plane, the vertical fallback) and `zoom/FlankState.ts` (`mman.flank`), relative to the live target.
@@ -133,6 +133,7 @@
 **Tests:** §16 "Flank"; a camera test that the look reaches the requested yaw and pitch after `delay + time` while mouse input still adds.
 
 **Done when:** tapping RMB at the dummy whips him round behind it (from below he ends above), the camera swings round a beat later, and LMB smashes it back the way he came; the self-rally loop (smash, flank, smash, floor bounce) works.
+*Deviation:* smash reach is 5 m and its hitstop is its own `smashFreeze`; the smash draws as the right cross. Feel not checked in play.
 
 ### [ ] T113 — Carry, launch punch and throw
 **Read:** §8.4; §3 (reel follow).

@@ -196,6 +196,7 @@ export class Game {
     const blasts = new ExplosionFlash(tuning.vfx, worldEffects);
     scene.add(dummyPresenter.root, runnerPresenter.root, sparks.mesh, shots.root, splats.mesh, blasts.mesh);
     events.on('combat:hit', ({ damage }) => camera.hitShake(damage));
+    events.on('camera:lookTurn', ({ yaw, pitch, delay, time }) => camera.lookTurn(yaw, pitch, delay, time));
 
     presenter.update(fighter.motor.interpolate(1), 1); // into its idle pose, for the portrait
     const portraitById = new Map<string, string | null>();

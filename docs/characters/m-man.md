@@ -199,13 +199,13 @@ The heart of the self-rally: get behind the enemy, punch it back toward where yo
 - **Path:** let `d` be the unit vector from his chest to the target's chest at the press, `B` the point `flankGap` past the target along `d`. Over `flankTime` he travels a half circle around the target, from his side to `B`, in the plane of `d` and the up vector (over the top; if `d` is within 20° of vertical, the plane of `d` and the camera's right). The path is **relative to the target's live position**, so he arrives behind it even while it flies. Collide-and-slide each tick: a wall ends the flank early where he stands.
 - **The turn:** he arrives facing `−d`, 180° from his approach: from diagonally below he ends diagonally above, from directly above he ends directly below. He emits `camera:lookTurn` to the yaw and pitch of `−d`, with `camDelay` and `camTime`, so the camera follows a beat behind and the move stays easy to read.
 - **Arrival:** his velocity matches the target's (capped at `matchMax`) and he hangs there with gravity 0 for `primeTime`: he is **primed**. Look: a speedster afterimage trail of 4–5 fading body ghosts along the arc, a whoosh of streaks, a sparkle.
-- **Primed smash (LMB while primed):** a big straight right, full body. It aims at the flanked target's chest (not the camera, which may still be turning) if within `primeReach`, else the aim. Damage `smashDamage`, knockback `smashBase`/`smashGrowth` along that direction, `landing: 'bounce'`. Heavy impact effect and `selfHitstop` × 2.
+- **Primed smash (LMB while primed):** a big straight right, full body. It aims at the flanked target's chest (not the camera, which may still be turning) if within `primeReach`, else the aim. Damage `smashDamage`, knockback `smashBase`/`smashGrowth` along that direction, `landing: 'bounce'`. Heavy impact effect and ``smashFreeze` (0.1 s).
 - RMB held after arriving starts a zoom from rest (its windup) along the camera forward.
 - Cooldown `flankCooldown` from arrival. Flanking is not allowed while carrying (a tap does nothing).
 
 **The rally loop:** smash → the enemy flies → tap RMB at it (flank) → arrive behind it → smash it back → it hits the floor and bounces up (§3 floor bounce) → flank again.
 
-`mman.flank`: flankRange 30 m · flankAssist 8 ° · flankTime 0.2 s · flankGap 2.2 m · matchMax 30 m/s · primeTime 1 s · primeReach 4 m · smashDamage 9 % · smashBase 20 m/s · smashGrowth 35 m/s · flankCooldown 0.3 s · camDelay 0.06 s · camTime 0.35 s
+`mman.flank`: flankRange 30 m · flankAssist 8 ° · flankTime 0.2 s · flankGap 2.2 m · matchMax 30 m/s · primeTime 1 s · primeReach 5 m · smashDamage 9 % · smashBase 20 m/s · smashGrowth 35 m/s · flankCooldown 0.3 s · camDelay 0.06 s · camTime 0.35 s
 
 ### 8.4 Carry
 - **Pickup:** on a zoom contact (§8.1). The target gets a reel with `hold` = ∞, `pinned` and `follow` (§3): its point is a spot `carryReach` in front of his chest each tick. He keeps zooming at cruise speed. Look: the target's held in both arms in front of his chest, the superhero carry.

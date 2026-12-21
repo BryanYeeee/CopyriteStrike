@@ -62,6 +62,8 @@ export class ThirdPersonCamera {
   private dip = 0;
   private shake = 0;
   private shakeLeft = 0;
+  /** A move's look turn: how much of it is still to come. */
+  private readonly turn = { yaw: 0, pitch: 0, delay: 0, time: 0, age: 0, done: 1 };
   private readonly hit = createHit();
 
   constructor(
@@ -85,8 +87,24 @@ export class ThirdPersonCamera {
     this.following = false;
     this.dip = this.lowBlend = 0;
     this.shakeLeft = 0;
+    this.turn.done = 1;
     this.scale = this.follow.scale();
     this.shift.shoulder = this.shift.up = 0;
+  }
+
+  /**
+   * Eases the look to `yaw` and `pitch` (radians), starting after `delay`, over `time`. The mouse
+   * keeps adding on top.
+   */
+  lookTurn(yaw: number, pitch: number, delay: number, time: number): void {
+    const c = this.tuning;
+    const t = this.turn;
+    t.yaw = angleDelta(this.targetYaw, yaw);
+    t.pitch = clamp(pitch, MathUtils.degToRad(c.pitchMin), MathUtils.degToRad(c.pitchMax)) -
+      this.targetPitch;
+    t.delay = delay;
+    t.time = time;
+    t.age = t.done = 0;
   }
 
   /** Runs every rendered frame, so look has the lowest possible latency. */
@@ -94,8 +112,18 @@ export class ThirdPersonCamera {
     const c = this.tuning;
     const sensitivity = MathUtils.degToRad(c.sensitivity);
     this.targetYaw -= dx * sensitivity;
+    let turned = 0;
+    const t = this.turn;
+    if (t.done < 1) {
+      t.age += frameDt;
+      const share = t.time > 0 ? (t.age - t.delay) / t.time : t.age >= t.delay ? 1 : 0;
+      const done = MathUtils.smoothstep(share, 0, 1);
+      this.targetYaw += t.yaw * (done - t.done);
+      turned = t.pitch * (done - t.done);
+      t.done = done;
+    }
     this.targetPitch = clamp(
-      this.targetPitch - dy * sensitivity * (c.invertY ? -1 : 1),
+      this.targetPitch + turned - dy * sensitivity * (c.invertY ? -1 : 1),
       MathUtils.degToRad(c.pitchMin),
       MathUtils.degToRad(c.pitchMax),
     );

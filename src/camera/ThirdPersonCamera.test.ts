@@ -91,3 +91,14 @@ describe('fighter selection camera', () => {
     expect(view.position.distanceTo(start)).toBeLessThan(1e-6);
   });
 });
+
+it('eases to a requested look after its delay, with the mouse still adding', () => {
+  const { camera } = setup();
+  camera.lookTurn(2, 0.4, 0.1, 0.3);
+  camera.applyLook(0, 0, 0.1);
+  expect(camera.yaw).toBeCloseTo(0);
+  for (let i = 0; i < 30; i++) camera.applyLook(i === 5 ? 100 : 0, 0, 0.011);
+  const nudge = 100 * (new TuningStore().register(cameraSection).sensitivity * Math.PI) / 180;
+  expect(camera.yaw).toBeCloseTo(2 - nudge, 5);
+  expect(camera.pitch).toBeCloseTo(0.4, 5);
+});
