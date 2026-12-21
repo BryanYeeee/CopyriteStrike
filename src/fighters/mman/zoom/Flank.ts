@@ -22,9 +22,6 @@ export class Flank {
   private state!: FlankState;
   private ctx!: AbilityContext;
   private running = false;
-  /** The one last gone behind: a tap goes for them again while this has not run out. */
-  private last: Combatant | null = null;
-  private readonly memory = new Cooldown();
   /** LMB pressed on the way round: the smash goes as soon as he arrives. */
   private buffered = false;
   private struck = false;
@@ -53,11 +50,7 @@ export class Flank {
     const aimed = ctx.aim.target;
     if (aimed && reachable(aimed)) return aimed;
     const range = t.flankRange + ctx.aim.origin.distanceTo(_chest);
-    const found = ctx.combat.findInCone(
-      ctx.aim.origin, ctx.aim.dir, t.flankAssist, range, ctx.self.id, reachable,
-    );
-    if (found) return found;
-    return !this.memory.ready && this.last && reachable(this.last) ? this.last : null;
+    return ctx.combat.findInCone(ctx.aim.origin, ctx.aim.dir, t.flankAssist, range, ctx.self.id, reachable);
   }
 
   /** Goes behind `target`; false while it cools down or something forbids it. */
@@ -65,8 +58,6 @@ export class Flank {
     if (!this.cooldown.ready || !ctx.gate.allows('flank')) return false;
     const yaw = Math.atan2(-ctx.intents.cameraForward.x, -ctx.intents.cameraForward.z);
     this.state.aim(target, yaw);
-    this.last = target;
-    this.memory.start(this.tuning.primeTime);
     this.running = true;
     this.buffered = this.struck = this.arrived = false;
     ctx.gate.begin('flank', () => {
@@ -75,17 +66,6 @@ export class Flank {
     });
     if (ctx.motor.snapshot.stateId !== FLANK) ctx.motor.requestState(FLANK);
     return true;
-  }
-
-  tick(dt: number): void {
-    this.cooldown.tick(dt);
-    this.memory.tick(dt);
-  }
-
-  forget(): void {
-    this.cooldown.start(0);
-    this.memory.start(0);
-    this.last = null;
   }
 
   /** An LMB that came before the flank did: smash on arrival. */

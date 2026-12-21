@@ -62,7 +62,7 @@ export class ZoomAbility implements AbilityModule {
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
     this.cooldown.tick(dt);
     this.interval.tick(dt);
-    this.flank.tick(dt);
+    this.flank.cooldown.tick(dt);
     const snap = ctx.motor.snapshot;
     // Something else took the motor (a hit, a respawn) or the zoom ran out.
     if (this.active && snap.stateId !== ZOOM) this.stop();
@@ -125,7 +125,7 @@ export class ZoomAbility implements AbilityModule {
   reset(): void {
     this.stop();
     this.flank.stop();
-    this.flank.forget();
+    this.flank.cooldown.start(0);
     this.gesture.reset();
     this.queued = false;
     this.cooldown.start(0);

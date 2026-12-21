@@ -103,14 +103,3 @@ it('flanks on a tap straight after a held zoom is let go', () => {
   tap();
   expect(sim.motor.stateId).toBe('mman.flank');
 });
-
-it('flanks again and again on repeated taps', () => {
-  const { sim, turns, tap } = setup();
-  tap();
-  sim.run(0.35);
-  sim.look.yaw += 1.5; // not looking at them
-  tap();
-  sim.run(0.35);
-  tap();
-  expect(turns).toHaveLength(3);
-});
