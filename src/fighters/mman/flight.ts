@@ -10,8 +10,9 @@ const flightSection = defineSection({
   id: 'flight', label: 'Flight', scope: 'fighter', order: 50, collapsed: false,
   params: {
     holdTime: num('Hold to fly', 0.18, 0.05, 0.5, 0.01, 's'),
-    speed: num('Flight speed', 30, 5, 70, 1, 'm/s'),
-    response: num('Steering response', 18, 2, 40, 1, '1/s'),
+    speed: num('Flight speed', 16, 5, 70, 1, 'm/s'),
+    sprintSpeed: num('Shift boost speed', 19, 5, 70, 1, 'm/s'),
+    response: num('Steering response', 10, 2, 40, 1, '1/s'),
   },
 });
 type FlightTuning = SectionValues<typeof flightSection>;
@@ -20,7 +21,7 @@ class FlightState implements MovementState {
   readonly id = FLIGHT;
   readonly snapToGround = false;
   readonly collisionResponse = 'project';
-  readonly hints = { sprintDodge: 'Air roll', slide: '' };
+  readonly hints = { sprintDodge: 'Boost', slide: '' };
 
   constructor(private readonly tuning: FlightTuning) {}
 
@@ -36,13 +37,10 @@ class FlightState implements MovementState {
       ctx.transition('air', { powered: true });
       return;
     }
-    if (ctx.canEnter('airRoll') && ctx.intents.consume('dodge', ctx.tuning.input.actionBufferTime)) {
-      ctx.transition('airRoll');
-      return;
-    }
     const look = ctx.intents.cameraForward;
     const blend = 1 - Math.exp(-this.tuning.response * dt);
-    ctx.velocity.multiplyScalar(1 - blend).addScaledVector(look, blend * this.tuning.speed * ctx.moveSpeedScale);
+    const speed = ctx.intents.sprintHeld ? this.tuning.sprintSpeed : this.tuning.speed;
+    ctx.velocity.multiplyScalar(1 - blend).addScaledVector(look, blend * speed * ctx.moveSpeedScale);
     rotateFacingToward(ctx, look, ctx.tuning.ground.rotationSpeed, dt);
   }
 

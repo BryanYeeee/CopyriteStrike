@@ -4,7 +4,7 @@ import type { AbilityContext, AbilityStatus } from '../../types';
 import type { ElementMove } from '../elementMove';
 import { ELEMENT_TINT } from '../ElementSelection';
 import { AVATAR_ICONS } from '../icons';
-import type { GesturePhase } from '../PressGesture';
+import type { GesturePhase } from '../../PressGesture';
 import { GLIDE_ID, GlideState } from './GlideState';
 import type { AirTuning } from './tuning';
 

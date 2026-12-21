@@ -1,6 +1,14 @@
 import type { FighterDefinition } from '../types';
+import { MMAN_RULES } from './actionRules';
+import { Dodge } from './dodge/Dodge';
 import { Flight } from './flight';
+import { LaserAbility } from './laser/LaserAbility';
+import { MeteorAbility } from './meteor/MeteorAbility';
 import { createMManPortrait, MManPresenter } from './MManPresenter';
+import { MusicAbility } from './music/MusicAbility';
+import { PunchAbility } from './punch/PunchAbility';
+import { SkyBreakerAbility } from './skyBreaker/SkyBreakerAbility';
+import { ZoomAbility } from './zoom/ZoomAbility';
 
 // The rig scales uniformly from standingHeight.
 const SCALE = 1.2;
@@ -24,10 +32,20 @@ export const mman: FighterDefinition = {
     radius: 0.46 * SCALE, standingHeight: 2.15 * SCALE,
     lowHeight: 1.05 * SCALE, tetherOrigin: 1.55 * SCALE,
   },
-  capabilities: { sprint: true, slide: true, roll: true, airRoll: true },
-  tuning: { air: { maxAirJumps: 0 } },
-  abilities: {},
-  passives: [() => new Flight()],
+  // The directional dodge replaces both rolls.
+  capabilities: { sprint: true, slide: true, roll: false, airRoll: false },
+  tuning: { ground: { runSpeed: 8, sprintSpeed: 11 }, air: { maxAirJumps: 0 } },
+  // Order matters: zoom claims LMB while zooming, carrying or primed.
+  abilities: {
+    secondary: () => new ZoomAbility(),
+    d1: () => new LaserAbility(),
+    d2: () => new MeteorAbility(),
+    d3: () => new SkyBreakerAbility(),
+    d4: () => new MusicAbility(),
+    primary: () => new PunchAbility(),
+  },
+  passives: [() => new Flight(), () => new Dodge()],
+  actions: { rules: MMAN_RULES, busy: ['mman.dodge'] },
   createPortraitSubject: createMManPortrait,
   createPresenter: (ctx) => new MManPresenter(ctx),
 };

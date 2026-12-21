@@ -14,12 +14,17 @@ function setup(level = testLevel()) {
   return sim;
 }
 
-it('leaves the attack slots empty and keeps a short tap as an ordinary jump', () => {
+it('keeps a short tap as an ordinary jump, with no air jump after it', () => {
   const sim = setup();
-  expect(sim.fighter.def.abilities).toEqual({});
   sim.hold('jump');
   sim.run(0.1);
   expect(sim.motor.velocity.y).toBeGreaterThan(0);
+  sim.release('jump');
+  sim.run(0.1);
+  const falling = sim.motor.velocity.y;
+  sim.hold('jump');
+  sim.step();
+  expect(sim.motor.velocity.y).toBeLessThan(falling);
   sim.release('jump');
   sim.run(1.5, () => expect(sim.motor.stateId).not.toBe('mman.flight'));
   expect(sim.motor.stateId).toBe('ground');
@@ -35,7 +40,7 @@ it('takes off on a hold, follows yaw and pitch, then coasts under gravity on rel
   expect(sim.motor.velocity.z).toBeLessThan(0);
   sim.look.yaw = Math.PI / 2;
   sim.look.pitch = -Math.PI / 6;
-  sim.run(0.35);
+  sim.run(0.55);
   expect(sim.motor.velocity.clone().normalize().x).toBeCloseTo(-Math.sqrt(0.75));
   expect(sim.motor.velocity.clone().normalize().y).toBeCloseTo(-0.5);
   const before = sim.motor.velocity.clone();
@@ -71,4 +76,25 @@ it('respects knockback and resets the hold on respawn', () => {
   sim.fighter.respawn();
   sim.step();
   expect(sim.motor.stateId).not.toBe('mman.flight');
+});
+
+it('runs and sprints at his ground speeds', () => {
+  const sim = setup();
+  sim.hold('move.forward');
+  sim.run(1);
+  expect(sim.speed()).toBeCloseTo(8, 1);
+  sim.hold('sprintDodge');
+  sim.run(1.5);
+  expect(sim.speed()).toBeCloseTo(11, 1);
+});
+
+it('flies casually and boosts a little while Shift is held', () => {
+  const sim = setup();
+  sim.place(0, 4, 0);
+  sim.hold('jump');
+  sim.run(1.2);
+  expect(sim.motor.velocity.length()).toBeCloseTo(16, 1);
+  sim.hold('sprintDodge');
+  sim.run(1);
+  expect(sim.motor.velocity.length()).toBeCloseTo(19, 1);
 });

@@ -26,7 +26,7 @@
 
 ---
 
-### [ ] T105 — Kit skeleton and movement profile
+### [x] T105 — Kit skeleton and movement profile
 **Read:** §1, §2, §3 (folder layout), §4, §13.
 **Scope:**
 - The §1 definition: module order with inert placeholder modules for every slot (each reports a tray status only), `roll`/`airRoll` off, the `Dodge` passive as a stub, `actions` with `actionRules.ts` holding the §13 entries.
@@ -39,6 +39,8 @@
 **Tests:** §16 "Movement"; no core roll or air roll state registered; every slot is inert.
 
 **Done when:** M-Man floats around at the new speeds, flies slower on Space with a small Shift boost, and nothing else happens on any key.
+
+*Deviation:* pointer lock does not engage in the in-app browser, so movement was checked by sim tests only.
 
 ### [ ] T106 — Face, float and the whimsical movement looks
 **Read:** §5.1, §6.1, §6.2; visual-direction.md (character look).
