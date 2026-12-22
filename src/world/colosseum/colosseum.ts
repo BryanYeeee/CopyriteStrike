@@ -1,5 +1,4 @@
 import * as T from 'three';
-import type { BrawlerView } from '../../combat/enemies/BrawlerView';
 import type { PhysicsWorld } from '../../physics/PhysicsWorld';
 import type { AnchorRegistry } from '../AnchorRegistry';
 import { buildArchitecture } from './architecture';
@@ -23,21 +22,14 @@ export function createColosseum(
   const { uniforms } = surfaces;
   prepareLighting(renderer, scene, uniforms);
   return {
-    update(
-      player: T.Vector3,
-      night: boolean,
-      enemies: readonly BrawlerView[],
-      fighting: boolean,
-      dt: number,
-    ) {
+    update(night: boolean, dt: number) {
       uniforms.clock.value += dt;
       uniforms.night.value = night;
-      const people = uniforms.people.value;
-      people[0].copy(player);
-      for (let i = 1; i < people.length; i++) {
-        if (fighting && enemies[i - 1]) people[i].copy(enemies[i - 1].enemy.body.position);
-        else people[i].y = -999;
-      }
+      uniforms.peopleCount.value = 0;
+    },
+    shadow(position: T.Vector3, scale = 1) {
+      const entry = uniforms.people.value[uniforms.peopleCount.value++];
+      entry.set(position.x, position.y, position.z, scale);
     },
   };
 }

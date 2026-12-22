@@ -7,7 +7,7 @@ import { SIM_DT } from '../../core/constants';
 import { listFighters } from '../../fighters/registry';
 import { SWING_ID, type SwingState } from '../../fighters/spidass/webSwing/SwingState';
 import { createSim, testLevel } from '../../movement/testHarness';
-import { ARC, BAYS, columns, GATE, installArena, OPPONENTS, RX, RZ, SPAWN } from './layout';
+import { ARC, ARENA_TARGETS, BAYS, columns, GATE, installArena, OPPONENTS, RX, RZ, SPAWN } from './layout';
 import { closeDistance } from './pursuit';
 
 beforeAll(async () => {
@@ -35,6 +35,34 @@ it.each(listFighters())('lets $id leave the spawn tunnel through the arch', (def
   sim.run(3);
   expect(sim.motor.position.z).toBeLessThan(GATE - 3);
   expect(sim.motor.position.y).toBeCloseTo(0, 1);
+});
+
+it('keeps the three practice targets clear of the entrance lane and resets them on the sand', () => {
+  const sim = setup();
+  const { trainingDummy, circlingDummy, bigDummy } = ARENA_TARGETS;
+  const targets = [trainingDummy, circlingDummy, bigDummy].map((spawn, i) => {
+    const body = new TrainingDummy(sim.physics, sim.motor.baseTuning.collision, sim.combatTuning,
+      sim.events, spawn, { id: 'practice-' + i, teamId: 'opp' });
+    sim.combat.add(body);
+    return { body, spawn };
+  });
+  let leftmost: number = circlingDummy.position[0];
+  sim.run(5, () => {
+    for (const { body } of targets) {
+      body.tick(SIM_DT);
+      expect(Math.abs(body.position.x) - body.radius).toBeGreaterThan(2);
+      expect(body.position.z).toBeLessThan(GATE);
+      expect(Math.abs(body.position.y)).toBeLessThan(0.1);
+    }
+    leftmost = Math.min(leftmost, targets[1].body.position.x);
+  });
+  expect(leftmost).toBeCloseTo(circlingDummy.position[0] - 2 * circlingDummy.circleRadius, 1);
+  for (const { body, spawn } of targets) {
+    body.percent = 80;
+    body.reset();
+    expect(body.percent).toBe(0);
+    expect(body.position.toArray()).toEqual(spawn.position);
+  }
 });
 
 it('Spidass attaches to a visible fluted column on leaving the gate and in the centre', () => {

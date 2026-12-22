@@ -1,7 +1,9 @@
 import * as T from 'three';
 import { brdf, lightingUniforms, surfaceMap } from './lighting';
 import { noiseField } from '../noiseField';
-import { columns, GATE, RX, RZ, WIDTH } from './layout';
+import { ARENA_TARGETS, columns, GATE, OPPONENTS, RX, RZ, WIDTH } from './layout';
+
+const MAX_PEOPLE = 1 + Object.keys(ARENA_TARGETS).length + OPPONENTS.length;
 
 // Painted occlusion under the plinths complements the baked sun depth map.
 function groundMask() {
@@ -53,7 +55,8 @@ const fragmentShader = `
  varying vec2 tex;
  uniform sampler2D field,mask;
  uniform bool night;
- uniform vec3 people[4];
+ uniform vec4 people[${MAX_PEOPLE}];
+ uniform int peopleCount;
  uniform float clock;
  const vec2 axes=vec2(${RX.toFixed(3)},${RZ.toFixed(3)});
  const float gate=${GATE.toFixed(3)};
@@ -98,9 +101,9 @@ const fragmentShader = `
      if(night)color+=tunnel*albedo*vec3(.12,.086,.061);
      color*=1.-.65*tunnel*smoothstep(9.,13.,abs(p.x));
      float lightVisibility=1.-tunnel;
-     for(int i=0;i<4;i++){
-       vec3 delta=p-people[i];
-       float scale=i==0?1.:4.2;
+     for(int i=0;i<peopleCount;i++){
+       vec3 delta=p-people[i].xyz;
+       float scale=people[i].w;
        vec2 shadow=(delta.xz+vec2(.46,-.3)*scale)/scale;
        float contact=exp(-dot(shadow,shadow)*1.7);
        vec2 projected=delta.xz/scale+vec2(.66,-.41)*clamp(-delta.y/scale,0.,3.);
@@ -180,7 +183,8 @@ export function materials() {
     field: { value: noiseField() },
     mask: { value: groundMask() },
     night: { value: false },
-    people: { value: Array.from({ length: 4 }, () => new T.Vector3(0, -999, 0)) },
+    people: { value: Array.from({ length: MAX_PEOPLE }, () => new T.Vector4()) },
+    peopleCount: { value: 0 },
     clock: { value: 0 },
   };
   const make = (kind: Parameters<typeof surfaceMap>[0], defines: Record<string, number> = {}) =>
