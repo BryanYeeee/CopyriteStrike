@@ -17,6 +17,7 @@ const _scale = new THREE.Vector3();
 const _dir = new THREE.Vector3();
 const _zero = new THREE.Matrix4().makeScale(0, 0, 0);
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
+const _color = new THREE.Color();
 
 export class HitSparks {
   readonly mesh: THREE.InstancedMesh;
@@ -27,13 +28,13 @@ export class HitSparks {
 
   constructor(private readonly tuning: VfxTuning, events: EventBus<GameEvents>) {
     const material = new THREE.MeshBasicMaterial({
-      color: PALETTE.spark, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
     });
     this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material, POOL);
     this.mesh.frustumCulled = false; // instances fly far from the origin
     this.mesh.visible = false;
     for (let i = 0; i < POOL; i++) this.mesh.setMatrixAt(i, _zero);
-    events.on('combat:hit', ({ x, y, z }) => this.burst(x, y, z));
+    events.on('combat:hit', ({ x, y, z, sparkColor }) => this.burst(x, y, z, sparkColor));
   }
 
   update(frameDt: number): void {
@@ -59,15 +60,18 @@ export class HitSparks {
     this.mesh.instanceMatrix.needsUpdate = true;
   }
 
-  private burst(x: number, y: number, z: number): void {
+  private burst(x: number, y: number, z: number, color: number = PALETTE.spark): void {
     const { sparkCount, sparkSpeed } = this.tuning;
     for (let n = 0; n < sparkCount; n++) {
       const i = this.next;
       this.next = (i + 1) % POOL;
       this.age[i] = 0;
+      this.mesh.setColorAt(i, _color.set(color));
       this.positions[i]!.set(x, y, z);
       this.velocities[i]!.randomDirection().multiplyScalar(sparkSpeed * (0.4 + 0.6 * Math.random()));
     }
-    if (sparkCount > 0) this.mesh.visible = true;
+    if (sparkCount <= 0) return;
+    this.mesh.visible = true;
+    this.mesh.instanceColor!.needsUpdate = true;
   }
 }

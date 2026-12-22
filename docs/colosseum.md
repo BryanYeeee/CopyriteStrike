@@ -2,7 +2,7 @@
 
 Start Game or `/?world=colosseum` opens the arena. The former `?world=approach` bookmark opens the same map. The v2 exploration worlds are legacy. The original sandbox and its shared practice lobby remain accessible at `/?world=training`.
 
-The oval has 129,600 square metres of playable ground before the tunnels. The player enters under red standards and the three solo opponents enter under blue standards opposite. The Solo enemies setting controls their presence. Hold the right mouse button as Spidass to attach to a column. F4 returns the fighter to the entry tunnel.
+The oval has 129,600 square metres of playable ground before the tunnels. The player enters under red standards. Swarmers are off by default. Press **F8** to toggle the three solo opponents at the opposite entrance under blue standards. Hold the right mouse button as Spidass to attach to a column. F4 returns the fighter to the entry tunnel.
 
 ## Rendering
 

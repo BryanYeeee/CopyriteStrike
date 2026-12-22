@@ -2,7 +2,7 @@
 import { Vector3, type Object3D } from 'three';
 import { computeAim, createAim } from '../combat/aim';
 import { CombatLaunchState } from '../combat/CombatLaunchState';
-import type { CombatIdentity, Combatant, Reel, Tethered } from '../combat/types';
+import type { CombatIdentity, Combatant, Landing, Reel, Tethered } from '../combat/types';
 import type { CombatWorld } from '../combat/CombatWorld';
 import type { Projectiles } from '../combat/Projectiles';
 import type { CombatTuning } from '../combat/tuning';
@@ -96,6 +96,7 @@ export class Fighter implements Combatant {
   tether: Tethered | null = null;
   reel: Reel | null = null;
   stick = false;
+  bounce = false;
   hitstun = 0;
   private hitstop = 0;
   private stepDt = 0;
@@ -166,13 +167,14 @@ export class Fighter implements Combatant {
 
   get grounded(): boolean { return this.motor.snapshot.grounded; }
 
-  launch(velocity: Vector3, hitstun: number, hitstop: number, _effect?: string, landing?: 'stick'): void {
+  launch(velocity: Vector3, hitstun: number, hitstop: number, _effect?: string, landing?: Landing): void {
     if (this.reel?.pinned) {
       this.hitstun = hitstun;
       this.hitstop = hitstop;
       return;
     }
     this.stick = landing === 'stick';
+    this.bounce = landing === 'bounce';
     this.velocity.copy(velocity);
     this.hitstun = Math.max(hitstun, Math.abs(velocity.y) > 0 ? 1e-6 : 0);
     this.hitstop = hitstop;
@@ -254,7 +256,7 @@ export class Fighter implements Combatant {
     return 1;
   }
 
-  cameraShift(): Readonly<{ shoulder: number; up: number }> | null {
+  cameraShift(): Readonly<{ shoulder: number; up: number; centred?: boolean }> | null {
     for (const { module } of this.abilities) {
       const shift = module.cameraShift?.();
       if (shift) return shift;
@@ -364,7 +366,7 @@ export class Fighter implements Combatant {
 
   respawn(emit = true): void {
     this.tether = this.reel = null;
-    this.stick = false;
+    this.stick = this.bounce = false;
     this.hitstun = this.hitstop = 0;
     this.percent = 0;
     this.intents.clear();

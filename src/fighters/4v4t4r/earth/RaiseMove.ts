@@ -10,7 +10,7 @@ import type { AbilityContext, AbilityStatus } from '../../types';
 import type { ElementMove } from '../elementMove';
 import { ELEMENT_TINT, selection } from '../ElementSelection';
 import { AVATAR_ICONS } from '../icons';
-import type { GesturePhase } from '../PressGesture';
+import type { GesturePhase } from '../../PressGesture';
 import { earthField } from './EarthField';
 import type { Wall } from './Walls';
 

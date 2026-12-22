@@ -27,7 +27,8 @@ export function showTitle(parent: HTMLElement): Promise<void> {
     ['Jump', 'jump'], ['Dodge / hold to sprint', 'sprintDodge'], ['Slide', 'slide'],
     ['Primary', 'ability.primary'], ['Secondary', 'ability.secondary'],
     ['Tertiary', 'ability.tertiary'], ['Fighter wheel', 'ui.characterWheel.toggle'],
-    ['Reset dummy', 'training.resetDummy'], ['Toggle night mode', 'graphics.night'],
+    ['Reset dummy', 'training.resetDummy'], ['Toggle solo enemies', 'training.toggleEnemies'],
+    ['Toggle night mode', 'graphics.night'],
   ];
   const controlsList = touchDevice() ? [
     ['Move', 'Joystick'], ['Aim', 'Drag the arena'], ['Primary', 'LMB'],

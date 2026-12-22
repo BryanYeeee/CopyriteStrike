@@ -10,6 +10,7 @@ Copyrite Strike's fighters. **Shared foundation, unique expression:** every figh
 | 02 | J Christ | Alpha *(proposed)* | — | `docs/characters/j-christ.md` |
 | 03 | George Pig | Alpha *(provisional)*; Unfair in Dinosaur Mode | SMALL PIG. MASSIVE PROBLEMS. | `docs/characters/george-pig.md` |
 | 04 | 4V4T4R | Unfair | FOUR ELEMENTS. ONE FAN. YOUR TURN IS OVER. | `docs/characters/4v4t4r.md` |
+| 05 | M-Man | Alpha *(proposed)* | PUNCH THEM AWAY. BE THERE WHEN THEY LAND. *(proposed)* | `docs/characters/m-man.md` |
 
 ## 01 Spidass
 A web-slinging momentum fighter. **Movement:** fast sprint, web swing and zip, wall crawl and wall jump, flip double jump. **LMB** web shooter (spread during a flip) · **RMB** web swing, or tether an enemy and yank it · **1** electric web · **2** concussive 360 · **3** spider drone · **4** web bomb. **Identity:** flow through the city on webs and pull enemies into kicks.
@@ -22,3 +23,6 @@ A bouncy, chaotic mud-and-recoil fighter. **Movement:** an ordinary walk, a very
 
 ## 04 4V4T4R
 An elemental fighter whose moves chain into each other. **Movement:** 1 cycles Air → Water → Earth → Fire, and each element has its own run, sprint and jumps. Air has a jetpack and a scooter whose ball becomes a projectile, Fire hovers, and Water slides further. Ctrl+1 cycles backward. **Air** wind slashes, inhale and windbox, glide · **Water** wave ramps, freezing them into ice ramps, Bloodbend lift or slam · **Earth** up to four raised walls, launched, or carried and thrown · **Fire** alternating fire punches, a clap ring or a fire dive slam, a lightning strike; fire and lightning detonate walls · **3** a stance for the current element that lasts across switches and changes the other elements' moves · **4** Avatar State: a giant in free flight, streaming rock, water and fire · soul sight always on. **Identity:** switch elements mid-combo to cash in one element's setup with another.
+
+## 05 M-Man
+A cheerful flying brawler who juggles enemies in the air. **Movement:** he floats, never walks; hold Space to fly toward the camera, tap Shift to roll, strafe lying on his side. **LMB** jab, or hold a six-punch combo · **RMB** hold to zoom (fly-by punches, carry an enemy off, a timed charged punch), tap to burst or flank behind an enemy · **1** laser eyes, or heat vision on the one he carries · **2** Meteor Dive · **3** Sky Breaker, or a spike while carrying · **4** Music Man, a guitar that stuns everyone near. **Identity:** punch them away, get behind them, punch them back.

@@ -13,6 +13,12 @@ export const STORAGE_KEYS = {
   selectedFighter: 'copyrite-strike:fighter:v1',
 } as const;
 
+/**
+ * Temporary: skip the title (start) screen on load. The character select can still bring it
+ * back with "Show start screen". Set to true to show it again at startup.
+ */
+export const SHOW_TITLE_SCREEN = false;
+
 export const TUNING_SAVE_DEBOUNCE_MS = 250;
 export const HUD_INTERVAL = 0.1;
 /** Falling below this height respawns (m). */

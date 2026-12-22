@@ -200,6 +200,7 @@ Guaranteed properties (tested): it never produces speed above max(previous speed
 
 ## 11. Camera (`camera/ThirdPersonCamera.ts`, section `camera`)
 - **Look**, per render frame: `yaw −= dx·sens`, `pitch −= dy·sens` (sign flipped by `invertY`), pitch clamped to [pitchMin, pitchMax], optional `lookSmoothing` (0 = raw). Movement uses yaw only.
+- **Look turn:** `lookTurn(yaw, pitch, delay, time)` (event `camera:lookTurn`) eases the look to that pose with a smoothstep; mouse input keeps adding on top and pitch stays clamped. With `at`, it puts the crosshair on that live point (shoulder offset allowed for).
 - **Pivot target:** interpolated feet + up·`pivotHeight`, blending to `lowPivotHeight` while the profile is low (over `slideTransitionTime`).
 - **Follow:** exponential damping toward the target, horizontal `followSharpnessH`, vertical `followSharpnessV` (softer: jumps read big, landings don't jolt). Lag is clamped to `maxLag`.
 - **Distance:** `distance + min(maxExtraDistance, speedDistanceGain·max(0, speed − runSpeed))`. Speed pulls the camera back.

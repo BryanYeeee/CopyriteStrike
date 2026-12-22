@@ -93,7 +93,8 @@ function dummyState(value: unknown): value is DummyState {
     range(value.percent, 0, 999) && typeof value.grounded === 'boolean' &&
     range(value.hitstun, 0, 120) && range(value.hitstop, -1, 120) && range(value.landedSpeed, 0, 1_000) &&
     (value.effect === null || label(value.effect)) && range(value.reset, 0, Number.MAX_SAFE_INTEGER) &&
-    (value.stick === undefined || typeof value.stick === 'boolean');
+    (value.stick === undefined || typeof value.stick === 'boolean') &&
+    (value.bounce === undefined || typeof value.bounce === 'boolean');
 }
 
 function practiceState(value: unknown): value is PracticeState {
@@ -117,7 +118,7 @@ function command(value: unknown): value is PracticeCommand {
   if (!vector(motion.velocity, 1_000)) return false;
   return motion.type === 'push' || (motion.type === 'launch' &&
     range(motion.hitstun, 0, 120) && range(motion.hitstop, 0, 120) && optional(motion.effect, label) &&
-    (motion.landing === undefined || motion.landing === 'stick'));
+    (motion.landing === undefined || motion.landing === 'stick' || motion.landing === 'bounce'));
 }
 
 function effect(value: unknown): value is LobbyEffect {

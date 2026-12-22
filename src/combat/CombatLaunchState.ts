@@ -1,4 +1,5 @@
 import type { MotorContext, MovementState } from '../movement/types';
+import { bounceSpeed } from './bounce';
 import type { CombatTuning } from './tuning';
 import type { Reel } from './types';
 
@@ -7,6 +8,8 @@ interface LaunchTarget {
   hitstun: number;
   /** Coming down from a slam. */
   stick: boolean;
+  /** Its next landing throws it back up. */
+  bounce: boolean;
   readonly id: string;
 }
 
@@ -18,10 +21,13 @@ export class CombatLaunchState implements MovementState {
 
   constructor(private readonly target: LaunchTarget, private readonly tuning: CombatTuning) {}
 
+  /** How fast it was falling going into this tick's move. */
+  private fall = 0;
+
   profile() { return 'standing' as const; }
   pose() { return 'fall' as const; }
   enter(): void {}
-  exit(): void {}
+  exit(): void { this.target.bounce = false; }
   canBeInterrupted(): boolean { return false; }
 
   private release(ctx: MotorContext, reel: Reel): void {
@@ -33,6 +39,11 @@ export class CombatLaunchState implements MovementState {
 
   update(ctx: MotorContext, dt: number): void {
     const reel = this.target.reel;
+    if (reel?.follow) {
+      this.target.hitstun = Math.max(0, this.target.hitstun - dt);
+      ctx.velocity.copy(reel.point).sub(ctx.position).multiplyScalar(1 / dt);
+      return;
+    }
     if (reel?.pinned) {
       this.target.hitstun = Math.max(0, this.target.hitstun - dt);
       ctx.velocity.set(0, 0, 0);
@@ -53,6 +64,7 @@ export class CombatLaunchState implements MovementState {
     ctx.velocity.z *= drag;
     const air = ctx.tuning.air;
     ctx.velocity.y = Math.max(-air.maxFallSpeed, ctx.velocity.y - air.gravity * dt);
+    this.fall = -ctx.velocity.y;
   }
 
   postMove(ctx: MotorContext): void {
@@ -63,6 +75,14 @@ export class CombatLaunchState implements MovementState {
       if ((reel.hold ?? 0) > 0) reel.pinned = true;
       else this.release(ctx, reel);
       return;
+    }
+    if (this.target.bounce && ctx.ground.grounded && this.fall > 0) {
+      this.target.bounce = false;
+      const up = bounceSpeed(this.fall, this.tuning);
+      if (up > 0) {
+        ctx.velocity.y = up;
+        return;
+      }
     }
     if (this.target.stick && ctx.ground.grounded) {
       this.target.stick = false;

@@ -45,10 +45,11 @@
 }
 .play-fighters {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 .play-fighter {
+  grid-column: span 2;
   position: relative;
   display: flex;
   min-width: 0;
@@ -73,6 +74,9 @@
   height: 5px;
   background: var(--fighter-accent);
   content: '';
+}
+.play-fighter:last-child:nth-child(odd) {
+  grid-column: 2 / span 2;
 }
 .play-fighter:hover,
 .play-fighter.is-selected {
@@ -149,7 +153,8 @@
   font-weight: 900;
 }
 .play-actions button:hover { transform: translateY(-2px); }
-.play-actions .play-fullscreen {
+.play-actions .play-fullscreen,
+.play-actions .play-title-screen {
   color: #f3ead8;
   background: #282b35;
 }

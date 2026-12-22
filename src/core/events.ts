@@ -1,3 +1,4 @@
+import type { Vector3 } from 'three';
 import type { TuningValue } from '../config/params';
 
 /** Every event on the bus (docs/architecture.md §6). */
@@ -23,12 +24,19 @@ export interface GameEvents {
     x: number; y: number; z: number; start: number; reach: number; duration: number;
     width: number; height: number; grain: number; limit?: number;
   };
+  /** A move asks the camera to come round to this look (radians), after `delay`, over `time`. */
+  'camera:lookTurn': {
+    yaw: number; pitch: number; delay: number; time: number;
+    /** A live point to keep the crosshair on instead, raised by `lift` metres. */
+    at?: Readonly<Vector3>; lift?: number;
+  };
   'ability:charging': { ability: string; active: boolean };
   'ability:attached': { ability: string; anchorId?: string; speed: number };
   'ability:released': { ability: string; anchorId?: string; speed: number };
   'combat:hit': {
     source: string; target: string; ability: string; damage: number; percent: number;
     launchSpeed: number; x: number; y: number; z: number;
+    sparkColor?: number;
   };
   /** A projectile hit the world. */
   'combat:impact': {
@@ -38,6 +46,8 @@ export interface GameEvents {
   'combat:reset': { target: string };
   'combat:slammed': { target: string; x: number; y: number; z: number };
   'training:resetDummy': void;
+  /** Spawns the enemies, or clears them all away. */
+  'training:toggleEnemies': void;
   'tuning:changed': { section: string; key: string; value: TuningValue };
   'debug:respawn': void;
   'graphics:toggleNight': void;

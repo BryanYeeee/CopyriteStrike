@@ -41,4 +41,6 @@ export interface LevelData {
   spawn: { position: Vec3; yawDeg: number };
   circlingDummy?: { position: Vec3; yawDeg: number; circleRadius: number };
   trainingDummy?: { position: Vec3; yawDeg: number };
+  /** A big, heavy target for practising air combos. */
+  bigDummy?: { position: Vec3; yawDeg: number; scale: number; weight: number };
 }

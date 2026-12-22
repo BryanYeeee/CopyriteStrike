@@ -66,6 +66,7 @@ function portraitFrame({ name, portrait, ui }: RosterEntry): HTMLElement {
   const frame = document.createElement('div');
   frame.className = 'gh-portrait';
   const inside = document.createElement('div');
+  if (ui.portrait.background) inside.style.setProperty('--accent', ui.portrait.background);
   if (portrait) {
     const image = document.createElement('img');
     image.src = portrait;
