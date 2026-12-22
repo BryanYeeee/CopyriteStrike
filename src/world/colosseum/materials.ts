@@ -95,6 +95,7 @@ const fragmentShader = `
      vec3 paving=vec3(.35,.255,.18)*(.62+.38*hash(floor(tile)))*grit*(1.-joint*.7);
      vec3 albedo=mix(sand*grit,paving,floorMix);
      color=shadeSurface(albedo,n,q/6.,0.,shade*(1.-edge*.46)*(1.-tunnel*.71),0.);
+     if(night)color+=tunnel*albedo*vec3(.12,.086,.061);
      color*=1.-.65*tunnel*smoothstep(9.,13.,abs(p.x));
      float lightVisibility=1.-tunnel;
      for(int i=0;i<4;i++){
@@ -143,20 +144,30 @@ const fragmentShader = `
        float metal=0.;
      #endif
      color=shadeSurface(material*wear*foot,n,st/7.,metal,shade*(1.-.84*vault),0.);
-     color+=vault*vec3(.044,.022,.008)*material*(1.+n.z*sign(p.z));
+     vec3 bounce=night?vec3(.084,.058,.036)*wear:vec3(.044,.022,.008);
+     color+=vault*bounce*material*(1.+n.z*sign(p.z));
+     #ifdef MASONRY
+       // Warm spill inside the two recessed galleries, behind the arch faces.
+       if(night && p.y>54. && p.y<91.){
+         float recess=smoothstep(.985,1.01,length(p.xz/(axes+61.)));
+         float height=mod(p.y-54.,21.);
+         float glow=exp(-.032*(height-3.)*(height-3.));
+         color+=vec3(.27,.081,.016)*recess*glow*wear*patina.g;
+       }
+     #endif
    #endif
    vec3 view=normalize(p-cameraPosition);
    float glare=pow(max(0.,dot(view,sun)),6.);
    float haze=1.-exp(-distanceToEye*(.00078+.00055*glare));
-   vec3 air=vec3(.48,.335,.225)*(1.+glare);
+   vec3 air=(night?vec3(.014,.031,.068):vec3(.48,.335,.225))*(1.+glare);
    color=mix(color,air,haze*(1.-.84*tunnel));
-   // Dust suspended in the lit part of the bowl catches warm grazing light.
+   // Dust suspended in the lit part of the bowl catches grazing light.
    vec3 mid=mix(cameraPosition,p,.55);
    vec2 drift=vec2(clock*.065,clock*.018);
    float dust=texture2D(field,mid.xz/85.+drift*.1).g;
    float beam=1.-smoothstep(.83,1.1,length((mid.xz+vec2(.663,-.414)*(120.-mid.y))/(axes*.67)));
-   color+=vec3(.144,.099,.056)*beam*dust*(1.-exp(-distanceToEye*.008))*(1.+2.*glare);
-   if(night)color=vec3(dot(color,vec3(.3,.6,.1)))*vec3(.135,.145,.18);
+   vec3 scatter=night?vec3(.006,.012,.025):vec3(.144,.099,.056);
+   color+=scatter*beam*dust*(1.-exp(-distanceToEye*.008))*(1.+2.*glare);
    gl_FragColor=vec4(color,1.);
    #include <tonemapping_fragment>
    #include <colorspace_fragment>

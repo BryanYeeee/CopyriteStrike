@@ -84,7 +84,10 @@ export class Game {
     const scene = new Scene();
     const scenery = training ? scene : new Scene();
     if (!training) scene.add(scenery);
-    const environment = new Environment(scene, tuning.graphics, undefined, training ? undefined : {
+    const environment = new Environment(scene, tuning.graphics, training ? undefined : {
+      sun: 0xbcdcff, fill: 0x8299bc, zenith: 0x08122a, horizonCool: 0x1b3053, horizonWarm: 0x45618c,
+      moonElevation: 52, // Align the moon with the arena's baked shadows.
+    }, training ? undefined : {
       sun: 0xffd299, fill: 0xffedd1, zenith: 0x5699c1, horizonCool: 0xf3d4a4, horizonWarm: 0xffe7af,
     }, scenery);
     const physics = new PhysicsWorld();

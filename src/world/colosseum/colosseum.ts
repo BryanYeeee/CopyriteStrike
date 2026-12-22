@@ -21,6 +21,7 @@ export function createColosseum(
   buildArchitecture(scene, surfaces);
   spectators(scene, surfaces.crowd);
   const { uniforms } = surfaces;
+  prepareLighting(renderer, scene, uniforms);
   return {
     update(
       player: T.Vector3,
@@ -30,7 +31,6 @@ export function createColosseum(
       dt: number,
     ) {
       uniforms.clock.value += dt;
-      if (!uniforms.shadowReady.value) prepareLighting(renderer, scene, uniforms);
       uniforms.night.value = night;
       const people = uniforms.people.value;
       people[0].copy(player);

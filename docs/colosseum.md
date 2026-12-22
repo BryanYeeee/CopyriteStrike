@@ -6,6 +6,8 @@ The oval has 129,600 square metres of playable ground before the tunnels. The pl
 
 ## Rendering
 
-Static architecture shares instanced geometry. At startup, the renderer captures the map and sky in a half-float cubemap and prefilters it for indirect lighting and rough reflections. A single directional depth bake covers the static set. Moving fighters receive approximate contact shadows on the ground. The sun direction for this bake is fixed. Night mode grades the map without rebaking the daylight probe. Surfaces use packed normal, roughness and occlusion maps, with ACES tone mapping and browser multisampling. The HUD and combat effects stay outside the capture.
+Press **N** during play to switch between daylight and moonlight. The game saves the setting in your browser. At night the galleries glow and the entrances stay lit for navigation.
+
+Static architecture shares instanced geometry. At startup, the renderer captures the map and daylight sky in a half-float cubemap and prefilters it for indirect lighting and rough reflections. A single directional depth bake covers the static set. Moving fighters receive approximate contact shadows on the ground. The moon follows the same direction as the sun so the night shaders can reuse the shadow map and adjust the probe lighting without a new capture. Surfaces use packed normal, roughness and occlusion maps, with ACES tone mapping and browser multisampling. The HUD and combat effects stay outside the capture.
 
 Run `npm test -- run src/world/colosseum` for gate, traversal, swinging and pursuit tests. Use F2 to inspect real-time performance.

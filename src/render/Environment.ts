@@ -17,19 +17,22 @@ export class Environment {
   constructor(
     scene: THREE.Scene,
     private readonly settings: GraphicsTuning,
-    private readonly nightPalette: LightPalette = NIGHT,
+    private readonly nightPalette: LightPalette & { moonElevation?: number } = NIGHT,
     private readonly dayPalette: LightPalette = PALETTE,
     skyScene = scene,
   ) {
     this.lighting = new Lighting(scene, settings);
     this.sky = new Sky(skyScene);
+    // The static reflection probe needs daylight even when the saved mode is night.
+    sunDirection(settings.sunAzimuth, settings.sunElevation, _sunDir);
+    this.sky.update(_sunDir, scene.position, false, dayPalette);
     scene.fog = this.fog;
   }
 
   update(camera: THREE.Camera): void {
     const g = this.settings;
     const palette = g.night ? this.nightPalette : this.dayPalette;
-    sunDirection(g.sunAzimuth, g.night ? 17 : g.sunElevation, _sunDir);
+    sunDirection(g.sunAzimuth, g.night ? this.nightPalette.moonElevation ?? 17 : g.sunElevation, _sunDir);
     this.lighting.update(_sunDir, palette);
     this.sky.update(_sunDir, camera.position, g.night, palette);
 

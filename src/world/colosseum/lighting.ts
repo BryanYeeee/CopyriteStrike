@@ -134,6 +134,7 @@ export const brdf = `
    float nh=max(dot(n,h),0.),vh=max(dot(v,h),0.);
    float r=clamp(detail.b,.16,.98);
    float alpha=r*r, a2=alpha*alpha;
+   if(night)baseColor=mix(baseColor,vec3(dot(baseColor,vec3(.3,.6,.1))),.56);
    vec3 f0=mix(vec3(.04),baseColor,metal);
    vec3 fresnel=f0+(1.-f0)*pow(1.-vh,5.);
    // GGX normal distribution and height-correlated Smith masking.
@@ -141,8 +142,9 @@ export const brdf = `
    float distribution=a2/(3.14159265*d*d);
    float geometry=.5/max(.0001,nl*sqrt(nv*nv*(1.-a2)+a2)+nv*sqrt(nl*nl*(1.-a2)+a2));
    vec3 diffuse=baseColor*(1.-metal);
+   vec3 light=night?vec3(.235,.431,.85):vec3(5.05,4.38,3.51);
    vec3 direct=(diffuse*(1.-fresnel)/3.14159265+distribution*geometry*fresnel)
-      *nl*visible*vec3(5.05,4.38,3.51);
+      *nl*visible*light;
    vec3 irradiance=mix(vec3(.26,.16,.09),vec3(.46,.49,.54),n.y*.5+.5);
    vec3 specular=irradiance;
    if(probeReady){
@@ -150,12 +152,18 @@ export const brdf = `
       vec3 ray=normalize(mix(reflect(-v,n),n,alpha*alpha));
       specular=textureLod(radiance,ray,maxMip*r*(2.-r)).rgb;
    }
+   // Reuse the captured bounce and reflection detail under dim sky light.
+   if(night){
+      irradiance=dot(irradiance,vec3(.3,.6,.1))*vec3(.078,.135,.25)+vec3(.006,.011,.022);
+      specular=dot(specular,vec3(.3,.6,.1))*vec3(.058,.1,.175);
+   }
    // Integrated environment BRDF approximation, with roughness-dependent Fresnel.
    vec4 k=r*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04);
    float f=min(k.x*k.x,exp2(-9.28*nv))*k.x+k.y;
    vec2 ab=vec2(-1.04,1.04)*f+k.zw;
    vec3 indirect=diffuse*irradiance+specular*(f0*ab.x+ab.y);
-   vec3 cloth=transmission*baseColor*vec3(.98,.78,.56)*(.44+abs(dot(n,sun)));
+   vec3 through=night?vec3(.024,.044,.088):vec3(.98,.78,.56);
+   vec3 cloth=transmission*baseColor*through*(.44+abs(dot(n,sun)));
    return (direct+cloth+indirect*ao)*detail.a;
  }
 `;
