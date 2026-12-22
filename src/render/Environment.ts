@@ -18,15 +18,17 @@ export class Environment {
     scene: THREE.Scene,
     private readonly settings: GraphicsTuning,
     private readonly nightPalette: LightPalette = NIGHT,
+    private readonly dayPalette: LightPalette = PALETTE,
+    skyScene = scene,
   ) {
     this.lighting = new Lighting(scene, settings);
-    this.sky = new Sky(scene);
+    this.sky = new Sky(skyScene);
     scene.fog = this.fog;
   }
 
   update(camera: THREE.Camera): void {
     const g = this.settings;
-    const palette = g.night ? this.nightPalette : PALETTE;
+    const palette = g.night ? this.nightPalette : this.dayPalette;
     sunDirection(g.sunAzimuth, g.night ? 17 : g.sunElevation, _sunDir);
     this.lighting.update(_sunDir, palette);
     this.sky.update(_sunDir, camera.position, g.night, palette);

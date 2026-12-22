@@ -1,3 +1,4 @@
+/** @deprecated Legacy v2 exploration world, retained for reference and regression tests. */
 import type { Scene, Vector3 } from 'three';
 import type { PhysicsWorld } from '../../physics/PhysicsWorld';
 import type { AnchorRegistry } from '../AnchorRegistry';

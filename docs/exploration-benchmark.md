@@ -1,4 +1,8 @@
-# The road to the ruined arena
+# Legacy exploration maps
+
+The valley, Minas Tirith and the summit are archived as of v2. The old approach link launches the Colosseum. The benchmarks and instructions below describe the previous build.
+
+## The road to the ruined arena
 
 Choose **Explore Gondor** from the title screen or open `/?world=approach`. Choose a fighter and press Play. Follow the 3.5 m wide road east through the valley at night. The path rises 18 m over its final 72 m and opens onto an empty stone arena. Drifting clouds gather around the rim and the sides of the ridge. The ruined walls are 84 m apart. Press **T** from the ridge to start 60 m before the uphill stretch.
 

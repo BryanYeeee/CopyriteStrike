@@ -39,6 +39,7 @@ export class Brawler {
     private readonly combat: CombatWorld,
     private readonly tuning: CombatTuning,
     private readonly random: () => number,
+    private readonly approach?: (from: Vector3, target: Vector3, out: Vector3) => void,
   ) {}
 
   // Long forearms reach past the torso capsule when the giant is on all fours.
@@ -101,7 +102,14 @@ export class Brawler {
     const x = b.position.x - player.position.x;
     const z = b.position.z - player.position.z;
     const distance = Math.hypot(x, z);
-    if (distance > 24 || !this.visible(player)) return;
+    if (distance > 24 || !this.visible(player)) {
+      if (this.approach) {
+        this.approach(b.position, player.position, this.walk);
+        this.walk.setLength(this.tuning.enemySpeed);
+        b.facingYaw = Math.atan2(-this.walk.x, -this.walk.z);
+      }
+      return;
+    }
     b.facingYaw = Math.atan2(x, z);
     if (order.watch && distance > 6 && distance < 12) {
       b.setLow(false);

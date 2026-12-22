@@ -10,7 +10,6 @@ export function showTitle(parent: HTMLElement): Promise<void> {
     <h1>Copyrite <span>Strike</span></h1>
     <nav aria-label="Main menu">
       <button>Start Game</button>
-      <button>Explore Gondor</button>
       <button>Controls</button>
       <button>Fullscreen</button>
     </nav>
@@ -45,8 +44,7 @@ export function showTitle(parent: HTMLElement): Promise<void> {
     list.append(term, keys);
   }
   const buttons = Array.from(screen.querySelectorAll<HTMLButtonElement>('nav button'));
-  const [start, explore, controls, fullscreen] = buttons;
-  explore.onclick = () => location.assign('?world=approach');
+  const [start, controls, fullscreen] = buttons;
   controls.onclick = () => dialog.showModal();
   fullscreen.hidden = !document.fullscreenEnabled;
   const updateFullscreen = () => {

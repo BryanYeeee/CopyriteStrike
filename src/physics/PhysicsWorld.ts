@@ -52,6 +52,12 @@ export class PhysicsWorld implements PhysicsQueries {
     this.raw.timestep = SIM_DT;
   }
 
+  addCylinder(center: Vector3, height: number, radius: number, layer: number): void {
+    this.raw.createCollider(RAPIER.ColliderDesc.cylinder(height / 2, radius)
+      .setTranslation(center.x, center.y, center.z)
+      .setCollisionGroups(interactionGroups(layer, 0xffff)));
+  }
+
   /**
    * Adds a static cuboid. Call `step` once after building so queries see it.
    * Very large boxes are tiled: Rapier's f32 shape casts lose precision against them, and the
