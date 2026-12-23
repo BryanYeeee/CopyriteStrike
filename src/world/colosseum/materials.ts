@@ -1,3 +1,4 @@
+import type { NightLights } from '../../render/NightLights';
 import * as T from 'three';
 import { brdf, lightingUniforms, surfaceMap } from './lighting';
 import { noiseField } from '../noiseField';
@@ -176,9 +177,10 @@ const fragmentShader = `
    #include <colorspace_fragment>
  }`;
 
-export function materials() {
+export function materials(lights: NightLights) {
   const uniforms = {
     ...lightingUniforms(),
+    ...lights.uniforms,
     crowdAtlas: { value: null as T.Texture | null },
     field: { value: noiseField() },
     mask: { value: groundMask() },

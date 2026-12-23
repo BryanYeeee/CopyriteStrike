@@ -1,3 +1,4 @@
+import type { NightLights } from '../../render/NightLights';
 import * as T from 'three';
 import type { PhysicsWorld } from '../../physics/PhysicsWorld';
 import type { AnchorRegistry } from '../AnchorRegistry';
@@ -12,9 +13,10 @@ export function createColosseum(
   physics: PhysicsWorld,
   anchors: AnchorRegistry,
   renderer: T.WebGLRenderer,
+  lights: NightLights,
 ) {
   installArena(physics, anchors);
-  const surfaces = materials();
+  const surfaces = materials(lights);
   const floor = new T.Mesh(new T.PlaneGeometry(498, 498).rotateX(-Math.PI / 2), surfaces.sand);
   scene.add(floor);
   buildArchitecture(scene, surfaces);

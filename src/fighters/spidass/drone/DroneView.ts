@@ -1,4 +1,5 @@
 // An original little spider-bot: rounded body, six bent legs, a teal eye band, two thrusters.
+import { nightSource } from '../../../render/NightLights';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { angleDelta, damp } from '../../../core/math';
@@ -44,6 +45,8 @@ export class DroneView {
       color: PALETTE.electric, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
     }));
     this.legs.frustumCulled = false;
+    nightSource(eye, PALETTE.accent, 0.4, 1.8);
+    nightSource(thrusters, 0x47ceff, 6, 5).from.y = -0.2;
     this.root.add(body, eye, thrusters, this.legs);
     this.root.visible = false;
   }

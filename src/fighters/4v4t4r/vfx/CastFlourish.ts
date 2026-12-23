@@ -1,4 +1,5 @@
 // What the air around her does: each stance's opening, the water casts, and the tailwind. Render only.
+import { nightSource } from '../../../render/NightLights';
 import {
   ConeGeometry, DodecahedronGeometry, Euler, Group, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3,
 } from 'three';
@@ -27,6 +28,7 @@ export class CastFlourish {
   }), 40);
   private readonly casts = Array.from({ length: 4 }, () => ({ kind: 'air' as Flourish, at: new Vector3(), yaw: 0, age: 9 }));
   private next = 0;
+  private readonly spill = nightSource(this.particles.mesh, 0xff7722, 25, 9);
   private time = 0;
 
   constructor() {
@@ -54,10 +56,15 @@ export class CastFlourish {
     this.time += dt;
     this.particles.clear(this.time);
     this.rocks.count = this.ice.count = 0;
+    this.spill.gain = 0;
     for (const c of this.casts) {
       if (c.age >= LIFE[c.kind]) continue;
       c.age += dt;
       const t = Math.min(1, c.age / LIFE[c.kind]);
+      if (c.kind === 'fire') {
+        this.spill.from.copy(at).y += 1;
+        this.spill.gain = Math.max(this.spill.gain, 1 - t);
+      }
       // Openings stay with her; water casts stay where they were thrown.
       this.draw(c.kind, c.kind === 'air' || c.kind === 'water' || c.kind === 'earth' || c.kind === 'fire' ? at : c.at, c.yaw, t);
     }

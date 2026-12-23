@@ -1,3 +1,4 @@
+import { MAX_SPILL } from '../../render/NightLights';
 import * as T from 'three';
 import { noiseField } from '../noiseField';
 
@@ -102,6 +103,29 @@ export function prepareLighting(renderer: T.WebGLRenderer, map: T.Scene, u: Unif
 
 export const brdf = `
  uniform vec3 sun;
+ uniform int spillCount;
+ uniform vec4 spillStart[${MAX_SPILL}], spillAxis[${MAX_SPILL}], spillColor[${MAX_SPILL}];
+
+ // Closest point on a blade, beam or expanding fire ring. Point sources have a zero axis.
+ vec3 localLight(vec3 n,vec3 v,vec3 diffuse,vec3 f0,float roughness){
+   vec3 sum=vec3(0.);
+   for(int i=0;i<spillCount;i++){
+     vec3 d=spillStart[i].xyz-p;
+     vec4 axis=spillAxis[i];
+     d+=axis.xyz*clamp(-dot(d,axis.xyz)*axis.w,0.,1.);
+     float ring=spillColor[i].w;
+     if(ring>0.)d.xz-=ring*d.xz*inversesqrt(max(.0001,dot(d.xz,d.xz)));
+     float dist2=dot(d,d);
+     float fade=max(0.,1.-dist2*spillStart[i].w);
+     if(fade<=0.)continue;
+     vec3 l=d*inversesqrt(max(.001,dist2));
+     float wrap=max(0.,.18+.82*dot(n,l));
+     float gloss=pow(max(0.,dot(reflect(-l,n),v)),mix(56.,5.,roughness));
+     vec3 response=diffuse*.3183+f0*gloss*(1.-roughness)*1.5;
+     sum+=response*spillColor[i].rgb*(wrap*fade*fade/(1.6+dist2));
+   }
+   return sum;
+ }
  uniform mat4 sunMatrix;
  uniform highp sampler2DShadow sunDepth;
  uniform samplerCube radiance;
@@ -164,6 +188,7 @@ export const brdf = `
    vec3 indirect=diffuse*irradiance+specular*(f0*ab.x+ab.y);
    vec3 through=night?vec3(.024,.044,.088):vec3(.98,.78,.56);
    vec3 cloth=transmission*baseColor*through*(.44+abs(dot(n,sun)));
+   if(night)direct+=localLight(n,v,diffuse,f0,r);
    return (direct+cloth+indirect*ao)*detail.a;
  }
 `;

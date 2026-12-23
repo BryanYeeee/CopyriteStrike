@@ -1,6 +1,7 @@
 // Everything cloudy and haloed about J Christ's movement (docs/characters/j-christ.md §4.2):
 // the burst under a cloud jump, the nimbus he rides while running, its halo, and the glow
 // he gets while ascending. World space except the glow. Presentation only.
+import { nightSource } from '../../../render/NightLights';
 import * as THREE from 'three';
 import { clamp, damp } from '../../../core/math';
 import { AscendAura } from './ascendAura';
@@ -63,6 +64,7 @@ export class CloudRide {
       }),
     );
     this.halo.rotation.x = Math.PI / 2; // flat: nothing is ever drawn inside it
+    nightSource(this.halo, 0xffd773, 4, 5, this.halo.material);
     this.halo.visible = false;
     this.root.add(this.jump.root, this.mesh, this.halo);
   }

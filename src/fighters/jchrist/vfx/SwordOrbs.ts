@@ -1,6 +1,7 @@
 // The sprint-jump orbs (docs/characters/j-christ.md §9.3): eight gold lights on three tilted
 // orbits round him, with a faint hum of light. They pop into a small sparkle when he lands.
 // Added to the rig root, so they follow him. Render only.
+import { nightSource } from '../../../render/NightLights';
 import * as THREE from 'three';
 
 const COUNT = 8;
@@ -44,6 +45,7 @@ export class SwordOrbs {
       this.orbs.push(orb);
       this.rings[i % ORBITS]!.add(orb);
     }
+    nightSource(this.hum, GOLD, 15, 7, this.material);
     this.hum.position.y = 0;
     this.hum.scale.set(0.9, 1.3, 0.9);
     this.root.position.y = 1.0;

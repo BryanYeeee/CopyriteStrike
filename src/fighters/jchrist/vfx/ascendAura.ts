@@ -1,5 +1,6 @@
 // The glow round him while he ascends, and the light shaft trailing below (docs/characters/j-christ.md §8).
 // Added to the rig's root, so it follows him. Render only.
+import { nightSource } from '../../../render/NightLights';
 import * as THREE from 'three';
 
 const GOLD = 0xffe3a0;
@@ -17,6 +18,7 @@ export class AscendAura {
   private level = 0;
 
   constructor() {
+    nightSource(this.glow, GOLD, 260, 18, this.glow.material);
     this.glow.position.y = 1.0;
     this.glow.scale.set(0.9, 1.35, 0.9);
     this.root.add(this.glow, this.shaft);

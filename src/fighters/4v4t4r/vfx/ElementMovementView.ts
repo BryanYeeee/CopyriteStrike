@@ -1,3 +1,4 @@
+import { nightSource } from '../../../render/NightLights';
 import {
   Vector3, Group,
   Mesh, MeshStandardMaterial,
@@ -44,6 +45,7 @@ export class ElementMovementView {
   private time = 0;
 
   constructor() {
+    nightSource(this.jets.mesh, 0xff7721, 14, 7).from.y = 0.45;
     this.root.add(this.board, this.water.mesh, this.wind.mesh, this.wing.mesh, this.jets.mesh);
     for (const mesh of [this.board, this.wing.mesh]) mesh.userData.skipSoulMask = true;
   }

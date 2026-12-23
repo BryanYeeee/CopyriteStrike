@@ -1,5 +1,6 @@
 // The beam (docs/characters/m-man.md §9.1): one thin red-white line from each eye, merging within
 // a metre into one, with a glow where it lands. Ends where the sim last said. Render only.
+import { nightSource } from '../../../render/NightLights';
 import * as THREE from 'three';
 import type { ProceduralRig } from '../../../presentation/ProceduralRig';
 
@@ -41,6 +42,11 @@ export class LaserBeam {
   private time = 0;
 
   constructor() {
+    const beam = nightSource(this.lines[2], 0xff2516, 18, 6);
+    beam.from.z = -0.5;
+    beam.to = new THREE.Vector3(0, 0, 0.5);
+    nightSource(this.lines[0], 0xff2719, 9, 5);
+    nightSource(this.glow, 0xff4631, 52, 10);
     this.group.add(this.glow, ...this.sparks);
     this.group.traverse((o) => { o.frustumCulled = false; });
   }

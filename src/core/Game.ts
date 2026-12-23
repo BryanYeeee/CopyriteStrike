@@ -1,3 +1,4 @@
+import { NightLights } from '../render/NightLights';
 import { Scene, Vector3 } from 'three';
 import { ThirdPersonCamera } from '../camera/ThirdPersonCamera';
 import { SoulOutlinePass } from '../render/SoulOutlinePass';
@@ -81,6 +82,7 @@ export class Game {
 
     const renderer = new Renderer(canvas, tuning.graphics);
     const scene = new Scene();
+    const nightLights = new NightLights(scene, events);
     const scenery = training ? scene : new Scene();
     if (!training) scene.add(scenery);
     const environment = new Environment(scene, tuning.graphics, training ? undefined : {
@@ -92,7 +94,7 @@ export class Game {
     const physics = new PhysicsWorld();
     const anchors = new AnchorRegistry();
     const level = training ? urbanSandbox() : null;
-    const arena = training ? null : createColosseum(scenery, physics, anchors, renderer.webgl);
+    const arena = training ? null : createColosseum(scenery, physics, anchors, renderer.webgl, nightLights);
     if (level) buildLevel(level, scene, physics, anchors);
     const debugDraw = new DebugDraw(scene, tuning.debug);
     const input = new InputManager(canvas, tuning.input, events);
@@ -559,7 +561,8 @@ export class Game {
         if (bigPresent) bigPresenter.update(alpha, frameDt, snap.position);
         if (allyEnabled) allyPresenter.update(alpha, frameDt, snap.position);
         sparks.update(frameDt);
-        shots.update(alpha);
+        nightLights.begin(tuning.graphics.night, snap.position, frameDt, combat);
+        shots.update(alpha, nightLights);
         splats.update(frameDt);
         blasts.update(frameDt);
         camera.update(snap, frameDt, characterWheel.open);
@@ -586,6 +589,7 @@ export class Game {
           if (allyEnabled) arena.shadow(allyPresenter.root.position);
           if (fighting) for (const view of enemies) arena.shadow(view.root.position, 4.2);
         }
+        nightLights.finish();
         renderer.render(scene, camera.backdropOffset);
         if (!camera.backdropOffset && fighter.revealsCombatants) {
           outline ??= new SoulOutlinePass();

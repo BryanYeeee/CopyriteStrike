@@ -1,4 +1,5 @@
 // Drives the rig from the motor's snapshot and events. Reads only; never touches the sim.
+import { nightSource } from '../../render/NightLights';
 import * as THREE from 'three';
 import { angleDelta, clamp, damp } from '../../core/math';
 import type { MotorSnapshot } from '../../movement/types';
@@ -53,6 +54,7 @@ export class SpidassPresenter implements CharacterPresenter {
   private flourish = false;
 
   constructor(private readonly ctx: PresenterContext) {
+    nightSource(this.rig.root, VISOR_BLUE, 0.48, 2.6).from.y = 0.95;
     this.anim = ctx.store.register(animationSection, { owner: ctx.def.id });
     const { events, tuning } = ctx;
     const { flip, somersault, corkscrew, yank, spin, signal, throwBomb } = SPIDASS_ACTIONS;

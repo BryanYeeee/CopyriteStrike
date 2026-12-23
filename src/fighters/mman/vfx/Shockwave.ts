@@ -1,5 +1,6 @@
 // Sky Breaker's air burst (docs/characters/m-man.md §11.1): a flat shock ring, puffs round it and
 // a flash. Held in the figure, placed in world space.
+import { nightSource } from '../../../render/NightLights';
 import * as THREE from 'three';
 
 const LIFE = 0.55;
@@ -26,6 +27,7 @@ export class Shockwave {
   private age = Infinity;
 
   constructor() {
+    nightSource(this.flash, 0xfff1d3, 105, 17, this.materials[2]);
     this.group.add(this.ring, this.flash, ...this.puffs);
   }
 

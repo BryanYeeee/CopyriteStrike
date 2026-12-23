@@ -1,4 +1,5 @@
 // The lit eyes of the Avatar State: white blocks with a blue glow. Render only.
+import { nightSource } from '../../../render/NightLights';
 import { AdditiveBlending, BoxGeometry, Group, Mesh, MeshBasicMaterial } from 'three';
 import type { ProceduralRig } from '../../../presentation/ProceduralRig';
 
@@ -27,6 +28,7 @@ export class AvatarEyes {
       }
     }
     this.eyes.visible = false;
+    nightSource(this.eyes, 0x8cc9ff, 1.4, 3, this.white).from.set(0, 0.12, -0.15);
     rig.mount('head', this.eyes);
   }
 

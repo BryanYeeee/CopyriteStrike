@@ -1,4 +1,5 @@
 // The fire halo and what it feeds: big fireballs, the flamethrower and the mouth fireball.
+import { nightSource } from '../../../render/NightLights';
 import { Group, Vector3 } from 'three';
 import { areAllies } from '../../../combat/CombatWorld';
 import { blastDamage } from '../../../combat/blast';
@@ -45,6 +46,8 @@ export class Halo {
   readonly visual = new Group();
   private readonly curtain = new ElementCurtain();
   private readonly jets = new EnergyParticles((3 + STREAMS + 8 + BURSTS * TONGUES) * JET_CAPACITY);
+  private readonly sprayLight = nightSource(this.jets.mesh, 0xff771c, 35, 10);
+  private readonly impactLight = nightSource(this.visual, 0xff982e, 88, 14);
   private readonly big: ProjectileKind;
   private readonly breath: ProjectileKind;
   private context!: AbilityContext;
@@ -60,16 +63,18 @@ export class Halo {
   drawn = 0;
 
   constructor(private readonly tuning: StanceTuning) {
+    this.sprayLight.to = new Vector3();
+    this.impactLight.gain = 0;
     const t = tuning;
     this.big = {
-      id: '4v4t4r.fireball', radius: 0.8, gravity: 0, straightTime: 3, lifetime: 3, splat: false,
+      id: '4v4t4r.fireball', fireLight: 40, radius: 0.8, gravity: 0, straightTime: 3, lifetime: 3, splat: false,
       look: 'hidden',
       hit: { get damage() { return t.bigDamage; }, baseKnockback: 12, knockbackGrowth: 10, launchAngle: 40 },
       onImpact: (_p, point, _n, target) => this.burst(point, t.bigBlast, t.bigBlastDamage, target),
     };
     const charged = (p: Projectile, a: number, b: number) => a + (b - a) * p.power;
     this.breath = {
-      id: '4v4t4r.mouthFire', radius: 1, gravity: 0, straightTime: 3, lifetime: 3, splat: false,
+      id: '4v4t4r.mouthFire', fireLight: 65, radius: 1, gravity: 0, straightTime: 3, lifetime: 3, splat: false,
       look: 'hidden', hit: null,
       onImpact: (p, point, _n, target) => this.burst(point,
         charged(p, t.mouthBlastMin, t.mouthBlastMax), charged(p, t.mouthDamageMin, t.mouthDamageMax), null, target),
@@ -139,6 +144,7 @@ export class Halo {
       this.curtain.update(dt, 0.22 * left, t.haloRadius * (0.45 + 0.55 * eased), 0.25 * eased,
         0.55 * eased * (0.3 + 0.7 * left), false, (0.3 + 0.4 * eased) * (0.25 + 0.75 * left));
     }
+    this.sprayLight.gain = 0;
     this.jets.clear(this.time);
     if (on && this.context) {
       if (this.drawn > 0) this.swallow(at);
@@ -154,6 +160,9 @@ export class Halo {
     const ctx = this.context;
     const t = this.tuning;
     this.lips(ctx);
+    this.sprayLight.gain = 1;
+    this.sprayLight.from.copy(mouth);
+    this.sprayLight.to!.copy(mouth).addScaledVector(ctx.aim.dir, t.flameRange);
     back.copy(ctx.aim.dir);
     side.crossVectors(back, Math.abs(back.y) > 0.95 ? X : Y).normalize();
     lift.crossVectors(side, back);
@@ -204,10 +213,15 @@ export class Halo {
   }
 
   private explosions(dt: number): void {
+    this.impactLight.gain = 0;
     for (const blast of this.bursts) {
       if (blast.age >= BURST_TIME) continue;
       blast.age += dt;
       const k = Math.min(1, blast.age / BURST_TIME);
+      if (1 - k > this.impactLight.gain) {
+        this.impactLight.from.copy(blast.at).y += 0.4;
+        this.impactLight.gain = 1 - k;
+      }
       const reach = blast.radius * (0.3 + 0.9 * Math.sqrt(k));
       for (let i = 0; i < TONGUES; i++) {
         // Spread over a sphere by a fixed pattern.
@@ -221,6 +235,7 @@ export class Halo {
   }
 
   reset(): void {
+    this.impactLight.gain = 0;
     this.gone = 0;
     for (const blast of this.bursts) blast.age = BURST_TIME;
     this.stop();

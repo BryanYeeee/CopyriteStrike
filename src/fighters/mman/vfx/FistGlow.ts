@@ -1,4 +1,5 @@
 // The glow that builds on his fists in the accel phase (docs/characters/m-man.md §8.5).
+import { nightSource } from '../../../render/NightLights';
 import * as THREE from 'three';
 import type { ProceduralRig } from '../../../presentation/ProceduralRig';
 
@@ -13,6 +14,10 @@ export class FistGlow {
   });
   private readonly balls = HANDS.map(() => new THREE.Mesh(this.geometry, this.material));
   private level = 0;
+
+  constructor() {
+    for (const ball of this.balls) nightSource(ball, 0xff6431, 8, 5, this.material);
+  }
 
   update(rig: ProceduralRig, charging: boolean, dt: number): void {
     this.level = charging ? Math.min(1, this.level + dt / BUILD) : 0;

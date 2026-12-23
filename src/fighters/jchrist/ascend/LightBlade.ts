@@ -1,4 +1,5 @@
 // The wood above the crossbar and the luminous blade share one mesh, anchored at the guard.
+import { nightSource } from '../../../render/NightLights';
 import * as THREE from 'three';
 
 const WOOD = new THREE.Color(0x82512c);
@@ -65,7 +66,10 @@ export class LightBlade {
         }`,
     }));
 
+  private readonly spill = nightSource(this.halo, 0xffc451, 54, 15);
+
   constructor() {
+    this.spill.to = new THREE.Vector3(0, 1, 0);
     this.halo.name = 'Holy Sword';
     this.edge.name = 'Cross shaft';
     this.root.add(this.edge, this.halo);
@@ -78,6 +82,7 @@ export class LightBlade {
     this.edge.scale.y = this.halo.scale.y = length;
     this.material.color.copy(WOOD).lerp(HOT, Math.min(1, growth * 4)).lerp(LIGHT, width);
     this.halo.visible = growth > 0;
+    this.spill.gain = growth * (1 + charge * 1.2);
     this.halo.scale.x = (0.25 + 0.75 * width) * (1 + 0.35 * charge);
     this.halo.material.uniforms.bladeLength!.value = length;
     this.halo.material.uniforms.glow!.value = Math.min(1, growth * 4) * (0.75 + 0.05 * Math.sin(time * 6) + 0.6 * charge);
