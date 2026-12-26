@@ -582,7 +582,7 @@ export class Game {
         gameHud.update(frameDt);
         graph.update(frameDt);
         if (arena) {
-          arena.update(tuning.graphics.night, frameDt);
+          arena.update(tuning.graphics.night, frameDt, snap.position);
           arena.shadow(snap.position);
           arena.shadow(dummyPresenter.root.position);
           arena.shadow(runnerPresenter.root.position);
