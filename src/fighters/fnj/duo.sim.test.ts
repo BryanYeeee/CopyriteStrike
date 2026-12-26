@@ -1,0 +1,193 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { Vector3 } from 'three';
+import { beforeAll, expect, it } from 'vitest';
+import { TrainingDummy } from '../../combat/dummy/TrainingDummy';
+import { SIM_DT } from '../../core/constants';
+import { box, createSim, testLevel } from '../../movement/testHarness';
+import { jchrist } from '../jchrist/definition';
+import { findFighter } from '../registry';
+import { fnj } from './definition';
+import { follow } from './formation';
+
+beforeAll(async () => { await RAPIER.init(); });
+
+function setup(distance = 1.2, wall = false, teamId = 'enemy') {
+  const sim = createSim({ def: fnj, level: testLevel(wall ? [box([0, 1, -0.65], [6, 2, 0.1])] : []) });
+  sim.place(0, 0, 0);
+  const dummy = new TrainingDummy(sim.physics, sim.motor.baseTuning.collision, sim.combatTuning, sim.events,
+    { position: [0, 0, -distance], yawDeg: 180 }, { id: 'dummy', teamId });
+  sim.combat.add(dummy);
+  const hits: string[] = [];
+  sim.events.on('combat:hit', e => hits.push(e.ability));
+  function tap(code: string) {
+    sim.input.press(code);
+    sim.step();
+    sim.input.release(code);
+    sim.step();
+  }
+  const partner = () => sim.motor.snapshot.attachPoint?.clone()
+    ?? follow(sim.fighter.position, sim.fighter.facingYaw, new Vector3());
+  return { sim, dummy, hits, tap, partner };
+}
+
+it('starts at JC height with J behind the right elbow, and ignores E before contact', () => {
+  expect(findFighter('fnj')).toBe(fnj);
+  const { sim, tap, partner } = setup();
+  expect(sim.fighter.height).toBe(jchrist.body.standingHeight);
+  tap('KeyE');
+  sim.run(0.6);
+  expect(partner().x).toBeGreaterThan(0);
+  expect(partner().z).toBeGreaterThan(0);
+  sim.look.yaw = Math.PI / 2;
+  sim.hold('move.forward');
+  sim.run(0.6);
+  const offset = partner().sub(sim.fighter.position);
+  expect(offset.x).toBeGreaterThan(0);
+  expect(offset.z).toBeLessThan(0);
+});
+
+for (const j of [false, true]) {
+  it(`resolves both Q hits with ${j ? 'J' : 'F'} leading and circles to the opposite side`, () => {
+    const { sim, dummy, tap, hits, partner } = setup();
+    if (j) { tap('Digit1'); sim.run(0.5); }
+    expect(sim.fighter.height).toBeCloseTo(j ? 1.24 : 2);
+    expect(sim.fighter.abilityStatus('primary')?.label).toBe(j ? 'Punch' : 'Slash');
+    tap('KeyQ');
+    expect(hits).toHaveLength(0);
+    sim.run(0.29);
+    expect(hits).toEqual([j ? 'fnj.punch' : 'fnj.slash']);
+    sim.run(0.5);
+    expect(hits).toEqual(j ? ['fnj.punch', 'fnj.slash'] : ['fnj.slash', 'fnj.punch']);
+    expect(dummy.percent).toBe(11);
+    tap('KeyE');
+    sim.run(0.2);
+    expect(partner().x).toBeGreaterThan(1);
+    sim.run(0.3);
+    expect(partner().z).toBeLessThan(dummy.position.z);
+    expect(partner().x).toBeCloseTo(0);
+    tap('KeyQ');
+    sim.run(0.5);
+    expect(hits).toHaveLength(4);
+    expect(dummy.velocity.z).toBeGreaterThan(0);
+    tap('KeyE');
+    sim.run(0.55);
+    expect(partner().z).toBeGreaterThan(0);
+  });
+}
+
+it('tracks a launched enemy, then reforms on reset, loss or timeout', () => {
+  const { sim, dummy, tap, partner } = setup();
+  tap('KeyQ');
+  sim.run(0.5, () => dummy.tick(SIM_DT));
+  tap('KeyE');
+  sim.run(0.55, () => dummy.tick(SIM_DT));
+  expect(partner().z).toBeLessThan(dummy.position.z);
+  dummy.reset();
+  sim.step();
+  expect(partner().z).toBeGreaterThan(0);
+  tap('KeyQ');
+  sim.run(0.5);
+  tap('KeyE');
+  sim.run(4.1);
+  expect(partner().z).toBeGreaterThan(0);
+  tap('KeyQ');
+  sim.run(0.5);
+  tap('KeyE');
+  sim.combat.remove(dummy);
+  sim.step();
+  expect(sim.fighter.abilityStatus('secondary')?.label).toBe('Hit first');
+});
+
+it('spares allies, respects cover and never unlocks a flank from a miss', () => {
+  for (const { sim, tap, hits } of [setup(1.2, true), setup(1.2, false, 'player'), setup(7)]) {
+    tap('KeyQ');
+    sim.run(0.6);
+    tap('KeyE');
+    expect(hits).toHaveLength(0);
+    expect(sim.fighter.abilityStatus('secondary')?.label).toBe('Hit first');
+  }
+});
+
+it('gives the elastic punch extra reach, cancels on launch and restores F on respawn', () => {
+  const { sim, tap, hits } = setup(3.4);
+  tap('Digit1');
+  tap('KeyQ');
+  sim.run(1.25);
+  expect(hits).toEqual(['fnj.punch']);
+  tap('KeyQ');
+  sim.fighter.launch(new Vector3(), 0.4, 0);
+  sim.run(0.6);
+  expect(hits).toHaveLength(1);
+  sim.fighter.respawn();
+  expect(sim.fighter.height).toBe(2);
+  expect(sim.fighter.form()).toBeNull();
+  expect(sim.fighter.abilityStatus('secondary')?.active).toBe(false);
+});
+
+it('renders both partners through a switch, a strike and a reset', () => {
+  const { sim, tap } = setup();
+  const view = fnj.createPresenter({ def: fnj, store: sim.store, events: sim.events, tuning: sim.motor.baseTuning });
+  const draw = () => view.update(sim.motor.interpolate(1), SIM_DT);
+  draw();
+  const hand = new Vector3();
+  const f = view.getSocket('chest', hand).y;
+  tap('Digit1');
+  sim.run(0.21, draw);
+  const midway = view.getSocket('chest', hand).clone();
+  expect(Math.hypot(midway.x, midway.z)).toBeGreaterThan(0.45);
+  sim.run(0.32, draw);
+  expect(Math.abs(view.getSocket('chest', hand).x)).toBeLessThan(0.1);
+  expect(view.getSocket('chest', hand).y).toBeLessThan(f);
+  tap('KeyQ');
+  sim.run(0.13, draw);
+  expect(view.getSocket('handR', hand).z).toBeLessThan(-0.5);
+  sim.fighter.respawn();
+  sim.run(0.4, draw);
+  expect(view.getSocket('chest', hand).y).toBeCloseTo(f, 1);
+  view.dispose();
+  fnj.createPortraitSubject(2).dispose();
+});
+
+it('holds the assist animation until after the opener lands and queues switching until both hit', () => {
+  const { sim, tap, hits } = setup();
+  const moves: string[] = [];
+  sim.events.on('ability:used', e => moves.push(e.ability));
+  tap('KeyQ');
+  sim.run(0.2);
+  tap('Digit1');
+  expect(moves).toEqual(['fnj.slash']);
+  expect(hits).toEqual(['fnj.slash']);
+  sim.run(0.14);
+  expect(moves).toEqual(['fnj.slash', 'fnj.punch']);
+  expect(sim.fighter.form()).toBeNull();
+  sim.run(0.16);
+  expect(hits).toHaveLength(2);
+  expect(sim.fighter.form()).toBe('j');
+});
+
+it('faces together at sprint speed and in the air, and frames both around the Tab pivot', () => {
+  const { sim, tap } = setup();
+  const view = fnj.createPresenter({ def: fnj, store: sim.store, events: sim.events, tuning: sim.motor.baseTuning });
+  const f = view.root.getObjectByName('F')!, j = view.root.getObjectByName('J')!;
+  const draw = () => view.update(sim.motor.interpolate(1), SIM_DT);
+  sim.look.yaw = Math.PI / 2;
+  sim.hold('sprintDodge', 'move.forward');
+  sim.run(0.8, draw);
+  expect(sim.speed()).toBeGreaterThan(10);
+  expect(j.rotation.y).toBeCloseTo(f.rotation.y);
+  sim.hold('jump');
+  sim.run(0.25, draw);
+  expect(sim.fighter.grounded).toBe(false);
+  expect(j.rotation.y).toBeCloseTo(f.rotation.y);
+  expect(j.position.y).toBeCloseTo(f.position.y);
+  sim.releaseAll();
+  sim.run(1, draw);
+  for (let i = 0; i < 2; i++) {
+    view.update(sim.motor.interpolate(1), SIM_DT, 1);
+    expect(f.position.clone().lerp(j.position, 0.5).distanceTo(sim.fighter.position)).toBeCloseTo(0);
+    expect(f.position.distanceTo(j.position)).toBeGreaterThan(0.8);
+    tap('Digit1');
+    sim.run(0.55, draw);
+  }
+  view.dispose();
+});

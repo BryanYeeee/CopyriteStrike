@@ -1,0 +1,226 @@
+import { Group, MathUtils, Object3D, Vector3 } from 'three';
+import { angleDelta } from '../../core/math';
+import type { MotorSnapshot } from '../../movement/types';
+import { yawFromDirection } from '../../movement/states/common';
+import { clearPose, createPose, setJoint, type Pose } from '../../presentation/pose';
+import { POSES, type PoseFn } from '../../presentation/poses';
+import type { ProceduralRig, Socket } from '../../presentation/ProceduralRig';
+import { SwordTrail } from '../../presentation/SwordTrail';
+import { animationSection, type AnimationTuning } from '../../presentation/tuning';
+import type { CharacterPresenter, PortraitSubject, PresenterContext } from '../types';
+import { follow } from './formation';
+import { makeF, makeJ } from './look';
+
+const _point = new Vector3();
+const _dir = new Vector3();
+const _offset = new Vector3();
+const _side = new Vector3();
+const _destination = new Vector3();
+const X = new Vector3(1, 0, 0);
+
+function swordArm(pose: Pose, swing: number, weight: number): void {
+  const sweep = MathUtils.lerp(0.23, 1.35 - 2.95 * swing, weight);
+  setJoint(pose, 'upperArmR', 0.14 + weight * 1.32, 0, sweep);
+  setJoint(pose, 'foreArmR', 0.38 * (1 - weight));
+  setJoint(pose, 'handR', -0.17 - 1.32 * weight, -0.2 * (1 - weight));
+  if (weight > 0) {
+    setJoint(pose, 'chest', -0.06 * weight, (swing - 0.5) * weight, 0.22 * weight);
+    setJoint(pose, 'upperArmL', -0.38, 0, -0.58);
+  }
+}
+
+/** Frame both faces together, with J leaning up beside F's free arm. */
+export function duoPortrait(): PortraitSubject {
+  const root = new Group(), f = makeF(), j = makeJ();
+  const pose = createPose();
+  POSES.idle(pose, { phase: 0, speed: 0, time: 0 });
+  j.apply(pose, 1, 1);
+  swordArm(pose, 0, 0);
+  f.apply(pose, 1, 1);
+  f.root.position.x = 0.255;
+  f.root.rotation.y = -0.22;
+  j.root.position.set(-0.09, 0.43, -0.21);
+  j.root.rotation.y = -0.38;
+  root.add(f.root, j.root);
+  return { root, dispose() { f.dispose(); j.dispose(); } };
+}
+
+class Actor {
+  readonly aim = new Vector3();
+  private readonly pose = createPose();
+  private readonly input = { phase: 0, speed: 0, time: 0 };
+  private windup = 0;
+  private recovery = 0;
+  private time = Infinity;
+  sweeping = false;
+
+  constructor(readonly rig: ProceduralRig, private readonly sword: boolean) {}
+
+  start(duration: number, contact: number, x: number, y: number, z: number): void {
+    this.time = 0;
+    this.windup = duration * contact;
+    this.recovery = duration - this.windup;
+    this.aim.set(x, y, z);
+  }
+
+  stop(): void { this.time = Infinity; }
+
+  update(snap: MotorSnapshot, dt: number, anim: AnimationTuning, yaw: number, stepSpeed: number): void {
+    const { input, pose, rig } = this;
+    const root = rig.root;
+    const running = snap.grounded && stepSpeed > 0.1;
+    input.speed = Math.max(stepSpeed, Math.hypot(snap.velocity.x, snap.velocity.z));
+    input.phase += 2 * Math.PI * input.speed * dt / (anim.strideLength * root.scale.x);
+    input.time += dt;
+    clearPose(pose);
+    const shape = (POSES as Record<string, PoseFn | undefined>)[running ? 'run' : snap.pose] ?? POSES.idle;
+    shape(pose, input);
+    const roll = snap.pose === 'roll' || snap.pose === 'airRoll';
+    rig.spin.setFromAxisAngle(X, roll ? -2 * Math.PI * snap.stateProgress : 0);
+    this.time += dt;
+    const attacking = this.time < this.windup + this.recovery;
+    const up = attacking ? Math.min(1, this.time / this.windup) : 0;
+    const down = attacking ? Math.max(0, (this.time - this.windup) / this.recovery) : 1;
+    const weight = MathUtils.smoothstep(up, 0, 0.48) * (1 - MathUtils.smoothstep(down, 0.35, 1));
+    const swing = MathUtils.smoothstep(up + down * 2, 0.48, 1.52);
+    this.sweeping = attacking && up > 0.5 && down < 0.3;
+    if (attacking) {
+      _dir.subVectors(this.aim, root.position);
+      yaw += weight * angleDelta(yaw, yawFromDirection(_dir.x, _dir.z));
+    }
+    root.rotation.y = yaw;
+    if (this.sword && !roll) swordArm(pose, swing, weight);
+    if (!this.sword && attacking) {
+      setJoint(pose, 'spine', -0.34 * weight, -0.36 * weight);
+      setJoint(pose, 'upperArmR', -0.9 * weight, 0, 0.68);
+      setJoint(pose, 'upperArmL', -0.6 * weight, 0, -0.8);
+    }
+    rig.apply(pose, 1 - Math.exp(-(attacking ? 55 : anim.poseSharpness) * dt), 1 - Math.exp(-20 * dt));
+    if (!this.sword) this.punch(up, down, weight);
+    if (snap.pose === 'roll') rig.settle();
+  }
+
+  private punch(up: number, down: number, weight: number): void {
+    const { rig } = this;
+    const reach = MathUtils.smoothstep(up, 0.28, 1) * (1 - MathUtils.smoothstep(down, 0.15, 0.94));
+    // Grow the clenched hand independently so a point-blank hit still reads as a giant fist.
+    const fist = 1 + weight * 6.3;
+    let stretch = 1;
+    if (reach > 0) {
+      rig.jointPosition('upperArmR', _point);
+      _dir.subVectors(this.aim, _point);
+      const length = _dir.length() / rig.root.scale.x;
+      rig.aim('upperArmR', _dir, reach);
+      rig.aim('foreArmR', _dir, reach);
+      rig.straighten('handR', reach);
+      stretch += reach * MathUtils.clamp((length - 0.32 - 0.12 * fist) / 0.3 - 1, 0, 25);
+    }
+    const width = 1 + 1.65 * reach;
+    rig.swell('foreArmR', width, stretch);
+    rig.swell('handR', fist / width, fist / stretch);
+  }
+}
+
+export class DuoPresenter implements CharacterPresenter {
+  readonly root = new Group();
+  private readonly f = new Actor(makeF(), true);
+  private readonly j = new Actor(makeJ(), false);
+  private readonly blade = new Object3D();
+  private readonly trail = new SwordTrail();
+  private readonly anim: AnimationTuning;
+  private readonly unsubscribe: () => void;
+  private jLeads = false;
+  private walk = 1;
+  private walkDuration = 0;
+  private readonly partnerFeet = new Vector3();
+  private initialized = false;
+
+  constructor(ctx: PresenterContext) {
+    this.anim = ctx.store.register(animationSection, { owner: ctx.def.id });
+    this.f.rig.root.name = 'F';
+    this.j.rig.root.name = 'J';
+    this.root.add(this.f.rig.root, this.j.rig.root, this.trail.mesh);
+    this.blade.rotation.x = -Math.PI / 2;
+    this.blade.position.y = -0.04;
+    this.f.rig.mount('handR', this.blade);
+    this.unsubscribe = ctx.events.on('ability:used', e => {
+      if (e.ability === 'fnj.lead') {
+        this.setRemoteForm(e.variant ?? null);
+        this.walkDuration = e.duration ?? 0;
+        this.walk = this.walkDuration > 0 ? 0 : 1;
+        if (!this.walkDuration) this.initialized = false;
+      }
+      if (e.ability === 'fnj.cancel' || e.ability === 'fnj.lead') {
+        this.f.stop();
+        this.j.stop();
+      }
+      if (e.ability !== 'fnj.punch' && e.ability !== 'fnj.slash') return;
+      if (!e.duration || !e.charge || e.charge >= 1 || e.x == null || e.y == null || e.z == null) return;
+      const actor = e.ability === 'fnj.punch' ? this.j : this.f;
+      actor.start(e.duration, e.charge, e.x, e.y, e.z);
+    });
+  }
+
+  setRemoteForm(form: string | null): void { this.jLeads = form === 'j'; }
+
+  update(snap: MotorSnapshot, dt: number, selectionBlend = 0): void {
+    const lead = this.jLeads ? this.j : this.f;
+    const partner = this.jLeads ? this.f : this.j;
+    const a = lead.rig.root.position, b = partner.rig.root.position;
+    const yaw = snap.facingYaw;
+    const target = snap.attachPoint ?? follow(snap.position, yaw, _destination);
+    const feet = this.partnerFeet;
+    const gap = feet.distanceTo(target);
+    if (!this.initialized || !snap.attachPoint || gap > 12) feet.copy(target);
+    else feet.lerp(target, 1 - Math.exp(-32 * dt));
+    this.initialized = true;
+    a.copy(snap.position);
+    b.copy(feet);
+    let leadYaw = yaw, partnerYaw = yaw;
+    let step = 0;
+    const circling = snap.attachPoint && feet.distanceToSquared(a) > 2.56;
+    if (circling) partnerYaw = yawFromDirection(a.x - b.x, a.z - b.z);
+
+    if (this.walk < 1) {
+      // Opposite semicircles between the two moving slots. The new leader
+      // starts at the old follow position, so neither model pops on switch.
+      this.walk = Math.min(1, this.walk + dt / this.walkDuration);
+      const angle = Math.PI * this.walk;
+      const sin = Math.sin(angle), cos = Math.cos(angle);
+      _offset.subVectors(b, a);
+      _side.set(-_offset.z, 0, _offset.x);
+      a.addScaledVector(_offset, (1 + cos) / 2).addScaledVector(_side, sin / 2);
+      b.addScaledVector(_offset, -(1 + cos) / 2).addScaledVector(_side, -sin / 2);
+      _dir.copy(_offset).multiplyScalar(-sin).addScaledVector(_side, cos);
+      const turn = Math.min(1, this.walk * 6, (1 - this.walk) * 6);
+      leadYaw += turn * angleDelta(leadYaw, yawFromDirection(_dir.x, _dir.z));
+      partnerYaw += turn * angleDelta(partnerYaw, yawFromDirection(-_dir.x, -_dir.z));
+      step = turn * Math.min(10, Math.PI * _offset.length() / this.walkDuration);
+    }
+
+    if (selectionBlend > 0) {
+      // Move the roots equally around the camera pivot, even during a flank.
+      _side.set(Math.cos(yaw), 0, -Math.sin(yaw));
+      a.lerp(_destination.copy(snap.position).addScaledVector(_side, -0.48), selectionBlend);
+      b.lerp(_destination.copy(snap.position).addScaledVector(_side, 0.48), selectionBlend);
+      leadYaw += selectionBlend * angleDelta(leadYaw, yaw);
+      partnerYaw += selectionBlend * angleDelta(partnerYaw, yaw);
+    }
+    lead.update(snap, dt, this.anim, leadYaw, step);
+    const chase = circling && gap > 0.06 ? Math.min(12, gap / Math.max(dt, 0.001)) : 0;
+    partner.update(snap, dt, this.anim, partnerYaw, Math.max(step, chase));
+    this.trail.update(dt, this.f.sweeping, this.blade, 1.47);
+  }
+
+  getSocket(name: Socket, out: Vector3): Vector3 {
+    return (this.jLeads ? this.j : this.f).rig.socket(name, out);
+  }
+
+  dispose(): void {
+    this.unsubscribe();
+    this.trail.dispose();
+    this.f.rig.dispose();
+    this.j.rig.dispose();
+    this.root.removeFromParent();
+  }
+}

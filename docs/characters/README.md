@@ -11,6 +11,7 @@ Copyrite Strike's fighters. **Shared foundation, unique expression:** every figh
 | 03 | George Pig | Alpha *(provisional)*; Unfair in Dinosaur Mode | SMALL PIG. MASSIVE PROBLEMS. | `docs/characters/george-pig.md` |
 | 04 | 4V4T4R | Unfair | FOUR ELEMENTS. ONE FAN. YOUR TURN IS OVER. | `docs/characters/4v4t4r.md` |
 | 05 | M-Man | Alpha *(proposed)* | PUNCH THEM AWAY. BE THERE WHEN THEY LAND. *(proposed)* | `docs/characters/m-man.md` |
+| 06 | F&J | — | — | [Double control](#06-fj) |
 
 ## 01 Spidass
 A web-slinging momentum fighter. **Movement:** fast sprint, web swing and zip, wall crawl and wall jump, flip double jump. **LMB** web shooter (spread during a flip) · **RMB** web swing, or tether an enemy and yank it · **1** electric web · **2** concussive 360 · **3** spider drone · **4** web bomb. **Identity:** flow through the city on webs and pull enemies into kicks.
@@ -26,3 +27,11 @@ An elemental fighter whose moves chain into each other. **Movement:** 1 cycles A
 
 ## 05 M-Man
 A cheerful flying brawler who juggles enemies in the air. **Movement:** he floats, never walks; hold Space to fly toward the camera, tap Shift to roll, strafe lying on his side. **LMB** jab, or hold a six-punch combo · **RMB** hold to zoom (fly-by punches, carry an enemy off, a timed charged punch), tap to burst or flank behind an enemy · **1** laser eyes, or heat vision on the one he carries · **2** Meteor Dive · **3** Sky Breaker, or a spike while carrying · **4** Music Man, a guitar that stuns everyone near. **Identity:** punch them away, get behind them, punch them back.
+
+## 06 F&J
+F starts in front with J behind him on the right. They share one damage meter. Only the leader takes hits.
+
+- **Q / LMB** starts a two-part attack. F swings his sword and J throws an oversized stretching punch. The leader goes first, then the partner starts 0.32 seconds later. Hold to repeat.
+- **E / RMB** sends the partner around the last enemy either fighter hit. Press again to recall. Each hit refreshes a four-second window. The pair regroups if the target moves more than 10 metres away or resets.
+- **1** switches the leader. They walk past one another over 0.46 seconds. Pressing Q during the switch queues the next attack.
+- **F1 → Double control** adjusts the timing, reach, damage and knockback.

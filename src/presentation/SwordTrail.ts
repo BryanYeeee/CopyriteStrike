@@ -1,4 +1,4 @@
-import { nightSource } from '../../../render/NightLights';
+import { nightSource } from '../render/NightLights';
 import * as THREE from 'three';
 
 // A fading ribbon between consecutive blade positions, in world space.

@@ -6,12 +6,12 @@ import type { PhysicsQueries } from '../physics/PhysicsWorld';
 import { createSnapshot } from '../movement/snapshot';
 import { ThirdPersonCamera } from './ThirdPersonCamera';
 
-function setup(height = 2, aspect = 16 / 9) {
+function setup(height = 2, aspect = 16 / 9, groupHeight?: number) {
   const view = new PerspectiveCamera(72, aspect, 0.1, 1500);
   const tuning = new TuningStore().register(cameraSection);
   const physics: PhysicsQueries = { raycast: () => false, castSphere: () => false };
   const camera = new ThirdPersonCamera(view, tuning, physics, {
-    height: () => height, runSpeed: () => 5, transitionTime: () => 0, scale: () => 1,
+    height: () => height, selectionHeight: () => groupHeight, runSpeed: () => 5, transitionTime: () => 0, scale: () => 1,
   });
   const snap = createSnapshot();
   camera.reset(0);
@@ -76,6 +76,21 @@ describe('fighter selection camera', () => {
     expect(head.x).toBeCloseTo(0);
     expect(head.y).toBeGreaterThan(0.4);
     expect(head.y).toBeLessThan(0.75);
+  });
+
+  it.each([16 / 9, 4 / 3, 729 / 824, 390 / 844])('keeps both figures clear of the roster at aspect %s', aspect => {
+    const { camera, view, snap, duration } = setup(1.24, aspect, 2.16);
+    camera.update(snap, duration, true);
+    view.updateMatrixWorld();
+    for (const x of [-0.82, 0.82]) {
+      for (const y of [0, 2.1]) {
+        const point = new Vector3(x, y, 0).project(view);
+        expect(Math.abs(point.x)).toBeLessThan(1);
+        expect(Math.abs(point.y)).toBeLessThan(1);
+        if (aspect > 1) expect(point.x).toBeLessThan(0.16);
+        else expect(point.y).toBeGreaterThan(-0.08);
+      }
+    }
   });
 
   it('can close partway through opening, even when facing crosses the yaw wrap', () => {

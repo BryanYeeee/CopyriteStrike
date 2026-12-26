@@ -1,0 +1,212 @@
+import { Vector3 } from 'three';
+import { areAllies } from '../../combat/CombatWorld';
+import type { Combatant, HitSpec } from '../../combat/types';
+import type { ButtonState } from '../../input/actions';
+import { yawFromDirection } from '../../movement/states/common';
+import { SOLIDS } from '../../physics/collisionGroups';
+import { createHit } from '../../physics/PhysicsWorld';
+import type { AbilityContext, AbilityModule, AbilitySlot, AbilityStatus } from '../types';
+import { circle, constrain, follow, J_BODY } from './formation';
+import { duoSection, type DuoTuning } from './tuning';
+
+const _origin = new Vector3();
+const _point = new Vector3();
+const _toward = new Vector3();
+const _wall = createHit();
+const ATTACK_STATES = ['ground', 'air', 'slide'];
+const SWORD = '<path d="m5 19 3-3m-3-4 7 7M8 14 17 4l4-1-1 5-10 9"/>';
+const FIST = '<path d="M5 19 2 10l3-1V5h4V3h4v1h4v2h4v9l-4 5H6ZM5 9h8v4H8m1-8v4m4-5v5m4-3v5"/>';
+const CIRCLE = '<circle cx="12" cy="12" r="3"/><path d="M3 12a9 9 0 1 1 3 7m-4 0h5v-5"/>';
+const SWITCH = '<path d="M2 7h19l-5-5m6 15H3l5 5"/>';
+
+/** One motor and damage meter. Each attack has two distinct origins and contact ticks. */
+export class DoubleControl implements AbilityModule {
+  readonly id = 'fnj.duo';
+  private tuning!: DuoTuning;
+  private offReset!: () => void;
+  private readonly partner = new Vector3();
+  private readonly forward = new Vector3();
+  private jLeads = false;
+  private switchQueued = false;
+  private attackQueued = false;
+  private walkLeft = 0;
+  private target: Combatant | null = null;
+  private lock = 0;
+  private circling = false;
+  private arc = 0;
+  private elapsed = 0;
+  // Hold timings through the swing so a panel edit cannot skip or repeat a hit.
+  private windup = 0;
+  private delay = 0;
+  private recovery = 0;
+  private readonly strike: AbilityStatus = { label: 'Slash', icon: SWORD, active: false, cooldown: 0 };
+  private readonly flank: AbilityStatus = { label: 'Hit first', icon: CIRCLE, active: false, cooldown: 0 };
+  private readonly swap: AbilityStatus = { label: 'Switch to J', icon: SWITCH, active: false, cooldown: 0 };
+  private readonly hit: HitSpec = { damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: 0 };
+
+  init(ctx: AbilityContext): void {
+    this.tuning = ctx.tuning.register(duoSection, { owner: ctx.def.id });
+    this.offReset = ctx.events.on('combat:reset', ({ target }) => {
+      if (this.target?.id === target) this.forget();
+      if (target === ctx.self.id) this.announceLeader(ctx);
+    });
+  }
+
+  status(): AbilityStatus { return this.strike; }
+  slotStatus(slot: AbilitySlot): AbilityStatus | null {
+    return slot === 'secondary' ? this.flank : slot === 'd1' ? this.swap : null;
+  }
+
+  statusTag(): string { return this.jLeads ? 'J LEADS' : 'F LEADS'; }
+  hudForm(): string | null { return this.jLeads ? 'j' : null; }
+
+  fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
+    const { motor, self, buttons } = ctx;
+    const t = this.tuning;
+    if (this.target) {
+      this.lock -= dt;
+      if (this.lock <= 0 || ctx.combat.get(this.target.id) !== this.target ||
+        self.position.distanceTo(this.target.position) > t.leash) this.forget();
+    }
+
+    this.walkLeft = Math.max(0, this.walkLeft - dt);
+    if (!this.walkLeft && buttons.get('d1').pressed) this.switchQueued = true;
+    // Let both partners finish contact before trading places.
+    if (this.switchQueued && (!this.strike.active || this.elapsed >= this.delay + this.windup)) {
+      this.switchQueued = false;
+      if (motor.resizeBody(this.jLeads ? ctx.def.body : J_BODY)) {
+        this.jLeads = !this.jLeads;
+        this.walkLeft = t.swapTime;
+        this.updateLabels();
+        this.announceLeader(ctx);
+      }
+    }
+    if (this.target && buttons.get('secondary').pressed) this.circling = !this.circling;
+    this.swap.active = this.walkLeft > 0;
+    const canAttack = ATTACK_STATES.includes(motor.snapshot.stateId);
+    if (!canAttack) this.attackQueued = false;
+    else if (this.swap.active && button.pressed) this.attackQueued = true;
+    if (!canAttack && this.strike.active) this.cancel(ctx);
+    if (!this.strike.active && !this.swap.active && canAttack && (button.pressed || button.held || this.attackQueued)) {
+      this.attackQueued = false;
+      this.elapsed = 0;
+      this.windup = t.windup;
+      this.delay = t.delay;
+      this.recovery = t.recovery;
+      this.strike.active = true;
+      this.forward.copy(ctx.intents.cameraForward).setY(0).normalize();
+      ctx.gate.begin(this.id, () => this.cancel(ctx));
+    }
+    const yaw = this.strike.active ? yawFromDirection(this.forward.x, this.forward.z) : self.facingYaw;
+    if (this.strike.active) motor.face(yaw);
+    follow(self.position, yaw, this.partner);
+    this.arc = Math.max(0, Math.min(1, this.arc + (this.circling ? dt : -dt) / t.circleTime));
+    if (this.target && this.arc > 0) circle(self.position, this.target, this.arc, this.partner);
+    // In open space the presenter can follow the interpolated leader exactly.
+    const constrained = constrain(ctx, this.partner);
+    motor.attachPoint = this.arc > 0 || constrained ? this.partner : null;
+
+    if (this.strike.active) {
+      const { windup, delay, recovery } = this;
+      const before = this.elapsed;
+      this.elapsed += dt;
+      if (before === 0) this.attack(ctx, false, false);
+      if (before < delay && this.elapsed >= delay) this.attack(ctx, true, false);
+      if (before < windup && this.elapsed >= windup) this.attack(ctx, false, true);
+      const second = delay + windup;
+      if (before < second && this.elapsed >= second) this.attack(ctx, true, true);
+      this.strike.cooldown = Math.max(0, 1 - this.elapsed / (second + recovery));
+      if (!this.strike.cooldown) {
+        this.strike.active = false;
+        ctx.gate.end(this.id);
+      }
+    }
+    this.flank.label = this.circling ? 'Recall' : this.target ? 'Circle' : 'Hit first';
+    this.flank.active = this.circling;
+    this.flank.progress = this.target ? Math.min(1, this.lock / t.lockTime) : undefined;
+  }
+
+  private attack(ctx: AbilityContext, assist: boolean, contact: boolean): void {
+    const punch = assist !== this.jLeads;
+    const t = this.tuning;
+    const reach = punch ? t.fistReach : t.swordReach;
+    _origin.copy(assist ? this.partner : ctx.self.position).y += punch ? 0.79 : 1.15;
+    // The assist can turn in toward the marked enemy, including from the far side.
+    let best: Combatant | null = null;
+    let distance = Infinity;
+    for (const c of ctx.combat.all) {
+      if (c === ctx.self || areAllies(ctx.self, c)) continue;
+      _point.copy(c.position).y += Math.min(c.height - c.radius, Math.max(c.radius, _origin.y - c.position.y));
+      _toward.subVectors(_point, _origin);
+      const d = _toward.length();
+      if (d > reach + c.radius) continue;
+      const marked = assist && c === this.target;
+      if (!marked && (d >= distance || _toward.dot(this.forward) < d * (punch ? 0.72 : 0.35))) continue;
+      if (ctx.physics.raycast(_origin, _toward.normalize(), d, SOLIDS, _wall)) continue;
+      best = c;
+      distance = d;
+      if (marked) break;
+    }
+    if (best) {
+      _point.copy(best.position).y += Math.min(best.height * 0.6, _origin.y - best.position.y + 0.35);
+    } else {
+      const length = ctx.physics.raycast(_origin, this.forward, reach, SOLIDS, _wall) ? _wall.distance : reach;
+      _point.copy(_origin).addScaledVector(this.forward, length);
+    }
+    const ability = punch ? 'fnj.punch' : 'fnj.slash';
+    if (!contact) {
+      ctx.events.emit('ability:used', {
+        ability, x: _point.x, y: _point.y, z: _point.z, duration: this.windup + this.recovery,
+        charge: this.windup / (this.windup + this.recovery),
+      });
+      return;
+    }
+    if (!best) return;
+    if (best !== this.target) this.forget();
+    this.target = best;
+    this.lock = t.lockTime;
+    this.hit.damage = punch ? t.fistDamage : t.swordDamage;
+    // Keep the opener in reach for the delayed assist. The second contact launches.
+    this.hit.baseKnockback = assist ? t.base : t.setupSpeed;
+    this.hit.knockbackGrowth = assist ? t.growth : 0;
+    this.hit.launchAngle = t.angle;
+    this.hit.sparkColor = punch ? 0xff9a22 : 0x70eeff;
+    ctx.combat.dealHit(best, this.hit, _toward.subVectors(_point, _origin), ctx.self.id, ability, _point);
+  }
+
+  private forget(): void {
+    this.target = null;
+    this.arc = this.lock = 0;
+    this.circling = false;
+  }
+
+  private announceLeader(ctx: AbilityContext): void {
+    ctx.events.emit('ability:used', { ability: 'fnj.lead', variant: this.jLeads ? 'j' : 'f', duration: this.walkLeft });
+  }
+
+  private cancel(ctx: AbilityContext): void {
+    this.strike.active = this.switchQueued = false;
+    this.strike.cooldown = 0;
+    ctx.gate.end(this.id);
+    ctx.events.emit('ability:used', { ability: 'fnj.cancel' });
+  }
+
+  reset(): void {
+    this.forget();
+    this.strike.active = this.jLeads = this.switchQueued = this.flank.active = false;
+    this.strike.cooldown = 0;
+    this.walkLeft = 0;
+    this.swap.active = this.attackQueued = false;
+    this.flank.progress = undefined;
+    this.flank.label = 'Hit first';
+    this.updateLabels();
+  }
+
+  private updateLabels(): void {
+    this.strike.label = this.jLeads ? 'Punch' : 'Slash';
+    this.strike.icon = this.jLeads ? FIST : SWORD;
+    this.swap.label = this.jLeads ? 'Switch to F' : 'Switch to J';
+  }
+
+  dispose(): void { this.offReset(); }
+}
