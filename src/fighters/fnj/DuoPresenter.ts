@@ -77,15 +77,16 @@ class Actor {
     this.time = Infinity;
   }
 
-  update(snap: MotorSnapshot, dt: number, anim: AnimationTuning, yaw: number, stepSpeed: number): void {
+  update(snap: MotorSnapshot, dt: number, anim: AnimationTuning, yaw: number, stepSpeed: number, independent = false): void {
     const { input, pose, rig } = this;
     const root = rig.root;
     const running = snap.grounded && stepSpeed > 0.1;
-    input.speed = Math.max(stepSpeed, Math.hypot(snap.velocity.x, snap.velocity.z));
+    input.speed = independent ? stepSpeed : Math.max(stepSpeed, Math.hypot(snap.velocity.x, snap.velocity.z));
     input.phase += 2 * Math.PI * input.speed * dt / (anim.strideLength * root.scale.x);
     input.time += dt;
     clearPose(pose);
-    const shape = (POSES as Record<string, PoseFn | undefined>)[running ? 'run' : snap.pose] ?? POSES.idle;
+    const gait = running ? 'run' : independent && snap.grounded ? 'idle' : snap.pose;
+    const shape = (POSES as Record<string, PoseFn | undefined>)[gait] ?? POSES.idle;
     shape(pose, input);
     const roll = snap.pose === 'roll' || snap.pose === 'airRoll';
     rig.spin.setFromAxisAngle(X, roll ? -2 * Math.PI * snap.stateProgress : 0);
@@ -119,7 +120,7 @@ class Actor {
       setJoint(pose, 'foreArmR', 0.32 * load);
       setJoint(pose, 'upperArmL', -0.6 * weight + 1.85 * load, 0, -0.8 * weight);
     }
-    if (load && !running && snap.pose === 'idle') {
+    if (load && gait === 'idle') {
       const bend = 0.46 * load;
       legs(pose, bend, -2 * bend, bend, -2 * bend, true, 0.1);
       pose.drop = (this.sword ? 0.085 : 0.05) * load * load;
@@ -162,10 +163,13 @@ export class DuoPresenter implements CharacterPresenter {
   private walk = 1;
   private walkDuration = 0;
   private readonly partnerFeet = new Vector3();
+  private readonly ground: PresenterContext['tuning']['ground'];
+  private rejoining = false;
   private initialized = false;
   private travelYaw = 0;
 
   constructor(ctx: PresenterContext) {
+    this.ground = ctx.tuning.ground;
     this.anim = ctx.store.register(animationSection, { owner: ctx.def.id });
     this.f.rig.root.name = 'F';
     this.j.rig.root.name = 'J';
@@ -207,8 +211,13 @@ export class DuoPresenter implements CharacterPresenter {
     const feet = this.partnerFeet;
     const gap = feet.distanceTo(target);
     _dir.subVectors(target, feet).setY(0);
-    const chasing = this.initialized && snap.attachPoint && gap < 12;
-    const blend = chasing ? 1 - Math.exp(-32 * dt) : 1;
+    const chasing = this.initialized && (snap.attachPoint || this.rejoining) && gap < 12;
+    // Close the last bit of interpolation lag at running speed before
+    // following the leader exactly again.
+    let blend = 1;
+    if (chasing && snap.attachPoint) blend = 1 - Math.exp(-32 * dt);
+    else if (chasing && gap > 0) blend = Math.min(1, (snap.velocity.length() + this.ground.runSpeed) * dt / gap);
+    this.rejoining = blend < 1;
     feet.lerp(target, blend);
     this.initialized = true;
     a.copy(snap.position);
@@ -217,7 +226,7 @@ export class DuoPresenter implements CharacterPresenter {
     let step = 0;
     // Derive the gait from distance actually travelled along the arc. Turn
     // into the run, then settle facing inward when the partner plants.
-    const circling = snap.attachPoint && feet.distanceToSquared(a) > 2.56;
+    const circling = !!snap.attachPoint && feet.distanceToSquared(a) > 2.56;
     const chase = circling && chasing && dt > 0 ? Math.min(12, _dir.length() * blend / dt) : 0;
     if (circling) {
       const heading = chase > 0.8 ? yawFromDirection(_dir.x, _dir.z) : yawFromDirection(a.x - b.x, a.z - b.z);
@@ -251,7 +260,7 @@ export class DuoPresenter implements CharacterPresenter {
       partnerYaw += selectionBlend * angleDelta(partnerYaw, yaw);
     }
     lead.update(snap, dt, this.anim, leadYaw, step);
-    partner.update(snap, dt, this.anim, partnerYaw, Math.max(step, chase));
+    partner.update(snap, dt, this.anim, partnerYaw, Math.max(step, chase), circling);
     this.trail.update(dt, this.f.sweeping, this.blade, 1.47);
   }
 

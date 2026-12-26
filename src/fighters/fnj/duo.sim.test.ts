@@ -85,6 +85,8 @@ it('tracks a launched enemy, then reforms on reset, loss or timeout', () => {
   expect(partner().z).toBeLessThan(dummy.position.z);
   dummy.reset();
   sim.step();
+  expect(partner().z).toBeLessThan(0);
+  sim.run(0.6);
   expect(partner().z).toBeGreaterThan(0);
   tap('KeyQ');
   sim.run(0.5);
@@ -98,6 +100,41 @@ it('tracks a launched enemy, then reforms on reset, loss or timeout', () => {
   sim.step();
   expect(sim.fighter.abilityStatus('secondary')?.label).toBe('Hit first');
 });
+
+for (const j of [false, true]) {
+  it(`runs ${j ? 'F' : 'J'} back from a flank when the leader sprints out of range`, () => {
+    const { sim, tap, partner } = setup();
+    const view = fnj.createPresenter({ def: fnj, store: sim.store, events: sim.events, tuning: sim.motor.baseTuning });
+    const actor = view.root.getObjectByName(j ? 'F' : 'J')!;
+    const draw = () => view.update(sim.motor.interpolate(1), SIM_DT);
+    if (j) { tap('Digit1'); sim.run(0.5, draw); }
+    tap('KeyQ');
+    sim.run(0.7, draw);
+    tap('KeyE');
+    sim.run(0.6, draw);
+    const last = partner(), rendered = actor.position.clone();
+    sim.look.yaw = Math.PI;
+    sim.hold('move.forward', 'sprintDodge');
+    let ranBack = false;
+    sim.run(3, () => {
+      draw();
+      const next = partner();
+      expect(next.distanceTo(last)).toBeLessThan(0.5);
+      expect(actor.position.distanceTo(rendered)).toBeLessThan(0.5);
+      if (!sim.fighter.abilityStatus('secondary')?.active && next.distanceTo(sim.fighter.position) > 5) {
+        expect(next.z).toBeGreaterThan(last.z);
+        ranBack = true;
+      }
+      last.copy(next);
+      rendered.copy(actor.position);
+    });
+    expect(ranBack).toBe(true);
+    expect(sim.speed()).toBeGreaterThan(10);
+    expect(sim.motor.snapshot.attachPoint).toBeNull();
+    expect(actor.position.distanceTo(follow(sim.fighter.position, sim.fighter.facingYaw, last))).toBeLessThan(0.01);
+    view.dispose();
+  });
+}
 
 it('spares allies, respects cover and never unlocks a flank from a miss', () => {
   for (const { sim, tap, hits } of [setup(1.2, true), setup(1.2, false, 'player'), setup(7)]) {

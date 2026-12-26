@@ -10,6 +10,7 @@ import { constrain, Flank, follow, J_BODY } from './formation';
 import { duoSection, type DuoTuning } from './tuning';
 
 const _origin = new Vector3();
+const _destination = new Vector3();
 const _point = new Vector3();
 const _toward = new Vector3();
 const _wall = createHit();
@@ -25,6 +26,7 @@ export class DoubleControl implements AbilityModule {
   private tuning!: DuoTuning;
   private offReset!: () => void;
   private readonly partner = new Vector3();
+  private away = false;
   private readonly forward = new Vector3();
   private jLeads = false;
   private switchQueued = false;
@@ -98,11 +100,18 @@ export class DoubleControl implements AbilityModule {
     }
     const yaw = this.strike.active ? yawFromDirection(this.forward.x, this.forward.z) : self.facingYaw;
     if (this.strike.active) motor.face(yaw);
-    follow(self.position, yaw, this.partner);
-    const flanking = this.target && this.route.update(self.position, this.target, this.partner, t, dt);
-    // In open space the presenter can follow the interpolated leader exactly.
+    follow(self.position, yaw, _destination);
+    const flanking = this.target !== null && this.route.update(self.position, this.target, _destination, t, dt);
+    // Keep the last foot position when lock breaks. Run faster than a sprint
+    // so the partner can regain their slot even if the leader keeps moving.
+    const step = (ctx.movement.ground.sprintSpeed + t.flankSpeed) * dt;
+    const distance = this.partner.distanceTo(_destination);
+    const catchingUp = this.away && distance > step;
+    if (catchingUp) this.partner.lerp(_destination, step / distance);
+    else this.partner.copy(_destination);
     const constrained = constrain(ctx, this.partner);
-    motor.attachPoint = flanking || constrained ? this.partner : null;
+    motor.attachPoint = this.away || flanking || constrained ? this.partner : null;
+    this.away = flanking || catchingUp;
 
     if (this.strike.active) {
       const { windup, delay, recovery } = this;
@@ -199,6 +208,7 @@ export class DoubleControl implements AbilityModule {
 
   reset(): void {
     this.forget();
+    this.away = false;
     this.strike.active = this.jLeads = this.switchQueued = this.flank.active = false;
     this.strike.cooldown = 0;
     this.walkLeft = 0;
