@@ -42,13 +42,10 @@ export class Flank {
 
   /** Walk the perimeter in metres per second, preserving reach on big targets. */
   update(feet: Vector3, target: Combatant, out: Vector3, t: DuoTuning, dt: number): boolean {
-    this.approach = moveToward(this.approach, this.active ? 1 : 0, dt / t.circleTime);
-    if (!this.approach) {
-      this.reset();
-      return false;
-    }
+    if (!this.active) return false;
+    this.approach = moveToward(this.approach, 1, dt / t.circleTime);
     const radius = target.radius + 1.15;
-    if (this.active) this.angle = moveToward(this.angle, STOPS[this.stop]!, dt * t.flankSpeed / radius);
+    this.angle = moveToward(this.angle, STOPS[this.stop]!, dt * t.flankSpeed / radius);
     circle(feet, target, this.approach, this.angle, radius, out);
     return true;
   }

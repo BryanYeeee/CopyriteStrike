@@ -28,7 +28,14 @@ function setup(distance = 1.2, wall = false, teamId = 'enemy') {
   }
   const partner = () => sim.motor.snapshot.attachPoint?.clone()
     ?? follow(sim.fighter.position, sim.fighter.facingYaw, new Vector3());
-  return { sim, dummy, hits, tap, partner };
+  function flank() {
+    sim.hold('ability.primary');
+    sim.run(1.2);
+    sim.releaseAll();
+    sim.run(0.5);
+    expect(partner().z).toBeLessThan(dummy.position.z);
+  }
+  return { sim, dummy, hits, tap, partner, flank };
 }
 
 it('starts at JC height with J behind the right elbow, and ignores E before contact', () => {
@@ -48,7 +55,7 @@ it('starts at JC height with J behind the right elbow, and ignores E before cont
 });
 
 for (const j of [false, true]) {
-  it(`resolves both Q hits with ${j ? 'J' : 'F'} leading and circles to the opposite side`, () => {
+  it(`circles on the second Q against the same enemy with ${j ? 'J' : 'F'} leading`, () => {
     const { sim, dummy, tap, hits, partner } = setup();
     if (j) { tap('Digit1'); sim.run(0.5); }
     expect(sim.fighter.height).toBeCloseTo(j ? 1.24 : 2);
@@ -60,57 +67,91 @@ for (const j of [false, true]) {
     sim.run(0.5);
     expect(hits).toEqual(j ? ['fnj.punch', 'fnj.slash'] : ['fnj.slash', 'fnj.punch']);
     expect(dummy.percent).toBe(11);
-    tap('KeyE');
-    sim.run(0.2);
-    expect(partner().x).toBeGreaterThan(1);
-    sim.run(0.3);
-    expect(partner().z).toBeLessThan(dummy.position.z);
-    expect(partner().x).toBeCloseTo(0);
-    tap('KeyQ');
-    sim.run(0.5);
-    expect(hits).toHaveLength(4);
-    expect(dummy.velocity.z).toBeGreaterThan(0);
+    expect(sim.fighter.abilityStatus('secondary')).toBeNull();
     tap('KeyE');
     sim.run(0.55);
     expect(partner().z).toBeGreaterThan(0);
+    tap('KeyQ');
+    sim.run(0.1);
+    expect(partner().z).toBeGreaterThan(0);
+    sim.run(0.2);
+    expect(partner().x).toBeGreaterThan(1);
+    sim.run(0.45);
+    expect(partner().z).toBeLessThan(dummy.position.z);
+    expect(partner().x).toBeCloseTo(0);
+    tap('KeyE');
+    sim.run(0.55);
+    expect(partner().z).toBeLessThan(dummy.position.z);
+    tap('KeyQ');
+    sim.run(0.5);
+    expect(hits).toHaveLength(6);
+    expect(dummy.velocity.z).toBeGreaterThan(0);
   });
 }
 
-it('tracks a launched enemy, then reforms on reset, loss or timeout', () => {
+it('can trigger on the partner’s second punch when the leader is out of reach', () => {
+  const { sim, dummy, tap, hits, partner } = setup(2.9);
+  tap('KeyQ');
+  sim.run(0.8);
+  tap('KeyQ');
+  sim.run(0.35);
+  expect(hits).toEqual(['fnj.punch']);
+  expect(partner().z).toBeGreaterThan(0);
+  sim.run(0.8);
+  expect(hits).toEqual(['fnj.punch', 'fnj.punch']);
+  expect(partner().z).toBeLessThan(dummy.position.z);
+});
+
+it('starts a fresh count on a different enemy and after the hit window expires', () => {
   const { sim, dummy, tap, partner } = setup();
   tap('KeyQ');
-  sim.run(0.5, () => dummy.tick(SIM_DT));
-  tap('KeyE');
-  sim.run(0.55, () => dummy.tick(SIM_DT));
+  sim.run(0.8);
+  const other = new TrainingDummy(sim.physics, sim.motor.baseTuning.collision, sim.combatTuning, sim.events,
+    { position: [0, 0, -1], yawDeg: 180 }, { id: 'other', teamId: 'enemy' });
+  sim.combat.add(other);
+  tap('KeyQ');
+  sim.run(1);
+  expect(dummy.percent).toBe(11);
+  expect(other.percent).toBe(11);
+  expect(partner().z).toBeGreaterThan(0);
+  sim.run(4);
+  tap('KeyQ');
+  sim.run(1);
+  expect(partner().z).toBeGreaterThan(0);
+  tap('KeyQ');
+  sim.run(1);
+  expect(partner().z).toBeLessThan(other.position.z);
+});
+
+it('tracks a launched enemy, then reforms on reset, loss or timeout', () => {
+  const { sim, dummy, tap, partner, flank } = setup();
+  tap('KeyQ');
+  sim.run(0.7);
+  tap('KeyQ');
+  sim.run(0.8, () => dummy.tick(SIM_DT));
   expect(partner().z).toBeLessThan(dummy.position.z);
   dummy.reset();
   sim.step();
   expect(partner().z).toBeLessThan(0);
   sim.run(0.6);
   expect(partner().z).toBeGreaterThan(0);
-  tap('KeyQ');
-  sim.run(0.5);
-  tap('KeyE');
+  flank();
   sim.run(4.1);
   expect(partner().z).toBeGreaterThan(0);
-  tap('KeyQ');
-  sim.run(0.5);
-  tap('KeyE');
+  flank();
   sim.combat.remove(dummy);
-  sim.step();
-  expect(sim.fighter.abilityStatus('secondary')?.label).toBe('Hit first');
+  sim.run(0.5);
+  expect(partner().z).toBeGreaterThan(0);
 });
 
 for (const j of [false, true]) {
   it(`runs ${j ? 'F' : 'J'} back from a flank when the leader sprints out of range`, () => {
-    const { sim, tap, partner } = setup();
+    const { sim, tap, partner, dummy, flank } = setup();
     const view = fnj.createPresenter({ def: fnj, store: sim.store, events: sim.events, tuning: sim.motor.baseTuning });
     const actor = view.root.getObjectByName(j ? 'F' : 'J')!;
     const draw = () => view.update(sim.motor.interpolate(1), SIM_DT);
     if (j) { tap('Digit1'); sim.run(0.5, draw); }
-    tap('KeyQ');
-    sim.run(0.7, draw);
-    tap('KeyE');
+    flank();
     sim.run(0.6, draw);
     const last = partner(), rendered = actor.position.clone();
     sim.look.yaw = Math.PI;
@@ -121,7 +162,7 @@ for (const j of [false, true]) {
       const next = partner();
       expect(next.distanceTo(last)).toBeLessThan(0.5);
       expect(actor.position.distanceTo(rendered)).toBeLessThan(0.5);
-      if (!sim.fighter.abilityStatus('secondary')?.active && next.distanceTo(sim.fighter.position) > 5) {
+      if (sim.fighter.position.distanceTo(dummy.position) > 10.5 && next.distanceTo(sim.fighter.position) > 5) {
         expect(next.z).toBeGreaterThan(last.z);
         ranBack = true;
       }
@@ -137,12 +178,11 @@ for (const j of [false, true]) {
 }
 
 it('spares allies, respects cover and never unlocks a flank from a miss', () => {
-  for (const { sim, tap, hits } of [setup(1.2, true), setup(1.2, false, 'player'), setup(7)]) {
-    tap('KeyQ');
-    sim.run(0.6);
-    tap('KeyE');
+  for (const { sim, partner, hits } of [setup(1.2, true), setup(1.2, false, 'player'), setup(7)]) {
+    sim.hold('ability.primary');
+    sim.run(1.5);
     expect(hits).toHaveLength(0);
-    expect(sim.fighter.abilityStatus('secondary')?.label).toBe('Hit first');
+    expect(partner().z).toBeGreaterThan(0);
   }
 });
 
@@ -159,7 +199,7 @@ it('gives the elastic punch extra reach, cancels on launch and restores F on res
   sim.fighter.respawn();
   expect(sim.fighter.height).toBe(2);
   expect(sim.fighter.form()).toBeNull();
-  expect(sim.fighter.abilityStatus('secondary')?.active).toBe(false);
+  expect(sim.motor.snapshot.attachPoint).toBeNull();
 });
 
 it('renders both partners through a switch, a strike and a reset', () => {
@@ -252,12 +292,9 @@ it('faces together at sprint speed and in the air, and frames both around the Ta
 
 for (const j of [false, true]) {
   it(`moves ${j ? 'F' : 'J'} around the far side after each assist and hits from the new position`, () => {
-    const { sim, dummy, tap, partner, hits } = setup();
+    const { sim, dummy, tap, partner, hits, flank } = setup();
     if (j) { tap('Digit1'); sim.run(0.5); }
-    tap('KeyQ');
-    sim.run(0.7);
-    tap('KeyE');
-    sim.run(0.55);
+    flank();
     const rear = partner();
     let last = rear;
     for (let attack = 0; attack < 3; attack++) {
@@ -265,7 +302,7 @@ for (const j of [false, true]) {
       sim.run(0.4);
       expect(partner().distanceTo(last)).toBeCloseTo(0);
       sim.run(0.05);
-      expect(hits).toHaveLength(4 + 2 * attack);
+      expect(hits).toHaveLength(6 + 2 * attack);
       expect(dummy.velocity.x * last.x).toBeLessThanOrEqual(1e-6);
       sim.run(0.55, () => {
         const next = partner();
@@ -278,9 +315,6 @@ for (const j of [false, true]) {
       if (attack === 1) expect(last.x).toBeGreaterThan(1);
     }
     expect(partner().distanceTo(rear)).toBeCloseTo(0);
-    tap('KeyE');
-    sim.run(0.55);
-    expect(partner().z).toBeGreaterThan(0);
   });
 }
 

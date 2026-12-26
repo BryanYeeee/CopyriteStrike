@@ -17,7 +17,6 @@ const _wall = createHit();
 const ATTACK_STATES = ['ground', 'air', 'slide'];
 const SWORD = '<path d="m5 19 3-3m-3-4 7 7M8 14 17 4l4-1-1 5-10 9"/>';
 const FIST = '<path d="M5 19 2 10l3-1V5h4V3h4v1h4v2h4v9l-4 5H6ZM5 9h8v4H8m1-8v4m4-5v5m4-3v5"/>';
-const CIRCLE = '<circle cx="12" cy="12" r="3"/><path d="M3 12a9 9 0 1 1 3 7m-4 0h5v-5"/>';
 const SWITCH = '<path d="M2 7h19l-5-5m6 15H3l5 5"/>';
 
 /** One motor and damage meter. Each attack has two distinct origins and contact ticks. */
@@ -33,6 +32,7 @@ export class DoubleControl implements AbilityModule {
   private attackQueued = false;
   private walkLeft = 0;
   private target: Combatant | null = null;
+  private hitThisAttack = false;
   private lock = 0;
   private readonly route = new Flank();
   private elapsed = 0;
@@ -41,7 +41,6 @@ export class DoubleControl implements AbilityModule {
   private delay = 0;
   private recovery = 0;
   private readonly strike: AbilityStatus = { label: 'Slash', icon: SWORD, active: false, cooldown: 0 };
-  private readonly flank: AbilityStatus = { label: 'Hit first', icon: CIRCLE, active: false, cooldown: 0 };
   private readonly swap: AbilityStatus = { label: 'Switch to J', icon: SWITCH, active: false, cooldown: 0 };
   private readonly hit: HitSpec = { damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: 0 };
 
@@ -55,7 +54,7 @@ export class DoubleControl implements AbilityModule {
 
   status(): AbilityStatus { return this.strike; }
   slotStatus(slot: AbilitySlot): AbilityStatus | null {
-    return slot === 'secondary' ? this.flank : slot === 'd1' ? this.swap : null;
+    return slot === 'd1' ? this.swap : null;
   }
 
   statusTag(): string { return this.jLeads ? 'J LEADS' : 'F LEADS'; }
@@ -82,7 +81,6 @@ export class DoubleControl implements AbilityModule {
         this.announceLeader(ctx);
       }
     }
-    if (this.target && buttons.get('secondary').pressed) this.route.active = !this.route.active;
     this.swap.active = this.walkLeft > 0;
     const canAttack = ATTACK_STATES.includes(motor.snapshot.stateId);
     if (!canAttack) this.attackQueued = false;
@@ -90,6 +88,7 @@ export class DoubleControl implements AbilityModule {
     if (!canAttack && this.strike.active) this.cancel(ctx);
     if (!this.strike.active && !this.swap.active && canAttack && (button.pressed || button.held || this.attackQueued)) {
       this.attackQueued = false;
+      this.hitThisAttack = false;
       this.elapsed = 0;
       this.windup = t.windup;
       this.delay = t.delay;
@@ -136,9 +135,7 @@ export class DoubleControl implements AbilityModule {
         ctx.gate.end(this.id);
       }
     }
-    this.flank.label = this.route.active ? 'Recall' : this.target ? 'Circle' : 'Hit first';
-    this.flank.active = this.route.active;
-    this.flank.progress = this.target ? Math.min(1, this.lock / t.lockTime) : undefined;
+    this.strike.progress = this.target ? Math.min(1, this.lock / t.lockTime) : undefined;
   }
 
   private attack(ctx: AbilityContext, assist: boolean, contact: boolean): void {
@@ -177,7 +174,10 @@ export class DoubleControl implements AbilityModule {
       return;
     }
     if (!best) return;
+    // Both contacts belong to one Q. Either can be its first successful hit.
     if (best !== this.target) this.forget();
+    else if (!this.hitThisAttack) this.route.active = true;
+    this.hitThisAttack = true;
     this.target = best;
     this.lock = t.lockTime;
     this.hit.damage = punch ? t.fistDamage : t.swordDamage;
@@ -209,12 +209,11 @@ export class DoubleControl implements AbilityModule {
   reset(): void {
     this.forget();
     this.away = false;
-    this.strike.active = this.jLeads = this.switchQueued = this.flank.active = false;
+    this.strike.active = this.jLeads = this.switchQueued = false;
     this.strike.cooldown = 0;
     this.walkLeft = 0;
     this.swap.active = this.attackQueued = false;
-    this.flank.progress = undefined;
-    this.flank.label = 'Hit first';
+    this.strike.progress = undefined;
     this.updateLabels();
   }
 

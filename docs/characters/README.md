@@ -32,6 +32,6 @@ A cheerful flying brawler who juggles enemies in the air. **Movement:** he float
 F starts in front with J behind him on the right. They share one damage meter. Only the leader takes hits.
 
 - **Q / LMB** starts a two-part attack. As the leader strikes, the partner winds up for 0.32 seconds. F raises his sword for a slash. J draws back a growing fist for a stretching punch. Hold to repeat.
-- **E / RMB** sends the partner behind the last enemy either fighter hit. After each follow-up, the partner runs around the enemy to the next position, cycling through the left flank, right flank and back to centre. Press again to recall. Each hit refreshes a four-second window. The pair regroups if the target moves more than 10 metres away or resets.
+- **Automatic circling** starts when a second Q / LMB attack hits the same enemy within four seconds. The two hits of a single attack count once. The partner runs behind the enemy, then changes position after each follow-up, cycling through the left flank, right flank and back to centre. Each hit refreshes the window. The partner runs back if the window expires, you hit a different enemy or the target resets or moves more than 10 metres away.
 - **1** switches the leader. They walk past one another over 0.46 seconds. Pressing Q during the switch queues the next attack.
 - **F1 → Double control** adjusts the windup, flank speed, timing, reach, damage and knockback.
