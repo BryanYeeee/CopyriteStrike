@@ -8,6 +8,7 @@ import type { DuoTuning } from './tuning';
 
 export const F_HEIGHT = 2;
 export const J_BODY = { standingHeight: 1.24, radius: 0.35, lowHeight: 0.8 };
+export const BLUE_J_BODY = { standingHeight: 2.4, radius: 0.39, lowHeight: 1.2 };
 
 const _back = new Vector3();
 const _right = new Vector3();

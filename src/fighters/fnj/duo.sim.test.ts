@@ -6,6 +6,7 @@ import { SIM_DT } from '../../core/constants';
 import { box, createSim, testLevel } from '../../movement/testHarness';
 import { JOINTS } from '../../presentation/pose';
 import { rememberLook, type LobbyEffect } from '../../multiplayer/effectProtocol';
+import { fourAvatar } from '../4v4t4r/definition';
 import { jchrist } from '../jchrist/definition';
 import { findFighter } from '../registry';
 import { fnj } from './definition';
@@ -43,7 +44,9 @@ it('cycles four swords on 2 only while F leads, keeps the equipped blade on swap
   const { sim, tap } = setup();
   const view = fnj.createPresenter({ def: fnj, store: sim.store, events: sim.events, tuning: sim.motor.baseTuning });
   let look: LobbyEffect[] = [];
-  sim.events.on('ability:used', payload => { look = rememberLook(look, { type: 'ability:used', payload }); });
+  sim.events.on('ability:used', payload => {
+    if (payload.ability === 'fnj.sword') look = rememberLook(look, { type: 'ability:used', payload });
+  });
   function equipped(name: string) {
     expect(view.root.getObjectByName('F')!.getObjectByName(name + ' sword')).toBeDefined();
     expect(view.root.getObjectByName('Grass bracelet')?.visible).toBe(name === 'Green');
@@ -57,7 +60,7 @@ it('cycles four swords on 2 only while F leads, keeps the equipped blade on swap
   equipped('Green');
   tap('Digit1');
   sim.run(0.5);
-  expect(sim.fighter.abilityStatus('d2')).toBeNull();
+  expect(sim.fighter.abilityStatus('d2')?.label).toBe('Gold form');
   expect(view.root.getObjectByName('Grass bracelet')?.visible).toBe(true);
   tap('Digit2');
   tap('Digit1');
@@ -72,6 +75,68 @@ it('cycles four swords on 2 only while F leads, keeps the equipped blade on swap
   equipped('Gold');
   expect(look).toEqual([{ type: 'ability:used', payload: { ability: 'fnj.sword', variant: 'Gold' } }]);
   view.dispose();
+});
+
+it('cycles J into a blue form at 4V4T4R height, keeps it as partner and resets to gold', () => {
+  const { sim, tap, hits } = setup();
+  const view = fnj.createPresenter({ def: fnj, store: sim.store, events: sim.events, tuning: sim.motor.baseTuning });
+  const draw = () => view.update(sim.motor.interpolate(1), SIM_DT);
+  const j = () => view.root.getObjectByName('J')!;
+  const joint = (name: 'hips' | 'upperArmR') => {
+    const mesh = j().getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh;
+    return mesh.skeleton.bones[JOINTS.indexOf(name)]!.position;
+  };
+  const goldHip = joint('hips').y;
+  const goldShoulder = joint('upperArmR').x;
+  const gold = j().scale.x;
+  let look: LobbyEffect[] = [];
+  sim.events.on('ability:used', payload => { look = rememberLook(look, { type: 'ability:used', payload }); });
+  tap('Digit1');
+  sim.run(0.5, draw);
+  sim.hold('ability.d2');
+  sim.run(0.5, draw);
+  sim.releaseAll();
+  sim.step();
+  expect(sim.fighter.height).toBeCloseTo(fourAvatar.body.standingHeight);
+  expect(sim.fighter.abilityStatus('d2')?.label).toBe('Blue form');
+  expect(j().scale.x / gold).toBeCloseTo(fourAvatar.body.standingHeight / 1.24);
+  expect(joint('hips').y).toBeGreaterThan(goldHip * 1.4);
+  expect(joint('upperArmR').x).toBeLessThan(goldShoulder * 0.8);
+  expect(look).toContainEqual({ type: 'ability:used', payload: { ability: 'fnj.form', variant: 'blue' } });
+  tap('KeyQ');
+  sim.run(0.8, draw);
+  expect(hits).toEqual(['fnj.punch', 'fnj.slash']);
+  tap('Digit1');
+  sim.run(0.5, draw);
+  expect(sim.fighter.height).toBe(fnj.body.standingHeight);
+  expect(j().scale.x).toBeGreaterThan(gold);
+  tap('KeyQ');
+  sim.run(0.8, draw);
+  expect(hits.slice(2)).toEqual(['fnj.slash', 'fnj.punch']);
+  tap('Digit1');
+  sim.run(0.5, draw);
+  expect(sim.fighter.height).toBeCloseTo(fourAvatar.body.standingHeight);
+  tap('Digit2');
+  sim.run(0.5, draw);
+  expect(sim.fighter.height).toBeCloseTo(1.24);
+  expect(j().scale.x).toBeCloseTo(gold);
+  tap('Digit2');
+  sim.fighter.respawn();
+  sim.run(0.5, draw);
+  expect(j().scale.x).toBeCloseTo(gold);
+  expect(sim.fighter.form()).toBeNull();
+  view.dispose();
+});
+
+it('keeps J small when a ceiling blocks the blue form', () => {
+  const sim = createSim({ def: fnj, level: testLevel([box([0, 2.25, 0], [8, 0.2, 8])]) });
+  sim.place(0, 0, 0);
+  sim.hold('ability.d1');
+  sim.run(0.6);
+  sim.hold('ability.d2');
+  sim.run(0.2);
+  expect(sim.fighter.height).toBeCloseTo(1.24);
+  expect(sim.fighter.abilityStatus('d2')?.label).toBe('Gold form');
 });
 
 it('holds every sword upright in the palm, swings it forward and returns to guard', () => {

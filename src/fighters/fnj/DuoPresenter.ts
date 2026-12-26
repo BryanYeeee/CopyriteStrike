@@ -9,7 +9,7 @@ import { SwordTrail } from '../../presentation/SwordTrail';
 import { animationSection, type AnimationTuning } from '../../presentation/tuning';
 import type { CharacterPresenter, PortraitSubject, PresenterContext } from '../types';
 import { follow } from './formation';
-import { makeF, makeJ } from './look';
+import { BLUE_FIST_SCALE, makeBlueJ, makeF, makeJ } from './look';
 import { SWORDS } from './swords';
 import { SwordView } from './SwordView';
 
@@ -63,8 +63,15 @@ class Actor {
   private recovery = 0;
   private time = Infinity;
   sweeping = false;
+  private fistScale = 1;
 
-  constructor(readonly rig: ProceduralRig, private readonly sword: boolean) {}
+  constructor(public rig: ProceduralRig, private readonly sword: boolean) {}
+
+  changeRig(rig: ProceduralRig, fistScale: number): void {
+    rig.apply(this.pose, 1, 1);
+    this.rig = rig;
+    this.fistScale = fistScale;
+  }
 
   prepare(duration: number): void {
     this.time = 0;
@@ -151,7 +158,7 @@ class Actor {
       rig.aim('upperArmR', _dir, reach);
       rig.aim('foreArmR', _dir, reach);
       rig.straighten('handR', reach);
-      stretch += reach * MathUtils.clamp((length - 0.32 - 0.12 * fist) / 0.3 - 1, 0, 25);
+      stretch += reach * MathUtils.clamp((length - 0.32 - 0.12 * fist * this.fistScale) / 0.3 - 1, 0, 25);
     }
     const width = 1 + 1.65 * reach;
     rig.swell('foreArmR', width, stretch);
@@ -163,6 +170,9 @@ export class DuoPresenter implements CharacterPresenter {
   readonly root = new Group();
   private readonly f = new Actor(makeF(), true);
   private readonly j = new Actor(makeJ(), false);
+  private alternateJ?: ProceduralRig;
+  private blue = false;
+  private jScale = this.j.rig.root.scale.x;
   private readonly blade = new SwordView();
   private readonly trail = new SwordTrail();
   private readonly anim: AnimationTuning;
@@ -186,6 +196,10 @@ export class DuoPresenter implements CharacterPresenter {
     this.f.rig.mount('handR', this.blade);
     this.f.rig.mount('foreArmR', this.blade.bracelet);
     this.unsubscribe = ctx.events.on('ability:used', e => {
+      if (e.ability === 'fnj.form') {
+        this.setJForm(e.variant === 'blue');
+        return;
+      }
       if (e.ability === 'fnj.sword') {
         const sword = SWORDS.find(s => s.name === e.variant);
         if (sword) {
@@ -218,7 +232,28 @@ export class DuoPresenter implements CharacterPresenter {
 
   setRemoteForm(form: string | null): void { this.jLeads = form === 'j'; }
 
+  private setJForm(blue: boolean): void {
+    if (this.blue === blue) return;
+    this.blue = blue;
+    // Keep the actor's current attack and stride while swapping the rig.
+    const old = this.j.rig;
+    const next = this.alternateJ ?? makeBlueJ();
+    next.root.name = 'J';
+    next.root.position.copy(old.root.position);
+    next.root.quaternion.copy(old.root.quaternion);
+    const scale = old.root.scale.x;
+    old.root.scale.setScalar(this.jScale);
+    this.jScale = next.root.scale.x;
+    next.root.scale.setScalar(scale);
+    old.root.removeFromParent();
+    this.alternateJ = old;
+    this.j.changeRig(next, blue ? BLUE_FIST_SCALE : 1);
+    this.root.add(next.root);
+  }
+
   update(snap: MotorSnapshot, dt: number, selectionBlend = 0): void {
+    const size = this.j.rig.root.scale;
+    size.setScalar(MathUtils.damp(size.x, this.jScale, 22, dt));
     const lead = this.jLeads ? this.j : this.f;
     const partner = this.jLeads ? this.f : this.j;
     const a = lead.rig.root.position, b = partner.rig.root.position;
@@ -270,8 +305,9 @@ export class DuoPresenter implements CharacterPresenter {
     if (selectionBlend > 0) {
       // Move the roots equally around the camera pivot, even during a flank.
       _side.set(Math.cos(yaw), 0, -Math.sin(yaw));
-      a.lerp(_destination.copy(snap.position).addScaledVector(_side, -0.48), selectionBlend);
-      b.lerp(_destination.copy(snap.position).addScaledVector(_side, 0.48), selectionBlend);
+      const spacing = this.blue ? 0.56 : 0.48;
+      a.lerp(_destination.copy(snap.position).addScaledVector(_side, -spacing), selectionBlend);
+      b.lerp(_destination.copy(snap.position).addScaledVector(_side, spacing), selectionBlend);
       leadYaw += selectionBlend * angleDelta(leadYaw, yaw);
       partnerYaw += selectionBlend * angleDelta(partnerYaw, yaw);
     }
@@ -290,6 +326,7 @@ export class DuoPresenter implements CharacterPresenter {
     this.trail.dispose();
     this.f.rig.dispose();
     this.j.rig.dispose();
+    this.alternateJ?.dispose();
     this.root.removeFromParent();
   }
 }
