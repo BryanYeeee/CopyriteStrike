@@ -1,9 +1,10 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { Vector3 } from 'three';
+import { SkinnedMesh, Vector3 } from 'three';
 import { beforeAll, expect, it } from 'vitest';
 import { TrainingDummy } from '../../combat/dummy/TrainingDummy';
 import { SIM_DT } from '../../core/constants';
 import { box, createSim, testLevel } from '../../movement/testHarness';
+import { JOINTS } from '../../presentation/pose';
 import { jchrist } from '../jchrist/definition';
 import { findFighter } from '../registry';
 import { fnj } from './definition';
@@ -148,17 +149,37 @@ it('renders both partners through a switch, a strike and a reset', () => {
   fnj.createPortraitSubject(2).dispose();
 });
 
-it('holds the assist animation until after the opener lands and queues switching until both hit', () => {
+it('grows J’s fist during the windup, before the arm extends, and relaxes on interruption', () => {
+  const { sim, tap } = setup();
+  const view = fnj.createPresenter({ def: fnj, store: sim.store, events: sim.events, tuning: sim.motor.baseTuning });
+  const draw = () => view.update(sim.motor.interpolate(1), SIM_DT);
+  const mesh = view.root.getObjectByName('J')!.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh;
+  const hand = mesh.skeleton.bones[JOINTS.indexOf('handR')]!;
+  const arm = mesh.skeleton.bones[JOINTS.indexOf('foreArmR')]!;
+  tap('KeyQ');
+  sim.run(0.12, draw);
+  const partial = hand.scale.x;
+  expect(partial).toBeGreaterThan(1);
+  sim.run(0.14, draw);
+  expect(hand.scale.x).toBeGreaterThan(partial);
+  expect(arm.scale.y).toBe(1);
+  sim.fighter.launch(new Vector3(), 0.4, 0);
+  sim.run(0.1, draw);
+  expect(hand.scale.x).toBe(1);
+  view.dispose();
+});
+
+it('winds up immediately, releases after the opener and queues switching until both hit', () => {
   const { sim, tap, hits } = setup();
   const moves: string[] = [];
   sim.events.on('ability:used', e => moves.push(e.ability));
   tap('KeyQ');
   sim.run(0.2);
   tap('Digit1');
-  expect(moves).toEqual(['fnj.slash']);
+  expect(moves).toEqual(['fnj.slash', 'fnj.windup']);
   expect(hits).toEqual(['fnj.slash']);
   sim.run(0.14);
-  expect(moves).toEqual(['fnj.slash', 'fnj.punch']);
+  expect(moves).toEqual(['fnj.slash', 'fnj.windup', 'fnj.punch']);
   expect(sim.fighter.form()).toBeNull();
   sim.run(0.16);
   expect(hits).toHaveLength(2);
@@ -190,4 +211,50 @@ it('faces together at sprint speed and in the air, and frames both around the Ta
     sim.run(0.55, draw);
   }
   view.dispose();
+});
+
+for (const j of [false, true]) {
+  it(`moves ${j ? 'F' : 'J'} around the far side after each assist and hits from the new position`, () => {
+    const { sim, dummy, tap, partner, hits } = setup();
+    if (j) { tap('Digit1'); sim.run(0.5); }
+    tap('KeyQ');
+    sim.run(0.7);
+    tap('KeyE');
+    sim.run(0.55);
+    const rear = partner();
+    let last = rear;
+    for (let attack = 0; attack < 3; attack++) {
+      tap('KeyQ');
+      sim.run(0.4);
+      expect(partner().distanceTo(last)).toBeCloseTo(0);
+      sim.run(0.05);
+      expect(hits).toHaveLength(4 + 2 * attack);
+      expect(dummy.velocity.x * last.x).toBeLessThanOrEqual(1e-6);
+      sim.run(0.55, () => {
+        const next = partner();
+        expect(next.distanceTo(last)).toBeLessThan(0.18);
+        expect(next.distanceTo(dummy.position)).toBeCloseTo(rear.distanceTo(dummy.position));
+        expect(next.z).toBeLessThan(dummy.position.z);
+        last = next;
+      });
+      if (attack === 0) expect(last.x).toBeLessThan(-1);
+      if (attack === 1) expect(last.x).toBeGreaterThan(1);
+    }
+    expect(partner().distanceTo(rear)).toBeCloseTo(0);
+    tap('KeyE');
+    sim.run(0.55);
+    expect(partner().z).toBeGreaterThan(0);
+  });
+}
+
+it('cancels the partner windup if the leader is interrupted before release', () => {
+  const { sim, tap, hits } = setup();
+  const moves: string[] = [];
+  sim.events.on('ability:used', e => moves.push(e.ability));
+  tap('KeyQ');
+  sim.run(0.17);
+  sim.fighter.launch(new Vector3(), 0.4, 0);
+  sim.run(0.65);
+  expect(moves).toEqual(['fnj.slash', 'fnj.windup', 'fnj.cancel']);
+  expect(hits).toEqual(['fnj.slash']);
 });

@@ -6,7 +6,7 @@ import { yawFromDirection } from '../../movement/states/common';
 import { SOLIDS } from '../../physics/collisionGroups';
 import { createHit } from '../../physics/PhysicsWorld';
 import type { AbilityContext, AbilityModule, AbilitySlot, AbilityStatus } from '../types';
-import { circle, constrain, follow, J_BODY } from './formation';
+import { constrain, Flank, follow, J_BODY } from './formation';
 import { duoSection, type DuoTuning } from './tuning';
 
 const _origin = new Vector3();
@@ -32,8 +32,7 @@ export class DoubleControl implements AbilityModule {
   private walkLeft = 0;
   private target: Combatant | null = null;
   private lock = 0;
-  private circling = false;
-  private arc = 0;
+  private readonly route = new Flank();
   private elapsed = 0;
   // Hold timings through the swing so a panel edit cannot skip or repeat a hit.
   private windup = 0;
@@ -81,7 +80,7 @@ export class DoubleControl implements AbilityModule {
         this.announceLeader(ctx);
       }
     }
-    if (this.target && buttons.get('secondary').pressed) this.circling = !this.circling;
+    if (this.target && buttons.get('secondary').pressed) this.route.active = !this.route.active;
     this.swap.active = this.walkLeft > 0;
     const canAttack = ATTACK_STATES.includes(motor.snapshot.stateId);
     if (!canAttack) this.attackQueued = false;
@@ -100,29 +99,36 @@ export class DoubleControl implements AbilityModule {
     const yaw = this.strike.active ? yawFromDirection(this.forward.x, this.forward.z) : self.facingYaw;
     if (this.strike.active) motor.face(yaw);
     follow(self.position, yaw, this.partner);
-    this.arc = Math.max(0, Math.min(1, this.arc + (this.circling ? dt : -dt) / t.circleTime));
-    if (this.target && this.arc > 0) circle(self.position, this.target, this.arc, this.partner);
+    const flanking = this.target && this.route.update(self.position, this.target, this.partner, t, dt);
     // In open space the presenter can follow the interpolated leader exactly.
     const constrained = constrain(ctx, this.partner);
-    motor.attachPoint = this.arc > 0 || constrained ? this.partner : null;
+    motor.attachPoint = flanking || constrained ? this.partner : null;
 
     if (this.strike.active) {
       const { windup, delay, recovery } = this;
       const before = this.elapsed;
       this.elapsed += dt;
-      if (before === 0) this.attack(ctx, false, false);
+      if (before === 0) {
+        this.attack(ctx, false, false);
+        ctx.events.emit('ability:used', {
+          ability: 'fnj.windup', variant: this.jLeads ? 'slash' : 'punch', duration: delay,
+        });
+      }
       if (before < delay && this.elapsed >= delay) this.attack(ctx, true, false);
       if (before < windup && this.elapsed >= windup) this.attack(ctx, false, true);
       const second = delay + windup;
-      if (before < second && this.elapsed >= second) this.attack(ctx, true, true);
+      if (before < second && this.elapsed >= second) {
+        this.attack(ctx, true, true);
+        this.route.afterAttack();
+      }
       this.strike.cooldown = Math.max(0, 1 - this.elapsed / (second + recovery));
       if (!this.strike.cooldown) {
         this.strike.active = false;
         ctx.gate.end(this.id);
       }
     }
-    this.flank.label = this.circling ? 'Recall' : this.target ? 'Circle' : 'Hit first';
-    this.flank.active = this.circling;
+    this.flank.label = this.route.active ? 'Recall' : this.target ? 'Circle' : 'Hit first';
+    this.flank.active = this.route.active;
     this.flank.progress = this.target ? Math.min(1, this.lock / t.lockTime) : undefined;
   }
 
@@ -176,8 +182,8 @@ export class DoubleControl implements AbilityModule {
 
   private forget(): void {
     this.target = null;
-    this.arc = this.lock = 0;
-    this.circling = false;
+    this.lock = 0;
+    this.route.reset();
   }
 
   private announceLeader(ctx: AbilityContext): void {
