@@ -30,6 +30,7 @@ export interface FollowContext {
   runSpeed(): number;
   /** Live: how long the pivot takes to drop to its low height. */
   transitionTime(): number;
+  selectionHeight?(): number | undefined;
   height(profile: MotorSnapshot['profile']): number;
   /** The fighter's pull-back: 1 normally; a big body asks for more. Damped here. */
   scale(): number;
@@ -81,6 +82,8 @@ export class ThirdPersonCamera {
   ) {
     this.followFov = camera.fov;
   }
+
+  get selectionBlend(): number { return MathUtils.smoothstep(this.selectProgress, 0, 1); }
 
   /** During selection, keep the arena camera clear of walls without cropping the fighter. */
   get backdropOffset(): Vector3 | null {
@@ -269,7 +272,8 @@ export class ThirdPersonCamera {
 
   private orbit(snap: MotorSnapshot, dt: number, selecting: boolean): void {
     const c = this.tuning;
-    const height = this.follow.height(snap.profile);
+    const groupHeight = this.follow.selectionHeight?.();
+    const height = groupHeight ?? this.follow.height(snap.profile);
     if (!this.selectProgress) {
       this.selectTurn = 0;
       this.selectHeight = height;
@@ -279,7 +283,7 @@ export class ThirdPersonCamera {
     const step = c.selectTime > 0 ? dt / c.selectTime : 1;
     this.selectProgress = moveToward(this.selectProgress, selecting ? 1 : 0, step);
     if (!this.selectProgress) return;
-    const t = MathUtils.smoothstep(this.selectProgress, 0, 1);
+    const t = this.selectionBlend;
     const yaw = this.yaw + this.selectTurn * t;
     const pitch = lerp(this.pitch, -0.04, t);
     const cos = Math.cos(pitch);
@@ -289,9 +293,13 @@ export class ThirdPersonCamera {
     this.selectHeight = damp(this.selectHeight, height, SCALE_SHARPNESS, dt);
     const portrait = this.camera.aspect <= 1;
     _target.copy(snap.position);
-    _target.y += this.selectHeight * 0.66;
+    // In portrait the roster fills the lower part of the screen. Put the pair above it.
+    const group = groupHeight !== undefined;
+    const pivot = group ? (portrait ? 0.06 : 0.49) : 0.66;
+    const framing = group ? (portrait ? 3.55 : Math.max(2.14, 2.65 / this.camera.aspect)) : (portrait ? 2.15 : 1.73);
+    _target.y += this.selectHeight * pivot;
     _look.lerp(_target, t);
-    const distance = lerp(this.distance, this.selectHeight * (portrait ? 2.15 : 1.73), t);
+    const distance = lerp(this.distance, this.selectHeight * framing, t);
     this.offset.set(0, 0, 0);
     if (this.physics.castSphere(_look, c.collisionRadius, _back, distance, Layer.WORLD, this.hit)) {
       this.offset.copy(_back).multiplyScalar(Math.max(0, this.hit.distance - c.collisionPadding) - distance);
@@ -301,7 +309,7 @@ export class ThirdPersonCamera {
     this.setFov(lerp(this.followFov, SELECT_FOV, t));
     // Leave room on the right without pushing the orbit pivot into a nearby wall.
     const halfWidth = this.camera.aspect * Math.tan(MathUtils.degToRad(this.camera.fov / 2));
-    if (!portrait) this.camera.rotateY(-Math.atan(0.26 * halfWidth * t));
+    if (!portrait) this.camera.rotateY(-Math.atan((group ? 0.30 : 0.26) * halfWidth * t));
   }
 
   private setFov(fov: number): void {

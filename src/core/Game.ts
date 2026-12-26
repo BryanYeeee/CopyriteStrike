@@ -138,6 +138,7 @@ export class Game {
     const camera = new ThirdPersonCamera(renderer.camera, tuning.camera, physics, {
       runSpeed: () => fighter.motor.tuning.ground.runSpeed,
       transitionTime: () => fighter.motor.tuning.slide.slideTransitionTime,
+      selectionHeight: () => def.ui.selectionHeight,
       height: (profile) => {
         const body = fighter.motor.body;
         return profile === 'low' ? body.lowHeight : body.standingHeight;
@@ -233,7 +234,7 @@ export class Game {
     presenter.update(fighter.motor.interpolate(1), 1); // into its idle pose, for the portrait
     const portraitById = new Map<string, string | null>();
     for (const candidate of fighters) {
-      if (candidate.id === def.id) {
+      if (candidate.id === def.id && !candidate.ui.portrait.customPose) {
         portraitById.set(
           candidate.id,
           renderPortrait(renderer.webgl, presenter.root, candidate.ui.portrait, candidate.ui.accent),
@@ -546,7 +547,8 @@ export class Game {
       },
       render: (alpha, frameDt) => {
         const snap = fighter.motor.interpolate(alpha);
-        presenter.update(snap, frameDt);
+        camera.update(snap, frameDt, characterWheel.open);
+        presenter.update(snap, frameDt, camera.selectionBlend);
         lobby?.publish(def.id, fighter.form(), fighter.motor.snapshot, fighter.radius, fighter.height);
         remotes?.update(frameDt);
         if (debugDraw.on('anchors')) {
@@ -565,7 +567,6 @@ export class Game {
         shots.update(alpha, nightLights);
         splats.update(frameDt);
         blasts.update(frameDt);
-        camera.update(snap, frameDt, characterWheel.open);
         if (fighting) for (const view of enemies) view.protectCamera(renderer.camera.position, snap.position);
         environment.update(renderer.camera);
         drawMotorDebug(debugDraw, fighter, snap);

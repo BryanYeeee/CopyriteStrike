@@ -171,8 +171,8 @@ export class ProceduralRig {
   }
 
   /** Swells a joint and all it carries, for a comic-book smear. */
-  swell(joint: JointName, scale: number): void {
-    this.bones[joint].scale.setScalar(scale);
+  swell(joint: JointName, scale: number, length = scale): void {
+    this.bones[joint].scale.set(scale, length, scale);
   }
 
   private boneOf(joint: keyof typeof SKELETON): THREE.Object3D {

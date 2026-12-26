@@ -1,4 +1,4 @@
-import { nightSource } from '../../../render/NightLights';
+import { nightSource } from '../render/NightLights';
 import * as THREE from 'three';
 
 // A fading ribbon between consecutive blade positions, in world space.
@@ -22,6 +22,14 @@ export class SwordTrail {
   }));
 
   private readonly spill = nightSource(this.mesh, 0xffaf31, 16, 8);
+  private readonly inner = new THREE.Color(1, 0.4, 0.05);
+  private readonly edge = new THREE.Color(1, 0.84, 0.35);
+
+  setColor(color: number): void {
+    this.spill.color = color;
+    this.inner.setHex(color);
+    this.edge.setRGB(1, 1, 1).lerp(this.inner, 0.84);
+  }
 
   constructor() {
     const indices: number[] = [];
@@ -62,8 +70,8 @@ export class SwordTrail {
     while (live < COUNT && this.age[live]! + dt < LIFE) {
       const age = this.age[live] = this.age[live]! + dt;
       const a = (1 - age / LIFE) ** 2;
-      this.colors.setXYZW(live * 2, 1, 0.4, 0.05, 0);
-      this.colors.setXYZW(live * 2 + 1, 1, 0.84, 0.35, 0.87 * a);
+      this.colors.setXYZW(live * 2, this.inner.r, this.inner.g, this.inner.b, 0);
+      this.colors.setXYZW(live * 2 + 1, this.edge.r, this.edge.g, this.edge.b, 0.87 * a);
       live++;
     }
     this.colors.needsUpdate = true;
