@@ -1,4 +1,5 @@
 // A translucent ring racing outward at chest height. Render only.
+import { nightSource } from '../render/NightLights';
 import * as THREE from 'three';
 import { PALETTE } from '../render/atmosphere';
 import type { VfxTuning } from './tuning';
@@ -18,6 +19,7 @@ export class Shockwave {
         blending: THREE.AdditiveBlending,
       }),
     );
+    nightSource(this.mesh, 0x9ddcff, 42, 10, this.mesh.material);
     this.mesh.visible = false;
   }
 

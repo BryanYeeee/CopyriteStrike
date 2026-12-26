@@ -1,4 +1,5 @@
 // The electric web's look: a line of web flies out, then current runs along it. Render only.
+import { nightSource } from '../render/NightLights';
 import * as THREE from 'three';
 import { PALETTE } from '../render/atmosphere';
 import { boltMesh, setBolt } from './bolt';
@@ -20,11 +21,13 @@ export class ShockWeb {
     new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: PALETTE.web }), 1,
   );
   private readonly arcs = boltMesh(ARCS * SEGMENTS + END_FORKS, PALETTE.electric);
+  private readonly spill = nightSource(this.root, 0x55caff, 26, 8);
   private age = 0;
   private travel = 0;
   private refresh = 0;
 
   constructor(private readonly tuning: VfxTuning) {
+    this.spill.to = new THREE.Vector3();
     this.web.frustumCulled = false;
     this.root.add(this.web, this.arcs);
     this.root.visible = false;
@@ -55,6 +58,9 @@ export class ShockWeb {
     }
     const flown = this.travel > 0 ? Math.min(1, this.age / this.travel) : 1;
     _tip.lerpVectors(hand, end, flown);
+    this.spill.from.copy(hand);
+    this.spill.to!.copy(_tip);
+    this.spill.gain = flown < 1 ? 0.25 : 1 - (this.age - this.travel) / t.boltLife;
     this.web.count = 1;
     setBolt(this.web, 0, 1, hand, _tip, 0, WEB_WIDTH);
     this.web.instanceMatrix.needsUpdate = true;

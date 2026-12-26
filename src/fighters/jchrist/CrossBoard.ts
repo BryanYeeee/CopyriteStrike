@@ -1,4 +1,5 @@
 // One prop. The beam splits at the guard for the sword and folds flat for Surf.
+import { nightSource } from '../../render/NightLights';
 import * as THREE from 'three';
 import { LightBlade } from './ascend/LightBlade';
 import { crossBoardShape, createShape, PART_NAMES, type PartName } from './crossBoardShape';
@@ -18,6 +19,7 @@ export class CrossBoard {
   });
   private readonly geometry = new THREE.BoxGeometry(1, 1, 1);
   private readonly shape = createShape();
+  private readonly spill = nightSource(this.root, 0xffbc44, 12, 7);
   private morph = -1;
   private sword = -1;
 
@@ -49,6 +51,7 @@ export class CrossBoard {
     if (!changed && !sword) return;
     if (!clamped) this.blade.update(sword, THREE.MathUtils.lerp(1.6 / 3, length, sword), time, charge);
     if (!changed) return;
+    this.spill.gain = clamped;
     this.morph = clamped;
     this.sword = sword;
     this.blade.root.visible = clamped === 0;

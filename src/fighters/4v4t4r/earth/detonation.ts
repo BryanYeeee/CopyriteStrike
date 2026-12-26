@@ -27,7 +27,7 @@ const carried = new Vector3();
 export function rockKind(ctx: AbilityContext): ProjectileKind {
   const t = () => selection(ctx).earth;
   return {
-    id: ROCK_KIND,
+    id: ROCK_KIND, fireLight: 5,
     radius: 0.5,
     straightTime: 0,
     gravity: 14,

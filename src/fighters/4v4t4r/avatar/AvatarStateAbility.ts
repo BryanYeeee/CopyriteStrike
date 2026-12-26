@@ -79,7 +79,7 @@ export class AvatarStateAbility implements AbilityModule {
         if (target) ctx.combat.applyEffect(target.id, ctx.self.id, { kind: 'slow', magnitude: 0.2, duration: 1 });
       },
     }, {
-      id: '4v4t4r.fireBolt', radius: 0.75, straightTime: 2, gravity: 0, lifetime: 1.5, splat: false,
+      id: '4v4t4r.fireBolt', fireLight: 25, radius: 0.75, straightTime: 2, gravity: 0, lifetime: 1.5, splat: false,
       look: 'hidden', hit: hit(() => t.avatarFireDamage, 2),
       onImpact: (_p, at, _n, target) => {
         this.shots.impact(at, 2);

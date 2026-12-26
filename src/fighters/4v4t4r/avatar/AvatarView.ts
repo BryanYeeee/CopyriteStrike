@@ -1,4 +1,5 @@
 // The air ball, the three rings, the rebuild streams and the closing burst. Render only.
+import { nightSource } from '../../../render/NightLights';
 import {
   DodecahedronGeometry, Euler, Group, InstancedMesh, Matrix4, MeshStandardMaterial,
   Quaternion, SphereGeometry, Vector3,
@@ -39,6 +40,8 @@ export class AvatarView {
   /** Seconds into the closing burst, or null. */
   private ending: number | null = null;
   private shown = false;
+
+  private readonly spill = nightSource(this.root, 0xff771a, 90, 18);
 
   constructor() {
     for (const mesh of [this.rocks, this.water]) {
@@ -123,6 +126,9 @@ export class AvatarView {
           matrix.compose(place, turn.identity(), scale.setScalar(size * (j === 0 ? wobble : 0.3))));
       }
     }
+    this.spill.from.copy(centre);
+    this.spill.radius = radius;
+    this.spill.gain = (rings.left[2] / full) * Math.min(1, open) * (1 - burst);
     // The fire ring draws itself round as she rises.
     for (let i = 0; i < Math.ceil(rings.left[2]! * Math.min(1, open) - 1e-6); i++) {
       ringPoint(place, centre, yaw, radius, 2, i, full, swirl);

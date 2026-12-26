@@ -1,3 +1,4 @@
+import { nightSource } from '../../../render/NightLights';
 import { Vector3 } from 'three';
 import { EnergyParticles, noise, PARTICLES_PER_STROKE } from '../../../vfx/EnergyParticles';
 
@@ -16,6 +17,7 @@ const seeds = Array.from({ length: 2500 }, (_, i) => ({
 export class ElementCurtain {
   private readonly particles = new EnergyParticles(seeds.length + 16 * 14 * PARTICLES_PER_STROKE);
   readonly mesh = this.particles.mesh;
+  private readonly spill = nightSource(this.mesh, 0xff701c, 34, 9);
   private time = 0;
 
   reset(): void {
@@ -27,6 +29,10 @@ export class ElementCurtain {
     this.time += dt;
     const time = this.time;
     const fade = Math.min(1, remaining / 0.22, 0.55 + time * 6);
+    this.spill.radius = Math.max(0, radius);
+    this.spill.from.y = Math.max(0.5, height * 0.44);
+    this.spill.gain = fade * grain * (1 + Math.min(2, height * 0.3));
+    this.spill.color = electric ? 0xa2cbff : 0xff701c;
     this.particles.clear(time);
     for (const seed of seeds) {
       const age = (seed.offset + time * seed.speed) % 1;

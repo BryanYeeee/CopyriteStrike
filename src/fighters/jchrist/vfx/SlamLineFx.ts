@@ -3,6 +3,7 @@
 // bit, and a row of light pillars, dust and flying sparks racing along it. Render only: it reads
 // the line's state each frame and keeps nothing the sim could see. The jitter is a fixed hash of
 // the piece's index, so it never flickers and never uses a random number.
+import { nightSource } from '../../../render/NightLights';
 import * as THREE from 'three';
 
 const GOLD = 0xffd36b;
@@ -61,9 +62,11 @@ export class SlamLineFx {
   private readonly puffs: THREE.Mesh[] = [];
   private readonly sparks: THREE.Mesh[] = [];
   private readonly materials: THREE.Material[] = [];
+  private readonly spill = nightSource(this.root, GOLD, 31, 8);
   private startedAt = Infinity;
 
   constructor() {
+    this.spill.to = new THREE.Vector3();
     this.root.add(this.ring, this.core);
     const make = (list: THREE.Mesh[], geometry: THREE.BufferGeometry, color: number, count: number) => {
       for (let i = 0; i < count; i++) {
@@ -103,6 +106,9 @@ export class SlamLineFx {
       return;
     }
     if (scene && this.root.parent !== scene) scene.add(this.root);
+    this.spill.from.copy(line.origin).y += 0.5;
+    this.spill.to!.copy(line.head).y += 0.5;
+    this.spill.gain = fade;
     // A new line restarts the ring.
     if (line.travelled > 0 && this.startedAt === Infinity) this.startedAt = line.active ? 0 : line.sinceEnd;
     const since = line.active ? line.travelled / Math.max(speed, 1) : line.travelled / Math.max(speed, 1) + line.sinceEnd;

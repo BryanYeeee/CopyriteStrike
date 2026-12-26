@@ -12,11 +12,17 @@ export interface Anchor {
 /** Authored tether points. Any grapple-like ability can use them. */
 export class AnchorRegistry {
   private readonly list: Anchor[] = [];
+  private nextId = 0;
 
   add(x: number, y: number, z: number): Anchor {
-    const anchor = { id: `A${this.list.length}`, position: new Vector3(x, y, z) };
+    const anchor = { id: `A${this.nextId++}`, position: new Vector3(x, y, z) };
     this.list.push(anchor);
     return anchor;
+  }
+
+  remove(anchor: Anchor): void {
+    const index = this.list.indexOf(anchor);
+    if (index >= 0) this.list.splice(index, 1);
   }
 
   /** A movable priority anchor; its owner moves `position` in place. */

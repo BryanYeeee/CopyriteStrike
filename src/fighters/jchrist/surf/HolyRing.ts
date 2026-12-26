@@ -1,6 +1,7 @@
 // The holy ring (docs/characters/j-christ.md §8): a flat gold ring at deck height widening to
 // 3 m, 12 soft rays fanning along it, a brief white glow under the board and sparkles rising and
 // fading over half a second. Render only; one instance, retriggered.
+import { nightSource } from '../../../render/NightLights';
 import * as THREE from 'three';
 import { hash } from '../vfx/puffs';
 
@@ -36,6 +37,7 @@ export class HolyRing {
   private readonly sparkles = new THREE.InstancedMesh(new THREE.SphereGeometry(0.05, 5, 4), additive(0xfff4c4), SPARKLES);
 
   constructor() {
+    nightSource(this.root, 0xffcb55, 35, 8, this.ring.material).from.y = 0.55;
     // A ray is a thin quad lying flat that starts at the ring and points outward.
     const geometry = new THREE.PlaneGeometry(0.2, 1.4).translate(0, 0.7, 0).rotateX(-Math.PI / 2);
     for (let i = 0; i < RAYS; i++) {

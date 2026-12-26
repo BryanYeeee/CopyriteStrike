@@ -223,6 +223,6 @@ export class MeteorAbility implements AbilityModule {
     ctx.events.emit('ability:used', {
       ability: METEOR_ID, variant: 'impact', x: point.x, y: point.y, z: point.z, radius,
     });
-    ctx.events.emit('combat:explosion', { x: point.x, y: point.y, z: point.z, radius });
+    ctx.events.emit('combat:explosion', { x: point.x, y: point.y, z: point.z, radius, lightColor: 0xffce93 });
   }
 }

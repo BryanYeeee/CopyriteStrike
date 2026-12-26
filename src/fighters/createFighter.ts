@@ -46,6 +46,7 @@ export interface FighterServices {
   combatTuning: CombatTuning;
   projectiles: Projectiles;
   vfx: VfxTuning;
+  onFall?: () => void;
 }
 
 export interface Spawn {
@@ -343,7 +344,10 @@ export class Fighter implements Combatant {
     }
     this.stepDt = dt;
     this.motor.tick(this.intents, dt, this.tether ? this.constrainTether : undefined, rooted);
-    if (this.motor.position.y < KILL_HEIGHT) this.respawn();
+    if (this.motor.position.y < KILL_HEIGHT) {
+      if (this.services.onFall) this.services.onFall();
+      else this.respawn();
+    }
   }
 
   private readonly constrainTether = (): void => {

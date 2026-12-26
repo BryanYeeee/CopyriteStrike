@@ -1,6 +1,7 @@
 // Meteor Dive (docs/characters/m-man.md §10.1): a burning nose and streaks on the way down, then a
 // flash, a pillar, ground waves, flung rubble, sparks, rolling dust and a scorched crater. Pooled,
 // and placed in world space although held in the figure. Render only.
+import { nightSource } from '../../../render/NightLights';
 import * as THREE from 'three';
 
 const DUST = 28;
@@ -197,6 +198,8 @@ export class MeteorFx {
       this.nose.add(shell);
     });
     this.nose.visible = false;
+    nightSource(this.nose, 0xff7b22, 88, 16).from.y = 1;
+    nightSource(this.flash, 0xffbd61, 220, 24, this.flash.material);
     this.group.add(this.nose);
   }
 

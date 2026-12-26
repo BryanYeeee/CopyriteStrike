@@ -109,7 +109,7 @@ export class WebBombAbility implements AbilityModule {
     this.caught.clear();
     ctx.combat.forEachInRadius(_centre, t.blastRadius, ctx.self.id, this.catch);
     ctx.events.emit('combat:explosion', {
-      x: _centre.x, y: _centre.y, z: _centre.z, radius: t.blastRadius,
+      x: _centre.x, y: _centre.y, z: _centre.z, radius: t.blastRadius, lightColor: 0x94dfff,
     });
     for (let i = 0; i < t.shardCount; i++) {
       shardDirection(i, t.shardCount, _velocity).multiplyScalar(t.shardSpeed);

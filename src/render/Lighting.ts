@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { GraphicsTuning } from '../config/sections/graphics';
-import { NIGHT, PALETTE } from './atmosphere';
+import { PALETTE, type LightPalette } from './atmosphere';
 
 const SUN_DISTANCE = 350;
 
@@ -16,10 +16,10 @@ export class Lighting {
     scene.add(this.sun, this.fill);
   }
 
-  update(sunDir: THREE.Vector3): void {
+  update(sunDir: THREE.Vector3, palette: LightPalette): void {
     const g = this.settings;
-    this.sun.color.setHex(g.night ? NIGHT.sun : PALETTE.sun);
-    this.fill.color.setHex(g.night ? 0xaebae7 : 0xffffff);
+    this.sun.color.setHex(palette.sun);
+    this.fill.color.setHex(palette.fill);
     this.sun.intensity = g.sunIntensity * (g.night ? 0.72 : 1);
     this.fill.intensity = g.ambientIntensity * (g.night ? 0.57 : 1);
     this.sun.position.copy(sunDir).multiplyScalar(SUN_DISTANCE);

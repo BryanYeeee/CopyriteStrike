@@ -42,7 +42,7 @@ export interface GameEvents {
   'combat:impact': {
     kind: string; x: number; y: number; z: number; nx: number; ny: number; nz: number; splat?: boolean;
   };
-  'combat:explosion': { x: number; y: number; z: number; radius: number; particlesOnly?: boolean };
+  'combat:explosion': { x: number; y: number; z: number; radius: number; lightColor?: number; particlesOnly?: boolean };
   'combat:reset': { target: string };
   'combat:slammed': { target: string; x: number; y: number; z: number };
   'training:resetDummy': void;

@@ -1,4 +1,5 @@
 // An original practice dummy: padded canvas, tape bands, a ringed face. Reads the sim only.
+import { nightSource } from '../../render/NightLights';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { EventBus } from '../../core/EventBus';
@@ -61,6 +62,7 @@ export class DummyPresenter {
     this.mesh.castShadow = true;
     this.mesh.position.y = -PIVOT;
     this.pivot.position.y = PIVOT;
+    nightSource(this.arcs, 0x55caff, 12, 6).from.y = 0.95;
     this.arcs.visible = false;
     this.pivot.add(this.mesh, this.arcs);
     this.root.add(this.pivot);

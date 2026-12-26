@@ -32,6 +32,8 @@ export interface ProjectileKind {
   readonly tint?: number;
   /** Carries a blinking light. */
   readonly blink?: boolean;
+  /** Brightness for fiery shots whose visuals are drawn by their ability. */
+  readonly fireLight?: number;
   /** Combatants it flies straight through. */
   spares?(target: Combatant): boolean;
   /** Direct impact damage for kinds that resolve their own hits. */

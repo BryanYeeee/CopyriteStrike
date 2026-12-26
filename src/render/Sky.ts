@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { NIGHT, PALETTE } from './atmosphere';
+import { PALETTE, type LightPalette } from './atmosphere';
 
 const VERTEX = /* glsl */ `
   varying vec3 vDir;
@@ -51,6 +51,7 @@ const FRAGMENT = /* glsl */ `
 
 /** Gradient dome with a sun disc. Follows the camera. */
 export class Sky {
+  private palette?: LightPalette;
   private readonly mesh: THREE.Mesh;
   private readonly uniforms = {
     uNight: { value: false },
@@ -71,14 +72,15 @@ export class Sky {
       fog: false,
     });
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(1200, 32, 16), material);
+    this.mesh.userData.skipShadow = true;
     this.mesh.renderOrder = -1;
     this.mesh.frustumCulled = false;
     scene.add(this.mesh);
   }
 
-  update(sunDir: THREE.Vector3, cameraPosition: THREE.Vector3, night: boolean): void {
-    if (this.uniforms.uNight.value !== night) {
-      const palette = night ? NIGHT : PALETTE;
+  update(sunDir: THREE.Vector3, cameraPosition: THREE.Vector3, night: boolean, palette: LightPalette): void {
+    if (this.palette !== palette || this.uniforms.uNight.value !== night) {
+      this.palette = palette;
       this.uniforms.uNight.value = night;
       this.uniforms.uZenith.value.setHex(palette.zenith);
       this.uniforms.uWarm.value.setHex(palette.horizonWarm);

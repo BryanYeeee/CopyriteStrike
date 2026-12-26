@@ -27,6 +27,7 @@ export class SpiderDroneAbility implements AbilityModule {
   private readonly ground = createHit();
   private drone: Drone | null = null;
   private anchor: Anchor | null = null;
+  private anchors!: AbilityContext['anchors'];
   private readonly cooldown = new Cooldown();
   readonly icon = SPIDASS_ICONS.spiderDrone;
   private readonly shown: AbilityStatus = { label: 'Drone', cooldown: 0, active: false };
@@ -36,6 +37,7 @@ export class SpiderDroneAbility implements AbilityModule {
   }
 
   init(ctx: AbilityContext): void {
+    this.anchors = ctx.anchors;
     this.tuning = ctx.tuning.register(spiderDroneSection, { owner: ctx.def.id });
     this.view = new DroneView(this.tuning);
   }
@@ -70,6 +72,7 @@ export class SpiderDroneAbility implements AbilityModule {
   }
 
   dispose(): void {
+    if (this.anchor) this.anchors.remove(this.anchor);
     this.view.dispose();
   }
 

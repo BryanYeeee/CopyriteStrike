@@ -1,6 +1,7 @@
 // The two bottles (docs/characters/j-christ.md §5.1): a gold holy-water ampulla with a raised
 // cross, and a Bordeaux wine bottle. Models only; both are about the same hold point: the neck
 // sits 0.12 m up from the origin, where his fist closes on it.
+import { nightSource } from '../../../render/NightLights';
 import * as THREE from 'three';
 
 const profile = (points: [number, number][]): THREE.Vector2[] => points.map(([r, y]) => new THREE.Vector2(r, y));
@@ -42,6 +43,7 @@ export function createHolyBottle(): BottleModel {
   const cap = new THREE.Mesh(stopper, gold);
   cap.position.y = 0.158;
   const glow = new THREE.Mesh(band, liquid);
+  nightSource(glow, 0x56d6ff, 0.7, 2.4);
   glow.position.y = 0.125; // the glowing band at the neck
   group.add(cap, glow);
   for (const face of [-1, 1]) {

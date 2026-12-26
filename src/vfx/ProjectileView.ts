@@ -1,4 +1,5 @@
 // Draws the pool: one instanced mesh per kind, interpolated and turned along its flight.
+import type { NightLights } from '../render/NightLights';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { POOL_SIZE, type Projectile, type ProjectileKind, type Projectiles } from '../combat/Projectiles';
@@ -65,15 +66,19 @@ export class ProjectileView {
     this.projectiles = remote ? [...projectiles.all, ...remote.all] : projectiles.all;
   }
 
-  update(alpha: number): void {
+  update(alpha: number, lights?: NightLights): void {
     if (this.lights.parent !== this.root) this.root.add(this.lights);
     this.lights.frustumCulled = false;
     this.lights.count = 0;
     this.energy?.clear();
     for (const mesh of this.meshes.values()) mesh.count = 0;
     for (const p of this.projectiles) {
-      if (!p.alive || p.kind.look === 'hidden') continue;
+      if (!p.alive) continue;
       _position.lerpVectors(p.previous, p.position, alpha);
+      if (p.kind.fireLight) lights?.add(_position, 0xff7822, p.kind.fireLight, 10);
+      if (p.kind.look === 'hidden') continue;
+      if (p.kind.look === 'flame') lights?.add(_position, 0xff7621, 21, 9);
+      if (p.kind.look === 'bolt') lights?.add(_position, PALETTE.electric, 16, 8);
       const speed = p.velocity.length();
       if (p.kind.look === 'bolt' || p.kind.look === 'flame' || p.kind.look === 'burst' || p.kind.look === 'water') {
         if (!this.energy) {
@@ -118,6 +123,7 @@ export class ProjectileView {
       mesh.setMatrixAt(mesh.count++, _matrix.compose(_position, _quat, _scale));
       if (p.kind.blink && this.lights.count < 8 && Math.floor(p.age * BLINK_RATE) % 2 === 0) {
         _position.y += p.kind.radius;
+        lights?.add(_position, PALETTE.accent, 0.65, 2);
         this.lights.setMatrixAt(this.lights.count++, _matrix.makeTranslation(_position));
       }
     }

@@ -1,3 +1,4 @@
+import { nightSource } from '../../render/NightLights';
 import { Vector3 } from 'three';
 import { angleDelta } from '../../core/math';
 import { clearPose, createPose, setJoint } from '../../presentation/pose';
@@ -16,6 +17,8 @@ export class BrawlerView {
   private stride = 0;
   private time = 0;
   private rise = 0;
+
+  private readonly shockLight = nightSource(this.rig.root, 0x65caff, 24, 10);
 
   constructor(readonly enemy: Brawler) {
     this.root.scale.setScalar(enemy.body.standingHeight / MODEL_HEIGHT);
@@ -49,6 +52,8 @@ export class BrawlerView {
 
   update(alpha: number, dt: number): void {
     const { pose, enemy, root } = this;
+    this.shockLight.from.y = 0.9;
+    this.shockLight.gain = enemy.body.effect === 'electric' && enemy.body.hitstun > 0 ? 1 : 0;
     const { body, phase, progress } = enemy;
     root.position.lerpVectors(body.previous, body.position, alpha);
     const speed = Math.hypot(body.velocity.x, body.velocity.z);

@@ -1,6 +1,7 @@
 // The Holy Slam's impact (docs/characters/j-christ.md §9.6): a wide gold shockwave ring racing out
 // along the ground, a second behind it, a pillar of light, dust and sparks; and a light trail
 // streaming up behind him as he dives. Render only; pooled; a deterministic hash for the jitter.
+import { nightSource } from '../../../render/NightLights';
 import * as THREE from 'three';
 import { jitter } from './SlamLineFx';
 
@@ -44,6 +45,8 @@ export class SlamImpactFx {
   private drama = 1;
 
   constructor() {
+    nightSource(this.rings[0], GOLD, 180, 22, this.rings[0].material).from.y = 0.15;
+    nightSource(this.trail, GOLD, 65, 14, this.trail.material).to = new THREE.Vector3(0, -1, 0);
     this.root.add(...this.rings, this.pillar, this.trail);
     for (let i = 0; i < DUST_COUNT; i++) {
       const puff = new THREE.Mesh(this.puffGeometry, glow(DUST));
