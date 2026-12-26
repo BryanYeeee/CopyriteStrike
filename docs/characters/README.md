@@ -34,4 +34,5 @@ F starts in front with J behind him on the right. They share one damage meter. O
 - **Q / LMB** starts a two-part attack. As the leader strikes, the partner winds up for 0.32 seconds. F raises his sword for a slash. J draws back a growing fist for a stretching punch. Hold to repeat.
 - **Automatic circling** starts when a second Q / LMB attack hits the same enemy within four seconds. The two hits of a single attack count once. The partner runs behind the enemy, then changes position after each follow-up, cycling through the left flank, right flank and back to centre. Each hit refreshes the window. The partner runs back if the window expires, you hit a different enemy or the target resets or moves more than 10 metres away.
 - **1** switches the leader. They walk past one another over 0.46 seconds. Pressing Q during the switch queues the next attack.
+- **2** cycles F’s sword while he leads. The order is gold → green → red → purple → gold. F keeps his sword while J leads and starts each life with gold. All four swords share the same damage and reach.
 - **F1 → Double control** adjusts the windup, flank speed, timing, reach, damage and knockback.

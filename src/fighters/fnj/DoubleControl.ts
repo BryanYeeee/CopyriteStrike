@@ -7,6 +7,7 @@ import { SOLIDS } from '../../physics/collisionGroups';
 import { createHit } from '../../physics/PhysicsWorld';
 import type { AbilityContext, AbilityModule, AbilitySlot, AbilityStatus } from '../types';
 import { constrain, Flank, follow, J_BODY } from './formation';
+import { SWORDS } from './swords';
 import { duoSection, type DuoTuning } from './tuning';
 
 const _origin = new Vector3();
@@ -28,6 +29,7 @@ export class DoubleControl implements AbilityModule {
   private away = false;
   private readonly forward = new Vector3();
   private jLeads = false;
+  private swordIndex = 0;
   private switchQueued = false;
   private attackQueued = false;
   private walkLeft = 0;
@@ -42,18 +44,24 @@ export class DoubleControl implements AbilityModule {
   private recovery = 0;
   private readonly strike: AbilityStatus = { label: 'Slash', icon: SWORD, active: false, cooldown: 0 };
   private readonly swap: AbilityStatus = { label: 'Switch to J', icon: SWITCH, active: false, cooldown: 0 };
+  private readonly sword: AbilityStatus = { label: '', icon: SWORD, active: false, cooldown: 0 };
   private readonly hit: HitSpec = { damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: 0 };
 
   init(ctx: AbilityContext): void {
     this.tuning = ctx.tuning.register(duoSection, { owner: ctx.def.id });
+    this.updateLabels();
     this.offReset = ctx.events.on('combat:reset', ({ target }) => {
       if (this.target?.id === target) this.forget();
-      if (target === ctx.self.id) this.announceLeader(ctx);
+      if (target === ctx.self.id) {
+        this.announceLeader(ctx);
+        this.announceSword(ctx);
+      }
     });
   }
 
   status(): AbilityStatus { return this.strike; }
   slotStatus(slot: AbilitySlot): AbilityStatus | null {
+    if (slot === 'd2' && !this.jLeads) return this.sword;
     return slot === 'd1' ? this.swap : null;
   }
 
@@ -80,6 +88,11 @@ export class DoubleControl implements AbilityModule {
         this.updateLabels();
         this.announceLeader(ctx);
       }
+    }
+    if (!this.jLeads && buttons.get('d2').pressed) {
+      this.swordIndex = (this.swordIndex + 1) % SWORDS.length;
+      this.updateLabels();
+      this.announceSword(ctx);
     }
     this.swap.active = this.walkLeft > 0;
     const canAttack = ATTACK_STATES.includes(motor.snapshot.stateId);
@@ -185,7 +198,7 @@ export class DoubleControl implements AbilityModule {
     this.hit.baseKnockback = assist ? t.base : t.setupSpeed;
     this.hit.knockbackGrowth = assist ? t.growth : 0;
     this.hit.launchAngle = t.angle;
-    this.hit.sparkColor = punch ? 0xff9a22 : 0x70eeff;
+    this.hit.sparkColor = punch ? 0xff9a22 : SWORDS[this.swordIndex]!.spark;
     ctx.combat.dealHit(best, this.hit, _toward.subVectors(_point, _origin), ctx.self.id, ability, _point);
   }
 
@@ -199,6 +212,10 @@ export class DoubleControl implements AbilityModule {
     ctx.events.emit('ability:used', { ability: 'fnj.lead', variant: this.jLeads ? 'j' : 'f', duration: this.walkLeft });
   }
 
+  private announceSword(ctx: AbilityContext): void {
+    ctx.events.emit('ability:used', { ability: 'fnj.sword', variant: SWORDS[this.swordIndex]!.name });
+  }
+
   private cancel(ctx: AbilityContext): void {
     this.strike.active = this.switchQueued = false;
     this.strike.cooldown = 0;
@@ -209,6 +226,7 @@ export class DoubleControl implements AbilityModule {
   reset(): void {
     this.forget();
     this.away = false;
+    this.swordIndex = 0;
     this.strike.active = this.jLeads = this.switchQueued = false;
     this.strike.cooldown = 0;
     this.walkLeft = 0;
@@ -218,6 +236,9 @@ export class DoubleControl implements AbilityModule {
   }
 
   private updateLabels(): void {
+    const blade = SWORDS[this.swordIndex]!;
+    this.sword.label = blade.name + ' sword';
+    this.sword.tint = blade.tint;
     this.strike.label = this.jLeads ? 'Punch' : 'Slash';
     this.strike.icon = this.jLeads ? FIST : SWORD;
     this.swap.label = this.jLeads ? 'Switch to F' : 'Switch to J';

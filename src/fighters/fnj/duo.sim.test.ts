@@ -5,6 +5,7 @@ import { TrainingDummy } from '../../combat/dummy/TrainingDummy';
 import { SIM_DT } from '../../core/constants';
 import { box, createSim, testLevel } from '../../movement/testHarness';
 import { JOINTS } from '../../presentation/pose';
+import { rememberLook, type LobbyEffect } from '../../multiplayer/effectProtocol';
 import { jchrist } from '../jchrist/definition';
 import { findFighter } from '../registry';
 import { fnj } from './definition';
@@ -37,6 +38,39 @@ function setup(distance = 1.2, wall = false, teamId = 'enemy') {
   }
   return { sim, dummy, hits, tap, partner, flank };
 }
+
+it('cycles four swords on 2 only while F leads, keeps the equipped blade on swap and resets to gold', () => {
+  const { sim, tap } = setup();
+  const view = fnj.createPresenter({ def: fnj, store: sim.store, events: sim.events, tuning: sim.motor.baseTuning });
+  let look: LobbyEffect[] = [];
+  sim.events.on('ability:used', payload => { look = rememberLook(look, { type: 'ability:used', payload }); });
+  function equipped(name: string) {
+    expect(view.root.getObjectByName('F')!.getObjectByName(name + ' sword')).toBeDefined();
+    expect(sim.fighter.abilityStatus('d2')?.label).toBe(name + ' sword');
+  }
+  equipped('Gold');
+  sim.hold('ability.d2');
+  sim.run(0.5);
+  sim.releaseAll();
+  sim.step();
+  equipped('Green');
+  tap('Digit1');
+  sim.run(0.5);
+  expect(sim.fighter.abilityStatus('d2')).toBeNull();
+  tap('Digit2');
+  tap('Digit1');
+  sim.run(0.5);
+  equipped('Green');
+  for (const name of ['Red', 'Purple', 'Gold', 'Green']) {
+    tap('Digit2');
+    equipped(name);
+    expect(look).toEqual([{ type: 'ability:used', payload: { ability: 'fnj.sword', variant: name } }]);
+  }
+  sim.fighter.respawn();
+  equipped('Gold');
+  expect(look).toEqual([{ type: 'ability:used', payload: { ability: 'fnj.sword', variant: 'Gold' } }]);
+  view.dispose();
+});
 
 it('starts at JC height with J behind the right elbow, and ignores E before contact', () => {
   expect(findFighter('fnj')).toBe(fnj);

@@ -1,4 +1,4 @@
-import { Group, MathUtils, Object3D, Vector3 } from 'three';
+import { Group, MathUtils, Vector3 } from 'three';
 import { angleDelta } from '../../core/math';
 import type { MotorSnapshot } from '../../movement/types';
 import { yawFromDirection } from '../../movement/states/common';
@@ -10,6 +10,8 @@ import { animationSection, type AnimationTuning } from '../../presentation/tunin
 import type { CharacterPresenter, PortraitSubject, PresenterContext } from '../types';
 import { follow } from './formation';
 import { makeF, makeJ } from './look';
+import { SWORDS } from './swords';
+import { SwordView } from './SwordView';
 
 const _point = new Vector3();
 const _dir = new Vector3();
@@ -32,6 +34,8 @@ function swordArm(pose: Pose, swing: number, weight: number): void {
 /** Frame both faces together, with J leaning up beside F's free arm. */
 export function duoPortrait(): PortraitSubject {
   const root = new Group(), f = makeF(), j = makeJ();
+  const blade = new SwordView();
+  f.mount('handR', blade);
   const pose = createPose();
   POSES.idle(pose, { phase: 0, speed: 0, time: 0 });
   j.apply(pose, 1, 1);
@@ -42,7 +46,7 @@ export function duoPortrait(): PortraitSubject {
   j.root.position.set(-0.09, 0.43, -0.21);
   j.root.rotation.y = -0.38;
   root.add(f.root, j.root);
-  return { root, dispose() { f.dispose(); j.dispose(); } };
+  return { root, dispose() { blade.dispose(); f.dispose(); j.dispose(); } };
 }
 
 class Actor {
@@ -155,7 +159,7 @@ export class DuoPresenter implements CharacterPresenter {
   readonly root = new Group();
   private readonly f = new Actor(makeF(), true);
   private readonly j = new Actor(makeJ(), false);
-  private readonly blade = new Object3D();
+  private readonly blade = new SwordView();
   private readonly trail = new SwordTrail();
   private readonly anim: AnimationTuning;
   private readonly unsubscribe: () => void;
@@ -174,10 +178,17 @@ export class DuoPresenter implements CharacterPresenter {
     this.f.rig.root.name = 'F';
     this.j.rig.root.name = 'J';
     this.root.add(this.f.rig.root, this.j.rig.root, this.trail.mesh);
-    this.blade.rotation.x = -Math.PI / 2;
-    this.blade.position.y = -0.04;
+    this.trail.setColor(SWORDS[0].spark);
     this.f.rig.mount('handR', this.blade);
     this.unsubscribe = ctx.events.on('ability:used', e => {
+      if (e.ability === 'fnj.sword') {
+        const sword = SWORDS.find(s => s.name === e.variant);
+        if (sword) {
+          this.blade.equip(sword);
+          this.trail.setColor(sword.spark);
+        }
+        return;
+      }
       if (e.ability === 'fnj.windup' && e.duration) {
         const partner = e.variant === 'slash' ? this.f : this.j;
         partner.prepare(e.duration);
@@ -270,6 +281,7 @@ export class DuoPresenter implements CharacterPresenter {
 
   dispose(): void {
     this.unsubscribe();
+    this.blade.dispose();
     this.trail.dispose();
     this.f.rig.dispose();
     this.j.rig.dispose();
