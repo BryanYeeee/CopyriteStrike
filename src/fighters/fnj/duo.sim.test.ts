@@ -82,12 +82,13 @@ it('cycles J into a blue form at 4V4T4R height, keeps it as partner and resets t
   const view = fnj.createPresenter({ def: fnj, store: sim.store, events: sim.events, tuning: sim.motor.baseTuning });
   const draw = () => view.update(sim.motor.interpolate(1), SIM_DT);
   const j = () => view.root.getObjectByName('J')!;
-  const joint = (name: 'hips' | 'upperArmR') => {
+  const joint = (name: typeof JOINTS[number]) => {
     const mesh = j().getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh;
-    return mesh.skeleton.bones[JOINTS.indexOf(name)]!.position;
+    return mesh.skeleton.bones[JOINTS.indexOf(name)]!;
   };
-  const goldHip = joint('hips').y;
-  const goldShoulder = joint('upperArmR').x;
+  const position = (name: typeof JOINTS[number]) => joint(name).getWorldPosition(new Vector3());
+  const goldHip = joint('hips').position.y;
+  const goldShoulder = joint('upperArmR').position.x;
   const gold = j().scale.x;
   let look: LobbyEffect[] = [];
   sim.events.on('ability:used', payload => { look = rememberLook(look, { type: 'ability:used', payload }); });
@@ -100,8 +101,13 @@ it('cycles J into a blue form at 4V4T4R height, keeps it as partner and resets t
   expect(sim.fighter.height).toBeCloseTo(fourAvatar.body.standingHeight);
   expect(sim.fighter.abilityStatus('d2')?.label).toBe('Blue form');
   expect(j().scale.x / gold).toBeCloseTo(fourAvatar.body.standingHeight / 1.24);
-  expect(joint('hips').y).toBeGreaterThan(goldHip * 1.4);
-  expect(joint('upperArmR').x).toBeLessThan(goldShoulder * 0.8);
+  expect(joint('hips').position.y).toBeGreaterThan(goldHip * 1.4);
+  expect(joint('upperArmR').position.x).toBeLessThan(goldShoulder * 0.8);
+  // The forward lean and bent knees keep the hands low and feet grounded.
+  expect(position('head').z).toBeLessThan(position('hips').z - 0.15);
+  expect(position('handR').y).toBeLessThan(position('hips').y);
+  expect(position('shinR').z).toBeLessThan(position('footR').z - 0.12);
+  expect(position('footR').y - sim.fighter.position.y).toBeCloseTo(0.052, 2);
   expect(look).toContainEqual({ type: 'ability:used', payload: { ability: 'fnj.form', variant: 'blue' } });
   tap('KeyQ');
   sim.run(0.8, draw);

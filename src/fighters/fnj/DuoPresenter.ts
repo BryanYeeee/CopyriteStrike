@@ -3,13 +3,13 @@ import { angleDelta } from '../../core/math';
 import type { MotorSnapshot } from '../../movement/types';
 import { yawFromDirection } from '../../movement/states/common';
 import { addJoint, clearPose, createPose, JOINTS, setJoint, type Pose } from '../../presentation/pose';
-import { legs, POSES, type PoseFn } from '../../presentation/poses';
+import { arms, legs, POSES, type PoseFn } from '../../presentation/poses';
 import type { ProceduralRig, Socket } from '../../presentation/ProceduralRig';
 import { SwordTrail } from '../../presentation/SwordTrail';
 import { animationSection, type AnimationTuning } from '../../presentation/tuning';
 import type { CharacterPresenter, PortraitSubject, PresenterContext } from '../types';
 import { follow } from './formation';
-import { BLUE_FIST_SCALE, makeBlueJ, makeF, makeJ } from './look';
+import { BLUE_ARM, GOLD_ARM, makeBlueJ, makeF, makeJ } from './look';
 import { SWORDS } from './swords';
 import { SwordView } from './SwordView';
 
@@ -63,14 +63,14 @@ class Actor {
   private recovery = 0;
   private time = Infinity;
   sweeping = false;
-  private fistScale = 1;
+  private arm = GOLD_ARM;
 
   constructor(public rig: ProceduralRig, private readonly sword: boolean) {}
 
-  changeRig(rig: ProceduralRig, fistScale: number): void {
+  changeRig(rig: ProceduralRig, blue: boolean): void {
     rig.apply(this.pose, 1, 1);
     this.rig = rig;
-    this.fistScale = fistScale;
+    this.arm = blue ? BLUE_ARM : GOLD_ARM;
   }
 
   prepare(duration: number): void {
@@ -103,6 +103,14 @@ class Actor {
     const gait = running ? 'run' : independent && snap.grounded ? 'idle' : snap.pose;
     const shape = (POSES as Record<string, PoseFn | undefined>)[gait] ?? POSES.idle;
     shape(pose, input);
+    const blueIdle = this.arm === BLUE_ARM && gait === 'idle';
+    if (blueIdle) {
+      addJoint(pose, 'spine', -0.085);
+      addJoint(pose, 'head', 0.09);
+      arms(pose, 0.11, 0.11, 0.056, 0.68);
+      setJoint(pose, 'handL', -0.49);
+      setJoint(pose, 'handR', -0.49);
+    }
     const roll = snap.pose === 'roll' || snap.pose === 'airRoll';
     rig.spin.setFromAxisAngle(X, roll ? -2 * Math.PI * snap.stateProgress : 0);
     this.time += dt;
@@ -135,7 +143,11 @@ class Actor {
       setJoint(pose, 'foreArmR', 0.32 * load);
       setJoint(pose, 'upperArmL', -0.6 * weight + 1.85 * load, 0, -0.8 * weight);
     }
-    if (load && gait === 'idle') {
+    if (blueIdle) {
+      const bend = 0.39 + 0.2 * load;
+      legs(pose, bend, -2 * bend, bend, -2 * bend, true, 0.07);
+      pose.drop = 0.84 * (1 - Math.cos(bend));
+    } else if (load && gait === 'idle') {
       const bend = 0.46 * load;
       legs(pose, bend, -2 * bend, bend, -2 * bend, true, 0.1);
       pose.drop = (this.sword ? 0.085 : 0.05) * load * load;
@@ -149,7 +161,9 @@ class Actor {
     const { rig } = this;
     const reach = MathUtils.smoothstep(up, 0.28, 1) * (1 - MathUtils.smoothstep(down, 0.15, 0.94));
     // Grow the clenched hand independently so a point-blank hit still reads as a giant fist.
-    const fist = 1 + weight * 6.3;
+    const { upper, fore, fist: resting, punch } = this.arm;
+    const size = MathUtils.lerp(resting, punch, weight);
+    const fist = size / resting;
     let stretch = 1;
     if (reach > 0) {
       rig.jointPosition('upperArmR', _point);
@@ -158,7 +172,7 @@ class Actor {
       rig.aim('upperArmR', _dir, reach);
       rig.aim('foreArmR', _dir, reach);
       rig.straighten('handR', reach);
-      stretch += reach * MathUtils.clamp((length - 0.32 - 0.12 * fist * this.fistScale) / 0.3 - 1, 0, 25);
+      stretch += reach * MathUtils.clamp((length - upper - 0.12 * size) / fore - 1, 0, 25);
     }
     const width = 1 + 1.65 * reach;
     rig.swell('foreArmR', width, stretch);
@@ -247,7 +261,7 @@ export class DuoPresenter implements CharacterPresenter {
     next.root.scale.setScalar(scale);
     old.root.removeFromParent();
     this.alternateJ = old;
-    this.j.changeRig(next, blue ? BLUE_FIST_SCALE : 1);
+    this.j.changeRig(next, blue);
     this.root.add(next.root);
   }
 
