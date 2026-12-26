@@ -72,6 +72,36 @@ it('cycles four swords on 2 only while F leads, keeps the equipped blade on swap
   view.dispose();
 });
 
+it('holds every sword upright in the palm, swings it forward and returns to guard', () => {
+  const { sim, tap } = setup();
+  const view = fnj.createPresenter({ def: fnj, store: sim.store, events: sim.events, tuning: sim.motor.baseTuning });
+  const draw = () => view.update(sim.motor.interpolate(1), SIM_DT);
+  function bladeY() {
+    const blade = view.root.getObjectByName(sim.fighter.abilityStatus('d2')!.label)!;
+    const grip = blade.getWorldPosition(new Vector3());
+    expect(grip.distanceTo(view.getSocket('handR', new Vector3()))).toBeLessThan(0.01);
+    return new Vector3(0, 1, 0).transformDirection(blade.matrixWorld).y;
+  }
+  sim.run(0.5, draw);
+  for (let i = 0; i < 4; i++) {
+    expect(bladeY()).toBeGreaterThan(0.995);
+    tap('Digit2');
+    draw();
+  }
+  tap('KeyQ');
+  sim.run(0.15, draw);
+  expect(Math.abs(bladeY())).toBeLessThan(0.35);
+  sim.run(0.7, draw);
+  expect(bladeY()).toBeGreaterThan(0.995);
+  sim.hold('sprintDodge', 'move.forward');
+  sim.run(0.7, draw);
+  expect(bladeY()).toBeGreaterThan(0.98);
+  sim.hold('jump');
+  sim.run(0.3, draw);
+  expect(bladeY()).toBeGreaterThan(0.98);
+  view.dispose();
+});
+
 it('starts at JC height with J behind the right elbow, and ignores E before contact', () => {
   expect(findFighter('fnj')).toBe(fnj);
   const { sim, tap, partner } = setup();

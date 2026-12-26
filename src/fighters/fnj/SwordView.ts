@@ -17,10 +17,11 @@ const points = (outline: Point[]) => outline.map(([x, y]) => new Vector2(x, y));
  * details on both faces, so they read during the backswing too. */
 function buildSword(name: Sword['name']) {
   const parts: ExtrudeGeometry[] = [];
+  let guardOffset = 0;
   function plate(color: number, depth: number, outline: Point[], hole?: Point[]) {
     const shape = new Shape(points(outline));
     if (hole) shape.holes.push(new Path(points(hole)));
-    const part = new ExtrudeGeometry(shape, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2);
+    const part = new ExtrudeGeometry(shape, { depth, bevelEnabled: false }).translate(0, guardOffset, -depth / 2);
     const rgb = new Color(color);
     const colors = new Float32Array(part.getAttribute('position').count * 3);
     for (let i = 0; i < colors.length; i += 3) rgb.toArray(colors, i);
@@ -64,27 +65,30 @@ function buildSword(name: Sword['name']) {
         [-0.055, 1.24], [0.026, 1], [0.067, 0.66], [0.072, 0.15]]);
       plate(0xc5ec48, 0.059, [[-0.066, 0.15], [-0.06, 0.65], [-0.08, 1.03], [-0.154, 1.4],
         [-0.03, 1.01], [0.003, 0.65], [0.005, 0.15]]);
-      plate(0x66971d, 0.091, [[-0.065, 0.16], [-0.06, -0.11], [-0.14, -0.3], [0, -0.22],
-        [0.117, -0.282], [0.057, -0.095], [0.07, 0.16], [0.23, 0.35], [0.152, 0.329], [0.19, 0.425], [-0.03, 0.22]]);
+      plate(0x66971d, 0.073, [[-0.065, 0.16], [-0.04, 0.1], [-0.04, -0.11], [-0.14, -0.3], [0, -0.22],
+        [0.117, -0.282], [0.04, -0.095], [0.04, 0.1], [0.07, 0.16], [0.23, 0.35], [0.152, 0.329], [0.19, 0.425], [-0.03, 0.22]]);
       plate(0x9acf25, 0.104, [[0.07, 0.11], [-0.192, 0.202], [-0.15, 0.224],
         [-0.247, 0.315], [0.07, 0.217]]);
-      for (const y of [-0.115, -0.032, 0.051, 0.134]) {
-        plate(0x456d15, 0.108, [[-0.06, y + 0.052], [0.063, y], [0.063, y + 0.018], [-0.06, y + 0.07]]);
-      }
+      plate(0x456d15, 0.108, [[-0.06, 0.186], [0.063, 0.134], [0.063, 0.152], [-0.06, 0.204]]);
       break;
     case 'Red':
       grip(0x6f3223, 0xab5a3a);
+      plate(0xb20b15, 0.06, [[-0.022, -0.18], [-0.022, -0.33], [0.024, -0.28], [0.024, -0.18]]);
+      plate(0xed1423, 0.102, octagon(0, -0.18, 0.057));
+      // Raise the deeper guards without pulling the pommel into the fist.
+      guardOffset = 0.085;
       plate(0xfb191d, 0.057, [[-0.071, 0.31], [0, 0.31], [0, 1.41], [-0.071, 1.26]]);
       plate(0xb90016, 0.057, [[0.071, 0.31], [0, 0.31], [0, 1.41], [0.071, 1.26]]);
       plate(0x98091b, 0.08, [[-0.023, 0.025], [0.023, 0.025], [0.023, 0.34], [-0.023, 0.34]]);
       plate(0xb40817, 0.089, [[-0.274, 0.153], [0.274, 0.153], [0.274, 0.207], [-0.274, 0.207]]);
       for (const s of [-1, 1]) plate(0xd80815, 0.094, octagon(0.275 * s, 0.18, 0.045, 0.062));
       plate(0xe41422, 0.104, octagon(0, 0.18, 0.182), octagon(0, 0.18, 0.132));
-      plate(0xb20b15, 0.06, [[-0.022, -0.18], [-0.022, -0.33], [0.024, -0.28], [0.024, -0.18]]);
-      plate(0xed1423, 0.102, octagon(0, -0.18, 0.057));
       break;
     case 'Purple':
       grip(0x43145a, 0x792f90);
+      plate(0x9142fb, 0.11, octagon(0, -0.193, 0.086));
+      plate(0xd6a9ff, 0.116, octagon(-0.029, -0.164, 0.016, 0.028));
+      guardOffset = 0.085;
       plate(0xb3a0dc, 0.06, [[-0.085, 0.208], [-0.067, 0.77], [0, 1.44], [0, 0.208]]);
       plate(0xe2d6ff, 0.06, [[0.085, 0.208], [0.067, 0.77], [0, 1.44], [0, 0.208]]);
       plate(0x665098, 0.064, [[-0.009, 0.3], [0, 1.29], [0.009, 0.3]]);
@@ -93,13 +97,9 @@ function buildSword(name: Sword['name']) {
       plate(0x561266, 0.121, [[-0.16, 0.18], [0, 0.244], [0.16, 0.18], [0, 0.116]]);
       plate(0xbbfff4, 0.13, octagon(0, 0.18, 0.102, 0.126));
       plate(0xf71935, 0.14, octagon(0, 0.18, 0.023, 0.086));
-      plate(0x9142fb, 0.11, octagon(0, -0.193, 0.086));
-      plate(0xd6a9ff, 0.116, octagon(-0.029, -0.164, 0.016, 0.028));
       break;
   }
   const geometry = mergeGeometries(parts);
-  // Leave a hand's width below the two deeper guards.
-  if (name === 'Red' || name === 'Purple') geometry.translate(0, 0.085, 0);
   for (const part of parts) part.dispose();
   return geometry;
 }
@@ -109,8 +109,8 @@ export class SwordView extends Mesh<BufferGeometry, MeshStandardMaterial> {
   constructor() {
     super(buildSword(SWORDS[0].name), new MeshStandardMaterial({ vertexColors: true, roughness: 0.48 }));
     this.name = SWORDS[0].name + ' sword';
-    this.rotation.set(-Math.PI / 2, 0.64, 0);
-    this.position.y = -0.04;
+    this.rotation.set(-Math.PI / 2, -0.38, 0);
+    this.position.y = -0.06;
     this.castShadow = true;
   }
 

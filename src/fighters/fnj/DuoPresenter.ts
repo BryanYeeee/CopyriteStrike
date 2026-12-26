@@ -2,7 +2,7 @@ import { Group, MathUtils, Vector3 } from 'three';
 import { angleDelta } from '../../core/math';
 import type { MotorSnapshot } from '../../movement/types';
 import { yawFromDirection } from '../../movement/states/common';
-import { addJoint, clearPose, createPose, setJoint, type Pose } from '../../presentation/pose';
+import { addJoint, clearPose, createPose, JOINTS, setJoint, type Pose } from '../../presentation/pose';
 import { legs, POSES, type PoseFn } from '../../presentation/poses';
 import type { ProceduralRig, Socket } from '../../presentation/ProceduralRig';
 import { SwordTrail } from '../../presentation/SwordTrail';
@@ -21,10 +21,14 @@ const _destination = new Vector3();
 const X = new Vector3(1, 0, 0);
 
 function swordArm(pose: Pose, swing: number, weight: number): void {
-  const sweep = MathUtils.lerp(0.23, 1.35 - 2.95 * swing, weight);
-  setJoint(pose, 'upperArmR', 0.14 + weight * 1.32, 0, sweep);
-  setJoint(pose, 'foreArmR', 0.38 * (1 - weight));
-  setJoint(pose, 'handR', -0.17 - 1.32 * weight, -0.2 * (1 - weight));
+  // Counter the torso lean, bend the elbow and turn the wrist back by
+  // the shoulder's outward angle so the blade points straight up.
+  const lean = pose.pitch + pose.angles[JOINTS.indexOf('spine') * 3]! + pose.angles[JOINTS.indexOf('chest') * 3]!;
+  const spread = 0.3;
+  const sweep = MathUtils.lerp(spread, 1.35 - 2.95 * swing, weight);
+  setJoint(pose, 'upperArmR', MathUtils.lerp(-lean, 1.46, weight), 0, sweep);
+  setJoint(pose, 'foreArmR', Math.PI / 2 * (1 - weight));
+  setJoint(pose, 'handR', -1.49 * weight, -spread * (1 - weight));
   if (weight > 0) {
     setJoint(pose, 'chest', -0.06 * weight, (swing - 0.5) * weight, 0.22 * weight);
     setJoint(pose, 'upperArmL', -0.38, 0, -0.58);
