@@ -46,6 +46,7 @@ it('cycles four swords on 2 only while F leads, keeps the equipped blade on swap
   sim.events.on('ability:used', payload => { look = rememberLook(look, { type: 'ability:used', payload }); });
   function equipped(name: string) {
     expect(view.root.getObjectByName('F')!.getObjectByName(name + ' sword')).toBeDefined();
+    expect(view.root.getObjectByName('Grass bracelet')?.visible).toBe(name === 'Green');
     expect(sim.fighter.abilityStatus('d2')?.label).toBe(name + ' sword');
   }
   equipped('Gold');
@@ -57,6 +58,7 @@ it('cycles four swords on 2 only while F leads, keeps the equipped blade on swap
   tap('Digit1');
   sim.run(0.5);
   expect(sim.fighter.abilityStatus('d2')).toBeNull();
+  expect(view.root.getObjectByName('Grass bracelet')?.visible).toBe(true);
   tap('Digit2');
   tap('Digit1');
   sim.run(0.5);

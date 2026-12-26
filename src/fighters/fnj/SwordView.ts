@@ -1,4 +1,7 @@
-import { BufferAttribute, BufferGeometry, Color, ExtrudeGeometry, Mesh, MeshStandardMaterial, Path, Shape, Vector2 } from 'three';
+import {
+  BufferAttribute, BufferGeometry, Color, CylinderGeometry, ExtrudeGeometry,
+  Mesh, MeshStandardMaterial, Path, Shape, Vector2,
+} from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SWORDS, type Sword } from './swords';
 
@@ -13,6 +16,33 @@ function octagon(x: number, y: number, rx: number, ry = rx): Point[] {
 
 const points = (outline: Point[]) => outline.map(([x, y]) => new Vector2(x, y));
 
+function paint(part: BufferGeometry, color: number) {
+  const rgb = new Color(color);
+  const colors = new Float32Array(part.getAttribute('position').count * 3);
+  for (let i = 0; i < colors.length; i += 3) rgb.toArray(colors, i);
+  part.setAttribute('color', new BufferAttribute(colors, 3));
+}
+
+/** Three overlapping strips wrap diagonally around the sword forearm. */
+function grassBracelet() {
+  const strips = [0x587b16, 0x8ab324, 0x729915].map((color, i) => {
+    const strip = new CylinderGeometry(0.07, 0.062, 0.039, 8);
+    strip.rotateY(Math.PI / 8).translate(0, (i - 1) * 0.033, 0);
+    const p = strip.getAttribute('position');
+    for (let j = 0; j < p.count; j++) p.setY(j, p.getY(j) + 0.26 * p.getX(j));
+    paint(strip, color);
+    return strip;
+  });
+  const geometry = mergeGeometries(strips);
+  for (const strip of strips) strip.dispose();
+  const band = new Mesh(geometry, new MeshStandardMaterial({ vertexColors: true, flatShading: true }));
+  band.name = 'Grass bracelet';
+  band.position.y = -0.237;
+  band.visible = false;
+  band.castShadow = true;
+  return band;
+}
+
 /** Cut the silhouettes in the blade's XY plane. Increasing depths put the
  * details on both faces, so they read during the backswing too. */
 function buildSword(name: Sword['name']) {
@@ -22,18 +52,15 @@ function buildSword(name: Sword['name']) {
     const shape = new Shape(points(outline));
     if (hole) shape.holes.push(new Path(points(hole)));
     const part = new ExtrudeGeometry(shape, { depth, bevelEnabled: false }).translate(0, guardOffset, -depth / 2);
-    const rgb = new Color(color);
-    const colors = new Float32Array(part.getAttribute('position').count * 3);
-    for (let i = 0; i < colors.length; i += 3) rgb.toArray(colors, i);
-    part.setAttribute('color', new BufferAttribute(colors, 3));
+    paint(part, color);
     parts.push(part);
   }
 
   function grip(base: number, wrap: number) {
-    plate(base, 0.065, [[-0.035, -0.18], [0.035, -0.18], [0.035, 0.18], [-0.035, 0.18]]);
+    plate(base, 0.052, [[-0.028, -0.18], [0.028, -0.18], [0.028, 0.18], [-0.028, 0.18]]);
     for (let i = 0; i < 5; i++) {
       const y = i * 0.06 - 0.16;
-      plate(wrap, 0.073, [[-0.04, y], [0.04, y + 0.028], [0.04, y + 0.049], [-0.04, y + 0.021]]);
+      plate(wrap, 0.06, [[-0.031, y], [0.031, y + 0.028], [0.031, y + 0.049], [-0.031, y + 0.021]]);
     }
   }
 
@@ -65,8 +92,8 @@ function buildSword(name: Sword['name']) {
         [-0.055, 1.24], [0.026, 1], [0.067, 0.66], [0.072, 0.15]]);
       plate(0xc5ec48, 0.059, [[-0.066, 0.15], [-0.06, 0.65], [-0.08, 1.03], [-0.154, 1.4],
         [-0.03, 1.01], [0.003, 0.65], [0.005, 0.15]]);
-      plate(0x66971d, 0.073, [[-0.065, 0.16], [-0.04, 0.1], [-0.04, -0.11], [-0.14, -0.3], [0, -0.22],
-        [0.117, -0.282], [0.04, -0.095], [0.04, 0.1], [0.07, 0.16], [0.23, 0.35], [0.152, 0.329], [0.19, 0.425], [-0.03, 0.22]]);
+      plate(0x66971d, 0.06, [[-0.065, 0.16], [-0.031, 0.1], [-0.031, -0.11], [-0.14, -0.3], [0, -0.22],
+        [0.117, -0.282], [0.031, -0.095], [0.031, 0.1], [0.07, 0.16], [0.23, 0.35], [0.152, 0.329], [0.19, 0.425], [-0.03, 0.22]]);
       plate(0x9acf25, 0.104, [[0.07, 0.11], [-0.192, 0.202], [-0.15, 0.224],
         [-0.247, 0.315], [0.07, 0.217]]);
       plate(0x456d15, 0.108, [[-0.06, 0.186], [0.063, 0.134], [0.063, 0.152], [-0.06, 0.204]]);
@@ -106,6 +133,8 @@ function buildSword(name: Sword['name']) {
 
 /** One draw call on the existing wrist, with the same axis as the slash ribbon. */
 export class SwordView extends Mesh<BufferGeometry, MeshStandardMaterial> {
+  readonly bracelet = grassBracelet();
+
   constructor() {
     super(buildSword(SWORDS[0].name), new MeshStandardMaterial({ vertexColors: true, roughness: 0.48 }));
     this.name = SWORDS[0].name + ' sword';
@@ -118,11 +147,15 @@ export class SwordView extends Mesh<BufferGeometry, MeshStandardMaterial> {
     const name = sword.name + ' sword';
     if (this.name === name) return;
     this.name = name;
+    this.bracelet.visible = sword.name === 'Green';
     this.geometry.dispose();
     this.geometry = buildSword(sword.name);
   }
 
   dispose(): void {
+    this.bracelet.removeFromParent();
+    this.bracelet.geometry.dispose();
+    this.bracelet.material.dispose();
     this.removeFromParent();
     this.geometry.dispose();
     this.material.dispose();

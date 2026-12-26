@@ -17,7 +17,7 @@ export function makeF(): ProceduralRig {
     if (p.joint === 'spine' || p.joint === 'chest') p.color = BLUE;
     if (p.joint === 'hips') p.color = NAVY;
     if (p.joint === 'handR') {
-      p.size = [0.14, 0.135, 0.142];
+      p.size = [0.096, 0.12, 0.102];
       p.at = [0, -0.06, 0];
     }
     if (p.joint.startsWith('foot')) p.color = INK;
@@ -35,12 +35,9 @@ export function makeF(): ProceduralRig {
     box('chest', 0x367530, [0.472, 0.022, 0.255], [0, 0.024, 0.218]),
     box('chest', 0x93e34a, [0.39, 0.025, 0.018], [0, 0.073, 0.354]),
     box('chest', 0x366721, [0.085, 0.075, 0.025], [0, 0.05, 0.355]),
-    // The hilt runs along local Z through the palm. Curl the thumb over the fingers.
-    box('handR', SKIN, [0.056, 0.108, 0.059], [-0.057, -0.096, -0.04], -0.26),
+    // A single slim grip and a small thumb folded over the hilt.
+    box('handR', SKIN, [0.032, 0.069, 0.036], [-0.043, -0.084, -0.028], -0.34),
   );
-  for (let i = 0; i < 4; i++) {
-    parts.push(box('handR', SKIN, [0.127, 0.054, 0.032], [0.008, -0.122, i * 0.036 - 0.054]));
-  }
   for (const side of SIDES) {
     const s = side === 'L' ? -1 : 1;
     parts.push(

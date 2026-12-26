@@ -184,6 +184,7 @@ export class DuoPresenter implements CharacterPresenter {
     this.root.add(this.f.rig.root, this.j.rig.root, this.trail.mesh);
     this.trail.setColor(SWORDS[0].spark);
     this.f.rig.mount('handR', this.blade);
+    this.f.rig.mount('foreArmR', this.blade.bracelet);
     this.unsubscribe = ctx.events.on('ability:used', e => {
       if (e.ability === 'fnj.sword') {
         const sword = SWORDS.find(s => s.name === e.variant);
