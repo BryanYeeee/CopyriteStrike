@@ -1,4 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
+import { Box3, Vector3 } from 'three';
 import { beforeAll, expect, it } from 'vitest';
 import { TrainingDummy } from '../../combat/dummy/TrainingDummy';
 import { Brawler, CRAWLER_SIZE } from '../../combat/enemies/Brawler';
@@ -7,6 +8,9 @@ import { SIM_DT } from '../../core/constants';
 import { listFighters } from '../../fighters/registry';
 import { SWING_ID, type SwingState } from '../../fighters/spidass/webSwing/SwingState';
 import { createSim, testLevel } from '../../movement/testHarness';
+import { Layer } from '../../physics/collisionGroups';
+import { createHit } from '../../physics/PhysicsWorld';
+import { createGiant } from './giant';
 import { ARC, ARENA_TARGETS, BAYS, columns, GATE, installArena, OPPONENTS, RX, RZ, SPAWN } from './layout';
 import { closeDistance } from './pursuit';
 
@@ -26,6 +30,18 @@ function setup(def?: ReturnType<typeof listFighters>[number]) {
 it('matches the 360 m square sandbox floor area without counting the spawn vaults', () => {
   expect((RX * RZ * Math.sin(ARC) * BAYS) / 2).toBeCloseTo(360 * 360);
   expect(new Set(columns.map((c) => c.height)).size).toBeGreaterThan(6);
+});
+
+it('puts a solid giant above the centre while keeping the ground lane open', () => {
+  const { physics } = setup();
+  const { body } = createGiant(physics, { value: false });
+  const bounds = new Box3().setFromObject(body);
+  expect(bounds.min.y).toBeGreaterThan(12);
+  expect(bounds.max.y - bounds.min.y).toBeGreaterThan(90);
+  const hit = createHit();
+  expect(physics.raycast(new Vector3(0, 2, 60), new Vector3(0, 0, -1), 120, Layer.WORLD, hit)).toBe(false);
+  expect(physics.raycast(new Vector3(0, 2, 0), new Vector3(0, 1, 0), 30, Layer.WORLD, hit)).toBe(true);
+  expect(hit.distance).toBeCloseTo(15);
 });
 
 it.each(listFighters())('lets $id leave the spawn tunnel through the arch', (def) => {
