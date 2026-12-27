@@ -31,6 +31,7 @@ export class ClockView {
   private shown = '';
   private readonly caption = document.createElement('span');
   private count = 0;
+  private zone = 0;
 
   constructor() {
     this.element.className = 'gh-clock';
@@ -43,10 +44,12 @@ export class ClockView {
     this.setTime(0);
   }
 
-  setHorde(count: number): void {
-    if (count === this.count) return;
+  setHorde(count: number, zone = 0): void {
+    if (count === this.count && zone === this.zone) return;
     this.count = count;
-    this.caption.textContent = count ? `Horde · ${count.toLocaleString()}` : 'Training';
+    this.zone = zone;
+    const label = zone ? `Zone ${String(zone).padStart(2, '0')}` : 'Horde';
+    this.caption.textContent = count ? `${label} · ${count.toLocaleString()}` : 'Training';
   }
 
   /** Writes only when the displayed second changes. */

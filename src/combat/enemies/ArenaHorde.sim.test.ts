@@ -4,10 +4,11 @@ import { beforeAll, expect, it } from 'vitest';
 import { SIM_DT } from '../../core/constants';
 import { listFighters } from '../../fighters/registry';
 import { createSim, testLevel } from '../../movement/testHarness';
-import { columns, GATE, installArena, SPAWN, WIDTH } from '../../world/colosseum/layout';
+import { columns, GATE, installArena, RX, RZ, SPAWN, WIDTH } from '../../world/colosseum/layout';
+import { zoneAt, ZONE_ANGLE } from '../../world/colosseum/zones';
 import { createCombatHit } from '../CombatWorld';
 import { ArenaHorde, detail } from './ArenaHorde';
-import { clearSpawn, confine } from './arenaFloor';
+import { BASE_RADIUS, clearSpawn, confine } from './arenaFloor';
 import { CROUCH, GiantRig, SWEEP, SWING } from './GiantRig';
 import { guardMesh } from './guardMesh';
 import { legionNames } from './legion';
@@ -218,6 +219,8 @@ it.each([0.499, 0.5])('rolls once for a charged jump, then strikes exactly once 
   let rolls = 0;
   const { crowd, sim, tick } = setup(1250, undefined, () => { rolls++; return roll; });
   const guard = crowd.members.find(m => m.guard)!;
+  // The roll is shared by all guards. Keep other attackers out of this reservation.
+  for (const other of crowd.members) if (other !== guard) other.cooldown = 3;
   const leap = roll < 0.5;
   guard.position.copy(sim.fighter.position).setY(0).z -= leap ? 7 : 2.6;
   guard.cooldown = 0.66;
@@ -338,4 +341,127 @@ it('giants reach the fighter and sweep in a full mixed crowd', () => {
   });
   expect(sweeps).toBeGreaterThan(0);
   expect(jumps).toBe(0);
+});
+
+it('splits each enemy design equally around the oval and restores the same posts on reset', () => {
+  const { crowd } = setup(1250);
+  const posts = crowd.members.map(m => m.position.clone());
+  for (let zone = 0; zone < 10; zone++) {
+    const group = crowd.members.filter(m => m.homeZone === zone);
+    expect(group).toHaveLength(125);
+    expect(group.filter(m => m.giant)).toHaveLength(5);
+    expect(group.filter(m => m.guard)).toHaveLength(100);
+    expect(group.filter(m => m.guard && m.index % 2)).toHaveLength(50);
+    expect(legionNames.map(name => group.filter(m => m.legion === name).length)).toEqual([10, 5, 5]);
+    expect(group.every(m => zoneAt(m.position) === zone)).toBe(true);
+    const patrols = group.filter(m => m.patrol);
+    expect(patrols).toHaveLength(75);
+    expect(patrols.every(m => zoneAt(m.patrol!.end) === zone
+      && clearSpawn(m.patrol!.end.x, m.patrol!.end.z, m.radius - BASE_RADIUS))).toBe(true);
+  }
+  crowd.reset(1250);
+  expect(crowd.members.every((m, i) => m.position.equals(posts[i]))).toBe(true);
+});
+
+it('activates only the gate sector and its two neighbours, including the wraparound', () => {
+  const { crowd, tick } = setup(1250);
+  tick();
+  const moving = crowd.members.filter(m => m.velocity.lengthSq() > 0);
+  expect(moving).toHaveLength(375);
+  expect(new Set(moving.map(m => m.homeZone))).toEqual(new Set([9, 0, 1]));
+});
+
+it('recalls a pursuer to its post instead of chaining through a second neighbour', () => {
+  const { crowd, sim, tick } = setup(1);
+  const m = crowd.members[0], post = m.position.clone();
+  sim.motor.teleport(new Vector3(90, 0, 100));
+  for (let i = 0; i < 120; i++) tick();
+  expect(m.position.distanceTo(post)).toBeGreaterThan(10);
+  sim.motor.teleport(new Vector3(100, 0, 0));
+  for (let i = 0; i < 260; i++) tick();
+  expect(m.position.distanceTo(post)).toBeLessThan(0.5);
+  expect(m.velocity.lengthSq()).toBe(0);
+  sim.motor.teleport(new Vector3(-90, 0, 100));
+  tick();
+  expect(m.velocity.lengthSq()).toBeGreaterThan(0);
+});
+
+it('cancels a pending hit across the outer boundary, even at melee distance', () => {
+  const { crowd, sim, tick } = setup(1);
+  const m = crowd.members[0];
+  m.position.set(5, 0, 3.1);
+  sim.motor.teleport(new Vector3(5, 0, 2.5));
+  m.direction.set(0, 0, -1);
+  m.begin('windup', SIM_DT);
+  tick();
+  expect(sim.fighter.percent).toBe(0);
+  expect(m.phase).toBe('return');
+});
+
+it('hands pursuit to the next group at each boundary in a full lap', () => {
+  const { crowd, sim, tick } = setup(1250);
+  for (let i = 0; i <= 10; i++) {
+    sim.motor.teleport(new Vector3(85 * Math.sin(i * ZONE_ANGLE), 0, 70 * Math.cos(i * ZONE_ANGLE)));
+    tick();
+    const pursuing = crowd.members.filter(m => m.phase !== 'return');
+    expect(pursuing).toHaveLength(375);
+    expect(new Set(pursuing.map(m => m.homeZone))).toEqual(new Set([(i + 9) % 10, i % 10, (i + 1) % 10]));
+  }
+});
+
+it('stops a committed jump at the second border but allows physical knockback through it', () => {
+  const { crowd, sim, tick } = setup(1);
+  const m = crowd.members[0];
+  sim.motor.teleport(new Vector3(5, 0, 4));
+  m.position.set(5, 0.5, 3.06);
+  m.velocity.set(0, 2, -12);
+  m.grounded = false;
+  m.begin('jump', 0.5);
+  tick();
+  expect(zoneAt(m.position)).toBe(1);
+  m.push(new Vector3(0, 0, -12));
+  tick();
+  expect(zoneAt(m.position)).toBe(2);
+  expect(m.phase).toBe('stun');
+});
+
+it('returns the entire gate group to its posts after the fighter switches ends', () => {
+  const { crowd, sim, tick } = setup(1250);
+  const first = crowd.members.filter(m => [9, 0, 1].includes(m.homeZone));
+  for (let i = 0; i < 600; i++) tick();
+  sim.motor.teleport(new Vector3(0, 0, -GATE));
+  for (let i = 0; i < 1200; i++) tick();
+  const stuck = first.filter(m => m.position.distanceTo(m.post) > 0.16);
+  expect(stuck.map(m => m.index)).toEqual([]);
+});
+
+it('keeps defenders ahead after a long gate fight and brings them into combat on a breakout', () => {
+  const { crowd, sim, tick } = setup(1250);
+  for (let i = 0; i < 720; i++) tick();
+  const lane = crowd.members.filter(m => m.homeZone === 0);
+  const defenders = lane.filter(m => m.position.z < 140 && m.velocity.lengthSq() > 0);
+  expect(defenders.length).toBeGreaterThanOrEqual(30);
+  expect(defenders.some(m => m.giant)).toBe(true);
+  expect(defenders.some(m => m.legion)).toBe(true);
+  expect(lane.filter(m => m.position.z > GATE - 30).length).toBeGreaterThan(30);
+
+  for (const z of [120, 64]) {
+    sim.motor.teleport(new Vector3(0, 0, z));
+    const nearby = defenders.filter(m => m.position.distanceTo(sim.fighter.position) < 30);
+    expect(nearby.length).toBeGreaterThanOrEqual(5);
+    for (let i = 0; i < 36; i++) tick();
+    expect(nearby.some(m => m.phase === 'chase' && m.velocity.length() > 8)).toBe(true);
+  }
+});
+
+it('keeps local defenders at different depths throughout the oval', () => {
+  const { crowd } = setup(1250);
+  for (let i = 0; i < 10; i++) {
+    const patrols = crowd.members.filter(m => m.homeZone === i && m.patrol);
+    for (const r of [0.3, 0.6, 0.85]) {
+      const point = new Vector3(r * RX * Math.sin(i * ZONE_ANGLE), 0, r * RZ * Math.cos(i * ZONE_ANGLE));
+      const near = patrols.filter(m => m.post.distanceTo(point) < 35);
+      expect(near.length, `zone ${i} at ${r}`).toBeGreaterThanOrEqual(6);
+    }
+  }
 });

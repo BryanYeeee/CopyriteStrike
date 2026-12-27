@@ -49,6 +49,7 @@ import { buildLevel } from '../world/buildLevel';
 import { createColosseum } from '../world/colosseum/colosseum';
 import { ARENA_TARGETS, OPPONENTS, SPAWN } from '../world/colosseum/layout';
 import { closeDistance } from '../world/colosseum/pursuit';
+import { zoneAt } from '../world/colosseum/zones';
 import { urbanSandbox } from '../world/levels/urbanSandbox';
 import { EventBus } from './EventBus';
 import type { GameEvents } from './events';
@@ -357,6 +358,7 @@ export class Game {
       },
       simTime: () => fighter.motor.simTime,
       hordeSize: () => horde?.members.length ?? 0,
+      hordeZone: () => zoneAt(fighter.position) + 1,
       onTarget: () => fighter.aim.target !== null,
       project: (x, y, z) => {
         projected.set(x, y, z).project(renderer.camera);
@@ -605,7 +607,7 @@ export class Game {
         gameHud.update(frameDt);
         graph.update(frameDt);
         if (arena) {
-          arena.update(tuning.graphics.night, frameDt);
+          arena.update(tuning.graphics.night, frameDt, !!horde?.members.length);
           arena.shadow(snap.position);
           arena.shadow(dummyPresenter.root.position);
           arena.shadow(runnerPresenter.root.position);

@@ -41,6 +41,7 @@ export interface GameHudOptions {
   /** Seconds of simulation so far; the clock counts from the last opponent reset. */
   simTime(): number;
   hordeSize?(): number;
+  hordeZone?(): number;
   /** Whether the crosshair rests on someone. */
   onTarget(): boolean;
   project: Project;
@@ -150,7 +151,8 @@ export class GameHud {
     this.elapsed = 0;
     this.updateTheme();
     this.crosshair.set(this.options.onTarget());
-    this.clock.setHorde(this.options.hordeSize?.() ?? 0);
+    const count = this.options.hordeSize?.() ?? 0;
+    this.clock.setHorde(count, count && this.options.hordeZone?.());
     this.clock.setTime(this.options.simTime() - this.clockStart);
     for (const card of this.cards) card.update();
     this.abilities.update();

@@ -1,6 +1,6 @@
 # Colosseum Horde
 
-The solo Colosseum defaults to **Horde → 1,250 (mixed sizes)**. All three sizes chase the same fighter at once.
+The solo Colosseum defaults to **Horde → 1,250 (mixed sizes)**. All 1,250 enemies stay in the arena. Up to 375 can pursue the fighter at once.
 
 | Scale | Enemies | Height | Collision radius |
 | --- | ---: | ---: | ---: |
@@ -12,7 +12,17 @@ The **5,000 (2× size)** preset uses the same staff guards as the mixed horde. T
 
 - **F8** toggles the selected enemy group. **P** resets the practice targets and enemies. **F4** also respawns the player.
 - **Esc** returns to fighter selection. **F1 → Combat** adjusts the count, pursuit speed, leap chance, punch damage and time between attacks. Changing the count restarts the horde.
-- The clock shows the simulated population. **F2** shows the frame rate. Browser settings are saved locally.
+- The clock shows your zone and the total population. **F2** shows the frame rate. Browser settings are saved locally.
+
+## Pursuit zones
+
+Dashed lines on the sand divide the oval into ten equal-area sectors. Zone 01 contains the spawn gate, Zone 02 is to the right as you enter, and Zone 10 is to the left. The opposite gate is in Zone 06.
+
+Every sector starts with 100 staff guards (50 of each design), 20 Legion units (10 Generals, 5 Wardens and 5 Reavers) and 5 giants. Single-size presets also split evenly across the ten sectors.
+
+In each active mixed sector, 50 enemies pursue immediately and 75 patrol short routes between their posts and a nearby point. Both groups include all three sizes. Patrols join when the fighter gets within 36–52 m of their posts and disengage 16 m beyond that range. This keeps guards on the sand when the fighter draws a crowd into the gate. Each sector places a lead giant on the approach. Single-size presets continue to send everyone in the three active sectors.
+
+An enemy can chase and attack in its original sector and the two sectors that share a side with it. For example, moving from Zone 01 to Zone 02 activates Zone 03 and sends Zone 10 back to its posts. This cancels pending attacks. Crossing a boundary never changes an enemy's home. Knockback and tethers can still carry enemies outside their territory. They walk back when released.
 
 ## Simulation
 
@@ -24,7 +34,7 @@ The 50 armored giants stay on foot. When a giant gets about nine metres from the
 
 The horde is local to the Colosseum. The urban training map and shared practice sessions keep their existing enemy handling. The mannequin is a combat capsule with percentage damage, knockback and effects. No individual Rapier body or scene graph is allocated per mannequin. Practice enemies remain in the match after hits. A red flash signals a punch windup. Punches check distance, direction and sight at impact. A group cooldown spaces out attacks. Dodges are lateral moves and jumps can close the gap.
 
-All agents integrate motion at the game's 60 Hz simulation rate. Mixed hordes spawn the largest bodies first, then smaller bodies fill the gaps. Each size has a spatial grid. Every enemy checks nearby cells in all active grids using the combined spacing of each pair. Movement follows the floor, gate openings and column bases. Static bounds are approximate, especially near corners and roofs. Attacks use physics queries for cover. Dynamic obstacles do not participate in crowd pathfinding.
+Moving agents integrate motion at the game's 60 Hz simulation rate. Patrols steer at 15 Hz. Enemies at inactive posts skip steering and movement. Mixed hordes spawn the largest bodies first, then smaller bodies fill the gaps. Each size has a spatial grid. Each steering update checks nearby cells in all active grids using the combined spacing of each pair. Movement follows the floor, gate openings and column bases. Static bounds are approximate, especially near corners and roofs. Attacks use physics queries for cover. Dynamic obstacles do not participate in crowd pathfinding.
 
 Each enemy's scale determines its spacing and steering distances. Multiply the 1× distances by five or ten for the largest enemies. The mesh triangle counts below apply to the regular mannequins. Each guard design has five instanced mesh levels, with transitions at 10, 18, 38 and 72 metres from the camera. Each Legion design has four instanced mesh levels with transitions at 22, 34 and 62 metres. The giants use eight instanced sets of armor parts, animated with the same joint transforms as the sweep hit test.
 
@@ -36,13 +46,37 @@ Each enemy's scale determines its spacing and steering distances. Multiply the 1
 | 72–150 m | 36–75 m | 48 | 7.5 Hz |
 | 150 m and above | 75 m and above | 24 | 3.75 Hz |
 
-The renderer uses camera distance and the simulation uses player distance. The renderer interpolates positions, removes offscreen enemies and protects the view of the fighter. Each visible design and level of detail uses a shared mesh with per-instance pose data. The most distant level merges the arms with the torso. Damage popups reuse eight slots and flush once per frame so large area attacks do not start hundreds of animations.
+The renderer uses camera distance and the simulation uses player distance. The renderer interpolates positions, removes offscreen enemies and protects the view of the fighter. Each visible design and level of detail uses a shared mesh with per-instance pose data. The most distant level merges the arms with the torso. Horde enemies cast no individual ground shadows. The player and arena keep their existing shadows. Damage popups reuse eight slots and flush once per frame so large area attacks do not start hundreds of animations.
 
 ## Performance checks
 
 Run `npm run check` for the simulation and geometry tests, then `npm run build` for the production bundle. To compare counts, use the same viewport and graphics settings for each fighter. Reset with F4 and P between runs. Allow four seconds to warm up, then compare frame intervals while attacking at the gate and while strafing on the sand. Include area attacks in the comparison. A short run with stationary enemies can significantly overstate the usable count.
 
 ## M2 measurements
+
+### Local patrols with enemy shadows off
+
+At the gate, the 1,250-enemy production build averaged 59.63 FPS for Spidass, 58.88 for J Christ, 60.00 for George Pig, 55.38 for 4V4T4R and 55.50 for M-Man. These were eight-second 1080p combat samples in one Chrome tab on the M2 with a four-second warmup per fighter.
+
+The 20-second 4V4T4R teleport lap described below averaged 46.80 FPS. Two trial laps with individual enemy shadows averaged 44.54 and 42.95 FPS. A same-session control with the previous zones and no patrols averaged 48.40 FPS. Frame times varied even without the new shadows. These measurements do not demonstrate a stable 60 FPS.
+
+To check coverage, wait at the entrance for ten seconds, then move down the middle past the first two rows of columns. In a scripted check at x = 0 and z = 64, there were 50 enemies within 50 m of the fighter after adding patrols, up from zero before.
+
+### Ten pursuit zones before patrols
+
+The 1,250 mixed preset keeps all enemies in play and limits pursuit to 375. Two runs used the same 1920 × 1080 production build in headless Chrome with ANGLE Metal on Apple M2. Each run switched fighters in one tab in the order below. Each fighter sprinted for 2.25 seconds during a four-second warmup, then strafed and used primary attacks for eight measured seconds.
+
+| Fighter | First run FPS | Repeat FPS | First run p99 ms | Repeat p99 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Spidass | 59.88 | 60.00 | 16.8 | 16.8 |
+| J Christ | 60.00 | 60.00 | 16.8 | 16.8 |
+| George Pig | 58.00 | 60.00 | 49.9 | 16.8 |
+| 4V4T4R | 52.75 | 60.00 | 33.5 | 16.8 |
+| M-Man | 60.00 | 60.00 | 16.8 | 16.8 |
+
+The first run had 64 frame intervals above 20 ms out of 2,325. The repeat had none out of 2,400. The repeat matched the pre-zone benchmark below.
+
+A separate test build exposed the fighter motor to the benchmark. It teleported 4V4T4R to the next sector every two seconds while strafing and attacking for 20 seconds. The HUD registered all ten zones on both laps. The first lap averaged 49.90 FPS with a 66.7 ms p99 and 134 intervals over 20 ms. The repeat averaged 60.00 FPS with a 16.8 ms p99 and no intervals over 20 ms. The variation between runs remains unexplained. These short browser timing samples cannot establish a sustained 60 FPS guarantee.
 
 ### After the 4V4T4R effect cleanup
 

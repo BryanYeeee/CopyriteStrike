@@ -3,6 +3,7 @@ import * as T from 'three';
 import { brdf, lightingUniforms, surfaceMap } from './lighting';
 import { noiseField } from '../noiseField';
 import { ARENA_TARGETS, columns, GATE, OPPONENTS, RX, RZ, WIDTH } from './layout';
+import { ZONE_ANGLE, ZONE_COUNT } from './zones';
 
 const MAX_PEOPLE = 1 + Object.keys(ARENA_TARGETS).length + OPPONENTS.length;
 
@@ -15,6 +16,17 @@ function groundMask() {
   ctx.translate(256, 256);
   ctx.fillStyle = 'white';
   ctx.fillRect(-256, -256, 512, 512);
+  // Red stores occlusion. Red minus green gives the painted sector lines, with no extra sampler.
+  ctx.strokeStyle = '#ff00ff';
+  ctx.lineWidth = 0.48;
+  ctx.setLineDash([3, 1.5]);
+  for (let i = 0; i < ZONE_COUNT; i++) {
+    const angle = (i + 0.5) * ZONE_ANGLE;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(RX * Math.sin(angle), RZ * Math.cos(angle));
+    ctx.stroke();
+  }
   for (const { x, z, r } of columns) {
     const ao = ctx.createRadialGradient(x, z, r, x, z, 3.6 * r);
     ao.addColorStop(0, '#000000df');
@@ -55,7 +67,7 @@ const fragmentShader = `
  varying vec3 p,N,base;
  varying vec2 tex;
  uniform sampler2D field,mask;
- uniform bool night;
+ uniform bool night,zoneLines;
  uniform vec4 people[${MAX_PEOPLE}];
  uniform int peopleCount;
  uniform float clock;
@@ -88,7 +100,9 @@ const fragmentShader = `
      float paint=1.-smoothstep(.11,.24+fwidth(d),ring);
      sand=mix(sand,vec3(.94,.76,.5),paint*coarse.r);
      float grit=.18+.53*coarse.g+.34*wind.g+.46*speck+.07*ripple;
-     float shade=texture2D(mask,q/512.+.5).r;
+     vec2 ground=texture2D(mask,q/512.+.5).rg;
+     float shade=ground.r;
+     if(zoneLines)sand=mix(sand,vec3(.32,.066,.028),.88*(ground.r-ground.g));
      float edge=smoothstep(.96,1.01,radial);
      // Dark dressed stone in the vaults wears into the arena sand at the lip.
      float floorMix=smoothstep(gate-1.,gate+3.,abs(q.y)+wind.g*1.7+grain.g);
@@ -185,6 +199,7 @@ export function materials(lights: NightLights) {
     field: { value: noiseField() },
     mask: { value: groundMask() },
     night: { value: false },
+    zoneLines: { value: false },
     people: { value: Array.from({ length: MAX_PEOPLE }, () => new T.Vector4()) },
     peopleCount: { value: 0 },
     clock: { value: 0 },

@@ -1,7 +1,8 @@
 import { Vector3 } from 'three';
 import { SOLIDS } from '../../physics/collisionGroups';
 import { createHit, type PhysicsWorld } from '../../physics/PhysicsWorld';
-import { GATE } from '../../world/colosseum/layout';
+import { RX, RZ } from '../../world/colosseum/layout';
+import { canPursue, zoneAt, ZONE_ANGLE, ZONE_COUNT } from '../../world/colosseum/zones';
 import { mulberry32 } from '../../world/levelKit';
 import type { CombatWorld } from '../CombatWorld';
 import { chestOf, rayCapsule } from '../hitTests';
@@ -10,6 +11,7 @@ import type { Combatant, HitSpec } from '../types';
 import { approach, BASE_RADIUS, cell, clearSpawn, STRIDE } from './arenaFloor';
 import { CHARGE, FLIGHT, RAISE, SLAM, STAFF, staffContact } from './staff';
 import { Mannequin } from './Mannequin';
+import { onPatrol, patrolRoute } from './patrol';
 import { CROUCH, GiantRig, SWEEP, SWING } from './GiantRig';
 
 const _from = new Vector3(), _to = new Vector3(), _dir = new Vector3();
@@ -57,24 +59,44 @@ export class ArenaHorde {
     this.jumpNext = groups.some(g => g.scale === 2) && this.random() < 0.5;
     const random = mulberry32(count);
     const point = new Vector3();
-    // Scatter the largest bodies first, then fill the gaps. Single-size presets keep their spiral.
+    // Place large bodies first. Contiguous zone quotas preserve the guard and Legion variant cycles.
     for (const group of groups) {
       const { scale } = group;
       const end = this.members.length + group.count;
       const head = new Int32Array(STRIDE * STRIDE).fill(-1);
       this.grids.push({ scale, head, start: this.members.length, end });
       const pad = BASE_RADIUS * (scale - 1);
-      for (let i = 0; this.members.length < end; i++) {
-        if (i === 180000) throw new Error('No remaining horde spawn points');
-        const r = Math.sqrt(100 + (mixed ? random() * 18000 : 0.76 * i * scale ** 2));
-        const a = mixed ? random() * Math.PI : i * 2.39996323;
-        const x = Math.cos(a) * r, z = GATE - 20 - Math.abs(Math.sin(a)) * r;
-        if (!clearSpawn(x, z, pad)) continue;
-        if (mixed && this.neighbors(point.set(x, 0, z), scale) > 0) continue;
-        const body = new Mannequin(this.members.length, x, z, scale);
-        this.members.push(body);
-        this.combat.add(body);
-        if (mixed) this.insert(body, head);
+      for (let zone = 0; zone < ZONE_COUNT; zone++) {
+        const quota = Math.floor(group.count / ZONE_COUNT) + Number(zone < group.count % ZONE_COUNT);
+        const limit = this.members.length + quota;
+        // Single-size stress presets use a sunflower spiral per sector so the largest
+        // preset can fill the floor without rejection sampling a near-packed crowd.
+        const samples = Math.ceil(quota * 1.08) + 3;
+        for (let i = 0; this.members.length < limit; i++) {
+          if (i === 180000) throw new Error('No remaining horde spawn points');
+          const scatter = mixed || i >= samples;
+          // Keep a lead giant on the open approach and patrols at different depths.
+          const lead = scale === 10 && i === 0;
+          const fraction = lead ? 0.5 : scatter ? random() : (0.5 + i * 0.61803398875) % 1;
+          const r = lead ? 0.83 : Math.sqrt(scatter ? random() : (i + 0.5) / samples) * (1 - (3 + pad) / RZ);
+          const angle = (zone + fraction - 0.5) * ZONE_ANGLE;
+          const x = Math.sin(angle) * RX * r, z = Math.cos(angle) * RZ * r;
+          if (!clearSpawn(x, z, pad)) continue;
+          if (mixed && this.neighbors(point.set(x, 0, z), scale) > 0) continue;
+          const body = new Mannequin(this.members.length, x, z, scale);
+          if (mixed) {
+            body.facingYaw = angle;
+            // Each size group is a multiple of five per zone. Two pursue immediately,
+            // three guard the approach until the fighter reaches their stretch of sand.
+            if (body.index % 5 >= 2) {
+              body.patrol = patrolRoute(body);
+              if (body.patrol) body.begin('patrol', 0);
+            }
+          }
+          this.members.push(body);
+          this.combat.add(body);
+          if (mixed) this.insert(body, head);
+        }
       }
     }
     if (mixed) for (const grid of this.grids) grid.head.fill(-1);
@@ -91,6 +113,7 @@ export class ArenaHorde {
     this.untilAttack -= dt;
     this.untilSweep -= dt;
     this.frame++;
+    const playerZone = zoneAt(player.position);
     // Build the grid before moving anyone. Use previous positions for symmetric separation.
     for (const { head, start, end } of this.grids) {
       for (let i = start; i < end; i++) {
@@ -102,9 +125,6 @@ export class ArenaHorde {
     for (let i = 0; i < this.members.length; i++) {
       const m = this.members[(i + this.first) % this.members.length];
       const p = m.position;
-      // LOD and action thresholds are in unscaled mannequin space.
-      const d2 = p.distanceToSquared(player.position) / (m.scale ** 2);
-      const level = detail(d2);
       const interrupted = m.phase === 'stun' || m.tether || m.reel || m.hitstop > 0;
       const effects = this.combat.effectsFor(m.id);
       if (m.hitstop > 0 || effects.root > 0) {
@@ -119,7 +139,39 @@ export class ArenaHorde {
       m.remaining -= dt;
       if (interrupted) {
         if (!m.reel && !m.tether && m.remaining <= 0 && m.grounded) m.begin('chase', 0);
+      } else if (!canPursue(m.homeZone, playerZone) || !canPursue(m.homeZone, zoneAt(p))) {
+        // Cancel actions before contact checks. External launches and tethers remain physical.
+        m.begin('return', 0);
+        const distanceSq = (m.post.x - p.x) ** 2 + (m.post.z - p.z) ** 2;
+        if (distanceSq < 0.15 ** 2 && m.grounded) {
+          if (m.velocity.lengthSq() > 0) m.facingYaw = Math.atan2(m.post.x, m.post.z);
+          m.velocity.set(0, 0, 0);
+          continue;
+        }
+        approach(p, m.post, m.direction, m.radius - BASE_RADIUS);
+        const speed = Math.min(this.tuning.enemySpeed * (1 - effects.slow), Math.sqrt(distanceSq) / dt);
+        m.velocity.x = m.direction.x * speed;
+        m.velocity.z = m.direction.z * speed;
+        m.facingYaw = Math.atan2(-m.direction.x, -m.direction.z);
+      } else if (onPatrol(m, player.position)) {
+        const starting = m.phase !== 'patrol';
+        m.begin('patrol', 0);
+        // A patrol changes direction slowly. Stagger steering at 15 Hz.
+        if (starting || this.frame === 1 || ((this.frame + m.index) & 3) === 0) {
+          const route = m.patrol;
+          if (starting) route.outbound = false;
+          let target = route.outbound ? route.end : m.post;
+          if (p.distanceToSquared(target) < 1) {
+            route.outbound = !route.outbound;
+            target = route.outbound ? route.end : m.post;
+          }
+          const pace = p.distanceToSquared(m.post) > 22 ** 2 ? this.tuning.enemySpeed : 2.5 + 0.25 * m.scale;
+          this.walk(m, target, Math.min(2 * p.distanceTo(target), pace), 0, 2, effects.slow);
+        }
       } else {
+        const resumed = m.phase === 'return' || m.phase === 'patrol';
+        const d2 = p.distanceToSquared(player.position) / (m.scale ** 2);
+        const level = detail(d2);
         if (m.phase === 'sweep') this.sweep(m, player, dt);
         if (m.phase === 'charge' && m.remaining <= 0) {
           // Commit to the takeoff line. The player can sidestep or break sight.
@@ -144,11 +196,18 @@ export class ArenaHorde {
         // Stagger steering at 60, 30, 15, 7.5 and 3.75 Hz. Motion stays at 60 Hz.
         if (m.phase === 'windup' || m.phase === 'punch' || m.phase === 'sweep'
           || m.phase === 'charge' || m.phase === 'staff') m.velocity.set(0, 0, 0);
-        else if (m.phase !== 'jump' && m.phase !== 'vault' && (this.frame === 1 || ((this.frame + m.index) & ((1 << level) - 1)) === 0)) {
+        else if (m.phase !== 'jump' && m.phase !== 'vault' && (resumed || this.frame === 1 || ((this.frame + m.index) & ((1 << level) - 1)) === 0)) {
           this.steer(m, player, level, effects.slow);
         }
       }
       m.move(dt, this.tuning);
+      // Dodges, separation, and committed jumps must also obey the home boundary.
+      // A fighter can still knock an enemy out, and it can walk back from there.
+      if (!interrupted && m.phase !== 'return' && !canPursue(m.homeZone, zoneAt(p))) {
+        p.x = m.previous.x;
+        p.z = m.previous.z;
+        m.velocity.x = m.velocity.z = 0;
+      }
     }
     for (const { head, scale, start, end } of this.grids) {
       for (let i = start; i < end; i++) {
@@ -206,9 +265,7 @@ export class ArenaHorde {
   }
 
   private steer(m: Mannequin, player: Combatant, level: number, slow: number): void {
-    const p = m.previous, dir = m.direction;
-    approach(p, player.position, dir, m.radius - BASE_RADIUS);
-    m.facingYaw = Math.atan2(-dir.x, -dir.z);
+    const p = m.previous;
     const side = m.index % 2 ? 1 : -1;
     const distance = Math.sqrt(p.distanceToSquared(player.position));
     const standoff = (m.giant ? 0.89 : 1.15) * m.scale;
@@ -216,6 +273,13 @@ export class ArenaHorde {
     let strafe = 0;
     if (m.phase === 'circle') { forward = (distance - 2 * m.scale) * 2; strafe = 3 * side; }
     if (m.phase === 'dodge') { forward = -2; strafe = 6 * side; }
+    this.walk(m, player.position, forward, strafe, level, slow);
+  }
+
+  private walk(m: Mannequin, target: Vector3, forward: number, strafe: number, level: number, slow: number): void {
+    const p = m.previous, dir = m.direction;
+    approach(p, target, dir, m.radius - BASE_RADIUS);
+    m.facingYaw = Math.atan2(-dir.x, -dir.z);
     const neighbors = this.neighbors(p, m.scale, m.index);
     const { x, z } = this.separation;
     forward /= 1 + 0.22 * neighbors * neighbors;

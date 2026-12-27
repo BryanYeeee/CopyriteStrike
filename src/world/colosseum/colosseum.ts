@@ -24,9 +24,10 @@ export function createColosseum(
   const { uniforms } = surfaces;
   prepareLighting(renderer, scene, uniforms);
   return {
-    update(night: boolean, dt: number) {
+    update(night: boolean, dt: number, zoneLines: boolean) {
       uniforms.clock.value += dt;
       uniforms.night.value = night;
+      uniforms.zoneLines.value = zoneLines;
       uniforms.peopleCount.value = 0;
     },
     shadow(position: T.Vector3, scale = 1) {

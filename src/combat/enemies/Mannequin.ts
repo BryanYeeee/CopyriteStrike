@@ -1,12 +1,14 @@
 import { Vector3 } from 'three';
+import { zoneAt } from '../../world/colosseum/zones';
 import { bounceSpeed } from '../bounce';
 import type { CombatTuning } from '../tuning';
 import type { Combatant, Landing, Reel, Tethered } from '../types';
 import { crouchAmount, SWEEP } from './GiantRig';
 import { LEGION_HEIGHT, legionType, type Legion } from './legion';
 import { BASE_RADIUS, confine } from './arenaFloor';
+import type { Patrol } from './patrol';
 
-export type Motion = 'chase' | 'circle' | 'dodge' | 'jump' | 'windup' | 'punch' | 'charge' | 'vault' | 'staff' | 'sweep' | 'stun';
+export type Motion = 'patrol' | 'return' | 'chase' | 'circle' | 'dodge' | 'jump' | 'windup' | 'punch' | 'charge' | 'vault' | 'staff' | 'sweep' | 'stun';
 
 export class Mannequin implements Combatant {
   readonly id: string;
@@ -23,6 +25,9 @@ export class Mannequin implements Combatant {
     return (1.86 - drop) * this.scale;
   }
   readonly weight = 100;
+  readonly post: Vector3;
+  readonly homeZone: number;
+  patrol?: Patrol;
   readonly position = new Vector3();
   readonly previous = new Vector3();
   readonly velocity = new Vector3();
@@ -41,6 +46,8 @@ export class Mannequin implements Combatant {
   next = -1;
 
   constructor(readonly index: number, x: number, z: number, readonly scale: number) {
+    this.post = new Vector3(x, 0, z);
+    this.homeZone = zoneAt(this.post);
     this.giant = scale === 10;
     this.guard = scale === 2;
     if (scale === 5) this.legion = legionType(index);
