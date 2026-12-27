@@ -17,8 +17,10 @@ const LEFT = { upper: 'upperArmL', fore: 'foreArmL', hand: 'handL' } as const;
 const ARMS = ['upperArmL', 'foreArmL', 'upperArmR', 'foreArmR'] as const;
 
 export class JView extends Actor {
-  /** What his hand is holding on to, if anything: the ball, or the end of the bat. */
+  /** What his hand is holding on to, if anything: the ball. */
   held: Readonly<Vector3> | null = null;
+  /** Which way the bat in both his hands points. */
+  bat: Readonly<Vector3> | null = null;
   private move: JMove = jMoveFor(undefined);
 
   constructor() {
@@ -28,7 +30,7 @@ export class JView extends Actor {
 
   protected choose(cue: string | undefined): void {
     this.move = jMoveFor(cue);
-    if (cue && !cue.startsWith('jab')) this.mirrored = false; // the big ones are right-handed
+    if (!cue?.startsWith('jab')) this.mirrored = !!this.move.left; // the rest are one-handed
   }
 
   protected shape({ q, weight }: Readonly<Stroke>): void {
@@ -83,15 +85,28 @@ export class JView extends Actor {
     const [arm, other] = this.mirrored ? [LEFT, RIGHT] : [RIGHT, LEFT];
     const { fist: resting, punch } = GOLD_ARM;
     const holding = !!this.held && (weight <= 0 || !!move.holds);
-    const striking = weight > 0 && !move.holds;
+    const striking = weight > 0 && !move.holds && !move.leg && !move.shades;
     const reach = !striking ? 0 : weight * (move.overhead ? MathUtils.smoothstep(up, 0, 0.3) : MathUtils.smoothstep(up, 0.28, 1)) *
       (1 - MathUtils.smoothstep(down, 0.2, 0.94));
     const size = MathUtils.lerp(resting, punch * move.heft, striking ? weight * (1 - MathUtils.smoothstep(down, 0.3, 1)) : 0);
-    this.arm(arm, reach, size, move.overhead ? up : 1);
+    this.arm(arm, reach, size, move.overhead || move.round ? up : 1);
+    this.kick(move.leg ? weight * MathUtils.smoothstep(up, 0.45, 1) * (1 - MathUtils.smoothstep(down, 0.2, 0.9)) : 0);
+    if (move.shades && weight > 0) this.shade(weight);
     if (striking && move.overhead) this.arm(other, reach, size * 0.8, up);
     else {
       rig.swell(other.fore, 1, 1);
       rig.swell(other.hand, 1, 1);
+    }
+    if (this.bat) {
+      // Both hands on it, out in front of whichever way it goes.
+      for (const side of [RIGHT, LEFT]) {
+        rig.jointPosition(side.upper, _shoulder);
+        rig.jointPosition('chest', _dir).addScaledVector(this.bat, 1.1 * rig.root.scale.x).sub(_shoulder);
+        rig.aim(side.upper, _dir, 1);
+        rig.aim(side.fore, _dir, 1);
+        rig.straighten(side.hand, 1);
+      }
+      return;
     }
     if (!holding) return;
     rig.jointPosition(RIGHT.upper, _shoulder);
@@ -112,8 +127,10 @@ export class JView extends Actor {
       _dir.subVectors(this.aim, _shoulder);
       const length = _dir.length() / rig.root.scale.x;
       if (fall < 1) {
-        // Down over his head from behind.
-        _over.copy(_dir).setY(0).normalize().multiplyScalar(-0.35).add(UP);
+        // Down over his head from behind, or round from the side.
+        _over.copy(_dir).setY(0).normalize();
+        if (this.move.round) _over.applyAxisAngle(UP, this.mirrored ? 1.9 : -1.9);
+        else _over.multiplyScalar(-0.35).add(UP);
         _dir.normalize().lerp(_over, 1 - MathUtils.smoothstep(fall, 0.45, 1) ** 2);
       }
       rig.aim(arm.upper, _dir, reach);
@@ -124,6 +141,37 @@ export class JView extends Actor {
     const width = 1 + 1.65 * reach;
     rig.swell(arm.fore, width, stretch);
     rig.swell(arm.hand, fist / width, fist / stretch);
+  }
+
+  /** A leg as long as it takes. */
+  private kick(reach: number): void {
+    const { rig } = this;
+    if (reach > 0) {
+      rig.jointPosition('thighR', _shoulder);
+      _dir.subVectors(this.aim, _shoulder);
+      const length = _dir.length() / rig.root.scale.x;
+      rig.aim('thighR', _dir, reach);
+      rig.aim('shinR', _dir, reach);
+      const stretch = 1 + reach * Math.max(0, (length - LEG[0]) / LEG[1] - 1);
+      const width = 1 + 0.9 * reach, foot = 1 + 2.2 * reach;
+      rig.swell('shinR', width, stretch);
+      rig.swell('footR', foot / width, foot / stretch);
+    } else {
+      rig.swell('shinR', 1, 1);
+      rig.swell('footR', 1, 1);
+    }
+  }
+
+  /** A hand over his eyes, to see how far they went. */
+  private shade(weight: number): void {
+    const { rig } = this;
+    rig.jointPosition('upperArmL', _shoulder);
+    rig.jointPosition('head', _dir);
+    const { scale, rotation } = rig.root;
+    _over.set(-Math.sin(rotation.y), 0, -Math.cos(rotation.y));
+    _dir.addScaledVector(_over, 0.55 * scale.x).addScaledVector(UP, 0.42 * scale.x).sub(_shoulder);
+    rig.aim('upperArmL', _over.multiplyScalar(0.6).addScaledVector(UP, 0.5), weight);
+    rig.aim('foreArmL', _dir, weight);
   }
 
   dispose(): void { this.rig.dispose(); }

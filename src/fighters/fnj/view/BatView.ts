@@ -1,15 +1,25 @@
-// A big wooden baseball bat for J's demon-pair attack: twirled, cocked, and swung through (§9.3).
+// J's big wooden baseball bat (§9.3): twirled, cocked behind his right shoulder, then swung level all
+// the way round him, with a trail.
 import { BufferAttribute, Color, CylinderGeometry, MathUtils, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { SwordTrail } from '../../../presentation/SwordTrail';
 
 const UP = new Vector3(0, 1, 0);
 const _flat = new Vector3();
-const _dir = new Vector3();
-/** Shares of the time to contact, as in the sim's defaults. */
-const TWIRL = 0.48;
-const LIFT = 0.77;
+/** Shares of the time to contact: the twirl ends, and the swing starts. */
+const TWIRL = 0.42;
+const SWING = 0.68;
+/** Swung by hand, the twirl is already over. */
+const SWING_BY_HAND = 0.35;
+/** Round him from the target, to his right (-): cocked, and where the follow-through ends (rad). */
+const COCKED = -2.7;
+const PAST = 3.5;
+/** Radians a second while it is kept twirling. */
+const SPIN = 17;
 const LONGEST = 5;
 const SHORTEST = 1.6;
+const IDLE_LENGTH = 2;
+const GROW = 0.1;
 
 /** One metre long, handle at the origin, along +Y. */
 function build() {
@@ -31,49 +41,103 @@ function build() {
 export class BatView {
   readonly mesh = new Mesh(build(), new MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }));
   private readonly target = new Vector3();
+  readonly trail = new SwordTrail();
+  private twirl = TWIRL;
+  private swing = SWING;
+  /** Twirled for as long as he likes. */
+  private idle = false;
+  private grown = 0;
+  private angle = 0;
+  private lift = 0;
+  private length = 1;
   private time = Infinity;
   private contact = 1;
   private duration = 0;
 
   constructor() {
+    this.trail.setColor(0xffd9a0);
     this.mesh.visible = false;
     this.mesh.castShadow = true;
   }
 
-  /** A point along it, for the arm that swings it. */
-  readonly end = new Vector3();
+  /** Which way it points, for the arms that swing it. */
+  readonly way = new Vector3(0, 1, 0);
+
+  /** Keeps it twirling until `start`. */
+  hold(): void {
+    this.idle = true;
+    this.time = this.grown = 0;
+  }
 
   start(duration: number, contact: number, x: number, y: number, z: number): void {
+    this.twirl = this.idle ? 0 : TWIRL;
+    this.swing = this.idle ? SWING_BY_HAND : SWING;
+    if (!this.idle) this.grown = 0;
+    this.idle = false;
     this.time = 0;
     this.duration = duration;
     this.contact = duration * contact;
     this.target.set(x, y, z);
   }
 
-  stop(): void { this.time = Infinity; }
+  stop(): void {
+    this.time = Infinity;
+    this.idle = false;
+  }
 
-  update(dt: number, hand: Readonly<Vector3>): void {
+  /** Before his pose: where it points. `feet`, `yaw`: his. */
+  update(dt: number, feet: Readonly<Vector3>, yaw: number): void {
     this.time += dt;
-    this.mesh.visible = this.time < this.duration;
+    this.mesh.visible = this.idle || this.time < this.duration;
     if (!this.mesh.visible) return;
+    this.grown = Math.min(1, this.grown + dt / GROW);
+    if (this.idle) {
+      this.angle = COCKED + 0.5 * Math.sin(SPIN * 0.5 * this.time);
+      this.lift = 1.1 + 0.35 * Math.cos(SPIN * this.time);
+      this.length = IDLE_LENGTH;
+      _flat.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+    } else this.sweep(feet);
+    // + is to his left, so it comes round from his right.
+    this.way.copy(_flat).applyAxisAngle(UP, this.angle).multiplyScalar(Math.cos(this.lift)).addScaledVector(UP, Math.sin(this.lift));
+  }
+
+  private sweep(feet: Readonly<Vector3>): void {
+    const { twirl, swing } = this;
     const t = this.time / this.contact;
     const after = Math.max(0, (this.time - this.contact) / (this.duration - this.contact));
-    _flat.subVectors(this.target, hand);
-    const length = MathUtils.clamp(_flat.length() * 1.1, SHORTEST, LONGEST);
-    _flat.setY(0).normalize();
-    // Angle round him from the target: cocked behind, level on contact, and on round.
-    const swing = MathUtils.smoothstep(t, LIFT, 1);
-    const angle = t < TWIRL ? -2.4 - 4 * Math.PI * (1 - t / TWIRL) : t < 1 ? -2.4 * (1 - swing) : 2.2 * (1 - (1 - after) ** 2);
-    const lift = t < 1 ? 0.9 * (1 - swing) : 0.5 * after;
-    _dir.copy(_flat).applyAxisAngle(UP, -angle).multiplyScalar(Math.cos(lift)).addScaledVector(UP, Math.sin(lift));
-    this.mesh.quaternion.setFromUnitVectors(UP, _dir);
-    this.mesh.position.copy(hand);
-    this.end.copy(hand).addScaledVector(_dir, 1.5);
-    const grow = MathUtils.smoothstep(t, 0, TWIRL) * (1 - MathUtils.smoothstep(after, 0.6, 1));
-    this.mesh.scale.setScalar(Math.max(1e-3, length * grow));
+    _flat.subVectors(this.target, feet).setY(0);
+    this.length = MathUtils.clamp(_flat.length(), SHORTEST, LONGEST);
+    _flat.normalize();
+    const wound = MathUtils.smoothstep(t, twirl, swing);
+    if (t < twirl) {
+      this.angle = COCKED - 4 * Math.PI * (1 - t / twirl);
+      this.lift = 0.8;
+    } else if (t < 1) {
+      // Level well before it gets there, and fastest as it does.
+      const k = Math.max(0, (t - swing) / (1 - swing));
+      this.angle = COCKED * (1 - k ** 1.7);
+      this.lift = t < swing ? MathUtils.lerp(0.8, 0.45, wound) : 0.45 * Math.max(0, 1 - 2.5 * k);
+    } else {
+      this.angle = PAST * (1 - (1 - Math.min(1, after / 0.8)) ** 2.4);
+      this.lift = 0.3 * after;
+    }
+    if (after > 0.75) this.grown = Math.min(this.grown, (1 - after) / 0.25);
+  }
+
+  /** After his pose: in his hand. */
+  place(dt: number, hand: Readonly<Vector3>): void {
+    const t = this.time / this.contact;
+    if (this.mesh.visible) {
+      this.mesh.quaternion.setFromUnitVectors(UP, this.way);
+      this.mesh.position.copy(hand);
+      this.mesh.scale.setScalar(Math.max(1e-3, this.length * this.grown));
+    }
+    const cutting = this.mesh.visible && !this.idle && t > this.swing && this.time < this.contact + 0.45 * (this.duration - this.contact);
+    this.trail.update(dt, cutting, this.mesh, this.length);
   }
 
   dispose(): void {
+    this.trail.dispose();
     this.mesh.removeFromParent();
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();

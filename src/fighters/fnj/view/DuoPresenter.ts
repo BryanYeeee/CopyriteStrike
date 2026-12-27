@@ -35,6 +35,8 @@ const SNAP_DISTANCE = 6;
 /** Moving this much faster or slower than the leader, the partner looks where it runs (m/s). */
 const SCAMPER = 2.5;
 
+const J_CUE = 0xffcb39;
+
 const ahead = ({ yaw, rig: { root: { position: p } } }: JView): [number, number, number] =>
   [p.x - 3 * Math.sin(yaw), p.y + SIZE, p.z - 3 * Math.cos(yaw)];
 
@@ -49,6 +51,8 @@ export class DuoPresenter implements CharacterPresenter {
   private readonly cue = new SwapCue();
   private readonly bat = new BatView();
   private readonly ball = new BallView();
+  /** The ring is J's: RMB, not 2. */
+  private cueJ = false;
   private grass = true;
   private readonly anim: AnimationTuning;
   private readonly unsubscribe: () => void;
@@ -60,7 +64,7 @@ export class DuoPresenter implements CharacterPresenter {
 
   constructor(ctx: PresenterContext) {
     this.anim = ctx.store.register(animationSection, { owner: ctx.def.id });
-    this.root.add(this.f.rig.root, this.j.rig.root, this.trail.mesh, this.cracks.mesh, this.bat.mesh, this.ball.mesh, this.ball.armMesh, ...this.whip.meshes, this.cue.mesh, this.aura.mesh);
+    this.root.add(this.f.rig.root, this.j.rig.root, this.trail.mesh, this.cracks.mesh, this.bat.mesh, this.bat.trail.mesh, this.ball.mesh, this.ball.armMesh, ...this.whip.meshes, this.cue.mesh, this.aura.mesh);
     this.trail.setColor(PAIRS[0].spark);
     this.unsubscribe = ctx.events.on('ability:used', (e) => this.onAbility(e));
   }
@@ -90,17 +94,25 @@ export class DuoPresenter implements CharacterPresenter {
         }
         return;
       case 'fnj.big':
+        if (e.variant === 'spin') {
+          this.ball.spin(e.duration ?? 0);
+          return;
+        }
+        if (e.variant === 'twirl') {
+          this.bat.hold();
+          this.j.prepare(Math.max(0.05, e.duration ?? 0), 'bat');
+          return;
+        }
         if (!e.duration || !e.charge || e.x == null || e.y == null || e.z == null) return;
-        if (e.variant !== 'hammer') this.j.takeLead(); // the flash that says something big is coming
+        if (e.variant !== 'hammer' && e.variant !== 'swing') this.j.takeLead(); // the flash that says something big is coming
         if (e.variant === 'flail') {
           this.ball.wind(e.duration);
           this.j.start(e.duration * 1.1, 1 / 1.1, ...ahead(this.j), 'wind-free');
           return;
         }
-        if (e.variant === 'bat') {
-          this.bat.start(e.duration, e.charge, e.x, e.y, e.z);
-        }
-        this.j.start(e.duration, e.charge, e.x, e.y, e.z, e.variant);
+        const swings = e.variant === 'bat' || e.variant === 'swing';
+        if (swings) this.bat.start(e.duration, e.charge, e.x, e.y, e.z);
+        this.j.start(e.duration, e.charge, e.x, e.y, e.z, swings ? 'bat' : e.variant);
         return;
       case 'fnj.orbit':
         this.ball.orbit(e.variant === 'on');
@@ -110,7 +122,16 @@ export class DuoPresenter implements CharacterPresenter {
         this.ball.fling(e.duration, e.charge, e.x, e.y, e.z);
         this.j.start(e.duration, e.charge, e.x, e.y, e.z, 'throw');
         return;
+      case 'fnj.watch':
+        if (e.duration && e.x != null && e.y != null && e.z != null && !this.j.attacking) this.j.start(e.duration, 0.5, e.x, e.y, e.z, 'watch');
+        return;
       case 'fnj.cue': {
+        this.cueJ = e.variant === 'heavy';
+        if (this.cueJ) {
+          this.cue.start(J_CUE, e.duration ?? 0);
+          this.j.takeLead();
+          return;
+        }
         const next = PAIRS[(PAIRS.findIndex((p) => p.id === e.variant) + 1) % PAIRS.length]!;
         this.cue.start(next.spark, e.duration ?? 0);
         this.f.takeLead(next.spark);
@@ -206,17 +227,19 @@ export class DuoPresenter implements CharacterPresenter {
       partnerYaw += selectionBlend * angleDelta(partnerYaw, yaw);
     }
     this.f.grip = this.whip.grip;
+    this.bat.update(dt, this.j.feet, this.j.yaw);
+    this.j.bat = this.bat.mesh.visible ? this.bat.way : null;
     lead.update(snap, dt, this.anim, leadYaw, speed);
     partner.update(snap, dt, this.anim, partnerYaw, stride);
     this.whip.update(dt, this.f, this.grass);
     this.f.blade.bare(this.whip.out);
-    this.cue.update(dt, this.f.feet);
+    this.cue.update(dt, (this.cueJ ? this.j : this.f).feet);
     this.trail.update(dt, this.f.sweeping && !this.whip.out, this.f.blade, BLADE_LENGTH);
     this.aura.update(dt, this.f.rig.root, this.f.blade);
     this.cracks.update(dt);
     this.ball.update(dt, this.j.rig.root.position, this.j.rig.socket('handR', _side));
-    this.bat.update(dt, this.j.rig.socket('handR', _side));
-    this.j.held = this.ball.shown ? this.ball.position : this.bat.mesh.visible ? this.bat.end : null;
+    this.j.held = this.ball.shown ? this.ball.position : null;
+    this.bat.place(dt, this.j.rig.socket('handR', _side));
   }
 
   /** Each body turns on its own, so a swap never spins one of them. */

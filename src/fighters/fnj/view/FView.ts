@@ -28,7 +28,8 @@ export class FView extends Actor implements Lash {
   readonly blade = new SwordView();
   move: Swing = moveFor(undefined);
   /** Someone his blade has hold of: he braces and points at them. */
-  grip: Readonly<Vector3> | null = null;
+  set grip(at: Readonly<Vector3> | null) { this.watching = at; }
+  get grip(): Readonly<Vector3> | null { return this.watching; }
   private brace = 0;
   /** Which way the arm, forearm and blade point, and did when this stroke began. */
   private readonly ways = [new Vector3(), new Vector3(), new Vector3()] as const;

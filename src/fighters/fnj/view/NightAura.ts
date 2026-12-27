@@ -23,7 +23,7 @@ export class NightAura {
 
   haste(variant: string | undefined, duration: number): void {
     this.casting = this.castTime = variant === 'cast' ? duration : 0;
-    this.left = variant === 'on' ? duration : 0;
+    if (variant !== 'cast') this.left = variant === 'on' ? duration : 0;
   }
 
   update(dt: number, body: Object3D, blade: Object3D): void {

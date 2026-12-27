@@ -50,6 +50,9 @@ export class BallView {
   private angle = 0;
   private tight = 0;
   private loud = 0;
+  private spinning = false;
+  private growing = 1;
+  private full = 0;
   private winding = 0;
   private time = Infinity;
   private contact = 0;
@@ -67,10 +70,18 @@ export class BallView {
 
   orbit(on: boolean): void { this.orbiting = on; }
 
+  /** By hand (§10): it grows to full size over `grow`, whirling faster, until it is thrown. */
+  spin(grow: number): void {
+    this.spinning = true;
+    this.growing = Math.max(grow, 1e-3);
+    this.full = 0;
+  }
+
   /** The whirl closes in and speeds up: something is coming. */
   wind(duration: number): void { this.winding = duration; }
 
   fling(duration: number, contact: number, x: number, y: number, z: number): void {
+    this.spinning = false;
     this.winding = this.time = 0;
     this.duration = duration;
     this.contact = duration * contact;
@@ -79,7 +90,7 @@ export class BallView {
   }
 
   stop(): void {
-    this.orbiting = false;
+    this.orbiting = this.spinning = false;
     this.winding = 0;
     this.time = Infinity;
   }
@@ -88,14 +99,16 @@ export class BallView {
     this.time += dt;
     this.winding = Math.max(0, this.winding - dt);
     const flung = this.time < this.duration;
-    const out = this.orbiting || this.winding > 0 || flung;
+    if (this.spinning) this.full = Math.min(1, this.full + dt / this.growing);
+    const out = this.orbiting || this.spinning || this.winding > 0 || flung;
     this.size = MathUtils.clamp(this.size + (out ? dt : -dt) / GROW, 0, 1);
     this.mesh.visible = this.armMesh.visible = this.size > 0;
     if (!this.mesh.visible) return;
     const share = 1 - Math.exp(-14 * dt);
     this.tight += ((this.winding > 0 ? 1 : 0) - this.tight) * share;
     this.loud += ((this.winding > 0 || flung ? 1 : 0) - this.loud) * share;
-    this.angle += SPIN * (1 + 1.6 * this.tight) * dt;
+    if (this.spinning) this.loud = this.full;
+    this.angle += SPIN * (1 + 1.6 * this.tight + (this.spinning ? 1.2 * this.full : 0)) * dt;
     const reach = ORBIT * (1 - 0.5 * this.tight) * this.size;
     const { position } = this.mesh;
     position.set(

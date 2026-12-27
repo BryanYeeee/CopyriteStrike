@@ -42,6 +42,8 @@ export abstract class Actor {
   sweeping = false;
   /** Every other strike of a run is mirrored: the other fist. */
   protected mirrored = false;
+  /** Turns to this while it isn't striking. */
+  protected watching: Readonly<Vector3> | null = null;
   /** Where the body faces before a strike turns it. */
   yaw = 0;
   /** Where it stands, before a hop or a step into the strike. */
@@ -160,6 +162,10 @@ export abstract class Actor {
       if (this.free) this.carryAim(yaw);
       _dir.subVectors(this.aim, root.position);
       face = stroke.weight * angleDelta(yaw, yawFromDirection(_dir.x, _dir.z));
+    }
+    else if (this.watching) {
+      _dir.subVectors(this.watching, root.position);
+      face = angleDelta(yaw, yawFromDirection(_dir.x, _dir.z));
     }
     this.faced = moveToward(this.faced, face, FACE_RATE * dt);
     yaw += this.faced;
