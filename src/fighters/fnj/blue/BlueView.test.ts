@@ -41,15 +41,16 @@ it('keeps his wings out of his head, whatever he does', () => {
   const worst: Record<string, number> = {};
   const measure = (view: BlueView, what: string): void => {
     const wings: Object3D[] = [];
-    let head: Object3D | null = null;
+    // His head joint carries his bite's teeth, so it can be found by them.
+    const head = view.head;
     view.rig.root.updateMatrixWorld(true);
-    view.rig.root.traverse((o) => { if (o.name === 'wing') wings.push(o); if (o.name === 'face') head = o; });
+    view.rig.root.traverse((o) => { if (o.name === 'wing') wings.push(o); });
     expect(wings).toHaveLength(2);
     for (const wing of wings) for (const part of wing.children as Mesh[]) {
       const shape = part.geometry.getAttribute('position');
       for (let i = 0; i < shape.count; i += 2) {
         part.localToWorld(point.fromBufferAttribute(shape, i));
-        worst[what] = Math.min(worst[what] ?? Infinity, headDepth(head!.worldToLocal(point)));
+        worst[what] = Math.min(worst[what] ?? Infinity, headDepth(head.worldToLocal(point)));
       }
     }
   };

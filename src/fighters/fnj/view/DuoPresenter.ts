@@ -18,6 +18,8 @@ import { BallView } from './BallView';
 import { BatView } from './BatView';
 import { Cracks } from './Cracks';
 import { FView } from './FView';
+import { gaitSection } from './gait';
+import { HandLift } from './HandLift';
 import { HeroShow } from './HeroShow';
 import { JView } from './JView';
 import { LivingBlade } from './LivingBlade';
@@ -62,6 +64,7 @@ export class DuoPresenter implements CharacterPresenter {
   private readonly bat = new BatView();
   private readonly ball = new BallView();
   private readonly hero = new HeroShow(this.f, this.j);
+  private readonly lift = new HandLift(this.f, this.j);
   private readonly suit = new SuitShow(this.f, this.j);
   private readonly launch = new LaunchShow(this.f, this.j, this.hero.comic);
   private readonly blue = new BlueShow(this.j, this.hero.comic);
@@ -69,7 +72,8 @@ export class DuoPresenter implements CharacterPresenter {
   private readonly still: MotorSnapshot = { ...createSnapshot(), grounded: true };
   /** What they fight with: put away in the Suit. */
   private readonly gear = new Group();
-  private grass = true;
+  /** The night sword is out, or on its way. */
+  private night = false;
   private readonly anim: AnimationTuning;
   private readonly unsubscribe: () => void;
   private jLeads = false;
@@ -82,11 +86,16 @@ export class DuoPresenter implements CharacterPresenter {
 
   constructor(ctx: PresenterContext) {
     this.anim = ctx.store.register(animationSection, { owner: ctx.def.id });
+    this.f.jolly = this.j.jolly = ctx.store.register(gaitSection, { owner: ctx.def.id });
     this.root.add(this.launch.root, this.blue.root, this.f.rig.root, this.j.rig.root, this.cracks.mesh, this.suit.root, this.hero.comic.root, this.gear);
     this.gear.add(this.trail.mesh, this.bat.mesh, this.bat.trail.mesh, this.ball.mesh, this.ball.armMesh, ...this.whip.meshes, ...this.hero.arm.meshes, this.cue.mesh, this.aura.mesh);
     this.trail.setColor(PAIRS[0].spark);
     this.launch.color = PAIRS[0].spark;
-    this.unsubscribe = ctx.events.on('ability:used', (e) => this.onAbility(e));
+    const off = [
+      ctx.events.on('ability:used', (e) => this.onAbility(e)),
+      ctx.events.on('movement:airJumped', () => this.lift.start()),
+    ];
+    this.unsubscribe = () => { for (const stop of off) stop(); };
   }
 
   private onAbility(e: GameEvents['ability:used']): void {
@@ -94,11 +103,10 @@ export class DuoPresenter implements CharacterPresenter {
       case 'fnj.pair': {
         const pair = findPair(e.variant);
         if (!pair) return;
-        this.f.blade.equip(pair.model);
+        this.f.take(pair.model);
         this.trail.setColor(pair.spark);
         this.launch.color = pair.spark;
-        this.aura.onBlade = pair.id === 'night';
-        this.grass = pair.id === 'grass';
+        this.night = pair.id === 'night';
         this.whip.stop();
         this.cue.stop();
         return;
@@ -205,6 +213,7 @@ export class DuoPresenter implements CharacterPresenter {
   }
 
   private stop(): void {
+    this.lift.stop();
     this.launch.stop();
     this.blue.stop();
     this.hero.stop();
@@ -252,7 +261,7 @@ export class DuoPresenter implements CharacterPresenter {
     else {
       // The slot moves in sim ticks. Carry the partner along with the leader between them.
       if (launch.moving && !blue.active) feet.addScaledVector(snap.velocity, dt);
-      feet.lerp(target, 1 - Math.exp(-(launch.flying ? FLY_SHARPNESS : FOLLOW_SHARPNESS) * dt));
+      feet.lerp(target, 1 - Math.exp(-(launch.flying ? FLY_SHARPNESS : launch.settling || FOLLOW_SHARPNESS) * dt));
     }
     if (!snap.grounded && !launch.active && !blue.active) feet.y = snap.position.y;
     if (fresh) this.lastFeet.copy(feet);
@@ -294,18 +303,21 @@ export class DuoPresenter implements CharacterPresenter {
       partnerYaw += selectionBlend * angleDelta(partnerYaw, yaw);
     }
     this.f.grip = this.whip.grip;
+    this.lift.advance(dt);
     this.bat.update(dt, this.j.feet, this.j.yaw);
     this.j.bat = this.bat.mesh.visible ? this.bat.way : null;
     lead.update(snap, dt, this.anim, leadYaw, speed);
     partner.update(blue.active ? this.still : snap, dt, this.anim, partnerYaw, stride);
     launch.finish(dt);
+    if (!launch.active && !blue.active) this.lift.update();
     blue.update(snap, dt);
     if (blue.active) this.j.rig.root.visible = false;
-    this.whip.update(dt, this.f, this.grass && !this.f.posing && !launch.stiff);
+    this.whip.update(dt, this.f, this.f.grass && !this.f.posing && !launch.stiff);
     this.hero.update(dt);
     this.f.blade.bare(this.whip.out);
     this.cue.update(dt, this.f.feet);
     this.trail.update(dt, this.f.sweeping && !this.whip.out && !this.f.posing, this.f.blade, BLADE_LENGTH);
+    this.aura.onBlade = this.night && !this.f.drawing;
     this.aura.update(dt, this.f.rig.root, this.f.blade);
     this.ball.update(dt, this.j.rig.root.position, this.j.rig.socket('handR', _side));
     this.j.held = this.ball.shown ? this.ball.position : null;

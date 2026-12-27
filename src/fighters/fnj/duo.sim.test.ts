@@ -37,15 +37,19 @@ function setup(distance = 1.2, wall = false, teamId = 'enemy') {
 
 it('cycles the three pairs on 2 whoever leads, wraps, and resets to the first', () => {
   const { sim, tap, present } = setup();
-  const { view } = present();
+  const { view, draw } = present();
   let look: LobbyEffect[] = [];
   sim.events.on('ability:used', payload => {
     if (payload.ability === 'fnj.pair') look = rememberLook(look, { type: 'ability:used', payload });
   });
   function equipped(index: number, j: boolean) {
     const pair = PAIRS[index]!;
-    expect(view.root.getObjectByName('F')!.getObjectByName(pair.model.name + ' sword')).toBeDefined();
-    expect(view.root.getObjectByName('Grass bracelet')?.visible).toBe(index !== 0);
+    // Once his hands have caught up: one sword out, the others in the backpack or round his arm.
+    sim.run(0.7, draw);
+    const f = view.root.getObjectByName('F')!;
+    expect(f.getObjectByName(pair.model.name + ' sword')).toBeDefined();
+    expect(f.getObjectByName('Grass bracelet')?.visible).toBe(index !== 0);
+    for (const stowed of [1, 2]) expect(f.getObjectByName(PAIRS[stowed]!.model.name + ' hilt')!.parent!.visible).toBe(index !== stowed);
     expect(sim.fighter.abilityStatus('d2')?.label).toBe(j ? pair.shape : pair.sword);
   }
   expect(PAIRS.map((p) => p.id)).toEqual(['grass', 'night', 'demon']);
@@ -115,7 +119,7 @@ it('gives 4 to whoever leads: the Suit or Blue Form', () => {
   expect(sim.fighter.abilityStatus('d4')).toMatchObject({ label: 'Blue', active: false, cooldown: 0 });
 });
 
-it('holds every sword upright in the palm, swings it forward and returns to guard', () => {
+it('carries every sword easily, tip up and ahead, swings it forward and returns to guard', () => {
   const { sim, tap, present } = setup();
   const { view, draw } = present();
   function bladeY() {
@@ -125,24 +129,47 @@ it('holds every sword upright in the palm, swings it forward and returns to guar
     expect(grip.distanceTo(view.getSocket('handR', new Vector3()))).toBeLessThan(0.01);
     return new Vector3(0, 1, 0).transformDirection(blade.matrixWorld).y;
   }
+  const guarded = () => {
+    expect(bladeY()).toBeGreaterThan(0.5);
+    expect(bladeY()).toBeLessThan(0.85);
+  };
   sim.run(0.5, draw);
   for (let i = 0; i < 3; i++) {
-    expect(bladeY()).toBeGreaterThan(0.995);
+    guarded();
     tap('Digit2');
-    draw();
+    sim.run(0.7, draw); // the hands finish swapping
   }
-  sim.run(0.2, draw); // the hands finish swapping
   tap('KeyQ');
   sim.run(0.15, draw);
   expect(Math.abs(bladeY())).toBeLessThan(0.35);
   sim.run(0.7, draw);
-  expect(bladeY()).toBeGreaterThan(0.995);
+  guarded();
+  // Over his shoulder on the run, and never down through the floor.
   sim.hold('sprintDodge', 'move.forward');
   sim.run(0.7, draw);
-  expect(bladeY()).toBeGreaterThan(0.98);
+  expect(bladeY()).toBeGreaterThan(0.4);
   sim.hold('jump');
   sim.run(0.3, draw);
-  expect(bladeY()).toBeGreaterThan(0.98);
+  expect(bladeY()).toBeGreaterThan(0.4);
+  view.dispose();
+});
+
+it('has the new sword out for a stroke that comes straight after a swap', () => {
+  const { sim, tap, present } = setup();
+  const { view, draw } = present();
+  sim.run(0.3, draw);
+  for (const pair of [PAIRS[1], PAIRS[2], PAIRS[0]]) {
+    let hit = false;
+    const off = sim.events.on('ability:used', (e) => { if (e.ability === 'fnj.slash') hit = true; });
+    tap('Digit2');
+    tap('KeyQ');
+    for (let i = 0; i < 40 && !hit; i++) sim.run(1 / 60, draw);
+    expect(hit).toBe(true);
+    sim.run(2 / 60, draw);
+    expect(view.root.getObjectByName(pair.model.name + ' sword')).toBeDefined();
+    off();
+    sim.run(1, draw);
+  }
   view.dispose();
 });
 

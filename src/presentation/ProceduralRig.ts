@@ -97,6 +97,8 @@ const X_AXIS = new THREE.Vector3(1, 0, 0);
 export type RigSkin = (bones: Readonly<Record<JointName, THREE.Bone>>) => {
   geometry: THREE.BufferGeometry;
   material: THREE.Material;
+  /** Drawn round it, casting no shadow. */
+  outline?: { geometry: THREE.BufferGeometry; material: THREE.Material };
 };
 
 export class ProceduralRig {
@@ -137,8 +139,9 @@ export class ProceduralRig {
     const skeleton = new THREE.Skeleton(JOINTS.map((joint) => this.bones[joint]));
     this.sharedSkin = typeof parts === 'function';
     if (typeof parts === 'function') {
-      const { geometry, material } = parts(this.bones);
+      const { geometry, material, outline } = parts(this.bones);
       this.bindMesh(body, skeleton, geometry, material);
+      if (outline) this.bindMesh(body, skeleton, outline.geometry, outline.material, false);
       return;
     }
     for (const glow of [false, true]) {
@@ -154,9 +157,9 @@ export class ProceduralRig {
     }
   }
 
-  private bindMesh(body: THREE.Group, skeleton: THREE.Skeleton, geometry: THREE.BufferGeometry, material: THREE.Material): void {
+  private bindMesh(body: THREE.Group, skeleton: THREE.Skeleton, geometry: THREE.BufferGeometry, material: THREE.Material, shadow = true): void {
     const mesh = new THREE.SkinnedMesh(geometry, material);
-    mesh.castShadow = true;
+    mesh.castShadow = shadow;
     mesh.frustumCulled = false; // the bind-pose bounds don't follow the pose
     body.add(mesh);
     mesh.updateMatrixWorld(true);

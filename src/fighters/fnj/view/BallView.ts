@@ -2,6 +2,7 @@
 import { BufferAttribute, type BufferGeometry, Color, ConeGeometry, IcosahedronGeometry, MathUtils, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SIZE } from '../duo/formation';
+import { flare } from './Sleeve';
 import { Tendril } from './Tendril';
 
 const UP = new Vector3(0, 1, 0);
@@ -40,6 +41,9 @@ function paint(part: BufferGeometry, color: number): BufferGeometry {
   part.setAttribute('color', new BufferAttribute(colors, 3));
   return part;
 }
+
+/** His arm to it: slim, then swelling into it. */
+const rope = (t: number): number => 0.17 + 0.83 * flare(t) ** 1.6;
 
 export class BallView {
   readonly mesh = new Mesh(build(), new MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }));
@@ -134,7 +138,7 @@ export class BallView {
     _spot.set(_way.z, 0, -_way.x).multiplyScalar(bow);
     v1.copy(hand).addScaledVector(_way, 0.33).add(_spot);
     v2.copy(hand).addScaledVector(_way, 0.67).add(_spot);
-    this.arm.update(0.09 * SIZE * this.size, 0.07 * SIZE * this.size);
+    this.arm.fatten(0.42 * SIZE * this.size, rope);
   }
 
   dispose(): void {

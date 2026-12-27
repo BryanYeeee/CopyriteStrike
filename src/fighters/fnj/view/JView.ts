@@ -7,7 +7,8 @@ import { Actor, type Stroke } from './Actor';
 import { follow, LEGS, stance, torso, TORSO, type LegLengths } from './body';
 import { createHeroBeat, heroBeat, heroPose, lash } from './heroPose';
 import { jMoveFor, type JMove } from './jMoves';
-import { GOLD_ARM, makeJ } from './look';
+import { GOLD_ARM, GOLD_LEG, makeJ, RUBBER } from './look';
+import { Sleeve } from './Sleeve';
 
 const LEG: LegLengths = [0.28, 0.25];
 const UP = new Vector3(0, 1, 0);
@@ -15,6 +16,7 @@ const X = new Vector3(1, 0, 0);
 const _shoulder = new Vector3();
 const _dir = new Vector3();
 const _over = new Vector3();
+const HAMMER = jMoveFor('hammer');
 const RIGHT = { upper: 'upperArmR', fore: 'foreArmR', hand: 'handR' } as const;
 const LEFT = { upper: 'upperArmL', fore: 'foreArmL', hand: 'handL' } as const;
 const ARMS = ['upperArmL', 'foreArmL', 'upperArmR', 'foreArmR'] as const;
@@ -34,15 +36,27 @@ export class JView extends Actor {
   /** Diving after F, 0..1, and which way. */
   dive = 0;
   readonly way = new Vector3(0, 0, -1);
+  protected override readonly legs = LEG;
   private move: JMove = jMoveFor(undefined);
   private readonly beat = createHeroBeat();
   /** As F's. */
   cheerAt = 0.5;
   readonly meet = new Vector3();
 
+  private readonly sleeves = {
+    foreArmR: new Sleeve(GOLD_ARM.fore, { color: RUBBER }),
+    foreArmL: new Sleeve(GOLD_ARM.fore, { color: RUBBER }),
+    shinR: new Sleeve(GOLD_LEG.shin, { color: RUBBER }),
+  } as const;
+
   constructor() {
     super(makeJ(), 0xffcb39);
     this.rig.root.name = 'J';
+    for (const joint of ['foreArmR', 'foreArmL', 'shinR'] as const) {
+      const { mesh } = this.sleeves[joint];
+      this.rig.mount(joint, mesh);
+      this.flashes(mesh.material);
+    }
   }
 
   protected choose(cue: string | undefined): void {
@@ -69,7 +83,7 @@ export class JView extends Actor {
       setJoint(pose, 'upperArmR', 0.5 - 0.16 * beat, 0, 0.42);
       setJoint(pose, 'foreArmR', 1.15);
       this.squash = -0.035 * beat;
-    } else if (this.grounded) this.squash = 0.05 * Math.cos(2 * input.phase) * Math.min(1, input.speed / 8);
+    }
     if (this.held && weight < 1) {
       // Leaning out against the whirl.
       _dir.subVectors(this.held, this.rig.root.position).setY(0).normalize().applyAxisAngle(UP, -this.rig.root.rotation.y);
@@ -83,7 +97,7 @@ export class JView extends Actor {
       blendPose(pose, over, weight, ARMS);
       blendPose(pose, over, weight, LEGS);
       if (this.grounded) pose.drop += (over.drop * (1 - b.cheer) - pose.drop) * weight;
-      this.hop = weight * b.hop;
+      this.hop += (b.hop - this.hop) * weight;
       this.step = weight * b.step;
       this.squash += (b.squash - this.squash) * weight;
       return;
@@ -108,7 +122,7 @@ export class JView extends Actor {
     if (this.standing) pose.drop += (over.drop - pose.drop) * weight;
     const spin = follow(move.spin, q);
     if (spin) this.rig.tilt.setFromAxisAngle(UP, 2 * Math.PI * spin);
-    this.hop = weight * follow(move.hop, q);
+    this.hop += (follow(move.hop, q) - this.hop) * weight;
     this.step = weight * follow(move.step, q);
     this.squash += (follow(move.squash, q) - this.squash) * weight;
   }
@@ -116,6 +130,8 @@ export class JView extends Actor {
   /** Stretch the forearm to the target, and swell the fist on its own so a point-blank hit reads too. */
   protected finish({ up, down, weight }: Readonly<Stroke>): void {
     const { rig, move } = this;
+    this.rest(RIGHT);
+    this.rest(LEFT);
     if (this.cannon > 0) {
       this.akimbo();
       return;
@@ -141,10 +157,6 @@ export class JView extends Actor {
     this.kick(move.leg ? weight * MathUtils.smoothstep(up, 0.45, 1) * (1 - MathUtils.smoothstep(down, 0.2, 0.9)) : 0);
     if (move.shades && weight > 0) this.shade(weight);
     if (striking && move.overhead) this.arm(other, reach, size * 0.8, up);
-    else {
-      rig.swell(other.fore, 1, 1);
-      rig.swell(other.hand, 1, 1);
-    }
     if (this.bat) {
       // Both hands on it, out in front of whichever way it goes.
       for (const side of [RIGHT, LEFT]) {
@@ -204,26 +216,29 @@ export class JView extends Actor {
       // Back in to the hip.
       _dir.set(right * (2 * loose - 1), -1.3 + 1.95 * loose, ahead * (2 * loose - 1));
       rig.aim(arm.fore, _dir, cannon);
-      rig.swell(arm.fore, 1, 1);
-      rig.swell(arm.hand, 1, 1);
     }
   }
 
   /** Fist to fist with F, then as far as F's grass arm goes. */
   private hero(down: number, weight: number): void {
-    const { rig, move, beat: b } = this;
+    const { move, beat: b } = this;
     const { fist: resting, punch } = GOLD_ARM;
     const long = b.out > 0 ? lash(down) : 1;
-    this.arm(LEFT, weight * Math.max(b.out, b.bump), MathUtils.lerp(resting * (1 + 0.5 * b.bump), punch * move.heft, weight * b.out), 1, b.out > 0 ? this.aim : this.meet, long, 1 + 3.2 * weight * b.out);
-    rig.swell(RIGHT.fore, 1, 1);
-    rig.swell(RIGHT.hand, 1, 1);
+    this.arm(LEFT, weight * Math.max(b.out, b.bump), MathUtils.lerp(resting * (1 + 0.5 * b.bump), punch * move.heft, weight * b.out), 1, b.out > 0 ? this.aim : this.meet, long, 1 + 1.6 * weight * b.out);
     this.kick(0);
   }
 
-  /** `fall`: how far an overhead blow has come down. */
-  private arm(arm: typeof RIGHT | typeof LEFT, reach: number, size: number, fall: number, to: Readonly<Vector3> = this.aim, long = 1, thick = 0): void {
+  /** His arm as it hangs. */
+  private rest({ fore, hand }: typeof RIGHT | typeof LEFT): void {
+    this.rig.swell(fore, 1, 1);
+    this.rig.swell(hand, 1, 1);
+    this.sleeves[fore].shape(GOLD_ARM.thin, GOLD_ARM.wrist);
+  }
+
+  /** `fall`: how far an overhead blow has come down; `thick`: his arm's width at the elbow. */
+  private arm(arm: typeof RIGHT | typeof LEFT, reach: number, size: number, fall: number, to: Readonly<Vector3> = this.aim, long = 1, thick = 1): void {
     const { rig } = this;
-    const { upper, fore, fist: resting } = GOLD_ARM;
+    const { upper, fore, fist: resting, thin, wrist } = GOLD_ARM;
     const fist = size / resting;
     let stretch = 1;
     if (reach > 0) {
@@ -242,10 +257,15 @@ export class JView extends Actor {
       rig.straighten(arm.hand, reach);
       stretch += reach * MathUtils.clamp((length - upper - 0.12 * size) / fore - 1, 0, 25);
     }
-    const width = thick || 1 + 1.65 * reach;
-    rig.swell(arm.fore, width, stretch);
-    rig.swell(arm.hand, fist / width, fist / stretch);
+    rig.swell(arm.fore, 1, stretch);
+    rig.swell(arm.hand, fist, fist / stretch);
+    // A hammer is a block on a handle; anything else is all one arm, swelling out into the fist.
+    if (this.move === HAMMER) this.sleeves[arm.fore].shape(thin, MathUtils.lerp(wrist, 2.6 * thin, reach));
+    else this.sleeves[arm.fore].shape(thin * thick, wrist * fist);
   }
+
+  /** His near hand goes to `to`, its middle there, `size` times as big. */
+  stretch(to: Readonly<Vector3>, reach: number, size: number): void { this.arm(LEFT, reach, size, 1, to); }
 
   /** A leg as long as it takes. */
   private kick(reach: number): void {
@@ -257,12 +277,14 @@ export class JView extends Actor {
       rig.aim('thighR', _dir, reach);
       rig.aim('shinR', _dir, reach);
       const stretch = 1 + reach * Math.max(0, (length - LEG[0]) / LEG[1] - 1);
-      const width = 1 + 0.9 * reach, foot = 1 + 2.2 * reach;
-      rig.swell('shinR', width, stretch);
-      rig.swell('footR', foot / width, foot / stretch);
+      const foot = 1 + 2.2 * reach;
+      rig.swell('shinR', 1, stretch);
+      rig.swell('footR', foot, foot / stretch);
+      this.sleeves.shinR.shape(GOLD_LEG.thin, GOLD_LEG.ankle * foot);
     } else {
       rig.swell('shinR', 1, 1);
       rig.swell('footR', 1, 1);
+      this.sleeves.shinR.shape(GOLD_LEG.thin, GOLD_LEG.ankle);
     }
   }
 
@@ -278,5 +300,8 @@ export class JView extends Actor {
     rig.aim('foreArmL', _dir, weight);
   }
 
-  dispose(): void { this.rig.dispose(); }
+  dispose(): void {
+    for (const sleeve of Object.values(this.sleeves)) sleeve.dispose();
+    this.rig.dispose();
+  }
 }

@@ -43,15 +43,18 @@ function grassBracelet() {
   return band;
 }
 
+/** The colours that are blade; the rest is hilt. */
+const BLADES: Record<Sword['name'], readonly number[]> = {
+  Gold: [0xffed72, 0xffb71b, 0xb87712], Green: [0x8abe28, 0xc5ec48], Red: [0xfb191d, 0xb90016], Purple: [0xb3a0dc, 0xe2d6ff, 0x665098],
+};
+
 /** Cut the silhouettes in the blade's XY plane. Increasing depths put the
  * details on both faces, so they read during the backswing too. */
-/** The grass sword is two halves of blade, then its leaves and grip. */
-const GRASS_BLADE = 2;
-
 function buildSword(name: Sword['name'], only?: 'blade' | 'hilt') {
   const parts: ExtrudeGeometry[] = [];
   let guardOffset = 0;
   function plate(color: number, depth: number, outline: Point[], hole?: Point[]) {
+    if (only && BLADES[name].includes(color) !== (only === 'blade')) return;
     const shape = new Shape(points(outline));
     if (hole) shape.holes.push(new Path(points(hole)));
     const part = new ExtrudeGeometry(shape, { depth, bevelEnabled: false }).translate(0, guardOffset, -depth / 2);
@@ -129,13 +132,15 @@ function buildSword(name: Sword['name'], only?: 'blade' | 'hilt') {
       plate(0xf71935, 0.14, octagon(0, 0.18, 0.023, 0.086));
       break;
   }
-  const geometry = mergeGeometries(only === 'blade' ? parts.slice(0, GRASS_BLADE) : only ? parts.slice(GRASS_BLADE) : parts);
+  const geometry = mergeGeometries(parts);
   for (const part of parts) part.dispose();
   return geometry;
 }
 
 /** The grass sword's blade alone, for the whip. */
 export const bladeOf = (): BufferGeometry => buildSword('Green', 'blade');
+/** What sticks out of the backpack. */
+export const hiltOf = (name: Sword['name']): BufferGeometry => buildSword(name, 'hilt');
 
 /** One draw call on the existing wrist, with the same axis as the slash ribbon. */
 export class SwordView extends Mesh<BufferGeometry, MeshStandardMaterial> {
@@ -161,6 +166,21 @@ export class SwordView extends Mesh<BufferGeometry, MeshStandardMaterial> {
     this.bracelet.visible = sword.name !== 'Green'; // grass coils up while it is stowed
     this.geometry.dispose();
     this.geometry = buildSword(sword.name);
+  }
+
+  /** The grass sword grows out of his wrist as the coil round it unwinds: 0 all coil, 1 all sword. */
+  grow(share: number): void {
+    const wide = Math.min(1, 0.35 + 0.65 * share);
+    this.scale.set(wide, Math.max(0.02, share), wide);
+    if (this.name !== 'Green sword') {
+      this.bracelet.scale.setScalar(1);
+      this.bracelet.rotation.y = 0;
+      return;
+    }
+    const left = Math.max(0, 1 - share);
+    this.bracelet.visible = left > 0.02;
+    this.bracelet.scale.set(1 + 0.5 * share, Math.max(0.05, left), 1 + 0.5 * share);
+    this.bracelet.rotation.y = 9 * share;
   }
 
   /** Shows the hilt alone. Only the grass sword's blade comes off. */

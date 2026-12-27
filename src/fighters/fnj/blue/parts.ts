@@ -1,8 +1,8 @@
 // Blue J's wings and teeth (§14). Render only.
 import {
   BoxGeometry, BufferAttribute, CatmullRomCurve3, Color, DoubleSide, Group, Mesh, MeshStandardMaterial, Shape, ShapeGeometry, TubeGeometry, Vector3,
-  type Material,
 } from 'three';
+import { bake, free } from './bake';
 import { AZURE, COBALT } from './body';
 
 /** The points between the scallops of a wing's lower edge, from the tip in to his back. */
@@ -35,16 +35,18 @@ export class Wing {
     rod(0.022, [0, -0.03], [0.04, 0.17], WRIST);
     rod(0.017, WRIST, [0.32, 0.31], [0.5, 0.19], TIPS[0]);
     for (const [x, y] of TIPS.slice(1)) rod(0.011, WRIST, [(WRIST[0] + x) / 2 + 0.05, (WRIST[1] + y) / 2 + 0.04], [x, y]);
-    this.root.children.forEach((o) => { o.castShadow = true; });
+    const whole = bake(this.root);
+    this.root.clear();
+    this.root.add(whole);
     this.root.scale.x = side;
     this.root.name = 'wing';
   }
 
-  dispose(): void { clear(this.root); }
+  dispose(): void { free(this.root); }
 }
 
 /** A mouthful of teeth from ear to ear, for the bite. */
-export function grin(): Group {
+export function grin(): Mesh {
   const group = new Group();
   const dark = new Mesh(new BoxGeometry(0.56, 0.17, 0.06), new MeshStandardMaterial({ color: 0x03112d, roughness: 0.5 }));
   const white = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, emissive: 0xffffff, emissiveIntensity: 0.15 });
@@ -57,14 +59,5 @@ export function grin(): Group {
       group.add(mesh);
     }
   }
-  return group;
-}
-
-/** Frees everything under `root`. */
-export function clear(root: Group): void {
-  root.traverse((o) => {
-    if (!(o instanceof Mesh)) return;
-    o.geometry.dispose();
-    (o.material as Material).dispose();
-  });
+  return bake(group);
 }

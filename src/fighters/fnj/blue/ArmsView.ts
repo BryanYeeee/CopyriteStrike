@@ -1,11 +1,12 @@
 // The five arms that burst out of blue J (§14): each stretches to whoever it holds; a free one gropes
 // about. Render only.
-import { Group, MathUtils, Vector3 } from 'three';
+import { Group, MathUtils, Vector3, type Mesh } from 'three';
 import { damp } from '../../../core/math';
 import { SIZE } from '../duo/formation';
+import { flare } from '../view/Sleeve';
 import { Tendril } from '../view/Tendril';
 import { COBALT, hand } from './body';
-import { clear } from './parts';
+import { bake, free } from './bake';
 import { ARMS, pulled, spotOf } from './spots';
 
 /** A groping hand is about this far out, times how big he is. */
@@ -17,18 +18,22 @@ const _spot = new Vector3();
 const _way = new Vector3();
 const _side = new Vector3();
 
+/** Slim, then all the way out into the hand. */
+const swell = (t: number): number => 0.45 + 0.55 * flare(t) ** 1.5;
+
 /** His own mitt, turned to reach ahead. */
-function mitt(): Group {
-  const group = new Group(), own = hand();
+function mitt(): Mesh {
+  const own = hand();
   own.rotation.x = Math.PI / 2;
   own.scale.setScalar(4.6);
-  return group.add(own);
+  return bake(own);
 }
 
 export class ArmsView {
   readonly root = new Group();
+  private readonly mitt = mitt();
   private readonly arms = Array.from({ length: ARMS }, () => ({
-    tube: new Tendril(COBALT, 6), hand: mitt(), from: new Vector3(), tip: new Vector3(),
+    tube: new Tendril(COBALT, 6), hand: this.mitt.clone(), from: new Vector3(), tip: new Vector3(),
     held: false, time: 0, pull: 1, radius: 0.5, out: 0,
   }));
   private time = 0;
@@ -100,7 +105,7 @@ export class ArmsView {
       curve.v3.copy(body).addScaledVector(_way, far);
       curve.v1.copy(body).addScaledVector(_way, far * 0.35).addScaledVector(_side, bow).addScaledVector(UP, 0.2 * size);
       curve.v2.copy(body).addScaledVector(_way, far * 0.7).addScaledVector(_side, -bow);
-      tube.update(0.13 * size, 0.09 * size);
+      tube.fatten(0.24 * size * (arm.held ? 1.25 : 1), swell);
       h.position.copy(curve.v3);
       h.quaternion.setFromUnitVectors(BACK, _side.copy(_way).negate());
       h.scale.setScalar(0.75 * size * (arm.held ? 1.25 : 1));
@@ -108,9 +113,7 @@ export class ArmsView {
   }
 
   dispose(): void {
-    for (const { tube, hand: h } of this.arms) {
-      tube.dispose();
-      clear(h);
-    }
+    for (const { tube } of this.arms) tube.dispose();
+    free(this.mitt); // the hands all share it
   }
 }

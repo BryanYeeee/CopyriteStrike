@@ -1,9 +1,9 @@
-// J's big wooden baseball bat (§9.3): twirled, cocked behind his right shoulder, then swung level all
-// the way round him, with a trail.
-import { BufferAttribute, Color, CylinderGeometry, MathUtils, Mesh, MeshStandardMaterial, Vector3 } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+// J's big baseball bat (§9.3), made of himself: only its shape says what it is. Twirled, cocked behind
+// his right shoulder, then swung level all the way round him, with a trail.
+import { LatheGeometry, MathUtils, Mesh, MeshStandardMaterial, Vector2, Vector3 } from 'three';
 import { SwordTrail } from '../../../presentation/SwordTrail';
 import { SHOULDER_HEIGHT } from '../combo/targeting';
+import { RUBBER } from './look';
 
 const UP = new Vector3(0, 1, 0);
 const _flat = new Vector3();
@@ -24,23 +24,15 @@ const GROW = 0.1;
 
 /** One metre long, handle at the origin, along +Y. */
 function build() {
-  const parts = ([
-    [0.05, 0.05, 0.03, 0.015, 0x6b3f1d], [0.026, 0.024, 0.3, 0.18, 0x2c2c33],
-    [0.07, 0.026, 0.3, 0.48, 0xd9a15c], [0.082, 0.07, 0.34, 0.8, 0xd9a15c], [0.05, 0.082, 0.03, 0.985, 0xc48b48],
-  ] as const).map(([top, bottom, height, y, color]) => {
-    const part = new CylinderGeometry(top, bottom, height, 10).translate(0, y, 0);
-    const rgb = new Color(color);
-    const colors = new Float32Array(part.getAttribute('position').count * 3);
-    for (let i = 0; i < colors.length; i += 3) rgb.toArray(colors, i);
-    return part.setAttribute('color', new BufferAttribute(colors, 3));
-  });
-  const geometry = mergeGeometries(parts);
-  for (const part of parts) part.dispose();
-  return geometry;
+  const side = [
+    [0, 0], [0.045, 0.004], [0.052, 0.02], [0.044, 0.038], [0.025, 0.056], [0.024, 0.2], [0.028, 0.34], [0.042, 0.48],
+    [0.064, 0.62], [0.08, 0.75], [0.086, 0.88], [0.079, 0.955], [0.055, 0.99], [0, 1],
+  ] as const;
+  return new LatheGeometry(side.map(([x, y]) => new Vector2(x, y)), 10);
 }
 
 export class BatView {
-  readonly mesh = new Mesh(build(), new MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }));
+  readonly mesh = new Mesh(build(), new MeshStandardMaterial({ color: RUBBER, roughness: 0.62, flatShading: true }));
   private readonly target = new Vector3();
   readonly trail = new SwordTrail();
   private twirl = TWIRL;
@@ -56,7 +48,7 @@ export class BatView {
   private duration = 0;
 
   constructor() {
-    this.trail.setColor(0xffd9a0);
+    this.trail.setColor(0xffd267);
     this.mesh.visible = false;
     this.mesh.castShadow = true;
   }

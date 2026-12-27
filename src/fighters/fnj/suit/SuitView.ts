@@ -8,6 +8,8 @@ import { Actor, type Stroke } from '../view/Actor';
 import { bump } from '../view/moves';
 import { Muscles } from './Muscles';
 import { LEGS, TORSO } from '../view/body';
+import { RUBBER } from '../view/look';
+import { Sleeve } from '../view/Sleeve';
 import { airborne, archer, doubleBiceps, elbow, haymaker, recoil, skid, smash, stride, thunder } from './suitPoses';
 import { BELLY, makeSuit, PEC_L, PEC_R } from './suitLook';
 
@@ -27,6 +29,9 @@ const PLANTED = 0.7 * Math.PI;
 const UPPER = 0.38;
 const FORE = 0.36;
 const FIST = 0.3;
+/** Half as wide as the rubber over that forearm is at each end. */
+const ELBOW = 0.13;
+const WRIST = 0.18;
 const X = new Vector3(1, 0, 0);
 const ARMS = ['upperArmL', 'foreArmL', 'handL', 'upperArmR', 'foreArmR', 'handR'] as const;
 const UP = new Vector3(0, 1, 0);
@@ -58,9 +63,16 @@ export class SuitView extends Actor {
   private tipped = 0;
   private rolled = 0;
 
+  private readonly sleeves = { L: new Sleeve(FORE, { color: RUBBER }), R: new Sleeve(FORE, { color: RUBBER }) };
+
   constructor() {
     super(makeSuit(), 0xffcb39);
     this.rig.root.name = 'Suit';
+    for (const side of ['L', 'R'] as const) {
+      const { mesh } = this.sleeves[side];
+      this.rig.mount(`foreArm${side}`, mesh);
+      this.flashes(mesh.material);
+    }
   }
 
   get airborne(): boolean { return !this.snap.grounded; }
@@ -192,9 +204,7 @@ export class SuitView extends Actor {
         rig.straighten(`hand${side}`, out);
         stretch = 1 + out * MathUtils.clamp((length - UPPER - FIST) / FORE - 1, 0, 6);
       }
-      rig.swell(`foreArm${side}`, 1, stretch);
-      const fist = 1 + 0.75 * out;
-      rig.swell(`hand${side}`, fist, fist / stretch);
+      this.reach(side, stretch, 1 + 0.75 * out);
     }
   }
 
@@ -219,9 +229,16 @@ export class SuitView extends Actor {
     rig.aim(`foreArm${side}`, _dir, w);
     rig.straighten(`hand${side}`, w);
     const long = snap.grounded ? 1 : 1 + (DIVE_ARM - 1) * w;
+    this.reach(side, long, snap.grounded ? 1.45 : 1.7);
+  }
+
+  /** A forearm that long, widening all the way into a fist that big. */
+  private reach(side: 'L' | 'R', long: number, fist: number): void {
+    const { rig } = this, { mesh } = this.sleeves[side];
     rig.swell(`foreArm${side}`, 1, long);
-    const fist = snap.grounded ? 1.45 : 1.7;
     rig.swell(`hand${side}`, fist, fist / long);
+    mesh.visible = long > 1 || fist > 1;
+    if (mesh.visible) this.sleeves[side].shape(ELBOW, WRIST * fist);
   }
 
   /** Both palms meet in front of his chest. */
@@ -255,5 +272,9 @@ export class SuitView extends Actor {
     rig.swell('upperArmR', 1 + 0.07 * at[1]!);
   }
 
-  dispose(): void { this.rig.dispose(); }
+  dispose(): void {
+    this.sleeves.L.dispose();
+    this.sleeves.R.dispose();
+    this.rig.dispose();
+  }
 }

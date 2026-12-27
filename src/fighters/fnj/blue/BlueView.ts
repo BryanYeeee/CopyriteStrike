@@ -1,12 +1,14 @@
 // Blue J in flight (§14): upright, slouched and leaning into it, small wings beating. Every blow is a part
 // of him swelling up huge. He is drawn exactly where he is: only a blow moves him off it. Render only.
-import { Group, MathUtils, Quaternion, Vector3 } from 'three';
+import { Group, MathUtils, Quaternion, Vector3, type Object3D } from 'three';
 import { clearPose, createPose, setJoint, type JointName } from '../../../presentation/pose';
 import { SIZE } from '../duo/formation';
+import { Sleeve } from '../view/Sleeve';
 import { Tendril } from '../view/Tendril';
-import { ARM, COBALT, LEG, makeBlueJ } from './body';
+import { free } from './bake';
+import { ARM, COBALT, LEG, LINE, makeBlueJ } from './body';
 import type { Limb } from './limbs';
-import { clear, grin, Wing } from './parts';
+import { grin, Wing } from './parts';
 import { Swipes } from './Swipes';
 import { Wild } from './wild';
 
@@ -35,6 +37,10 @@ const WHOLE = 0.4;
 const DRILL = 2.4;
 /** Which way each limb twists him. */
 const ROLLS: Partial<Record<Limb, number>> = { fistR: 1, fistL: -1, wing: 0.4, foot: -0.7, tail: 0.8 };
+/** Half the width of his limbs, and of what they end in. */
+const THIN = 0.05;
+const WRIST = 0.052;
+const RUBBER = { color: COBALT, roughness: 0.55, emissive: 0.12, edge: 0.014, line: LINE };
 const LUNGES = ['bite', 'headbutt'] as const;
 const _to = new Vector3();
 const _way = new Vector3();
@@ -54,9 +60,14 @@ export class BlueView {
   readonly swipes = new Swipes();
   private readonly tail = new Tendril(COBALT, 6);
   private readonly wings = [new Wing(1), new Wing(-1)] as const;
+  private readonly sleeves = {
+    foreArmL: new Sleeve(ARM.fore, RUBBER), foreArmR: new Sleeve(ARM.fore, RUBBER), shinR: new Sleeve(LEG.fore, RUBBER),
+  };
   private readonly pose = createPose();
   private readonly smile = grin();
   private readonly restScale = this.rig.root.scale.x;
+  /** The joint his face hangs on. */
+  get head(): Object3D { return this.smile.parent!; }
   /** How big he is. */
   private size = 1;
   /** And right now, in the whirl. */
@@ -79,6 +90,7 @@ export class BlueView {
     this.rig.root.name = 'Blue J';
     this.smile.position.set(0, -0.2, -0.38);
     this.rig.mount('head', this.smile);
+    for (const joint of ['foreArmL', 'foreArmR', 'shinR'] as const) this.rig.mount(joint, this.sleeves[joint].mesh);
     for (const { root } of this.wings) this.rig.mount('chest', root);
     this.tail.mesh.material.flatShading = true;
     this.tail.mesh.visible = true;
@@ -198,10 +210,10 @@ export class BlueView {
     this.grow('thighR', 'shinR', 'footR', LEG.upper, LEG.fore, wild.weight('foot'), FOOT);
   }
 
-  /** Stretches a limb by `w` to `_aim`, thicker all the way and its end `size` times as big. */
-  private grow(upper: JointName, lower: JointName, end: JointName, long: number, short: number, w: number, size: number): void {
+  /** Stretches a limb by `w` to `_aim`, widening all the way into an end `size` times as big. */
+  private grow(upper: JointName, lower: keyof BlueView['sleeves'], end: JointName, long: number, short: number, w: number, size: number): void {
     const { rig } = this;
-    let stretch = 1, width = 1;
+    let stretch = 1;
     if (w > 0) {
       rig.jointPosition(upper, _along);
       _to.subVectors(_aim, _along);
@@ -210,11 +222,12 @@ export class BlueView {
       rig.aim(lower, _to, w);
       rig.straighten(end, w);
       stretch = 1 + w * Math.max(0, (far - long) / short - 1);
-      width = 1 + 2.6 * w;
     }
-    const grown = 1 + (size - 1) * w;
-    rig.swell(lower, width, stretch);
-    rig.swell(end, grown / width, grown / stretch);
+    const grown = 1 + (size - 1) * w, sleeve = this.sleeves[lower];
+    rig.swell(lower, 1, stretch);
+    rig.swell(end, grown, grown / stretch);
+    sleeve.mesh.visible = w > 0;
+    if (w > 0) sleeve.shape(THIN * (1 + w), WRIST * grown);
   }
 
   /** A stub of a tail, until it comes round like a club. */
@@ -255,10 +268,10 @@ export class BlueView {
   dispose(): void {
     this.root.removeFromParent();
     for (const wing of this.wings) wing.dispose();
-    clear(this.smile);
-    for (const piece of this.made.pieces) clear(piece);
+    free(this.smile);
+    for (const sleeve of Object.values(this.sleeves)) sleeve.dispose();
     this.tail.dispose();
     this.swipes.dispose();
-    this.rig.dispose();
+    this.made.free();
   }
 }

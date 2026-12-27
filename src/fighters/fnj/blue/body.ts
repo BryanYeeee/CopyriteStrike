@@ -6,10 +6,13 @@ import {
   MeshBasicMaterial, MeshStandardMaterial, SphereGeometry, SplineCurve, Vector2, Vector3,
 } from 'three';
 import { MODEL_HEIGHT, ProceduralRig, type SkeletonOverride } from '../../../presentation/ProceduralRig';
+import { JOINTS, type JointName } from '../../../presentation/pose';
 import { BLUE_J_BODY } from '../duo/formation';
+import { baked, free, fuse, gather, ink } from './bake';
 
 export const COBALT = 0x1d74ce, AZURE = 0x58a9ea;
-const INK = 0x0a0d18, LINE = 0x0b2348, CREAM = 0xfff6cd, ICE = 0xdff4fd;
+export const LINE = 0x0b2348;
+const INK = 0x0a0d18, CREAM = 0xfff6cd, ICE = 0xdff4fd;
 /** The lengths of his limbs (model size). */
 export const ARM = { upper: 0.36, fore: 0.32 };
 export const LEG = { upper: 0.28, fore: 0.24 };
@@ -97,7 +100,6 @@ function put(mesh: Mesh, x: number, y: number, z: number): Mesh {
 
 function head(): Group {
   const group = new Group(), black = paint(INK, 0.35);
-  group.name = 'face';
   const cream = new MeshStandardMaterial({ color: CREAM, roughness: 0.5, emissive: CREAM, emissiveIntensity: 0.3, side: DoubleSide });
   const rim = new MeshBasicMaterial({ color: INK, side: DoubleSide });
   group.add(inked(square(new SphereGeometry(1, 14, 10)).scale(HEAD.x, HEAD.y, HEAD.z), paint(COBALT)));
@@ -155,8 +157,19 @@ function foot(): Group {
   return group;
 }
 
-/** His skeleton, with everything hung on it. `clear` frees each of `pieces`. */
-export function makeBlueJ(): { rig: ProceduralRig; pieces: Group[] } {
+/** Moves with `joint` alone. */
+function carry(part: BufferGeometry, joint: JointName): void {
+  const { count } = part.getAttribute('position'), index = new Uint16Array(count * 4), weight = new Float32Array(count * 4);
+  for (let i = 0; i < count; i++) {
+    index[i * 4] = JOINTS.indexOf(joint);
+    weight[i * 4] = 1;
+  }
+  part.setAttribute('skinIndex', new BufferAttribute(index, 4));
+  part.setAttribute('skinWeight', new BufferAttribute(weight, 4));
+}
+
+/** His skeleton in one skin and one outline, which `free` frees along with it. */
+export function makeBlueJ(): { rig: ProceduralRig; free: () => void } {
   const layout: SkeletonOverride = {
     hips: [null, 0, 0.2, 0], chest: ['spine', 0, 0.43, 0], neck: ['chest', 0, 0.35, 0], head: ['neck', 0, 0.18, -0.03],
   };
@@ -169,11 +182,8 @@ export function makeBlueJ(): { rig: ProceduralRig; pieces: Group[] } {
     layout[`shin${side}`] = [`thigh${side}`, 0, -LEG.upper, 0];
     layout[`foot${side}`] = [`shin${side}`, 0, -LEG.fore, 0];
   }
-  const rig = new ProceduralRig([], 0, layout), pieces: Group[] = [];
-  const hang = (joint: Parameters<ProceduralRig['mount']>[0], piece: Group): void => {
-    rig.mount(joint, piece);
-    pieces.push(piece);
-  };
+  const pieces: [JointName, Group][] = [];
+  const hang = (joint: JointName, piece: Group): void => { pieces.push([joint, piece]); };
   hang('head', head());
   hang('chest', trunk());
   for (const side of ['L', 'R'] as const) {
@@ -184,6 +194,29 @@ export function makeBlueJ(): { rig: ProceduralRig; pieces: Group[] } {
     hang(`shin${side}`, new Group().add(limb(LEG.fore, 0.049)));
     hang(`foot${side}`, foot());
   }
+  const solid: BufferGeometry[] = [], lines: BufferGeometry[] = [];
+  const owned = { geometry: new BufferGeometry(), material: baked(), outline: { geometry: new BufferGeometry(), material: ink() } };
+  const rig = new ProceduralRig((bones) => {
+    for (const [joint, piece] of pieces) {
+      bones[joint].getWorldPosition(piece.position);
+      const from = [solid.length, lines.length] as const;
+      gather(piece, solid, lines);
+      for (const part of [...solid.slice(from[0]), ...lines.slice(from[1])]) carry(part, joint);
+      free(piece);
+    }
+    owned.geometry = fuse(solid);
+    owned.outline.geometry = fuse(lines);
+    return owned;
+  }, 0, layout);
   rig.root.scale.setScalar(BLUE_J_BODY.standingHeight / MODEL_HEIGHT);
-  return { rig, pieces };
+  return {
+    rig,
+    free() {
+      rig.dispose();
+      for (const { geometry, material } of [owned, owned.outline]) {
+        geometry.dispose();
+        material.dispose();
+      }
+    },
+  };
 }

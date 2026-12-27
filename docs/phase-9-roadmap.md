@@ -65,7 +65,7 @@
 
 **Done when:** they skip along side by side, smiling and bouncing in turn; the double jump clearly comes from J's hand, with a dip, a heave and a launch you can feel.
 
-*Progress:* the launch physics (`HandVault`, `VaultState`) are in, using shared poses; as J the lift has no `followLag`. Still open: the jolly run, faces, ears and the hand itself (character art).
+*Progress:* the launch physics (`HandVault`, `VaultState`) are in, using shared poses; as J the lift has no `followLag`. The jolly run, the smiles and the hand came with T144; ears and other faces were dropped (see its deviations).
 
 ### [ ] T127 — Sword carry and swap animations
 **Read:** §8.
@@ -274,6 +274,10 @@
 **Scope:** audit every move against the spec, LMB, RMB and the swap first: anticipation and follow-through, contact frames matching the sim, what the partner does, faces, telegraphs. The worst case: Blue Form with five arms, F's grass whip, and curse on every enemy, at about 60 FPS.
 
 **Done when:** every move matches the spec in play at about 60 FPS in the worst case.
+
+*Progress:* the audit and the user's list are in: whole-body sword strokes (`view/fBody.ts`), the sword carried easily, drawn from the pack and unsheathed from his arm (`view/Wield.ts`, `view/Pack.ts`), the jolly run and the crouch (`view/gait.ts`), rubber that widens into the fist (`view/Sleeve.ts`), J's smile and plain colours, the pull-out after a landing, and the double jump's hand (`view/HandLift.ts`). Blue J is one skin and one outline (`blue/bake.ts`): five arms holding five enemies, with F's whip out, take 31 draw calls (without shadows or the arena) and about 1.4 ms of script a frame. Still open: 60 FPS measured in a real match.
+
+*Deviations:* he draws with his right hand alone, in 0.44 s (0.62 s for grass), and a stroke cuts it short; no `faces.ts`; J's ears don't lag.
 
 ### [ ] T145 — Docs sync
 **Read:** CLAUDE.md; input-and-controls.md, combat.md and gui.md; characters/README.md.

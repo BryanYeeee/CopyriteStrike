@@ -57,15 +57,15 @@ export function makeF(): ProceduralRig {
   return rig;
 }
 
-export const GOLD_ARM = { upper: 0.32, fore: 0.3, fist: 1, punch: 7.3 };
+/** `thin`: half his arm's width; `wrist`: half his resting hand's; `shin`, `foot`: the same for a leg. */
+export const GOLD_ARM = { upper: 0.32, fore: 0.3, fist: 1, punch: 7.3, thin: 0.068, wrist: 0.116 };
+export const GOLD_LEG = { shin: 0.25, thin: 0.066, ankle: 0.07 };
+export const RUBBER = GOLD;
 
 export function fist(side: typeof SIDES[number]): RigPart[] {
   const hand = `hand${side}` as const;
   const s = side === 'L' ? -1 : 1;
   const parts = [
-    box(hand, INK, [0.183, 0.047, 0.18], [0, 0.034, 0]),
-    box(hand, 0xde2345, [0.19, 0.013, 0.19], [0, 0.027, 0]),
-    box(hand, AMBER, [0.174, 0.07, 0.175], [0, 0.01, 0]),
     box(hand, GOLD, [0.232, 0.19, 0.205], [0, -0.09, 0]),
     box(hand, HONEY, [0.091, 0.136, 0.1], [-s * 0.108, -0.084, -0.052]),
   ];
@@ -85,9 +85,13 @@ function buildJ(faceOnly: boolean): ProceduralRig {
     box('hips', GOLD, [0.686, 0.52, 0.556], [0, 0.14, 0]),
     box('chest', GOLD, [0.756, 0.74, 0.627], [0, 0.09, 0]),
     box('head', GOLD, [0.79, 0.63, 0.663], [0, 0.204, 0]),
-    box('head', INK, [0.23, 0.18, 0.065], [0, 0.006, -0.35]),
-    box('head', 0xff7763, [0.105, 0.068, 0.033], [0, -0.044, -0.384]),
-    box('head', HONEY, [0.33, 0.154, 0.14], [0, 0.128, -0.37]),
+    // A big open grin, its corners up in his cheeks, under a muzzle that lifts with it.
+    box('head', INK, [0.4, 0.085, 0.06], [0, 0.028, -0.342]),
+    box('head', INK, [0.31, 0.075, 0.06], [0, -0.04, -0.342]),
+    box('head', INK, [0.19, 0.05, 0.06], [0, -0.092, -0.342]),
+    box('head', WHITE, [0.25, 0.036, 0.03], [0, 0.034, -0.368]),
+    box('head', 0xff7763, [0.17, 0.05, 0.03], [0, -0.072, -0.366]),
+    box('head', HONEY, [0.33, 0.13, 0.14], [0, 0.128, -0.37]),
     box('head', INK, [0.166, 0.082, 0.069], [0, 0.161, -0.448]),
     box('hips', HONEY, [0.105, 0.225, 0.108], [0, 0.13, 0.315]),
   ];
@@ -101,8 +105,9 @@ function buildJ(faceOnly: boolean): ProceduralRig {
       box('head', AMBER, [0.116, 0.32, 0.202], [s * 0.398, 0.075, 0.023], s * 0.09),
       box('head', INK, [0.239, 0.235, 0.08], [s * 0.211, 0.258, -0.32]),
       box('head', WHITE, [0.192, 0.187, 0.06], [s * 0.206, 0.266, -0.34]),
-      box('head', HONEY, [0.109, 0.23, 0.123], [s * 0.145, 0.021, -0.388], s * 0.34),
-      box('head', WHITE, [0.048, 0.04, 0.03], [s * 0.036, 0.035, -0.388]),
+      box('head', INK, [0.066, 0.13, 0.06], [s * 0.216, 0.066, -0.342], -s * 0.42),
+      box('head', HONEY, [0.19, 0.11, 0.123], [s * 0.15, 0.11, -0.382], s * 0.3),
+      box('head', HONEY, [0.09, 0.1, 0.07], [s * 0.29, 0.1, -0.345], -s * 0.5),
       box(`thigh${side}`, GOLD, [0.139, 0.308, 0.145], [0, -0.14, 0]),
       box(`shin${side}`, GOLD, [0.123, 0.26, 0.13], [0, -0.125, 0]),
       box(`foot${side}`, HONEY, [0.189, 0.14, 0.31], [0, 0, -0.078]),

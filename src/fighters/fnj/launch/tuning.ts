@@ -27,7 +27,7 @@ export const launchSection = defineSection({
     impactGrowth: num('Impact growth', 20, 0, 120, 1, 'm/s'),
     impactRadius: num('Impact radius', 3.5, 0.5, 12, 0.1, 'm'),
     impactShake: num('Impact shake', 24, 0, 80, 1, '%', { hint: 'As a hit of this damage would' }),
-    stickTime: num('Stuck for', 0.35, 0, 2, 0.01, 's'),
+    stickTime: num('Stuck for', 0.6, 0, 2, 0.01, 's'),
     cooldown: num('Cooldown', 8, 0, 60, 0.5, 's'),
   },
 });

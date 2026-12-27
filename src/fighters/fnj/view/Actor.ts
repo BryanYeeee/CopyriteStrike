@@ -7,6 +7,8 @@ import { addJoint, clearPose, createPose } from '../../../presentation/pose';
 import { POSES, type PoseFn } from '../../../presentation/poses';
 import type { ProceduralRig } from '../../../presentation/ProceduralRig';
 import type { AnimationTuning } from '../../../presentation/tuning';
+import type { LegLengths } from './body';
+import { jollyRun, sneak, type Bounce, type GaitTuning } from './gait';
 import { bump } from './moves';
 
 const _dir = new Vector3();
@@ -56,6 +58,8 @@ export abstract class Actor {
   /** On its feet and not going anywhere: the legs are free for the strike. */
   protected standing = false;
   protected rolling = false;
+  /** What the legs are doing. */
+  protected gaitName = 'idle';
   protected grounded = false;
   /** Set by `shape`, in metres; `squash` below 0 is flatter. */
   protected hop = 0;
@@ -65,6 +69,10 @@ export abstract class Actor {
   protected keen = false;
   /** Set by `shape`: he hops in the air too. */
   protected airy = false;
+  /** Their legs, for their own run and crouch; without them they move as anyone does. */
+  protected readonly legs: LegLengths | null = null;
+  jolly!: GaitTuning;
+  private readonly bounce: Bounce = { hop: 0, squash: 0 };
   /** Of its usual size. */
   protected growth = 1;
   /** The rig's scale at rest. */
@@ -94,6 +102,13 @@ export abstract class Actor {
       this.skins.push(material);
     });
     this.tint(color);
+  }
+
+  /** Something else of theirs that flashes with them. */
+  protected flashes(material: MeshStandardMaterial): void {
+    material.emissive.setHex(this.color);
+    material.emissiveIntensity = 0;
+    this.skins.push(material);
   }
 
   get attacking(): boolean {
@@ -156,7 +171,15 @@ export abstract class Actor {
     input.time += dt;
     clearPose(pose);
     const gait = scampering ? 'run' : snap.pose;
-    ((POSES as Record<string, PoseFn | undefined>)[gait] ?? POSES.idle)(pose, input);
+    const { bounce, legs } = this;
+    bounce.hop = bounce.squash = 0;
+    if (legs && (gait === 'run' || gait === 'sprint')) jollyRun(pose, input, legs, this.jolly, bounce);
+    else if (legs && gait === 'crouch') sneak(pose, input, legs);
+    else if (legs && gait === 'slide') {
+      POSES.slide(pose, input);
+      pose.drop *= (legs[0] + legs[1]) / 0.88;
+    } else ((POSES as Record<string, PoseFn | undefined>)[gait] ?? POSES.idle)(pose, input);
+    this.gaitName = gait;
     this.rolling = snap.pose === 'roll' || snap.pose === 'airRoll';
     this.standing = gait === 'idle' && snap.grounded;
     this.grounded = snap.grounded;
@@ -177,7 +200,9 @@ export abstract class Actor {
     this.faced = moveToward(this.faced, face, FACE_RATE * dt);
     yaw += this.faced;
     root.rotation.y = yaw;
-    this.hop = this.step = this.squash = 0;
+    this.hop = bounce.hop;
+    this.squash = bounce.squash;
+    this.step = 0;
     this.shape(stroke);
     this.feet.copy(root.position);
     if (snap.grounded || this.airy) root.position.y += this.hop;

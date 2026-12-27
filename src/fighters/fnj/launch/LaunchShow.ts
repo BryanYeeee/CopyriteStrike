@@ -7,7 +7,7 @@ import { SIZE } from '../duo/formation';
 import { LOADED, outward } from './swing';
 import { Puffs } from '../suit/Puffs';
 import type { ComicFx } from '../view/ComicFx';
-import type { FView } from '../view/FView';
+import { GIVES, PULL_OUT, type FView } from '../view/FView';
 import type { JView } from '../view/JView';
 import { Cheeks } from './Cheeks';
 import { FOLD_TIME, OPEN_TIME } from './Drift';
@@ -32,6 +32,7 @@ export class LaunchShow {
   private readonly smoke = new Puffs(0xf4ead6, 0.8, 14, 0.5, 0.5);
   private phase: 'off' | 'load' | 'swing' | 'fly' | 'stuck' | 'drift' | 'fold' = 'off';
   private time = 0;
+  private landed = false;
   private length = 1;
   private size = 1;
   /** How big J gets. */
@@ -55,10 +56,14 @@ export class LaunchShow {
   /** Going round: both bodies turn with it at once. */
   get swinging(): boolean { return this.phase === 'swing'; }
 
+  /** How fast the partner goes to their place (1/s) while F pulls himself out: not until it gives. */
+  get settling(): number { return !this.landed || this.time > PULL_OUT ? 0 : this.time < GIVES * PULL_OUT ? 0.01 : 12; }
+
   set color(hex: number) { this.streaks.color = hex; }
 
   onEvent(e: GameEvents['ability:used']): void {
     this.time = 0;
+    this.landed = e.variant === 'land';
     if (e.x == null || e.y == null || e.z == null) return;
     switch (e.variant) {
       case 'load':
@@ -90,8 +95,14 @@ export class LaunchShow {
       case 'fold':
         this.phase = 'fold';
         return;
-      case 'land':
-        this.f.tumble();
+      case 'land': {
+        const { roll, quiver } = this.f;
+        this.stop();
+        this.f.roll = roll;
+        this.f.quiver = quiver;
+        this.f.pullOut();
+        return;
+      }
     }
     this.stop();
   }

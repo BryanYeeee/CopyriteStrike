@@ -144,18 +144,21 @@ Rotating looks wrong today for two reasons. Fix both:
 Speeds stay at the shared defaults (run 8, sprint 13).
 
 ### 6.1 Idle and faces
-- `faces.ts` gives both a small set of expressions: neutral, **smile** (open, happy), **determined**, and J's **wide open mouth** (§12). They swap mouth and brow parts; nothing pops mid-frame.
+- Both always **smile** (the user's call): F's small grin, and J's big open one with its corners up in his cheeks and his muzzle lifted by it. Only the Suit scowls, and J opens wide to swallow F (§12). *Deviation:* no `faces.ts` with other expressions.
+- **All of J is one colour**: no cuffs, no dark wrists, no wooden bat. Everything he stretches is **rubber that widens smoothly** from his shoulder into the fist, foot, hand or ball at its end (`view/Sleeve.ts`), in the Suit and as blue J too. Only the **hammer** is a block on a thin handle.
+- **How F holds a sword** (`view/Wield.ts`): low by his hip with the tip up, ahead and a little out; over his shoulder on the run; trailing behind in a crouch or slide; out wide in the air. Never bolt upright.
+- **Crouching**, both squat on bent knees with their hands up in front of them, off the floor.
 - F idles with the sword resting, bouncing lightly on his feet. J idles with a slow stretchy sway and an ear or belly wobble. They glance at each other now and then.
 
 ### 6.2 Sprint: a jolly run
-Never the shared `sprint` pose (arms swept back) for these two. In `fnj/poses.ts`:
-- Upright, chest up, chin up, both **smiling**. Knees high, arms pumping loosely across the body, elbows bent, a skip in every stride.
+Never the shared `sprint` pose (arms swept back) for these two. In `view/gait.ts`:
+- **Leaning slightly back**, chest up, both **smiling**. Knees high, arms pumping loosely in front of them, elbows bent, a skip in every stride.
 - A clear vertical bounce, twice per stride: root lift `bounce`, squash on contact, stretch at the top. F and J bounce half a stride apart, so they bob in turn.
-- J's legs stretch and spring like rubber bands, with his ears and belly lagging behind. F's backpack and the hilts in it jostle.
+- The hilts in F's backpack jostle. *Deviation:* J's ears and belly are part of his one solid body, so they don't lag; all of him squashes and stretches.
 - The walk and run are the same idea, smaller.
 
 ### 6.3 Double jump: J's hand launches F
-- **Look:** J swings his left hand under F's feet and flattens it into a round platform. F lands on it with bent knees, J's arm sags under the weight, then heaves. F shoots up at full stretch. J's arm stretches after him, and then snaps J up to his slot like a rubber band.
+- **Look** (`view/HandLift.ts`): J's near hand swells up under F's feet. F squashes down onto it, J's arm gives under the weight, then heaves, and F shoots up at full stretch. The hand is left behind, and springs home.
 - **Physics must match.** Set `air.airJumpVelocity` to 3, so the shared air jump is only a soft catch. `HandVault` listens for `movement:airJumped` and requests `fnj.vault` on the next tick:
   1. *Load* (`loadTime`): vertical velocity eases to `−sink`; horizontal velocity is kept.
   2. *Heave* (`heaveTime`): it ramps smoothly up to `launchSpeed`, plus `boost` along the wish direction.
@@ -163,7 +166,7 @@ Never the shared `sprint` pose (arms swept back) for these two. In `fnj/poses.ts
 - With J leading, the motion is the same. F leaves first, and J, who is you, is pulled up after him `followLag` later.
 
 `fnj.vault`: loadTime 0.09 s · sink 1.5 m/s · heaveTime 0.11 s · launchSpeed 17 m/s · boost 3 m/s · followLag 0.06 s
-`fnj.gait` (presentation): bounce 0.13 m · squash 0.12 · stride 1.9 m
+`fnj.gait` (presentation): bounce 0.13 m · squash 0.07 · lean 11° back (the stride is `fnj.anim`'s)
 
 ## 7. LMB: the beat
 
@@ -208,17 +211,19 @@ The partner's big attack is a **telegraph** (loud, readable), a **contact**, and
 ## 8. 2: swapping swords (and shapes)
 - **Time:** the next stroke may start `swapTime` after the press. With LMB held it starts by itself.
 - **Before contact** the press is buffered until contact. During a roll it takes effect at the end.
-- **Both hands at once**, so it is fast and still readable:
-  - *night ↔ demon:* the left hand slides the old sword over the shoulder into the backpack while the right draws the new one, ending in the new sword's first windup.
-  - *grass → other:* the blade shrinks and **coils round his right forearm** while the left hand draws the other sword over his shoulder and tosses it into the right.
-  - *other → grass:* the sword goes into the pack, and the coil **uncoils** down his wrist into the blade.
-- **Carried look:** whichever of night and demon isn't in use shows its **hilt poking out of the top of the backpack**, at crossed angles, with its guard just visible. Grass is bound to him: whenever it isn't in use, it is a three-turn vine from wrist to elbow with a leaf tip. This replaces the current bracelet, which shows at the opposite time.
+- **The draw** (`view/Wield.ts`), 0.44 s, or 0.62 s for grass. He never waits for it: a stroke that comes sooner starts from wherever it has got to, with the new sword in his hand.
+  - *night ↔ demon:* his right hand goes over his shoulder, drops the old sword in the backpack and pulls the new one out, over his head and down in front of him.
+  - *grass → other:* the blade shrinks and **winds back round his right forearm** as that hand goes up for the other sword.
+  - *other → grass:* the sword goes into the pack, his hands meet at his hip, and he **draws the grass blade out of his own forearm** like a scabbard, flinging both arms apart.
+- **Carried look:** whichever of night and demon isn't in use shows its **hilt poking out of the top of the backpack** (`view/Pack.ts`), at crossed angles with its guard. Grass is bound to him: whenever it isn't in use, it is a band of vines round his forearm.
 - J morphs with it: his hand squashes to a blob and pops into the new shape over `morphTime`.
 - J leading: the same action, seen from J. F still does his animation.
 
 `fnj.arsenal`: swapTime 0.16 s · morphTime 0.18 s
 
 ## 9. F leading: the three swords
+**His whole body swings the sword** (`view/fBody.ts`). Every stroke is one of six cuts (forehand, backhand, overhead, rising, whirl, haul), each with its own windup, hit and follow-through for his hips, shoulders, both feet and his free arm. The hips and feet lead the blade and the free arm trails it: he measures the enemy with it, rips it back to his ribs, or throws it wide. His feet are planted where the cut needs them; on the run he leaps into each cut instead. One stroke starts from wherever the last left him.
+
 Times are windup / strike / recovery in seconds, at normal speed. Damage in %, knockback `base+growth`. "poke" = base 1, growth 3, angle 15°.
 
 ### 9.1 Grass: long range
@@ -275,7 +280,7 @@ Times are windup / strike / recovery in seconds, at normal speed. Damage in %, k
 Red slash trails with dripping sparks, a longer hitstop, camera shake.
 
 **J's assist:** the beat is slow, so he throws **two** quick punches per beat to fill the gaps.
-**Big: the bat.** His arms become one big baseball bat. He twirls it (0.25 s), lifts his front leg (0.15 s) and steps through a full swing (0.12 s) that meets the popped-up enemy: 8 %, a comic crack. The enemy flies straight to `tipZone / 2` inside the grass sword's reach along F's front and is stunned 0.7 s on arrival.
+**Big: the bat.** His arms become one big baseball bat, all his own gold: only its shape says bat. He twirls it (0.25 s), lifts his front leg (0.15 s) and steps through a full swing (0.12 s) that meets the popped-up enemy: 8 %, a comic crack. The enemy flies straight to `tipZone / 2` inside the grass sword's reach along F's front and is stunned 0.7 s on arrival.
 
 **RMB: Blood Cleave** (kept for now; §17). Hold to heave the sword overhead, up to `cleaveCharge`; release to split the ground. A line of red cracks runs `cleaveLength` ahead and pops enemies up. Damage and pop grow with the charge. It is slow on purpose, and haste shortens it.
 
@@ -366,7 +371,7 @@ The riskiest move: build it in the order of the roadmap's two tasks. **One objec
 3. **Launch** (LMB): J winds up and **slings F round with his hips** (`swingTime`, `launch/swing.ts`), letting go ahead of him and higher up, about 7 m over the floor. LMB pressed while loading goes off as soon as he is ready. F flies dead straight, **body and sword one line**, head first, spinning slowly with a coloured streak from the active sword. Enemies on the way are hit once each and don't stop him.
 4. **Follow:** J shrinks back to normal in 0.15 s, springs up after him (`catchUp`), and flies directly behind him on the same line. The motor (the leader) runs `fnj.launch`, a displacement state that moves to its place on the path.
 5. **It ends** one of two ways:
-   - *His sword's tip hits the world:* an impact slam, and he is stuck there quivering like an arrow for `stickTime`. J arrives behind him and they walk back into formation from there.
+   - *His sword's tip hits the world:* an impact slam, and he is stuck there quivering like an arrow for `stickTime`. J arrives behind him. Then he **pulls himself out**: two tugs, it gives, and he springs up and swings round onto his feet in his place, never snapping back.
    - *Aimed up on purpose* (steeper than `parasolAngle`), after `flyTime`: the path turns ballistic, with `coast` of his speed. As soon as he falls, J becomes a **parasol**: a round, scalloped golden canopy with his face on it, his arms the straps, holding F by the back. They drift down slowly with WASD steering until they land, or Ctrl lets go early; either way J folds back down to F's side. The face looks back at the camera, where the player sees it.
    - *Aimed lower than that* he never gets a parasol: downward he goes dead straight to the floor however far it is, and level with nothing ahead he noses over after `flyTime` and still lands as an arrow.
 
@@ -377,7 +382,7 @@ The riskiest move: build it in the order of the roadmap's two tasks. **One objec
 - If the leader's capsule can't reach its place for 0.2 s, end the flight and re-form where the leader is.
 - A launch by an enemy, a respawn, a fighter switch or falling out of the world ends every phase cleanly: sizes, poses, parasol and formation all restored. Test each one from each phase.
 
-`fnj.launch`: loadTime 0.45 s · growth 6 (J's capsule stays small) · aimTime 5 s · aimSpeed 3 m/s · aimPull 1.8 · aimLift 2 m · aimSide 1.6 m · swingTime 0.28 s · flySpeed 46 m/s · flyTime 1.2 s · parasolAngle 15° · catchUp 1.8 · followGap 2.6 m · pierceDamage 12 · impactDamage 16 · impactRadius 3.5 m · stickTime 0.35 s · coast 0.35 · fallSpeed 4.5 m/s · driftSpeed 8 m/s · cooldown 8 s
+`fnj.launch`: loadTime 0.45 s · growth 6 (J's capsule stays small) · aimTime 5 s · aimSpeed 3 m/s · aimPull 1.8 · aimLift 2 m · aimSide 1.6 m · swingTime 0.28 s · flySpeed 46 m/s · flyTime 1.2 s · parasolAngle 15° · catchUp 1.8 · followGap 2.6 m · pierceDamage 12 · impactDamage 16 · impactRadius 3.5 m · stickTime 0.6 s · coast 0.35 · fallSpeed 4.5 m/s · driftSpeed 8 m/s · cooldown 8 s
 
 ## 14. 4 (J): Blue Form
 J leaves F and goes wild in the air.

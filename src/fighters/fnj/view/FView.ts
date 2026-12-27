@@ -4,14 +4,15 @@ import { MathUtils, Vector3 } from 'three';
 import { blendPose, setJoint } from '../../../presentation/pose';
 import { arms, legs } from '../../../presentation/poses';
 import { PAIRS } from '../arsenal/pairs';
+import type { Sword } from '../arsenal/swords';
 import { Actor, type Stroke } from './Actor';
 import { LEGS, stance, torso, TORSO, type LegLengths } from './body';
 import type { Lash } from './LivingBlade';
 import { makeF } from './look';
 import { createHeroBeat, heroBeat, heroPose, lash } from './heroPose';
 import { angleAt, bump, moveFor, swingDir, type Swing } from './moves';
-import { swordArm } from './poses';
-import { SwordView } from './SwordView';
+import { FBody } from './fBody';
+import { BLADE, Wield, type CarryName } from './Wield';
 
 const LEG: LegLengths = [0.45, 0.43];
 const OFF_ARM = ['upperArmL', 'foreArmL'] as const;
@@ -19,8 +20,12 @@ const BOTH_ARMS = ['upperArmL', 'foreArmL', 'upperArmR', 'foreArmR'] as const;
 const UP = new Vector3(0, 1, 0);
 const X = new Vector3(1, 0, 0);
 const TUMBLE = 0.5;
-/** Along the blade, in the hand's own space. */
-const BLADE = new Vector3(0, 0, -1);
+/** Pulling his sword out of whatever he stuck in: how long (s), when it gives, and how high he springs (m). */
+export const PULL_OUT = 0.42;
+export const GIVES = 0.3;
+const SPRING = 0.75;
+/** Slower than this he carries the sword as he does standing (m/s). */
+const SLOW = 4;
 /** The shoulder and elbow trail the blade by these shares of its angle to the body. */
 const TRAIL = [0.45, 0.2, 0] as const;
 const _shoulder = new Vector3();
@@ -29,7 +34,10 @@ const _forward = new Vector3();
 const _dir = new Vector3();
 
 export class FView extends Actor implements Lash {
-  readonly blade = new SwordView();
+  private readonly wield = new Wield(PAIRS[0].model);
+  readonly blade = this.wield.blade;
+  private readonly body = new FBody();
+  protected override readonly legs = LEG;
   move: Swing = moveFor(undefined);
   /** Someone his blade has hold of: he braces and points at them. */
   set grip(at: Readonly<Vector3> | null) { this.watching = at; }
@@ -48,24 +56,47 @@ export class FView extends Actor implements Lash {
   /** Where the two fists meet first. */
   readonly meet = new Vector3();
   private leftHanded = false;
+  /** Stretched (+) or squashed (-) by whatever throws him. */
+  spring = 0;
   /** Left of a somersault (s). */
   private tumbling = 0;
   /** Which way the arm, forearm and blade point, and did when this stroke began. */
   private readonly ways = [new Vector3(), new Vector3(), new Vector3()] as const;
   private readonly olds = [new Vector3(), new Vector3(), new Vector3()] as const;
   private chained = false;
+  /** Left of pulling himself out (s), and how he hung there. */
+  private pulling = 0;
+  private hung = 0;
+  private wobble = 0;
+  /** His arms' swing as he runs, -1..1. */
+  private sway = 0;
   /** The whole-body turn of a whirl, measured like the blade's angle. */
   private turn = 0;
 
   constructor() {
     super(makeF(), 0x49dbff);
     this.rig.root.name = 'F';
-    this.blade.equip(PAIRS[0].model);
     this.rig.mount('handR', this.blade);
     this.rig.mount('foreArmR', this.blade.bracelet);
+    this.rig.mount('chest', this.wield.pack.root);
   }
 
   get floor(): number { return this.feet.y; }
+
+  /** Changes swords, as he has time to. */
+  take(sword: Sword): void { this.wield.take(sword); }
+  /** He hasn't got the new one out yet. */
+  get drawing(): boolean { return this.wield.reaching; }
+  /** The grass sword is the one in his hand. */
+  get grass(): boolean { return this.wield.grass; }
+
+  /** Stuck fast head first: he tugs, it gives, and he swings round onto his feet. */
+  pullOut(): void {
+    this.pulling = PULL_OUT;
+    this.arrow = 1;
+    this.hung = Math.atan2(Math.sin(this.roll), Math.cos(this.roll));
+    this.wobble = this.quiver;
+  }
 
   /** Thrown clear: a somersault back onto his feet. */
   tumble(): void { this.tumbling = TUMBLE; }
@@ -76,20 +107,19 @@ export class FView extends Actor implements Lash {
     this.move = moveFor(cue);
     this.heroic = cue === 'hero';
     this.chained = this.stroke.weight > 0.3;
+    this.body.begin(this.chained);
     for (let i = 0; i < 3; i++) this.olds[i]!.copy(this.ways[i]!);
   }
 
   protected shape(stroke: Readonly<Stroke>): void {
     const { pose, over, move } = this;
     const { q, weight } = stroke;
-    this.airy = this.posing;
+    this.airy = this.posing || this.pulling > 0;
+    this.squash += this.spring;
     if (this.rolling) return;
     this.keen = this.arrow > 0;
-    if (this.arrow > 0) {
-      this.straight();
-      return;
-    }
-    const { time } = this.input;
+    const { time, phase, speed } = this.input;
+    this.sway = this.grounded && !this.standing ? Math.sin(phase) * Math.min(1, speed / 8) : 0.12 * Math.sin(time * 2.6);
     if (this.standing) {
       // On his toes: knees bent, weight shifting, the free fist up.
       const bob = 0.5 + 0.5 * Math.sin(time * 5.2), sway = Math.sin(time * 2.6);
@@ -98,8 +128,12 @@ export class FView extends Actor implements Lash {
       setJoint(pose, 'upperArmL', 0.55 + 0.1 * bob, 0, -0.3);
       setJoint(pose, 'foreArmL', 1.5 - 0.15 * bob);
     }
-    swordArm(pose, 0, 0);
+    this.wield.lay(pose, this.sway);
     this.turn = 0;
+    if (this.arrow > 0) {
+      this.straight();
+      return;
+    }
     if (this.tumbling > 0) {
       const t = 1 - this.tumbling / TUMBLE;
       this.rig.spin.setFromAxisAngle(X, -2 * Math.PI * MathUtils.smoothstep(t, 0, 0.9));
@@ -112,31 +146,23 @@ export class FView extends Actor implements Lash {
       return;
     }
     if (weight > 0) {
-      const clock = MathUtils.degToRad(move.from);
-      const sideways = Math.cos(clock), down = -Math.sin(clock);
-      const angle = angleAt(move, q);
+      const sideways = Math.cos(MathUtils.degToRad(move.from));
       if (move.whirl) {
         this.turn = -2 * Math.PI * (1 - MathUtils.smoothstep(q, 0.1, 1));
         this.rig.tilt.setFromAxisAngle(UP, this.turn * Math.sign(sideways));
       }
-      const wound = MathUtils.clamp(angle - this.turn, -2.2, 2.2);
-      const coil = Actor.coil(q);
-      const drive = MathUtils.smoothstep(q, 0.4, 1) * (1 - MathUtils.smoothstep(q, 1.45, 2));
-      torso(over, wound * down * 0.42 - 0.12 - 0.3 * drive, wound * sideways * 0.62, -0.12 * sideways * drive);
-      // The free arm is thrown out against the cut.
-      setJoint(over, 'upperArmL', 0.9 * coil - 1.1 * drive, 0, -0.45 - 0.75 * drive);
-      setJoint(over, 'foreArmL', 0.35 + 1.1 * coil);
-      const front = 0.35 * coil + 0.95 * drive, frontKnee = -0.75 * coil - 0.9 * drive;
-      const back = 0.3 * coil - 0.7 * drive, backKnee = -0.8 * coil - 0.25 * drive;
-      if (!this.grounded) legs(over, 0.7 + 0.4 * coil, -1.3, -0.3 * drive + 0.4 * coil, -0.9);
-      else if (sideways >= 0) stance(over, LEG, front, frontKnee, back, backKnee, 0.16);
-      else stance(over, LEG, back, backKnee, front, frontKnee, 0.16);
+      this.body.lay(over, move, q, LEG, !this.grounded);
       blendPose(pose, over, weight, TORSO);
       blendPose(pose, over, weight, OFF_ARM);
-      if (this.standing || !this.grounded) blendPose(pose, over, weight, LEGS);
-      if (this.standing) pose.drop += (over.drop + (move.sink ?? 0) * coil - pose.drop) * weight;
+      // On the run he leaps into each cut, and his legs run on after it.
+      const own = this.standing || !this.grounded ? weight : 0.9 * weight * bump(q, 0.1, 0.55, 1.6);
+      blendPose(pose, over, own, LEGS);
+      if (this.grounded) pose.drop += (over.drop - pose.drop) * own;
+      pose.pitch *= 1 - weight;
+      const leap = this.standing || !this.grounded ? 0 : 0.16 * bump(q, 0.25, 0.65, 1);
+      const coil = Actor.coil(q);
       const air = MathUtils.clamp((q - 0.12) / 0.88, 0, 1);
-      this.hop = weight * (move.hop ?? 0) * 4 * air * (1 - air);
+      this.hop += (Math.max(leap, (move.hop ?? 0) * 4 * air * (1 - air)) - this.hop) * weight;
       this.step = weight * (move.step ?? 0) * bump(q, 0.35, 1, 2.1);
       this.squash = weight * (0.09 * bump(q, 0.55, 0.9, 1.05) - 0.07 * coil - 0.08 * bump(q, 1, 1.12, 1.5));
       return;
@@ -154,14 +180,22 @@ export class FView extends Actor implements Lash {
   }
 
   protected finish({ q, weight, down }: Readonly<Stroke>, dt: number): void {
-    const { rig, move, ways, olds } = this;
+    const { rig, move, ways, olds, wield } = this;
+    this.release(dt, weight);
+    wield.update(dt, this.carry, this.sway, this.rolling || this.posing || this.arrow > 0 ? 1 : weight);
     this.tumbling = Math.max(0, this.tumbling - dt);
     this.brace = MathUtils.clamp(this.brace + (this.grip ? dt : -dt) / 0.12, 0, 1);
     if (this.leftHanded !== this.posing) {
       this.leftHanded = this.posing;
       rig.mount(this.leftHanded ? 'handL' : 'handR', this.blade);
     }
-    if (this.rolling) return;
+    if (this.rolling) {
+      // Held out flat to the side, clear of the floor all the way round.
+      const { y } = rig.root.rotation;
+      rig.aim('handR', _dir.set(Math.cos(y), 0.12, -Math.sin(y)), 1, BLADE);
+      return;
+    }
+    if (!this.leftHanded && this.arrow < 1) wield.point(rig, rig.root.rotation.y, this.sway);
     if (this.arrow > 0) {
       this.point();
       return;
@@ -180,7 +214,6 @@ export class FView extends Actor implements Lash {
       rig.aim('handL', _dir.normalize().multiplyScalar(-1).addScaledVector(UP, 0.45), 1, BLADE);
       return;
     }
-    rig.aim('handR', UP, 1, BLADE); // guard: upright, whatever the body does
     let hold = weight;
     let both = !!move.both;
     if (weight > 0) {
@@ -220,7 +253,7 @@ export class FView extends Actor implements Lash {
     blendPose(pose, over, weight, BOTH_ARMS);
     blendPose(pose, over, weight, LEGS);
     if (this.grounded) pose.drop += (over.drop * (1 - beat.cheer) - pose.drop) * weight;
-    this.hop = weight * beat.hop;
+    this.hop += (beat.hop - this.hop) * weight;
     this.step = weight * beat.step;
     this.squash = weight * beat.squash;
   }
@@ -233,13 +266,35 @@ export class FView extends Actor implements Lash {
     legs(over, 0.03 + flap, -0.04 - 0.8 * quiver, 0.03 - flap, -0.04 - 0.8 * quiver);
     torso(over, 0.05, 0, 0);
     setJoint(over, 'head', 0.35);
-    swordArm(over, 0, 0);
     blendPose(pose, over, arrow, TORSO);
     blendPose(pose, over, arrow, LEGS);
     pose.drop *= 1 - arrow;
     const tip = Math.asin(MathUtils.clamp(way.y, -1, 1)) - Math.PI / 2;
     rig.tilt.setFromAxisAngle(X, arrow * (tip + 0.16 * quiver * Math.sin(time * 47)));
     rig.spin.setFromAxisAngle(UP, this.roll);
+    if (this.pulling <= 0) return;
+    const t = 1 - this.pulling / PULL_OUT, up = MathUtils.clamp((t - GIVES) / (1 - GIVES), 0, 1);
+    // Two tugs, and it gives.
+    this.hop = SPRING * 4 * up * (1 - up) - (t < GIVES ? 0.05 * Math.sin(2 * Math.PI * t / GIVES) : 0);
+    this.squash = -0.1 * bump(t, 0, 0.2, 0.36) + 0.12 * bump(t, 0.3, 0.45, 0.7) - 0.1 * bump(t, 0.9, 0.98, 1.02);
+  }
+
+  /** Coming loose: less and less of an arrow. A stroke hurries him. */
+  private release(dt: number, weight: number): void {
+    if (this.pulling <= 0) return;
+    if (this.arrow <= 0) this.pulling = 0; // stopped
+    this.pulling = Math.max(0, this.pulling - dt * (weight > 0 ? 3 : 1));
+    const t = 1 - this.pulling / PULL_OUT;
+    this.arrow = this.pulling > 0 ? 1 - MathUtils.smoothstep(t, GIVES, 0.96) : 0;
+    this.roll = this.hung * this.arrow;
+    this.quiver = this.wobble * (1 - t) ** 2;
+  }
+
+  private get carry(): CarryName {
+    const { gaitName } = this;
+    if (gaitName === 'crouch' || gaitName === 'slide') return 'low';
+    if (!this.grounded) return 'air';
+    return !this.standing && this.input.speed > SLOW ? 'run' : 'guard';
   }
 
   /** Both hands over his head on the hilt, and the blade straight on from there. */
@@ -262,7 +317,7 @@ export class FView extends Actor implements Lash {
   }
 
   dispose(): void {
-    this.blade.dispose();
+    this.wield.dispose();
     this.rig.dispose();
   }
 }
