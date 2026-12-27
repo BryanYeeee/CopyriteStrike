@@ -1,10 +1,13 @@
 // One enemy being placed for the next sword (docs/characters/f-and-j.md §7.4).
 import type { CombatWorld } from '../../../../combat/CombatWorld';
-import type { Combatant } from '../../../../combat/types';
+import { Vector3 } from 'three';
+import type { Combatant, Reel } from '../../../../combat/types';
 import type { PairId } from '../../arsenal/pairs';
 
 /** The placing hit's hitstop delays the stun; outlast both, or the last stroke would launch them (s). */
 const HITSTOP = 0.1;
+/** Extra time for a flight before it gives up on a blocked way (s). */
+const LATE = 0.2;
 
 export class Setup {
   target: Combatant | null = null;
@@ -14,6 +17,13 @@ export class Setup {
   struck = false;
   private pair: PairId = 'grass';
   private left = 0;
+  private sent = false;
+  private readonly reel: Reel = { point: new Vector3(), speed: 0, popUp: 0, stun: 0, timeLeft: 0 };
+
+  /** Where `send` takes them; it may move until they arrive. */
+  get point(): Vector3 { return this.reel.point; }
+  /** They are on their way. */
+  get sending(): boolean { return this.sent; }
 
   begin(target: Combatant, pair: PairId): void {
     this.target = target;
@@ -21,7 +31,20 @@ export class Setup {
     this.placed = this.struck = false;
   }
 
-  strike(): void { this.struck = true; }
+  /**
+   * Flies them to `point`, however hurt or heavy, and stuns them there. Call it after the hit,
+   * which clears any reel.
+   */
+  send(speed: number, stun: number): void {
+    const { target, reel } = this;
+    if (!target) return;
+    reel.speed = speed;
+    reel.stun = stun;
+    reel.timeLeft = reel.point.distanceTo(target.position) / speed + LATE;
+    target.tether = null;
+    target.reel = reel;
+    this.struck = this.sent = true;
+  }
 
   place(stun: number): void {
     this.placed = this.struck = true;
@@ -30,7 +53,10 @@ export class Setup {
 
   update(combat: CombatWorld, dt: number): void {
     if (!this.target) return;
-    if (this.placed) this.left -= dt;
+    if (this.sent && this.target.reel !== this.reel) {
+      this.sent = false;
+      this.place(this.reel.stun);
+    } else if (this.placed) this.left -= dt;
     if ((this.placed && this.left <= 0) || combat.get(this.target.id) !== this.target) this.end();
   }
 
@@ -41,6 +67,6 @@ export class Setup {
 
   end(): void {
     this.target = null;
-    this.placed = this.struck = false;
+    this.placed = this.struck = this.sent = false;
   }
 }

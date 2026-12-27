@@ -67,12 +67,12 @@ describe('haste', () => {
       const at = hits.length;
       sim.run(1);
       const landed = hits.slice(at).filter((h) => h !== 'curse');
-      return { slash: landed.filter((h) => h === 'fnj.slash').length, punch: landed.filter((h) => h === 'fnj.punch').length };
+      return { slash: landed.filter((h) => h === 'fnj.slash').length, punch: landed.filter((h) => h === 'fnj.punch' || h === 'fnj.orbit').length };
     };
     for (const swaps of [0, 1, 2]) {
       const slow = count(swaps, false), fast = count(swaps, true);
       expect(fast.slash).toBeGreaterThan(slow.slash);
-      expect(fast.punch).toBeGreaterThan(slow.punch);
+      if (swaps) expect(fast.punch).toBeGreaterThan(slow.punch); // on grass he has the ball
     }
     const { sim, haste, tap, tags } = setup();
     tap('secondary');

@@ -9,6 +9,9 @@ const RIGHT = { upper: 'upperArmR', fore: 'foreArmR', hand: 'handR' } as const;
 const LEFT = { upper: 'upperArmL', fore: 'foreArmL', hand: 'handL' } as const;
 
 export class JView extends Actor {
+  /** The ball his arm is holding on to, if it is out. */
+  ball: Readonly<Vector3> | null = null;
+
   constructor() {
     super(makeJ(), 0.05, 0xffcb39);
     this.rig.root.name = 'J';
@@ -48,6 +51,12 @@ export class JView extends Actor {
     rig.swell(arm.hand, fist / width, fist / stretch);
     rig.swell(other.fore, 1, 1);
     rig.swell(other.hand, 1, 1);
+    if (!this.ball || weight > 0) return;
+    rig.jointPosition(RIGHT.upper, _shoulder);
+    _dir.subVectors(this.ball, _shoulder);
+    rig.aim(RIGHT.upper, _dir, 1);
+    rig.aim(RIGHT.fore, _dir, 1);
+    rig.straighten(RIGHT.hand, 1);
   }
 
   dispose(): void { this.rig.dispose(); }

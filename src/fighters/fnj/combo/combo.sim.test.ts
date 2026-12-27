@@ -88,12 +88,14 @@ describe('targeting', () => {
     enemy('behind', 0, 2.4);
     tap('primary');
     sim.run(0.3);
-    expect(hits.map((h) => h.target).sort()).toEqual(['a', 'b']);
+    expect(hits.filter((h) => h.ability === 'fnj.slash').map((h) => h.target).sort()).toEqual(['a', 'b']);
   });
 
   it('sends the partner to the mark, away from an enemy in its lane', () => {
     const { sim, hits, enemy, tap } = setup();
     enemy('mark', 0, -1.6);
+    tap('d2');
+    sim.run(0.3);
     const partner = sim.motor.snapshot.attachPoint!;
     enemy('lane', partner.x + 1.7, partner.z - 1.7);
     tap('primary');
@@ -106,6 +108,8 @@ describe('targeting', () => {
     const { sim, hits, enemy, tap } = setup();
     const partner = sim.motor.snapshot.attachPoint!;
     enemy('lane', partner.x + 2.3, partner.z - 2.3);
+    tap('d2');
+    sim.run(0.3);
     tap('primary');
     sim.run(0.5);
     expect(hits.map((h) => [h.ability, h.target])).toEqual([['fnj.punch', 'lane']]);

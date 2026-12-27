@@ -1,4 +1,5 @@
 // RMB: the active pair's heavy move. Grass: snare. Night: haste. Demon: Blood Cleave. J's come with T134.
+import type { Combatant } from '../../../combat/types';
 import type { ButtonState } from '../../../input/actions';
 import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
 import { ATTACK_STATES } from '../actionRules';
@@ -31,6 +32,9 @@ export class HeavyMove implements AbilityModule {
 
   /** F's hands are busy: the combo and both swaps wait. */
   get busy(): boolean { return this.haste.casting || this.cleave.busy || this.snare.busy; }
+
+  /** Whoever F has on the floor: J may still attack. */
+  get pinned(): Combatant | null { return this.snare.pinned; }
 
   /** Multiplies the beat, whoever leads and whatever the sword. */
   get attackRate(): number { return this.haste.left > 0 ? this.night.hasteRate : 1; }

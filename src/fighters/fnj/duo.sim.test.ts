@@ -20,7 +20,7 @@ function setup(distance = 1.2, wall = false, teamId = 'enemy') {
     { position: [0, 0, -distance], yawDeg: 180 }, { id: 'dummy', teamId });
   sim.combat.add(dummy);
   const hits: string[] = [];
-  sim.events.on('combat:hit', e => { if (e.ability !== 'curse') hits.push(e.ability); });
+  sim.events.on('combat:hit', e => { if (e.ability !== 'curse' && e.ability !== 'fnj.orbit') hits.push(e.ability); });
   function tap(code: string) {
     sim.input.press(code);
     sim.step();
@@ -166,18 +166,19 @@ it('starts at full height with J behind the right elbow', () => {
 for (const j of [false, true]) {
   it(`strikes one-two with ${j ? 'J' : 'F'} leading and never circles, however often it hits`, () => {
     const { sim, dummy, tap, hits, partner } = setup();
-    if (j) { tap('Digit1'); sim.run(0.5); }
+    tap(j ? 'Digit1' : 'Digit2'); // on grass J has the ball, and doesn't punch
+    sim.run(0.5);
     expect(sim.fighter.height).toBeCloseTo(j ? J_BODY.standingHeight : F_HEIGHT);
     expect(sim.fighter.abilityStatus('primary')?.label).toBe(j ? 'Punch' : 'Slash');
     const offset = () => partner().sub(sim.fighter.position);
     const pair = j ? ['fnj.punch', 'fnj.slash'] : ['fnj.slash', 'fnj.punch'];
     tap('KeyQ');
     expect(hits).toHaveLength(0);
-    sim.run(j ? 0.15 : 0.3);
+    sim.run(0.15);
     expect(hits).toEqual(pair.slice(0, 1));
     sim.run(0.5);
     expect(hits).toEqual(pair);
-    expect(dummy.percent).toBe(6.5);
+    expect(Math.abs(dummy.percent - (j ? 6.5 : 4.5))).toBeLessThan(0.3); // give or take a curse tick
     const slot = offset(); // facing the camera now
     for (let i = 0; i < 4; i++) {
       tap('KeyQ');
@@ -218,6 +219,8 @@ it('grows J’s fist during the windup, before the arm extends, and relaxes on i
   const mesh = view.root.getObjectByName('J')!.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh;
   const hand = mesh.skeleton.bones[JOINTS.indexOf('handR')]!;
   const arm = mesh.skeleton.bones[JOINTS.indexOf('foreArmR')]!;
+  tap('Digit2');
+  sim.run(0.3, draw);
   tap('KeyQ');
   for (let i = 0; i < 30 && !(hand.scale.x > 1); i++) { sim.step(); draw(); }
   const partial = hand.scale.x;
@@ -260,10 +263,11 @@ it('faces together at sprint speed and in the air, and frames both around the Ta
 
 it('cancels the partner windup if the leader is interrupted before release', () => {
   const { sim, tap, hits } = setup();
+  for (let i = 0; i < 2; i++) { tap('Digit2'); sim.run(0.3); }
   const moves: string[] = [];
   sim.events.on('ability:used', e => moves.push(e.ability));
   tap('KeyQ');
-  sim.run(0.29);
+  sim.run(0.65);
   sim.fighter.launch(new Vector3(), 0.4, 0);
   sim.run(0.65);
   expect(moves).toEqual(['fnj.slash', 'fnj.cancel']);

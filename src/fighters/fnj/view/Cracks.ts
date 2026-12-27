@@ -22,7 +22,12 @@ export class Cracks {
   constructor() {
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
-    for (let i = 0; i < SPOTS * SLITS; i++) this.mesh.setColorAt(i, STONE);
+    // Unused slits start as unit boxes at the origin otherwise.
+    _matrix.makeScale(0, 0, 0);
+    for (let i = 0; i < SPOTS * SLITS; i++) {
+      this.mesh.setColorAt(i, STONE);
+      this.mesh.setMatrixAt(i, _matrix);
+    }
   }
 
   open(x: number, y: number, z: number, radius: number, blood: boolean): void {

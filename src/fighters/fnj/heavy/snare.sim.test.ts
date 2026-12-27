@@ -101,11 +101,14 @@ describe('tapping it', () => {
     it(`lands them in front of J, stunned, at ${percent} % after ${hold} s`, () => {
       const { sim, dummy, hits, run, press, release } = setup();
       dummy.percent = percent;
+      let shown = 0;
+      sim.events.on('ability:used', (e) => { if (e.ability === 'fnj.snare' && e.variant === 'yank') shown++; });
       press();
       run(hold);
       release();
       for (let i = 0; i < 60 && !(hits.length && !dummy.reel); i++) run(1 / 60);
       expect(hits).toEqual(['fnj.yank']);
+      expect(shown).toBe(1);
       const { partner } = sim.fighter.abilityModules.find((m) => m.id === 'fnj.duo') as Duo;
       const spot = facingDirection(partner.yaw, new Vector3()).multiplyScalar(1.6).add(partner.position);
       expect(Math.hypot(dummy.position.x - spot.x, dummy.position.z - spot.z)).toBeLessThan(0.35);

@@ -37,6 +37,9 @@ export class Snare {
   private wait = 0;
   private target: Combatant | null = null;
   private floor: number | null = null;
+  private readonly held = new Vector3();
+  /** The yank has been shown: it waits for the hit's freeze to end. */
+  private pulled = false;
   private readonly from = new Vector3();
   private readonly reel: Reel = { point: new Vector3(), speed: 0, popUp: 0, stun: 0, timeLeft: Infinity };
   private readonly hit: HitSpec = {
@@ -89,6 +92,10 @@ export class Snare {
     if (this.phase === 'yank') {
       // Watching them go by would swing J round, and the spot with him.
       this.byJ(duo, t, reel.point);
+      if (!this.pulled && target.position.distanceToSquared(this.held) > 1e-6) {
+        this.pulled = true;
+        this.show(ctx, 'yank', reel.point, target, reel.point.distanceTo(target.position) / t.yankSpeed);
+      }
       return;
     }
     this.face(ctx);
@@ -159,7 +166,8 @@ export class Snare {
     reel.stun = t.yankStun;
     reel.timeLeft = distance / t.yankSpeed + LATE;
     target.reel = reel; // after the hit, which clears any reel
-    this.show(ctx, 'yank', reel.point, target, distance / t.yankSpeed);
+    this.held.copy(target.position);
+    this.pulled = false;
   }
 
   /** In front of J, where his ball is. */

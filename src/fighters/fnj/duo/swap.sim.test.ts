@@ -101,17 +101,21 @@ it('waits for the leader’s contact, then lets the partner finish and hands the
     { position: [0, 0, -1.2], yawDeg: 180 }, { id: 'dummy', teamId: 'enemy' }));
   const hits: string[] = [];
   sim.events.on('combat:hit', (e) => hits.push(e.ability));
+  sim.hold('ability.d2');
+  sim.step();
+  sim.release('ability.d2');
+  sim.run(0.3);
   sim.hold('ability.primary');
   sim.run(0.05);
   swap();
   expect(sim.fighter.form()).toBeNull();
-  sim.run(0.24);
+  sim.run(0.12);
   expect(hits).toEqual(['fnj.slash']);
   expect(sim.fighter.form()).toBe('j');
   sim.run(0.25);
-  expect(hits).toEqual(['fnj.slash', 'fnj.punch']);
+  expect(hits.slice(0, 2)).toEqual(['fnj.slash', 'fnj.punch']);
   sim.run(0.4);
-  expect(hits[2]).toBe('fnj.punch');
+  expect(hits.slice(2)).toContain('fnj.punch');
 });
 
 it('swaps back and forth beside a wall without entering it', () => {

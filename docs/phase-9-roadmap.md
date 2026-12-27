@@ -148,6 +148,8 @@
 
 **Done when:** grass → night → demon → grass works as one endless combo, each big attack feeding the next sword.
 
+*Progress:* the orbit (`combo/Orbit`), the flail (`combo/bigs/Flail`), `BallView` and the grass → night set-up are in, and the loop is tested all the way round. *Deviations:* LMB while F holds a snare has J pelt whoever is pinned with the ball, without dragging them; strokes lunge up to `chaseLunge` at the mark at any time, not only after a big attack, or a demon swing from 80 % would end the combo. *Tuning:* from about 40 %, repeated whip cracks launch them out of the flail's range.
+
 ⏸ **Checkpoint 3: the full loop.** This is the kit's core; spend the review here. Try:
 - The full rotation on one dummy, swapping on every big attack.
 - The same without ever swapping, one sword at a time.
