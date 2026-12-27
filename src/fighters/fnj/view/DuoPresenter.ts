@@ -26,6 +26,9 @@ const FOLLOW_SHARPNESS = 40;
 /** The slam's fist, against an ordinary punch's. */
 const HAMMER_FIST = 1.9;
 const BAT_FIST = 0.35;
+/** F's swing as he slams or yanks someone: its length past the pull (s), and when it peaks. */
+const PULL_TIME = 0.3;
+const PULL_CONTACT = 0.4;
 /** How far out and up he holds the bat (m). */
 const BAT_ARM = 0.7 * SIZE;
 const TURN_SHARPNESS = 26;
@@ -101,6 +104,14 @@ export class DuoPresenter implements CharacterPresenter {
         return;
       case 'fnj.tip':
         if (e.x != null && e.y != null && e.z != null) this.whip.burst(e.x, e.y, e.z);
+        return;
+      case 'fnj.snare':
+        if (e.x == null || e.y == null || e.z == null) this.whip.letGo();
+        else {
+          this.whip.hold(this.f.aim, e.x, e.y, e.z, e.duration ?? 0, e.radius ?? 0.4);
+          // Another swing drags them down, or home.
+          if (e.variant !== 'wrap') this.f.start((e.duration ?? 0) + PULL_TIME, PULL_CONTACT, e.x, e.y, e.z);
+        }
         return;
       case 'fnj.haste':
         this.aura.haste(e.variant, e.duration ?? 0);

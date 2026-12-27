@@ -138,6 +138,8 @@
 
 **Done when:** holding RMB wraps the dummy, slams it down and keeps it there until you let go; a tap drops it at J's feet.
 
+*Progress:* `heavy/Snare.ts` (wrap, slam, hold, yank) and its whip and coils are in. LMB during a hold comes with J's ball in T133, his only attack in this pair. *Deviations:* a tap is anything under `snareTap`; both start with the same wrap and small lift, so neither waits; the hold breaks 2 m past `snareRange` or behind cover. Still open: F's own poses for it (character art).
+
 ### [ ] T133 — The spiky ball
 **Read:** §9.1 (J's assist, Big).
 **Scope:** the morningstar hand and its stretched arm, the orbit while LMB is held, the auto-aimed flail that drags the enemy back; the grass → night sandwich. This closes the loop.

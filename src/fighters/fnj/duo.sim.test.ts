@@ -109,10 +109,10 @@ it('holds a swap until the stroke has hit, or the roll is over', () => {
 
 it('reports the slots that are still to come without letting them act', () => {
   const { sim, tap, hits } = setup();
-  for (const slot of ['secondary', 'd3', 'd4'] as const) {
+  for (const slot of ['d3', 'd4'] as const) {
     expect(sim.fighter.abilityStatus(slot)).toMatchObject({ label: '—', active: false, cooldown: 0 });
   }
-  for (const code of ['KeyE', 'Digit3', 'Digit4']) tap(code);
+  for (const code of ['Digit3', 'Digit4']) tap(code);
   sim.run(0.5);
   expect(hits).toEqual([]);
   expect(sim.fighter.height).toBe(fnj.body.standingHeight);
