@@ -4,6 +4,7 @@ import { Arsenal } from './arsenal/Arsenal';
 import { Combo } from './combo/Combo';
 import { Duo } from './duo/Duo';
 import { BLUE_J_BODY, F_HEIGHT } from './duo/formation';
+import { HandVault } from './duo/HandVault';
 import { Forms } from './forms/Forms';
 import { HeavyMove } from './heavy/HeavyMove';
 import { Special } from './special/Special';
@@ -19,6 +20,8 @@ export const fnj: FighterDefinition = {
     selectionHeight: BLUE_J_BODY.standingHeight * 1.05,
     portrait: { height: 1.54, distance: 2.48, background: '#146c90', customPose: true },
   },
+  // The shared air jump is only a soft catch; HandVault does the lifting.
+  tuning: { air: { airJumpVelocity: 3 } },
   // Order matters: earlier modules claim later slots.
   abilities: {
     d1: () => new Duo(),
@@ -28,6 +31,7 @@ export const fnj: FighterDefinition = {
     secondary: () => new HeavyMove(),
     primary: () => new Combo(),
   },
+  passives: [() => new HandVault()],
   actions: { rules: FNJ_RULES, busy: ['roll', 'airRoll'] },
   createPortraitSubject: duoPortrait,
   createPresenter: (ctx) => new DuoPresenter(ctx),

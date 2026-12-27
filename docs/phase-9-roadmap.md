@@ -65,6 +65,8 @@
 
 **Done when:** they skip along side by side, smiling and bouncing in turn; the double jump clearly comes from J's hand, with a dip, a heave and a launch you can feel.
 
+*Progress:* the launch physics (`HandVault`, `VaultState`) are in, using shared poses; as J the lift has no `followLag`. Still open: the jolly run, faces, ears and the hand itself (character art).
+
 ### [ ] T127 — Sword carry and swap animations
 **Read:** §8.
 **Scope:** hilts of the stowed swords in the backpack; the grass coil on the forearm, shown only when grass is stowed; the two-handed stow and draw, the coil and uncoil; J's hand morph. The pack is still cosmetic in combat here: swapping only blocks the next stroke for `swapTime`.

@@ -21,10 +21,23 @@ export const swapSection = defineSection({
 });
 export type SwapTuning = SectionValues<typeof swapSection>;
 
+export const vaultSection = defineSection({
+  id: 'vault', label: 'Hand launch (double jump)', scope: 'fighter', order: 52, collapsed: true,
+  params: {
+    loadTime: num('Load', 0.09, 0, 0.3, 0.01, 's'),
+    sink: num('Sink', 1.5, 0, 6, 0.1, 'm/s'),
+    heaveTime: num('Heave', 0.11, 0.02, 0.4, 0.01, 's'),
+    launchSpeed: num('Launch speed', 17, 5, 40, 0.5, 'm/s'),
+    boost: num('Push the way you steer', 3, 0, 15, 0.5, 'm/s'),
+  },
+});
+export type VaultTuning = SectionValues<typeof vaultSection>;
+
 export const comboSection = defineSection({
   id: 'combo', label: 'Combo (LMB)', scope: 'fighter', order: 51, collapsed: true,
   params: {
     markTime: num('Mark lasts', 4, 1, 10, 0.25, 's'),
+    turnRate: num('Turn while attacking', 900, 90, 1800, 10, '°/s'),
     windup: num('Windup', 0.15, 0.08, 0.4, 0.01, 's', { applies: 'next-action' }),
     delay: num('Partner windup', 0.32, 0.05, 0.7, 0.01, 's', { applies: 'next-action' }),
     recovery: num('Recovery', 0.22, 0.12, 0.6, 0.01, 's', { applies: 'next-action' }),

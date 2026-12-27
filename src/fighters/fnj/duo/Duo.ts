@@ -8,8 +8,9 @@ import { SWAP } from '../icons';
 import { formationSection, swapSection, type FormationTuning, type SwapTuning } from '../tuning';
 import { J_BODY, laneYaw, sideOf } from './formation';
 import { PartnerBody } from './PartnerBody';
+import { VAULT } from './VaultState';
 
-const SWAP_STATES = ['ground', 'air', 'slide'];
+const SWAP_STATES = ['ground', 'air', 'slide', VAULT];
 const ROLLS = ['roll', 'airRoll'];
 const REFUSED_TIME = 0.6;
 /** How far toward the old leader a bigger body may shift to clear a wall (m). */

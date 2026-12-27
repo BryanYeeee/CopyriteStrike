@@ -72,7 +72,7 @@ export class DuoPresenter implements CharacterPresenter {
       case 'fnj.punch':
       case 'fnj.slash':
         if (!e.duration || !e.charge || e.charge >= 1 || e.x == null || e.y == null || e.z == null) return;
-        (e.ability === 'fnj.punch' ? this.j : this.f).start(e.duration, e.charge, e.x, e.y, e.z);
+        (e.ability === 'fnj.punch' ? this.j : this.f).start(e.duration, e.charge, e.x, e.y, e.z, e.variant === 'free');
     }
   }
 

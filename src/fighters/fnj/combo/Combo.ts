@@ -1,22 +1,25 @@
 // LMB: the leader strikes, then the partner from their own spot.
-import { Vector3 } from 'three';
+import { MathUtils, Vector3 } from 'three';
 import { areAllies } from '../../../combat/CombatWorld';
 import type { Combatant, HitSpec } from '../../../combat/types';
+import { angleDelta, clamp } from '../../../core/math';
 import type { ButtonState } from '../../../input/actions';
-import { yawFromDirection } from '../../../movement/states/common';
+import { facingDirection, yawFromDirection } from '../../../movement/states/common';
 import { SOLIDS } from '../../../physics/collisionGroups';
 import { createHit } from '../../../physics/PhysicsWorld';
 import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
 import type { Arsenal } from '../arsenal/Arsenal';
 import type { Duo } from '../duo/Duo';
+import { VAULT } from '../duo/VaultState';
 import { FIST, SLASH } from '../icons';
 import { comboSection, type ComboTuning } from '../tuning';
 
 const _origin = new Vector3();
 const _point = new Vector3();
 const _toward = new Vector3();
+const _along = new Vector3();
 const _wall = createHit();
-const ATTACK_STATES = ['ground', 'air', 'slide'];
+const ATTACK_STATES = ['ground', 'air', 'slide', VAULT];
 const SWORD_HEIGHT = 1.15;
 const SHOULDER_HEIGHT = 0.79;
 const FIST_SPARK = 0xff9a22;
@@ -81,7 +84,8 @@ export class Combo implements AbilityModule {
 
   private advance(ctx: AbilityContext, duo: Duo, dt: number): void {
     const { windup, delay, recovery, state } = this;
-    if (duo.jLeads === this.jLed) ctx.motor.face(yawFromDirection(this.forward.x, this.forward.z));
+    const yaw = this.track(ctx, dt);
+    if (duo.jLeads === this.jLed) ctx.motor.face(yaw);
     const before = this.elapsed;
     this.elapsed += dt;
     if (before === 0) {
@@ -101,23 +105,37 @@ export class Combo implements AbilityModule {
     }
   }
 
+  /** Strikes follow the camera round, so holding LMB never locks the facing. */
+  private track(ctx: AbilityContext, dt: number): number {
+    const look = ctx.intents.cameraForward;
+    const yaw = yawFromDirection(this.forward.x, this.forward.z);
+    const limit = MathUtils.degToRad(this.tuning.turnRate) * dt;
+    const next = yaw + clamp(angleDelta(yaw, yawFromDirection(look.x, look.z)), -limit, limit);
+    facingDirection(next, this.forward);
+    return next;
+  }
+
   private strike(ctx: AbilityContext, duo: Duo, assist: boolean, contact: boolean): void {
     const punch = assist !== this.jLed;
     const t = this.tuning;
     const reach = punch ? t.fistReach : t.swordReach;
-    _origin.copy(punch === duo.jLeads ? ctx.self.position : duo.partner.position).y += punch ? SHOULDER_HEIGHT : SWORD_HEIGHT;
+    const led = punch === duo.jLeads;
+    _origin.copy(led ? ctx.self.position : duo.partner.position).y += punch ? SHOULDER_HEIGHT : SWORD_HEIGHT;
     const best = this.pick(ctx, reach, punch ? 0.72 : 0.35, assist);
     if (best) {
       _point.copy(best.position).y += Math.min(best.height * 0.6, _origin.y - best.position.y + 0.35);
     } else {
-      const length = ctx.physics.raycast(_origin, this.forward, reach, SOLIDS, _wall) ? _wall.distance : reach;
-      _point.copy(_origin).addScaledVector(this.forward, length);
+      // With nobody there, the partner strikes along its own lane.
+      if (led) _along.copy(this.forward);
+      else facingDirection(duo.partner.yaw, _along);
+      const length = ctx.physics.raycast(_origin, _along, reach, SOLIDS, _wall) ? _wall.distance : reach;
+      _point.copy(_origin).addScaledVector(_along, length);
     }
     const ability = punch ? 'fnj.punch' : 'fnj.slash';
     if (!contact) {
       const duration = this.windup + this.recovery;
       ctx.events.emit('ability:used', {
-        ability, x: _point.x, y: _point.y, z: _point.z, duration, charge: this.windup / duration,
+        ability, variant: best ? undefined : 'free', x: _point.x, y: _point.y, z: _point.z, duration, charge: this.windup / duration,
       });
       return;
     }

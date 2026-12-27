@@ -10,6 +10,7 @@ import type { AnimationTuning } from '../../../presentation/tuning';
 
 const _dir = new Vector3();
 const X = new Vector3(1, 0, 0);
+const UP = new Vector3(0, 1, 0);
 /** Slower than this, the partner is standing (m/s). */
 const STEP_SPEED = 0.6;
 const CUE_TIME = 0.3;
@@ -41,6 +42,10 @@ export abstract class Actor {
   private windup = 0;
   private recovery = 0;
   private time = Infinity;
+  /** A swing at nobody: its aim turns and travels with the body. */
+  private free = false;
+  private localised = false;
+  private readonly localAim = new Vector3();
   private cue = 0;
   private readonly skins: MeshStandardMaterial[] = [];
 
@@ -67,7 +72,9 @@ export abstract class Actor {
     this.preparing = duration;
   }
 
-  start(duration: number, contact: number, x: number, y: number, z: number): void {
+  start(duration: number, contact: number, x: number, y: number, z: number, free = false): void {
+    this.free = free;
+    this.localised = false;
     this.time = 0;
     this.loaded = this.preparing > 0;
     this.preparing = 0;
@@ -96,6 +103,7 @@ export abstract class Actor {
     rig.spin.setFromAxisAngle(X, roll ? -2 * Math.PI * snap.stateProgress : 0);
 
     const attacking = this.sample(dt);
+    if (attacking && this.free) this.carryAim(yaw);
     if (attacking) {
       _dir.subVectors(this.aim, rig.root.position);
       const turn = MathUtils.smoothstep(stroke.up, 0, 0.48) * (1 - MathUtils.smoothstep(stroke.down, 0.35, 1));
@@ -115,6 +123,13 @@ export abstract class Actor {
     rig.apply(pose, 1 - Math.exp(-(attacking ? 55 : anim.poseSharpness) * dt), 1 - Math.exp(-20 * dt));
     this.finish(stroke);
     if (snap.pose === 'roll') rig.settle();
+  }
+
+  private carryAim(yaw: number): void {
+    const { position } = this.rig.root;
+    if (!this.localised) this.localAim.subVectors(this.aim, position).applyAxisAngle(UP, -yaw);
+    this.localised = true;
+    this.aim.copy(this.localAim).applyAxisAngle(UP, yaw).add(position);
   }
 
   private sample(dt: number): boolean {
