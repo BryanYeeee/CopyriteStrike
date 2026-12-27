@@ -181,7 +181,7 @@ for (const j of [false, true]) {
     const slot = offset(); // facing the camera now
     for (let i = 0; i < 4; i++) {
       tap('KeyQ');
-      sim.run(0.8, () => expect(offset().distanceTo(slot)).toBeLessThan(0.05));
+      sim.run(0.8, () => expect(offset().distanceTo(slot)).toBeLessThan(0.1));
     }
     expect(hits).toHaveLength(10);
   });

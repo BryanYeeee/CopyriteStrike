@@ -5,11 +5,12 @@ import { SOLIDS } from '../../../physics/collisionGroups';
 import { createHit } from '../../../physics/PhysicsWorld';
 import type { AbilityContext } from '../../types';
 import type { FormationTuning } from '../tuning';
-import { fanAt, laneYaw, slot } from './formation';
+import { fanAt, laneYaw, SIZE, slot } from './formation';
 
 /** Clear of walls by this much more than the body, so a swap into this spot fits. */
 const SKIN = 0.03;
-const PROBE_HEIGHT = 0.65;
+/** Above the widest body's radius, or the cast would start in the floor. */
+const PROBE_HEIGHT = 0.6 * SIZE;
 /** Faster than the leader by this share when they outrun `catchUp`. */
 const KEEP_UP = 1.2;
 const DOWN = new Vector3(0, -1, 0);

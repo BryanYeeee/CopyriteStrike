@@ -3,7 +3,7 @@ import { FNJ_RULES } from './actionRules';
 import { Arsenal } from './arsenal/Arsenal';
 import { Combo } from './combo/Combo';
 import { Duo } from './duo/Duo';
-import { BLUE_J_BODY, F_HEIGHT } from './duo/formation';
+import { BLUE_J_BODY, F_BODY, SIZE } from './duo/formation';
 import { HandVault } from './duo/HandVault';
 import { Forms } from './forms/Forms';
 import { HeavyMove } from './heavy/HeavyMove';
@@ -13,7 +13,7 @@ import { duoPortrait } from './view/portrait';
 
 export const fnj: FighterDefinition = {
   id: 'fnj', displayName: 'F&J',
-  body: { radius: 0.45, standingHeight: F_HEIGHT, lowHeight: 1.1, tetherOrigin: 1.68 },
+  body: { ...F_BODY, tetherOrigin: 1.5 * SIZE },
   capabilities: { sprint: true, slide: true, roll: true, airRoll: true },
   ui: {
     accent: '#49dbff', accent2: '#ffcb39', decor: null,

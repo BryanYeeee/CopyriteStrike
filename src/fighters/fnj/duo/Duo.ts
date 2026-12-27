@@ -114,6 +114,9 @@ export class Duo implements AbilityModule {
   statusTag(): string { return this.jLeads ? 'J LEADS' : 'F LEADS'; }
   hudForm(): string | null { return this.jLeads ? 'j' : null; }
 
+  /** They are big: stand further back, and look at the head rather than the waist. */
+  cameraScale(): number { return this.formation.cameraScale; }
+
   /** Turn about the one you control, not the empty space beside them. */
   cameraShift(): Readonly<{ shoulder: number; up: number; centred: boolean }> {
     this.shift.up = this.jLeads ? this.formation.jLift : 0;

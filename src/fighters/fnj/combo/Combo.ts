@@ -10,6 +10,7 @@ import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
 import type { Arsenal } from '../arsenal/Arsenal';
 import type { PairId } from '../arsenal/pairs';
 import type { Duo } from '../duo/Duo';
+import { SIZE } from '../duo/formation';
 import { VAULT } from '../duo/VaultState';
 import { FIST, SLASH } from '../icons';
 import { comboSection, nightSection, type ComboTuning, type NightTuning } from '../tuning';
@@ -24,8 +25,8 @@ const _dir = new Vector3();
 const _wall = createHit();
 const _hits: Combatant[] = [];
 const ATTACK_STATES = ['ground', 'air', 'slide', VAULT];
-const SWORD_HEIGHT = 1.29;
-const SHOULDER_HEIGHT = 0.9;
+const SWORD_HEIGHT = 1.15 * SIZE;
+const SHOULDER_HEIGHT = 0.8 * SIZE;
 const FIST_SPARK = 0xff9a22;
 const ANSWER_RECOVERY = 0.14;
 /** A lunge stops this far short of touching (m). */
@@ -113,7 +114,7 @@ export class Combo implements AbilityModule {
       ctx.gate.begin('combo', () => this.cancel(ctx));
     }
     const s = beat.stroke!;
-    this.show(ctx, duo, this.jLed, contactAt(s) / this.rate, lengthOf(s) / this.rate);
+    this.show(ctx, duo, this.jLed, contactAt(s) / this.rate, lengthOf(s) / this.rate, true);
   }
 
   private advance(ctx: AbilityContext, duo: Duo, swinging: boolean, dt: number): void {
@@ -126,7 +127,7 @@ export class Combo implements AbilityModule {
     }
     if (beat.contact) this.land(ctx, duo, this.jLed, this.leadStroke(), true);
     for (const a of beat.answers) {
-      if (a.cue) this.show(ctx, duo, a.byJ, ANSWER_WINDUP / this.rate, (ANSWER_WINDUP + ANSWER_RECOVERY) / this.rate);
+      if (a.cue) this.show(ctx, duo, a.byJ, ANSWER_WINDUP / this.rate, (ANSWER_WINDUP + ANSWER_RECOVERY) / this.rate, false);
       if (a.contact) this.land(ctx, duo, a.byJ, this.answerStroke(a), false);
     }
     if (beat.busy) return;
@@ -193,13 +194,15 @@ export class Combo implements AbilityModule {
     return led;
   }
 
-  /** Which way a strike goes: the leader ahead; the partner at the mark, the lane's nearest, or along it. */
-  private aim(ctx: AbilityContext, duo: Duo, byJ: boolean, reach: number): Combatant | null {
-    if (this.origin(ctx, duo, byJ)) {
-      _dir.copy(this.forward);
-      return sweep(ctx, _origin, _dir, reach, this.tuning.leadArc, _hits)[0] ?? null;
-    }
-    facingDirection(duo.partner.yaw, _dir);
+  /**
+   * Which way a strike goes: the leader's stroke ahead; an answer at the mark, the lane's
+   * nearest, or along it. An answer stays one even if its striker was swapped into the lead.
+   */
+  private aim(ctx: AbilityContext, duo: Duo, byJ: boolean, reach: number, leading: boolean): Combatant | null {
+    const led = this.origin(ctx, duo, byJ);
+    if (led) _dir.copy(this.forward);
+    else facingDirection(duo.partner.yaw, _dir);
+    if (leading) return sweep(ctx, _origin, _dir, reach, this.tuning.leadArc, _hits)[0] ?? null;
     const marked = this.mark && reachTo(ctx, this.mark, _origin, reach) < Infinity ? this.mark : null;
     const found = marked ?? sweep(ctx, _origin, _dir, reach, this.tuning.laneArc, _hits)[0] ?? null;
     if (!found) return null;
@@ -209,9 +212,11 @@ export class Combo implements AbilityModule {
   }
 
   /** Tells the presenters a strike has begun, and where it is going. */
-  private show(ctx: AbilityContext, duo: Duo, byJ: boolean, contact: number, duration: number): void {
+  private show(
+    ctx: AbilityContext, duo: Duo, byJ: boolean, contact: number, duration: number, leading: boolean,
+  ): void {
     const reach = this.reachOf(byJ);
-    const found = this.aim(ctx, duo, byJ, reach);
+    const found = this.aim(ctx, duo, byJ, reach, leading);
     if (found) bodyPoint(found, _origin.y, _point);
     else _point.copy(_origin).addScaledVector(_dir, ctx.physics.raycast(_origin, _dir, reach, SOLIDS, _wall) ? _wall.distance : reach);
     ctx.events.emit('ability:used', {
@@ -224,7 +229,7 @@ export class Combo implements AbilityModule {
   private land(ctx: AbilityContext, duo: Duo, byJ: boolean, s: Stroke | null, leading: boolean): void {
     const { hit, tuning: t } = this;
     const reach = this.reachOf(byJ);
-    const first = this.aim(ctx, duo, byJ, reach);
+    const first = this.aim(ctx, duo, byJ, reach, leading);
     if (!first) return;
     sweep(ctx, _origin, _dir, reach, leading ? t.leadArc : t.laneArc, _hits);
     if (leading) {

@@ -2,6 +2,7 @@ import { Group } from 'three';
 import { createPose } from '../../../presentation/pose';
 import { POSES } from '../../../presentation/poses';
 import type { PortraitSubject } from '../../types';
+import { SIZE } from '../duo/formation';
 import { makeF, makeJ } from './look';
 import { swordArm } from './poses';
 import { SwordView } from './SwordView';
@@ -16,10 +17,11 @@ export function duoPortrait(): PortraitSubject {
   j.apply(pose, 1, 1);
   swordArm(pose, 0, 0);
   f.apply(pose, 1, 1);
-  f.root.position.x = 0.255;
+  f.root.position.x = 0.255 * SIZE;
   f.root.rotation.y = -0.22;
-  j.root.position.set(-0.09, 0.43, -0.21);
+  j.root.position.set(-0.09, 0.43, -0.21).multiplyScalar(SIZE);
   j.root.rotation.y = -0.38;
   root.add(f.root, j.root);
+  root.scale.setScalar(1 / SIZE); // the frame was composed at that size
   return { root, dispose() { blade.dispose(); f.dispose(); j.dispose(); } };
 }

@@ -160,7 +160,7 @@ it('runs round after a quick turn at no more than the catch-up speed', () => {
     fastest = Math.max(fastest, Math.hypot(partner().x - last.x, partner().z - last.z) / SIM_DT);
     last.copy(partner());
   });
-  expect(fastest).toBeLessThan(20.01);
+  expect(fastest).toBeLessThan(30.01);
   const offset = partner().sub(sim.fighter.position);
   expect(offset.x).toBeLessThan(-0.9);
 });

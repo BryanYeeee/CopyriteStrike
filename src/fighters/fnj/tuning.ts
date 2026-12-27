@@ -3,11 +3,12 @@ import { defineSection, int, num, type SectionValues } from '../../config/params
 export const formationSection = defineSection({
   id: 'formation', label: 'Formation', scope: 'fighter', order: 49, collapsed: true,
   params: {
-    spacing: num('Spacing', 1.7, 0.8, 3.5, 0.05, 'm'),
+    spacing: num('Spacing', 2.6, 0.8, 5, 0.05, 'm'),
     laneAngle: num('Lane angle', 45, 0, 90, 1, '°'),
     fanTime: num('Angle opens or closes in', 0.18, 0, 0.6, 0.01, 's'),
-    catchUp: num('Partner catch-up speed', 20, 5, 40, 0.5, 'm/s'),
+    catchUp: num('Partner catch-up speed', 30, 5, 60, 0.5, 'm/s'),
     leash: num('Snap back beyond', 8, 3, 20, 0.5, 'm'),
+    cameraScale: num('Camera pull-back', 1.35, 1, 2, 0.05, '×'),
     jLift: num('View height as J', -0.75, -1.2, 0.5, 0.05, 'm'),
   },
 });
@@ -55,8 +56,8 @@ export const comboSection = defineSection({
     airGravity: num('Fall gravity while striking', 0.45, 0, 1, 0.05, '×'),
     leadArc: num('Leader arc, each side', 60, 10, 180, 5, '°'),
     laneArc: num('Partner arc, each side', 45, 10, 180, 5, '°'),
-    swordReach: num('Grass and demon reach (for now)', 2.6, 1, 8, 0.05, 'm'),
-    punchReach: num('Punch reach', 4.5, 1, 8, 0.05, 'm'),
+    swordReach: num('Grass and demon reach (for now)', 3.6, 1, 8, 0.05, 'm'),
+    punchReach: num('Punch reach', 6.3, 1, 12, 0.05, 'm'),
     punchDamage: num('Punch damage', 2.5, 0, 25, 0.25, '%'),
   },
 });
@@ -65,7 +66,7 @@ export type ComboTuning = SectionValues<typeof comboSection>;
 export const nightSection = defineSection({
   id: 'night', label: 'Night sword', scope: 'fighter', order: 55, collapsed: true,
   params: {
-    reach: num('Reach', 3, 1, 8, 0.05, 'm'),
+    reach: num('Reach', 4.2, 1, 10, 0.05, 'm'),
   },
 });
 export type NightTuning = SectionValues<typeof nightSection>;

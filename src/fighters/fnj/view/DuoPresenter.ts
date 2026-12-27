@@ -9,15 +9,15 @@ import { SwordTrail } from '../../../presentation/SwordTrail';
 import { animationSection, type AnimationTuning } from '../../../presentation/tuning';
 import type { CharacterPresenter, PresenterContext } from '../../types';
 import { findPair, PAIRS } from '../arsenal/pairs';
-import { fanAt, laneYaw, REST, sideOf, slot } from '../duo/formation';
+import { fanAt, laneYaw, REST, sideOf, SIZE, slot } from '../duo/formation';
 import { FView } from './FView';
 import { JView } from './JView';
 
 const _dir = new Vector3();
 const _side = new Vector3();
 const _destination = new Vector3();
-const SELECT_SPACING = 0.55;
-const BLADE_LENGTH = 1.65;
+const SELECT_SPACING = 0.49 * SIZE;
+const BLADE_LENGTH = 1.47 * SIZE;
 const FOLLOW_SHARPNESS = 40;
 const TURN_SHARPNESS = 26;
 const FAN_TIME = 0.18;
