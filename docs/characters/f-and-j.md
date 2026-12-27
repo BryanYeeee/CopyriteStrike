@@ -387,13 +387,13 @@ J leaves F and goes wild in the air.
 
 **J's controls**
 - **WASD fly** (camera-relative), **Space up, Ctrl down, Shift faster.** The motion is **erratic**: quick response, and on top of it a presentation-only wriggle, corkscrews and sudden darts. The sim path stays clean and steerable.
-- **RMB hold: five arms.** Up to five arms burst out of his body, each grabbing the nearest visible enemy within `armRange` by itself, and pull them in to points around him. They are carried along while it is held, up to `armHold`; then they are dropped.
+- **RMB hold: five arms.** Up to five arms burst out of his body, each grabbing the nearest visible enemy within `armRange` by itself, and pull them in to points around him. They are carried along while it is held, up to `armHold` from the first catch; then they are dropped, from rest. Free arms keep reaching while it is held; catching nobody costs no cooldown.
 - **LMB hold: flurry.** A wild hit every `flurryTick` from a fixed list of eight limbs and angles (fists, wing slap, tail whip, bite, headbutt, foot), striking everything within `flurryRadius`, the grabbed ones included. Every eighth hit launches whoever isn't held.
 - 1, 2 and 3 are off.
 
 **End:** the time runs out, or 4 again. He drops anyone he holds and **streaks straight back to F** (`returnSpeed`), then folds back into gold J in his slot beside him, still leading. If something blocks the way for 1.5 s he teleports there.
 
-`fnj.blue`: flySpeed 17 m/s · fastSpeed 25 m/s · response 8 1/s · flyHeight 1.3 m · blueTime 14 s · armCount 5 · armRange 16 m · pullSpeed 30 m/s · armHold 3 s · armCooldown 3 s · flurryTick 0.12 s · flurryRadius 3.4 m · flurryDamage 1.8 · returnSpeed 42 m/s · cooldown 14 s
+`fnj.blue`: flySpeed 17 m/s · fastSpeed 25 m/s · response 8 1/s · flyHeight 1.3 m · blueTime 14 s · armCount 5 · armRange 16 m · pullSpeed 30 m/s · armHold 3 s · armCooldown 3 s · flurryTick 0.12 s · flurryRadius 3.4 m · flurryDamage 1.8 · eighth hit: base 11 m/s, growth 22 m/s, angle 40° · cameraScale 1.5 · returnSpeed 42 m/s · cooldown 14 s
 
 ## 15. Action rules (`actionRules.ts`)
 | Entry | Blocks | Runs |

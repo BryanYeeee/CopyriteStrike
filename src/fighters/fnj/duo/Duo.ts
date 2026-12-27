@@ -34,6 +34,8 @@ export class Duo implements AbilityModule {
   private queued = false;
   /** In the Suit there is no partner, and no one to swap with. */
   private merged = false;
+  /** J is off in Blue Form: the form has its own camera distance. */
+  private leaderAway = false;
   /** The launch looks over J's head (m). */
   private lift = 0;
   private turning = 0;
@@ -57,6 +59,7 @@ export class Duo implements AbilityModule {
     this.refused = Math.max(0, this.refused - dt);
     const forms = ctx.module<Forms>('fnj.forms');
     this.merged = !!forms?.merged;
+    this.leaderAway = !!forms?.blue.busy;
     const launch = ctx.module<Special>('fnj.special')?.launch;
     this.lift = launch?.lift ?? 0;
     if (forms?.busy || launch?.loading) this.queued = false;
@@ -140,7 +143,7 @@ export class Duo implements AbilityModule {
   statusTag(): string | null { return this.merged ? null : this.jLeads ? 'J LEADS' : 'F LEADS'; }
   hudForm(): string | null { return this.jLeads ? 'j' : null; }
 
-  cameraScale(): number | null { return this.merged ? null : this.formation.cameraScale; }
+  cameraScale(): number | null { return this.merged || this.leaderAway ? null : this.formation.cameraScale; }
 
   /** Turn about the one you control, not the empty space beside them. */
   cameraShift(): Readonly<{ shoulder: number; up: number; centred: boolean }> {
@@ -149,7 +152,7 @@ export class Duo implements AbilityModule {
   }
 
   reset(): void {
-    this.jLeads = this.queued = this.merged = this.state.active = false;
+    this.jLeads = this.queued = this.merged = this.leaderAway = this.state.active = false;
     this.turning = this.refused = this.lift = 0;
     this.partner.reset();
     this.state.label = 'Be J';

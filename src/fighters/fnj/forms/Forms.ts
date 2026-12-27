@@ -44,7 +44,7 @@ export class Forms implements AbilityModule {
 
   slotStatus(slot: AbilitySlot): Readonly<AbilityStatus> | null {
     if (!this.busy || slot === 'd4') return null;
-    return (this.suit.phase === 'on' && this.suit.moves.status(slot)) || OFF;
+    return (this.suit.phase === 'on' && this.suit.moves.status(slot)) || this.blue.status(slot) || OFF;
   }
 
   hint(action: HintAction): string | null {
@@ -54,7 +54,7 @@ export class Forms implements AbilityModule {
 
   hudForm(): string | null { return this.merged ? 'suit' : null; }
   statusTag(): string | null { return this.merged ? 'SUIT' : this.blue.busy ? 'BLUE' : null; }
-  cameraScale(): number | null { return this.merged ? this.suit.tuning.cameraScale : null; }
+  cameraScale(): number | null { return this.merged ? this.suit.tuning.cameraScale : this.blue.busy ? this.blue.tuning.cameraScale : null; }
 
   reset(): void {
     this.suit.reset();

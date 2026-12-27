@@ -242,13 +242,15 @@
 
 *Deviation:* Blue Form starts at once, on the ground or in the air, with no wind-up; F's own capsule doesn't exist while he guards, so enemies can walk through him, as they can the partner.
 
-### [ ] T142 — Blue Form: arms and flurry
+### [x] T142 — Blue Form: arms and flurry
 **Read:** §14 (RMB, LMB).
 **Scope:** five `Tendril` arms with their own pooled reels, the pull and carry, drops; the eight-limb flurry and its finisher.
 
 **Tests:** §18 "Blue Form" (at most five); everything held is freed by release, the time limit, the end of the form, a launch and a respawn.
 
 **Done when:** RMB reels in up to five enemies at once and LMB tears into all of them in mid-air.
+
+*Deviation:* the arms keep reaching while RMB is held, `armHold` counts from the first catch, and catching nobody costs no cooldown. Everyone let go drops from rest. The camera pulls back (`cameraScale` 1.5) so his whole body and all five catches fit.
 
 ⏸ **Checkpoint 6: launch and Blue Form.** Try:
 - Launch F at the floor, a wall, the horizon and straight up. Swap during each.

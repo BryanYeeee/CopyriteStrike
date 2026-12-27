@@ -1,14 +1,17 @@
 // Blue J in flight (§14): his own blue rig laid flat, head first, with a long tapering body behind it
 // that bends in a lazy S, spikes down his spine, and bat wings. Render only.
 import {
-  BoxGeometry, ConeGeometry, DoubleSide, Group, InstancedMesh, MathUtils, Matrix4, Mesh, MeshStandardMaterial, Quaternion,
-  Shape, ShapeGeometry, SkinnedMesh, Vector3,
+  ConeGeometry, DoubleSide, Group, InstancedMesh, MathUtils, Matrix4, Mesh, MeshStandardMaterial, Quaternion,
+  SkinnedMesh, Vector3,
 } from 'three';
-import { addJoint, clearPose, createPose, setJoint } from '../../../presentation/pose';
+import { addJoint, clearPose, createPose, setJoint, type JointName } from '../../../presentation/pose';
 import { noise } from '../../../vfx/EnergyParticles';
 import { SIZE } from '../duo/formation';
-import { makeBlueJ } from '../view/look';
+import { BLUE_ARM, makeBlueJ } from '../view/look';
 import { Tendril } from '../view/Tendril';
+import type { Limb } from './limbs';
+import { grin, wing } from './parts';
+import { Wild } from './wild';
 
 const COBALT = 0x114bc9;
 const X = new Vector3(1, 0, 0);
@@ -30,6 +33,7 @@ const DART_TIME = 0.26;
 /** Every so often he corkscrews: how often he might, and how long it takes (s). */
 const SPIN_EVERY = 1.7;
 const SPIN_TIME = 0.55;
+const LUNGES = ['bite', 'headbutt'] as const;
 const _at = new Vector3();
 const _to = new Vector3();
 const _along = new Vector3();
@@ -39,38 +43,6 @@ const _matrix = new Matrix4();
 
 const girth = (t: number): number =>
   (0.86 + 0.14 * MathUtils.smoothstep(t, 0, 0.18)) * Math.pow(Math.max(0, 1 - t), 0.75);
-
-function wing(side: number): ShapeGeometry {
-  const shape = new Shape();
-  // Leading edge out to the claw, then three scallops back to the body.
-  shape.moveTo(0, 0.25);
-  shape.quadraticCurveTo(0.7, 0.95, 1.35, 0.75);
-  shape.quadraticCurveTo(2, 0.55, 2.35, -0.25);
-  shape.quadraticCurveTo(1.85, -0.1, 1.6, -0.75);
-  shape.quadraticCurveTo(1.25, -0.3, 0.9, -0.85);
-  shape.quadraticCurveTo(0.6, -0.35, 0, -0.45);
-  const geometry = new ShapeGeometry(shape, 6);
-  // Flat over his back: +Y of the drawing is ahead.
-  geometry.rotateX(-Math.PI / 2).scale(side, 1, 1);
-  return geometry;
-}
-
-/** A grin from ear to ear. */
-function grin(): Group {
-  const group = new Group();
-  const dark = new Mesh(new BoxGeometry(0.56, 0.17, 0.06), new MeshStandardMaterial({ color: 0x03112d, roughness: 0.5 }));
-  const white = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, emissive: 0xffffff, emissiveIntensity: 0.15 });
-  const tooth = new BoxGeometry(0.07, 0.055, 0.03);
-  group.add(dark);
-  for (const row of [1, -1]) {
-    for (let i = 0; i < 7; i++) {
-      const mesh = new Mesh(tooth, white);
-      mesh.position.set((i - 3) * 0.076, row * 0.044, -0.03);
-      group.add(mesh);
-    }
-  }
-  return group;
-}
 
 export class BlueView {
   readonly root = new Group();
@@ -89,6 +61,7 @@ export class BlueView {
   private readonly right = new Vector3();
   private readonly top = new Vector3();
   private bank = 0;
+  readonly wild = new Wild();
   /** Shooting home: a straight, spinning dart. */
   dart = 0;
 
@@ -114,6 +87,7 @@ export class BlueView {
     this.dir.set(-Math.sin(yaw), 0, -Math.cos(yaw));
     this.tail.copy(this.dir);
     this.bank = this.dart = 0;
+    this.wild.stop();
   }
 
   /** `at`: his middle in the sim. */
@@ -121,6 +95,7 @@ export class BlueView {
     const { dir, tail, right, top } = this;
     this.time += dt;
     this.step = dt;
+    this.wild.advance(dt);
     const { time } = this;
     const speed = velocity.length();
     const going = MathUtils.smoothstep(speed, 1.5, 9);
@@ -157,10 +132,18 @@ export class BlueView {
     middle.copy(at);
     middle.addScaledVector(this.right, STRAY * calm * Math.sin(time * 6.1) + out * Math.cos(angle));
     middle.y += STRAY * calm * Math.sin(time * 7.9 + 1) + out * Math.sin(angle);
+    // He throws his whole self into a bite or a butt.
+    const { wild } = this;
+    for (const limb of LUNGES) {
+      const w = wild.weight(limb);
+      if (w > 0) middle.lerp(_to.copy(wild.aim(limb)), 0.45 * w);
+    }
   }
 
   private corkscrew(going: number): number {
-    const { time } = this;
+    const { time, wild } = this;
+    const whirl = wild.share('spin');
+    if (whirl < 1) return 2 * Math.PI * MathUtils.smoothstep(whirl, 0, 0.9);
     if (this.dart > 0) return this.dart * time * 16;
     const n = Math.floor(time / SPIN_EVERY), t = (time - n * SPIN_EVERY) / SPIN_TIME;
     if (t >= 1 || going < 0.5 || noise(n * 5 + 1) < 0.45) return 0;
@@ -168,14 +151,16 @@ export class BlueView {
   }
 
   private limbs(dt: number, yaw: number, roll: number, going: number): void {
-    const { rig, pose, dir, right, top, time, middle } = this;
+    const { rig, pose, dir, right, top, time, middle, wild } = this;
     const pitch = Math.asin(MathUtils.clamp(dir.y, -1, 1));
     const face = going > 0.05 || this.dart ? Math.atan2(-dir.x, -dir.z) : yaw;
     clearPose(pose);
     // Flat out, with his face still looking where he goes.
     setJoint(pose, 'neck', 0.45, 0.12 * Math.sin(time * 5));
-    setJoint(pose, 'head', 0.95, 0.15 * Math.sin(time * 4.3), 0.16 * Math.sin(time * 6.7));
     addJoint(pose, 'chest', 0.12 * Math.sin(time * 8));
+    const bite = wild.weight('bite'), butt = wild.weight('headbutt');
+    setJoint(pose, 'head', 0.95 + 0.55 * bite - 1.1 * butt, 0.15 * Math.sin(time * 4.3), 0.16 * Math.sin(time * 6.7) + 0.5 * bite);
+    this.smile.scale.set(0.86 * (1 + 0.3 * bite), 0.86 * (1 + 1.1 * bite), 0.86 * (1 + 0.5 * bite));
     rig.root.rotation.y = face;
     const { x: size } = rig.root.scale;
     rig.root.position.copy(middle).y -= PIVOT * size;
@@ -191,12 +176,34 @@ export class BlueView {
       rig.aim(`upperArm${side}`, _to, 1);
       _to.addScaledVector(dir, 0.5 * reach).addScaledVector(top, 0.3 * wave);
       rig.aim(`foreArm${side}`, _to, 1);
+      this.reach(`upperArm${side}`, `foreArm${side}`, `hand${side}`, BLUE_ARM.upper, BLUE_ARM.fore, s > 0 ? 'fistR' : 'fistL', 2.6);
       // Thin legs dangle after him.
       _to.copy(this.tail).multiplyScalar(-0.8).addScaledVector(top, -0.75 + 0.25 * wave).addScaledVector(right, s * 0.4);
       rig.aim(`thigh${side}`, _to, 1);
       _to.addScaledVector(this.tail, -0.8).addScaledVector(top, 0.35 * slow);
       rig.aim(`shin${side}`, _to, 1);
     }
+    this.reach('thighR', 'shinR', 'footR', 0.44, 0.4, 'foot', 2.8);
+  }
+
+  /** Stretches a limb all the way to its target, its end swollen. */
+  private reach(upper: JointName, lower: JointName, end: JointName, long: number, short: number, limb: Limb, size: number): void {
+    const { rig, wild } = this;
+    const w = wild.weight(limb);
+    let stretch = 1, width = 1;
+    if (w > 0) {
+      rig.jointPosition(upper, _along);
+      _to.subVectors(wild.aim(limb), _along);
+      const far = _to.length() / rig.root.scale.x;
+      rig.aim(upper, _to, w);
+      rig.aim(lower, _to, w);
+      rig.straighten(end, w);
+      stretch = 1 + w * Math.max(0, (far - long) / short - 1);
+      width = 1 + 0.8 * w;
+    }
+    const grown = 1 + (size - 1) * w;
+    rig.swell(lower, width, stretch);
+    rig.swell(end, grown / width, grown / stretch);
   }
 
   private tube(going: number): void {
@@ -211,6 +218,16 @@ export class BlueView {
       .addScaledVector(right, -1.05 * bend * Math.sin(time * 5.2 - 0.9)).addScaledVector(top, -0.45 * bend * Math.cos(time * 4.4 - 0.8));
     curve.v3.copy(chest).addScaledVector(tail, -long)
       .addScaledVector(right, 0.9 * bend * Math.sin(time * 5.2 - 1.8)).addScaledVector(top, 0.6 * bend * Math.cos(time * 4.4 - 1.6));
+    // The tail comes round like a whip; in the whirl it sweeps the whole ring.
+    const { wild } = this;
+    const lash = Math.max(wild.weight('tail'), wild.weight('spin'));
+    if (lash > 0) {
+      const aim = wild.weight('tail') > 0 ? wild.aim('tail') : wild.aim('spin');
+      _to.subVectors(aim, chest);
+      curve.v3.lerp(_along.copy(aim).addScaledVector(_to, 0.12), lash);
+      curve.v2.lerp(_along.copy(chest).addScaledVector(_to, 0.6).addScaledVector(top, 0.9), lash);
+      curve.v1.lerp(_along.copy(chest).addScaledVector(dir, -0.5).addScaledVector(top, 0.9), lash);
+    }
     this.body.fatten(GIRTH, girth);
     for (let i = 0; i < SPIKES; i++) {
       const t = 0.08 + 0.78 * i / (SPIKES - 1);
@@ -232,11 +249,13 @@ export class BlueView {
     back.quaternion.setFromRotationMatrix(_matrix.makeBasis(right, top, _to.copy(dir).negate()));
     const beat = MathUtils.lerp(15, 11, going) + MathUtils.clamp(climb, 0, 12) * 0.5;
     this.beat += beat * this.step;
-    const swing = (0.75 * Math.sin(this.beat) + 0.15) * (1 - dart);
+    // A slap brings both right down and round to the front.
+    const slap = this.wild.weight('wing');
+    const swing = (0.75 * Math.sin(this.beat) + 0.15) * (1 - dart) * (1 - slap) - 0.9 * slap;
     for (let i = 0; i < 2; i++) {
       const s = i ? -1 : 1, mesh = wings[i]!;
       // Folded back along him for the dart home.
-      mesh.rotation.set(0, -s * (0.15 + 1 * dart), s * swing, 'YXZ');
+      mesh.rotation.set(0, -s * (0.15 + dart - 1.1 * slap), s * swing, 'YXZ');
       mesh.scale.set(SIZE * (1 - 0.35 * dart), 1, SIZE);
       mesh.position.x = s * 0.16;
     }

@@ -13,3 +13,4 @@ export const LAUNCH = '<path d="M3 21 20 4m-8 0h8v8M4 13l-1 4m8 3-4 1"/>';
 export const SUIT = '<path d="M9 4h6l1 4 5 2-1 7-3-1-1 6H8l-1-6-3 1-1-7 5-2ZM8 12h8m-4-4v9"/>';
 export const CLAP = '<path d="M7 20 4 12l2-1 3 4V5h2l1 7m5 8 3-8-2-1-3 4V5h-2l-1 7M12 1v2M6 2l1 2m11-2-1 2"/>';
 export const WILD = '<path d="M12 8c-3-5-7-5-11-3 3 1 3 4 4 7 3-1 5 0 7 4 2-4 4-5 7-4 1-3 1-6 4-7-4-2-8-2-11 3Zm0 8v6"/>';
+export const FIVE = '<path d="M12 12V3m0 9 8-4m-8 4 5 8m-5-8-5 8m5-8L4 8"/><circle cx="12" cy="12" r="2.5"/>';

@@ -64,7 +64,7 @@ export class DuoPresenter implements CharacterPresenter {
   private readonly hero = new HeroShow(this.f, this.j);
   private readonly suit = new SuitShow(this.f, this.j);
   private readonly launch = new LaunchShow(this.f, this.j, this.hero.comic);
-  private readonly blue = new BlueShow(this.j);
+  private readonly blue = new BlueShow(this.j, this.hero.comic);
   /** What F is doing while J is away: standing there. */
   private readonly still: MotorSnapshot = { ...createSnapshot(), grounded: true };
   /** What they fight with: put away in the Suit. */
@@ -144,6 +144,8 @@ export class DuoPresenter implements CharacterPresenter {
         this.j.start(e.duration, e.charge, e.x, e.y, e.z, 'throw');
         return;
       case 'fnj.blue':
+      case 'fnj.arms':
+      case 'fnj.wild':
         if (e.variant === 'enter') this.stop();
         this.blue.onEvent(e);
         return;

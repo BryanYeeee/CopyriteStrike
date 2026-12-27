@@ -43,6 +43,7 @@ type Rig = ReturnType<typeof setup>;
 
 function restored({ sim, duo, blue, run }: Rig, jLeads = true) {
   expect(blue.phase).toBe('off');
+  expect(sim.fighter.cameraScale()).toBe(1);
   run(1);
   expect(duo.jLeads).toBe(jLeads);
   expect(sim.motor.stateId).toBe('ground');
@@ -56,6 +57,7 @@ it('flies where he is steered, up and down too, faster with Shift, while F stays
   tap('d4');
   run(1 / 60);
   expect(sim.motor.stateId).toBe(BLUE_FLIGHT);
+  expect(sim.fighter.cameraScale()).toBe(1.5);
   sim.hold('jump'); run(0.6); sim.release('jump');
   expect(sim.fighter.position.y).toBeGreaterThan(6);
   sim.hold('move.forward'); run(0.8);

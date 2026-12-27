@@ -4,11 +4,13 @@ import { MathUtils } from 'three';
 import type { ButtonState } from '../../../input/actions';
 import type { BodyDimensions } from '../../../physics/CharacterBody';
 import { Cooldown } from '../../Cooldown';
-import type { AbilityContext } from '../../types';
+import type { AbilityContext, AbilitySlot, AbilityStatus } from '../../types';
 import { ATTACK_STATES } from '../actionRules';
 import type { Duo } from '../duo/Duo';
 import { J_BODY, laneYaw, slot } from '../duo/formation';
+import { Arms } from './Arms';
 import { BLUE_FLIGHT, BlueFlightState } from './BlueFlight';
+import { Flurry } from './Flurry';
 import { Guard } from './Guard';
 import { blueSection, type BlueTuning } from './tuning';
 
@@ -28,6 +30,8 @@ export class BlueForm {
   tuning!: BlueTuning;
   readonly cooldown = new Cooldown();
   readonly guard = new Guard();
+  readonly arms = new Arms();
+  readonly flurry = new Flurry();
   private state!: BlueFlightState;
   private refused = 0;
   private nearest = Infinity;
@@ -49,6 +53,7 @@ export class BlueForm {
 
   update(ctx: AbilityContext, duo: Duo, button: Readonly<ButtonState>, dt: number): void {
     this.cooldown.tick(dt);
+    if (!this.busy) this.arms.cooldown.tick(dt);
     this.refused = Math.max(0, this.refused - dt);
     if (!this.busy) {
       if (button.pressed) this.tryEnter(ctx, duo);
@@ -63,6 +68,10 @@ export class BlueForm {
     this.guard.update(ctx, duo.partner, dt);
     if (this.phase === 'on') {
       this.timeLeft -= dt;
+      // Launched, he can do nothing until he has himself back.
+      const able = ctx.motor.snapshot.stateId === BLUE_FLIGHT;
+      this.arms.update(ctx, this.tuning, able && ctx.buttons.get('secondary').held, dt);
+      this.flurry.update(ctx, this.tuning, this.arms, able && ctx.buttons.get('primary').held, dt);
       if (button.pressed || this.timeLeft <= 1e-9) this.turnHome();
     }
     if (this.phase === 'home') this.home(ctx, duo, dt);
@@ -87,6 +96,8 @@ export class BlueForm {
   }
 
   private turnHome(): void {
+    this.arms.drop(this.ctx, this.tuning);
+    this.flurry.reset();
     this.phase = 'home';
     this.state.homing = true;
     this.nearest = Infinity;
@@ -119,7 +130,14 @@ export class BlueForm {
     this.announce('back');
   }
 
-  private readonly dropped = (): void => {};
+  /** What LMB and RMB do. */
+  status(slot: AbilitySlot): Readonly<AbilityStatus> | null {
+    if (this.phase !== 'on') return null;
+    return slot === 'primary' ? this.flurry.state : slot === 'secondary' ? this.arms.state : null;
+  }
+
+  /** Launched: whoever he holds goes free. */
+  private readonly dropped = (): void => { this.arms.drop(this.ctx, this.tuning); };
 
   private announce(variant: string): void {
     const { x, y, z } = this.ctx.self.position;
@@ -130,5 +148,8 @@ export class BlueForm {
   reset(): void {
     this.phase = 'off';
     this.refused = 0;
+    this.arms.reset();
+    this.arms.cooldown.start(0);
+    this.flurry.reset();
   }
 }
