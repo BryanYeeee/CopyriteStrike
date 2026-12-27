@@ -1,4 +1,5 @@
 // Smoke clouds: a fixed pool of spheres that block every aim but their owner's.
+import { publishInstances } from '../vfx/instances';
 import {
   BoxGeometry, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Euler, Vector3, Color,
 } from 'three';
@@ -103,7 +104,7 @@ export class Smoke {
           matrix.compose(place, turn, scale.setScalar(size * (0.28 + 0.24 * noise(j + 8)))));
       }
     }
-    this.mesh.instanceMatrix.needsUpdate = true;
+    publishInstances(this.mesh);
   }
 
   reset(): void {
@@ -113,6 +114,7 @@ export class Smoke {
 
   dispose(): void {
     this.off();
+    this.mesh.dispose();
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
   }

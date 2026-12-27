@@ -1,4 +1,5 @@
 // The stone plates with their pebbles, and the armour's landing crack. Render only.
+import { publishInstances } from '../vfx/instances';
 import {
   BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion,
   Euler, Vector3, type Object3D,
@@ -103,11 +104,13 @@ export class StanceView {
         matrix.compose(pebble.position, turn.identity(), scale.setScalar(0.11 * (1 - pebble.age / 0.5))));
     }
     this.drawCrack(dt);
-    this.dust.instanceMatrix.needsUpdate = this.stones.instanceMatrix.needsUpdate = true;
+    publishInstances(this.dust);
+    publishInstances(this.stones);
   }
 
   dispose(): void {
     for (const mesh of [...this.plates.flatMap((p) => [p, ...p.children as Mesh[]]), this.stones, this.dust]) {
+      if (mesh instanceof InstancedMesh) mesh.dispose();
       mesh.geometry.dispose();
       (mesh.material as MeshStandardMaterial).dispose();
     }

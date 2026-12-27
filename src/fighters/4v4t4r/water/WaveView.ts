@@ -1,4 +1,5 @@
 // Waves and ice as instanced wedges with foam along the lip. Render only.
+import { publishInstances } from '../vfx/instances';
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, Group, InstancedMesh, Matrix4, MeshStandardMaterial,
   Color, DoubleSide, Quaternion, Vector3,
@@ -109,11 +110,12 @@ export class WaveView {
         this.foam.setMatrixAt(this.foam.count++, matrix.compose(place, turn, scale.setScalar(size)));
       }
     }
-    for (const mesh of [this.water, this.ice, this.foam]) mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of [this.water, this.ice, this.foam]) publishInstances(mesh);
   }
 
   dispose(): void {
     for (const mesh of [this.water, this.ice, this.foam]) {
+      mesh.dispose();
       mesh.geometry.dispose();
       (mesh.material as MeshStandardMaterial).dispose();
     }

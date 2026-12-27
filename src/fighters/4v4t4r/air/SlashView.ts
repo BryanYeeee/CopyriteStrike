@@ -1,4 +1,5 @@
 // One broad boomerang of wind per slash. Render only.
+import { publishInstances } from '../vfx/instances';
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, Group, InstancedMesh, Matrix4, MeshBasicMaterial,
   Vector3,
@@ -75,7 +76,7 @@ export class SlashView {
       matrix.makeBasis(axis, normal, back).scale(scale.setScalar(Math.min(1, 0.45 + p.age * 4)));
       this.mesh.setMatrixAt(this.mesh.count++, matrix.setPosition(p.position));
     }
-    this.mesh.instanceMatrix.needsUpdate = true;
+    publishInstances(this.mesh);
   }
 
   dispose(): void {

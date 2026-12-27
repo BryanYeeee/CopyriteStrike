@@ -246,7 +246,7 @@ export class Halo {
 
   dispose(): void {
     this.jets.dispose();
-    this.curtain.mesh.geometry.dispose();
+    this.curtain.dispose();
   }
 
   private lips(ctx: AbilityContext): void {

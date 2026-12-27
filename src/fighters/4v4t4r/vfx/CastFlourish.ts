@@ -1,4 +1,5 @@
 // What the air around her does: each stance's opening, the water casts, and the tailwind. Render only.
+import { publishInstances } from './instances';
 import { nightSource } from '../../../render/NightLights';
 import {
   ConeGeometry, DodecahedronGeometry, Euler, Group, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3,
@@ -70,7 +71,8 @@ export class CastFlourish {
     }
     if (tailwind) this.tailwind(at, velocity);
     this.particles.flush();
-    this.rocks.instanceMatrix.needsUpdate = this.ice.instanceMatrix.needsUpdate = true;
+    publishInstances(this.rocks);
+    publishInstances(this.ice);
   }
 
   reset(): void {
@@ -82,6 +84,7 @@ export class CastFlourish {
   dispose(): void {
     this.particles.dispose();
     for (const mesh of [this.rocks, this.ice]) {
+      mesh.dispose();
       mesh.geometry.dispose();
       (mesh.material as MeshStandardMaterial).dispose();
     }

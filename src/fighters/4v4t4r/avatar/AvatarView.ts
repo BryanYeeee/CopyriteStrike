@@ -1,4 +1,5 @@
 // The air ball, the three rings, the rebuild streams and the closing burst. Render only.
+import { publishInstances } from '../vfx/instances';
 import { nightSource } from '../../../render/NightLights';
 import {
   DodecahedronGeometry, Euler, Group, InstancedMesh, Matrix4, MeshStandardMaterial,
@@ -76,7 +77,8 @@ export class AvatarView {
     this.ball(centre, radius, 1 - burst);
     this.ringsAt(rings, t, centre, yaw, clock, radius, open, burst);
     if (rings.rebuilding && this.shown) this.streams(centre, t);
-    this.rocks.instanceMatrix.needsUpdate = this.water.instanceMatrix.needsUpdate = true;
+    publishInstances(this.rocks);
+    publishInstances(this.water);
     this.flames.flush();
   }
 
@@ -88,6 +90,7 @@ export class AvatarView {
 
   dispose(): void {
     for (const mesh of [this.rocks, this.water]) {
+      mesh.dispose();
       mesh.geometry.dispose();
       (mesh.material as MeshStandardMaterial).dispose();
     }

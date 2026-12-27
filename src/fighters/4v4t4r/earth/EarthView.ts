@@ -1,4 +1,5 @@
 // The walls themselves, the dust they shake off and the blocks they break into. Render only.
+import { publishInstances } from '../vfx/instances';
 import {
   BoxGeometry, DodecahedronGeometry, Euler, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, TorusGeometry,
@@ -152,8 +153,8 @@ export class EarthView {
       bit.size = 0.45 + 0.3 * noise(this.nextFlame + 11);
     }
     this.rockMesh.count = count;
-    this.rockMesh.instanceMatrix.needsUpdate = true;
-    this.flameMesh.count = this.fly(this.flameMesh, this.flames, dt, -2, false);
+    publishInstances(this.rockMesh);
+    this.fly(this.flameMesh, this.flames, dt, -2, false);
   }
 
   update(walls: Walls, dt: number): void {
@@ -192,8 +193,8 @@ export class EarthView {
       if (wall.phase === 'rising' || wall.phase === 'sinking') place.y = wall.ground + 0.2;
       this.puff(place, 1.1, 0.6);
     });
-    this.chunkMesh.count = this.fly(this.chunkMesh, this.chunks, dt, 18, false);
-    this.dustMesh.count = this.fly(this.dustMesh, this.dust, dt, -0.5, true);
+    this.fly(this.chunkMesh, this.chunks, dt, 18, false);
+    this.fly(this.dustMesh, this.dust, dt, -0.5, true);
   }
 
   reset(): void {
@@ -211,6 +212,7 @@ export class EarthView {
       mesh.material.dispose();
     }
     for (const mesh of [this.chunkMesh, this.dustMesh, this.rockMesh, this.flameMesh]) {
+      mesh.dispose();
       mesh.geometry.dispose();
       (mesh.material as MeshStandardMaterial).dispose();
     }
@@ -226,7 +228,7 @@ export class EarthView {
     bit.size = size;
   }
 
-  private fly(mesh: InstancedMesh, list: Bit[], dt: number, gravity: number, grows: boolean): number {
+  private fly(mesh: InstancedMesh, list: Bit[], dt: number, gravity: number, grows: boolean): void {
     let count = 0;
     for (let i = 0; i < list.length; i++) {
       const bit = list[i]!;
@@ -239,7 +241,7 @@ export class EarthView {
       const size = bit.size * (grows ? (0.5 + k) * (1 - k) * 1.6 : 1 - k * k);
       mesh.setMatrixAt(count++, matrix.compose(bit.position, turn, scale.setScalar(size)));
     }
-    mesh.instanceMatrix.needsUpdate = true;
-    return count;
+    mesh.count = count;
+    publishInstances(mesh);
   }
 }

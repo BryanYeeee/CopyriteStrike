@@ -1,4 +1,5 @@
 // The tide ring around her, its ring waves, the ice storm and the smoke shots' projectiles.
+import { publishInstances } from '../vfx/instances';
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, Euler, DoubleSide, Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3,
 } from 'three';
@@ -213,7 +214,7 @@ export class Tide {
       this.ice.setMatrixAt(this.ice.count++,
         matrix.compose(p.position, turn.setFromUnitVectors(FORWARD, dir), scale.set(0.34, 0.34, 1.4)));
     }
-    for (const mesh of [this.water, this.foam, this.ice]) mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of [this.water, this.foam, this.ice]) publishInstances(mesh);
   }
 
   /** A circle of the waves' own swell, curling outward, with spray off the lip. */
@@ -244,6 +245,7 @@ export class Tide {
 
   dispose(): void {
     for (const mesh of [this.water, this.foam, this.ice]) {
+      mesh.dispose();
       mesh.geometry.dispose();
       (mesh.material as MeshBasicMaterial).dispose();
     }

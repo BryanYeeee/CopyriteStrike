@@ -1,4 +1,5 @@
 // The Avatar's three streams: big shots with long trails that run into one another. Render only.
+import { publishInstances } from '../vfx/instances';
 import { Group, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Euler, Vector3 } from 'three';
 import { POOL_SIZE, type ProjectileKind, type Projectiles } from '../../../combat/Projectiles';
 import { EnergyParticles, noise } from '../../../vfx/EnergyParticles';
@@ -73,7 +74,7 @@ export class AvatarShots {
       }
     }
     this.particles.flush();
-    this.rocks.instanceMatrix.needsUpdate = true;
+    publishInstances(this.rocks);
   }
 
   reset(): void {
@@ -84,6 +85,7 @@ export class AvatarShots {
 
   dispose(): void {
     this.particles.dispose();
+    this.rocks.dispose();
     this.rocks.geometry.dispose();
     (this.rocks.material as MeshStandardMaterial).dispose();
   }

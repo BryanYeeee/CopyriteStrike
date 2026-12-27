@@ -1,5 +1,5 @@
 // One button, four elements: each slot routes to the current element's handler.
-import { Group, type Object3D } from 'three';
+import { Group, InstancedMesh, Mesh, type Object3D } from 'three';
 import type { ButtonState } from '../../input/actions';
 import type { AbilityContext, AbilityModule, AbilityStatus, PresentContext } from '../types';
 import { ELEMENT_TINT, selection } from './ElementSelection';
@@ -84,5 +84,15 @@ export abstract class ElementDispatcher implements AbilityModule {
     for (const element of ELEMENTS) this.moves[element].reset?.();
   }
 
-  dispose(): void {}
+  dispose(): void {
+    // Each move owns its visual tree, including effects for unselected elements.
+    this.visual.traverse(node => {
+      if (!(node instanceof Mesh)) return;
+      if (node instanceof InstancedMesh) node.dispose();
+      node.geometry.dispose();
+      if (Array.isArray(node.material)) {
+        for (const material of node.material) material.dispose();
+      } else node.material.dispose();
+    });
+  }
 }

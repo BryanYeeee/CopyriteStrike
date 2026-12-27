@@ -1,4 +1,5 @@
 // The breath streaming in, then steam blown out in billowing puffs. Render only.
+import { publishInstances } from '../vfx/instances';
 import {
   BoxGeometry, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3,
 } from 'three';
@@ -80,7 +81,8 @@ export class SteamView {
       const size = puff.size * (0.25 + 1.5 * k) * (1 - k * k * k);
       this.cloud.setMatrixAt(this.cloud.count++, matrix.compose(puff.position, turn.identity(), scale.setScalar(size)));
     }
-    this.streaks.instanceMatrix.needsUpdate = this.cloud.instanceMatrix.needsUpdate = true;
+    publishInstances(this.streaks);
+    publishInstances(this.cloud);
   }
 
   reset(): void {

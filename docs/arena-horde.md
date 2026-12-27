@@ -44,7 +44,15 @@ Run `npm run check` for the simulation and geometry tests, then `npm run build` 
 
 ## M2 measurements
 
-### With the 5× Legion
+### After the 4V4T4R effect cleanup
+
+The production build averaged 60 FPS for Spidass, J Christ, George Pig, 4V4T4R and M-Man in that order in one tab, with the full 1,250 enemies. Each fighter had a four-second warmup and eight seconds of strafing and primary attacks at 1920 × 1080 in headless Chrome on the M2. The 99th percentile was 16.8 ms for each fighter. None of 2,400 measured intervals exceeded 20 ms.
+
+Before the fix, 4V4T4R kept 20 empty effect batches visible to the renderer and marked their matrix buffers for upload on idle frames. Three geometries remained allocated after each round trip from Spidass to 4V4T4R and back. In a trace of the slow runs, the GPU had several frames of work pending. The slowdown also occurred when selecting 4V4T4R first. The fighter order alone did not predict it.
+
+For a short regression check, alternate Spidass and 4V4T4R for three round trips without reloading. Check the renderer’s geometry count after returning to Spidass. After cleanup it stayed at 54 across the three returns, compared with 57, 60 and 63 before. Both the patched run and one unpatched control reached 60 FPS throughout this short test. Frame rate alone can miss a resource leak.
+
+### Before the 4V4T4R effect cleanup
 
 The 1,250-enemy horde averaged 57.63–59.63 FPS across the five fighters in fresh tabs at 1920 × 1080 in headless Chrome on the Apple M2. The test allowed four seconds of warmup before measuring eight seconds of strafing and primary attacks. The 95th percentile was 16.8 ms for all five fighters. Of 2,336 measured frame intervals, 52 exceeded 20 ms.
 

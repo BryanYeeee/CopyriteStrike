@@ -1,4 +1,5 @@
 // Where a water ball bursts: a crown of droplets and two rings racing out. Render only.
+import { publishInstances } from '../vfx/instances';
 import {
   BoxGeometry, Group, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3,
 } from 'three';
@@ -66,7 +67,7 @@ export class SplashView {
           matrix.compose(place, turn, scale.set(0.2, high, reach * 0.19)));
       }
     }
-    this.drops.instanceMatrix.needsUpdate = true;
+    publishInstances(this.drops);
   }
 
   reset(): void {
@@ -75,6 +76,7 @@ export class SplashView {
   }
 
   dispose(): void {
+    this.drops.dispose();
     this.drops.geometry.dispose();
     (this.drops.material as MeshStandardMaterial).dispose();
   }
