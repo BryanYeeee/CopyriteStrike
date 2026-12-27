@@ -105,7 +105,7 @@ New moves and ability animations: `spidass-kit.md` §11. One-shots (shots, throw
 | environment map | off | on | on |
 | directional fog | off | on | on |
 
-`auto` means medium plus the **PerformanceGovernor**. Selecting a tier writes its bundle into the graphics params as overrides, which you can then tweak one by one. The governor (when `adaptiveResolution` is on) watches a rolling frame-time average: above 18.5 ms for 2 s it lowers renderScale by 0.1 (minimum 0.6); below 13 ms for 5 s it raises it by 0.05 (maximum 1.0). It never touches the sim.
+During active Colosseum horde play, `auto` with `adaptiveResolution` enabled samples a GPU fence every third frame. Repeated backlogs lower the 3D render scale in 10 percentage point steps down to 70%. Eight seconds of stable rendering restore one step. The HUD and simulation keep their usual resolution and tick rate. Fixed quality presets use the configured pixel ratio.
 
 ## 12. `graphics` section (common)
 | Key | Unit | Default | Range | Applies |

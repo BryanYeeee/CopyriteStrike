@@ -7,7 +7,7 @@ export class Renderer {
   readonly select = new FighterSelectPass();
   readonly webgl: THREE.WebGLRenderer;
   readonly camera = new THREE.PerspectiveCamera(72, 1, 0.1, 1500);
-  /** Set by the performance governor (T16). */
+  /** The arena can reduce the 3D drawing buffer while the HUD stays at native resolution. */
   renderScale = 1;
   private pixelRatio = 0;
 
@@ -46,8 +46,7 @@ export class Renderer {
 
   private resize(): void {
     this.pixelRatio = this.targetPixelRatio();
-    this.webgl.setPixelRatio(this.pixelRatio);
-    this.webgl.setSize(window.innerWidth, window.innerHeight, false);
+    this.webgl.setDrawingBufferSize(window.innerWidth, window.innerHeight, this.pixelRatio);
     this.camera.aspect = window.innerWidth / Math.max(window.innerHeight, 1);
     this.camera.updateProjectionMatrix();
   }

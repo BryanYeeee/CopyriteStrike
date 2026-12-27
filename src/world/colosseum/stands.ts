@@ -2,7 +2,7 @@ import * as T from 'three';
 import { mulberry32 } from '../levelKit';
 import { bay, BAYS } from './layout';
 
-// One atlas and a single static batch for the distant spectators. Seats have
+// Shared atlas and independently culled arcs of spectators. Seats have
 // individual heights, clothing, silhouettes and shaded treads beneath them.
 export function spectators(scene: T.Scene, mat: T.ShaderMaterial) {
   const random = mulberry32(433);
@@ -52,11 +52,18 @@ export function spectators(scene: T.Scene, mat: T.ShaderMaterial) {
   }
   const atlas = new T.CanvasTexture(canvas);
   atlas.colorSpace = T.SRGBColorSpace;
+  mat.uniforms.crowdAtlas.value = atlas;
+  for (let first = 0; first < BAYS; first += 6) {
+    addSeats(scene, mat, random, first);
+  }
+}
+
+function addSeats(scene: T.Scene, mat: T.ShaderMaterial, random: () => number, first: number) {
   const positions: number[] = [],
     uv: number[] = [],
     colors: number[] = [],
     indices: number[] = [];
-  for (let i = 0; i < BAYS; i++)
+  for (let i = first; i < Math.min(first + 6, BAYS); i++)
     for (let j = 0; j < 24; j++) {
       if (j % 8 === 0 || (bay(i).gate && j < 10)) continue;
       const { x, z, yaw, length } = bay(i, 4 + j * 2.22);
@@ -84,7 +91,6 @@ export function spectators(scene: T.Scene, mat: T.ShaderMaterial) {
   geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
-  mat.uniforms.crowdAtlas.value = atlas;
   const crowd = new T.Mesh(geo, mat);
   crowd.userData.skipShadow = true;
   scene.add(crowd);

@@ -73,7 +73,8 @@ export class Sky {
     });
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(1200, 32, 16), material);
     this.mesh.userData.skipShadow = true;
-    this.mesh.renderOrder = -1;
+    // The opaque world has already written depth. Shade only the visible sky.
+    this.mesh.renderOrder = 100;
     this.mesh.frustumCulled = false;
     scene.add(this.mesh);
   }

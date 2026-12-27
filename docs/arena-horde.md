@@ -1,18 +1,20 @@
 # Colosseum Horde
 
-The solo Colosseum defaults to **Horde → 1,250 (mixed sizes)**. All 1,250 enemies stay in the arena. Up to 375 can pursue the fighter at once.
+The solo Colosseum defaults to **Horde → 1,250 (mixed sizes)**. Up to 375 enemies can pursue the fighter at once.
 
-| Scale | Enemies | Height | Collision radius |
-| --- | ---: | ---: | ---: |
-| 2× | 1,000 | 3.72 m | 0.68 m |
-| 5× | 200 | 8.00 m | 1.70 m |
-| 10× | 50 | 18.60 m | 3.40 m |
+| Scale | Enemies | Height | Collision radius | HP |
+| --- | ---: | ---: | ---: | ---: |
+| 2× | 1,000 | 3.72 m | 0.68 m | 3 |
+| 5× | 200 | 8.00 m | 1.70 m | 18 |
+| 10× | 50 | 18.60 m | 3.40 m | 120 |
 
 The **5,000 (2× size)** preset uses the same staff guards as the mixed horde. The other counts use regular 1.86 m mannequins. Pick a different count, Practice, or the three Crawlers on the fighter selection screen. Saved settings take precedence. Counts from 25,000 up are stress tests and may make the game unresponsive on slower machines.
 
 - **F8** toggles the selected enemy group. **P** resets the practice targets and enemies. **F4** also respawns the player.
 - **Esc** returns to fighter selection. **F1 → Combat** adjusts the count, pursuit speed, leap chance, punch damage and time between attacks. Changing the count restarts the horde.
-- The clock shows your zone and the total population. **F2** shows the frame rate. Browser settings are saved locally.
+- The clock shows your zone and remaining enemies. It reads **Arena clear** after the last kill. **F2** shows the frame rate. Browser settings are saved locally.
+
+Hits and burn ticks count toward a kill after damage boosts and shields. For example, six damage per hit takes down a guard in one hit, a Legion unit in three and a giant in twenty. The usual damage popup reads **KO** on the final blow. Enemies disappear immediately and stay dead across zone changes until a reset. The 1× stress-test mannequins and practice dummies remain persistent.
 
 ## Pursuit zones
 
@@ -54,7 +56,25 @@ Run `npm run check` for the simulation and geometry tests, then `npm run build` 
 
 ## M2 measurements
 
-### Local patrols with enemy shadows off
+### Zone transitions with rendering culling
+
+The Colosseum runs locally and does not use the practice lobby. The camera already rejected offscreen horde members. Large stonework batches and the spectators now occupy separate arcs so the camera can also skip offscreen sections of the arena. Opaque geometry writes depth before the sky is shaded. Distant sun shadows use a single filtered lookup, spectator cards use simpler lighting, and sand outside each contact shadow skips its remaining calculations.
+
+The 1,250-enemy test used 4V4T4R in headless Chrome on the M2 with ANGLE Metal, a 1920 × 1080 drawing buffer and a fresh profile with Energy Saver disabled. A blank WebGL page otherwise ran at 30 Hz during this test. A test-only build exposed the fighter motor to teleport between sectors every two seconds while strafing and attacking after a four-second warmup.
+
+| 20-second trace | FPS | p99 ms | Intervals over 20 ms | Median triangles | Median draw calls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Patrol checkpoint 41a1b6a | 51.30 | 33.4 | 164 | 530,240 | 44 |
+| Shading changes | 59.95 | 16.8 | 1 | 529,782 | 45 |
+| Shading and spatial culling | 60.00 | 16.8 | 0 | 414,404 | 75 |
+
+The checkpoint had a median of four outstanding GPU fences while CPU submission took 2.1 ms. CPU times were similar in the first 200 ms after a crossing and between crossings. The combined changes brought the median queue to zero. A 60-second repeat with 30 zone changes recorded 3,600 intervals at 60 FPS with a 16.8 ms p99 and none over 20 ms. These are browser frame timings. Power mode and competing GPU load can still affect results.
+
+In a separate five-fighter test in one tab, each fighter crossed all ten zones in 20 seconds. Fixed resolution averaged 53.50–60.00 FPS. With adaptive resolution enabled the range was 59.95–60.00 FPS, with one interval over 20 ms across all five runs. Spidass used internal widths from 1,536 to 1,920 pixels. The other four stayed at 1,920. These tests preceded the addition of enemy health.
+
+After adding enemy health, the five-fighter repeat ran at 60.00 FPS per fighter with a 16.8 ms p99, no intervals over 20 ms and full 1920 × 1080 internal resolution throughout. Each fighter started with a fresh horde of 1,250. Spidass defeated 25, J Christ 39, George Pig 187, M-Man 11 and 4V4T4R 5. The scripted route and attack timing were identical across fighters. These counts describe the workload and depend on where the attacks landed.
+
+### Local patrols before rendering culling
 
 At the gate, the 1,250-enemy production build averaged 59.63 FPS for Spidass, 58.88 for J Christ, 60.00 for George Pig, 55.38 for 4V4T4R and 55.50 for M-Man. These were eight-second 1080p combat samples in one Chrome tab on the M2 with a four-second warmup per fighter.
 

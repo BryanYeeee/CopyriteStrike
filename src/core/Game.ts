@@ -1,3 +1,4 @@
+import { ArenaResolution } from '../render/ArenaResolution';
 import { NightLights } from '../render/NightLights';
 import { Scene, Vector3 } from 'three';
 import { ThirdPersonCamera } from '../camera/ThirdPersonCamera';
@@ -196,6 +197,7 @@ export class Game {
     });
     const swarm = new Swarm(enemies.map(view => view.enemy));
     const horde = arena ? new ArenaHorde(combat, physics, tuning.combat, random) : null;
+    const resolution = horde ? new ArenaResolution(renderer.webgl.getContext() as WebGL2RenderingContext) : null;
     const hordeView = horde ? new HordeView() : null;
     if (hordeView) scene.add(hordeView.root);
     let fighting = false; // original crawler squad
@@ -357,8 +359,8 @@ export class Game {
         meter: () => fighter.jumpMeter(),
       },
       simTime: () => fighter.motor.simTime,
-      hordeSize: () => horde?.members.length ?? 0,
-      hordeZone: () => zoneAt(fighter.position) + 1,
+      hordeSize: () => horde?.alive ?? 0,
+      hordeZone: () => horde?.members.length ? zoneAt(fighter.position) + 1 : 0,
       onTarget: () => fighter.aim.target !== null,
       project: (x, y, z) => {
         projected.set(x, y, z).project(renderer.camera);
@@ -383,7 +385,7 @@ export class Game {
       hud = new Hud(gameHud.region('top-right'), tuning.debug, () => {
         const { calls, triangles } = renderer.webgl.info.render;
         return (
-          (horde?.members.length ? `Horde ${horde.members.length} · ` : '') +
+          (horde?.members.length ? `Horde ${horde.alive} · ` : '') +
           `scale ${tuning.debug.timeScale.toFixed(2)} · draws ${calls}` +
           ` · tris ${(triangles / 1000).toFixed(1)}k\n${movementReadout(fighter, telemetry)}`
         );
@@ -636,6 +638,11 @@ export class Game {
             outline.classify(allyPresenter.root, areAllies(fighter, ally) ? 'ally' : 'enemy', fighter.revealFill(ally));
           }
           outline.render(renderer.webgl, renderer.camera);
+        }
+        if (resolution) {
+          const adaptive = tuning.graphics.adaptiveResolution && tuning.graphics.quality === 'auto'
+            && !!horde?.members.length && input.locked && !camera.backdropOffset;
+          renderer.renderScale = resolution.sample(frameDt, adaptive);
         }
       },
     });

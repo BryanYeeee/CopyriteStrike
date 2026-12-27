@@ -27,7 +27,9 @@ export function detail(distanceSq: number): number {
 
 /** A fixed-step group. Every member is a real combat target, including the distant mesh tiers. */
 export class ArenaHorde {
+  // Stable slots are shared by the separation grids, spawn quotas and render variants.
   readonly members: Mannequin[] = [];
+  alive = 0;
   private readonly grids: { scale: number; head: Int32Array; start: number; end: number }[] = [];
   private readonly separation = new Vector3();
   private readonly hit: HitSpec = { damage: 0, baseKnockback: 4.5, knockbackGrowth: 2, launchAngle: 20 };
@@ -48,7 +50,10 @@ export class ArenaHorde {
 
   reset(count: number): void {
     if (!Number.isInteger(count) || count < 0 || count > 90000) throw new RangeError('Invalid Colosseum horde size');
-    for (let i = this.members.length - 1; i >= 0; i--) this.combat.remove(this.members[i]);
+    for (let i = this.members.length - 1; i >= 0; i--) {
+      if (!this.members[i].retired) this.combat.remove(this.members[i]);
+    }
+    this.alive = count;
     this.members.length = this.frame = this.first = 0;
     this.grids.length = 0;
     this.untilAttack = 0.65;
@@ -109,7 +114,7 @@ export class ArenaHorde {
   }
 
   tick(dt: number, player: Combatant): void {
-    if (!this.members.length) return;
+    if (!this.alive) return;
     this.untilAttack -= dt;
     this.untilSweep -= dt;
     this.frame++;
@@ -118,12 +123,23 @@ export class ArenaHorde {
     for (const { head, start, end } of this.grids) {
       for (let i = start; i < end; i++) {
         const m = this.members[i];
+        if (m.retired) continue;
+        // Defer unregistering until area hits and periodic effects have finished iterating.
+        if (m.defeated) {
+          this.combat.remove(m);
+          m.retired = true;
+          m.tether = m.reel = null;
+          m.velocity.set(0, 0, 0);
+          this.alive--;
+          continue;
+        }
         m.previous.copy(m.position);
         this.insert(m, head);
       }
     }
     for (let i = 0; i < this.members.length; i++) {
       const m = this.members[(i + this.first) % this.members.length];
+      if (m.retired) continue;
       const p = m.position;
       const interrupted = m.phase === 'stun' || m.tether || m.reel || m.hitstop > 0;
       const effects = this.combat.effectsFor(m.id);
@@ -211,6 +227,7 @@ export class ArenaHorde {
     }
     for (const { head, scale, start, end } of this.grids) {
       for (let i = start; i < end; i++) {
+        if (this.members[i].retired) continue;
         const p = this.members[i].previous;
         head[cell(p.x, p.z, scale)] = -1;
       }

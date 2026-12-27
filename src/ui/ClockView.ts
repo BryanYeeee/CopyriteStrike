@@ -49,7 +49,7 @@ export class ClockView {
     this.count = count;
     this.zone = zone;
     const label = zone ? `Zone ${String(zone).padStart(2, '0')}` : 'Horde';
-    this.caption.textContent = count ? `${label} · ${count.toLocaleString()}` : 'Training';
+    this.caption.textContent = count ? `${label} · ${count.toLocaleString()}` : zone ? 'Arena clear' : 'Training';
   }
 
   /** Writes only when the displayed second changes. */

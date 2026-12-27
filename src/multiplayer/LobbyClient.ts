@@ -185,7 +185,7 @@ export class LobbyClient {
         break;
       case 'state': {
         const { id, state } = message.player;
-        this.remotes.receive({ id, state });
+        this.remotes.receive({ id, state }, message.stride);
         if (message.effects) this.effects.receive(id, message.effects);
         return;
       }

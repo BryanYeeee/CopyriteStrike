@@ -95,6 +95,7 @@ export class CombatWorld {
   };
 
   heal(target: Combatant, amount: number, _sourceId: string): number {
+    if (target.defeated) return 0;
     const healed = Math.min(target.percent, Math.max(0, amount));
     target.percent -= healed;
     return healed;
@@ -105,11 +106,12 @@ export class CombatWorld {
   }
 
   damagePercent(target: Combatant, amount: number, source: string, ability: string): number {
+    if (target.defeated) return 0;
     const before = target.percent;
     target.percent = Math.min(MAX_PERCENT, before + this.effectiveDamage(target, amount, source));
     const damage = target.percent - before;
     if (damage > 0) this.events.emit('combat:hit', {
-      source, target: target.id, ability, damage, percent: target.percent, launchSpeed: 0,
+      source, target: target.id, ability, damage, percent: target.percent, ko: target.defeated, launchSpeed: 0,
       x: target.position.x, y: target.position.y + target.height / 2, z: target.position.z,
     });
     return damage;
@@ -170,7 +172,7 @@ export class CombatWorld {
     let best: Combatant | null = null;
     let bestAngle = (maxAngleDeg * Math.PI) / 180;
     for (const c of this.list) {
-      if (c.id === ignoreId) continue;
+      if (c.id === ignoreId || c.defeated) continue;
       _center.copy(c.position).y += c.height / 2;
       if (_center.distanceTo(origin) > maxDistance) continue;
       const angle = angleToPoint(origin, dir, _center);
@@ -186,7 +188,7 @@ export class CombatWorld {
     fn: (c: Combatant, distance: number) => void,
   ): void {
     for (const c of this.list) {
-      if (c.id === ignoreId) continue;
+      if (c.id === ignoreId || c.defeated) continue;
       axis(c);
       const distance = Math.max(0, pointCapsuleDistance(center, _a, _b, c.radius));
       if (distance <= radius) fn(c, distance);
@@ -204,6 +206,7 @@ export class CombatWorld {
   dealHit(
     target: Combatant, spec: HitSpec, dir: Vector3, source: string, ability: string, at: Vector3,
   ): void {
+    if (target.defeated) return;
     const t = this.tuning;
     const damage = this.effectiveDamage(target, spec.damage, source);
     target.percent = Math.min(MAX_PERCENT, target.percent + damage);
@@ -228,7 +231,7 @@ export class CombatWorld {
       spec.landing,
     );
     this.events.emit('combat:hit', {
-      source, target: target.id, ability, damage, percent: target.percent,
+      source, target: target.id, ability, damage, percent: target.percent, ko: target.defeated,
       launchSpeed: speed, x: at.x, y: at.y, z: at.z, sparkColor: spec.sparkColor,
     });
   }
@@ -243,7 +246,7 @@ export class CombatWorld {
     const x0 = origin.x + Math.min(0, dx) - inflate, x1 = origin.x + Math.max(0, dx) + inflate;
     const z0 = origin.z + Math.min(0, dz) - inflate, z1 = origin.z + Math.max(0, dz) + inflate;
     for (const c of this.list) {
-      if (c.id === ignoreId) continue;
+      if (c.id === ignoreId || c.defeated) continue;
       const p = c.position;
       if (p.x < x0 - c.radius || p.x > x1 + c.radius || p.z < z0 - c.radius || p.z > z1 + c.radius) continue;
       if (spares?.(c)) continue;

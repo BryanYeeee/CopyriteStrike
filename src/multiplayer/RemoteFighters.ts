@@ -33,6 +33,7 @@ class RemoteFighter {
   private originYaw = 0;
   private targetYaw = 0;
   private blendElapsed = 0;
+  private blendTime = BLEND_TIME;
   private form: string | null = null;
 
   constructor(
@@ -59,10 +60,11 @@ class RemoteFighter {
     this.presenter.update(this.snapshot, 0);
   }
 
-  receive(state: FighterState): void {
+  receive(state: FighterState, stride = 1): void {
+    this.blendTime = BLEND_TIME * stride;
     const snap = this.snapshot;
     this.target.fromArray(state.position);
-    if (snap.position.distanceToSquared(this.target) > SNAP_DISTANCE ** 2) snap.position.copy(this.target);
+    if (snap.position.distanceToSquared(this.target) > (SNAP_DISTANCE * stride) ** 2) snap.position.copy(this.target);
     this.origin.copy(snap.position);
     this.originYaw = snap.facingYaw;
     this.targetYaw = state.yaw;
@@ -85,8 +87,8 @@ class RemoteFighter {
 
   update(dt: number): void {
     const snap = this.snapshot;
-    this.blendElapsed = Math.min(this.blendElapsed + dt, BLEND_TIME);
-    const alpha = this.blendElapsed / BLEND_TIME;
+    this.blendElapsed = Math.min(this.blendElapsed + dt, this.blendTime);
+    const alpha = this.blendElapsed / this.blendTime;
     snap.position.lerpVectors(this.origin, this.target, alpha);
     snap.facingYaw = this.originYaw + angleDelta(this.originYaw, this.targetYaw) * alpha;
     snap.timeInState += dt;
@@ -120,13 +122,13 @@ export class RemoteFighters {
     this.definitions = new Map(fighters.map((fighter) => [fighter.id, fighter]));
   }
 
-  receive({ id, state, look }: LobbyPlayer): void {
+  receive({ id, state, look }: LobbyPlayer, stride = 1): void {
     if (!state) return;
     const definition = this.definitions.get(state.fighter);
     if (!definition) return;
     const existing = this.remotes.get(id);
     if (existing?.definition === definition) {
-      existing.receive(state);
+      existing.receive(state, stride);
       return;
     }
     this.remove(id);

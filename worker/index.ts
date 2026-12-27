@@ -4,6 +4,7 @@ import {
   type LobbyMessage, type LobbyPlayer,
 } from '../src/multiplayer/protocol';
 import type { PracticeState } from '../src/multiplayer/dummyProtocol';
+import { movementStride } from '../src/multiplayer/interest';
 import { rememberLook } from '../src/multiplayer/effectProtocol';
 
 interface Env {
@@ -18,6 +19,7 @@ interface Connection {
   practice?: PracticeState;
   tokens: number;
   lastMessageAt: number;
+  movementTick?: number;
 }
 
 const BURST = 4;
@@ -73,7 +75,6 @@ export class Lobby extends DurableObject<Env> {
 
     const connection = this.connection(socket);
     const sockets = this.openSockets();
-    const previous = this.host(sockets);
     const now = Date.now();
     const tokens = Math.min(BURST, connection.tokens + Math.max(0, now - connection.lastMessageAt) / REFILL_MS);
     if (tokens < 1) {
@@ -89,7 +90,11 @@ export class Lobby extends DurableObject<Env> {
     connection.tokens = tokens - 1;
     connection.lastMessageAt = now;
     const { state, effects, practice, commands, visible } = update;
+    // Movement-only packets do not need a second pass over all attachments to elect a host.
+    const previous = practice || commands?.length || visible !== undefined ? this.host(sockets) : undefined;
+    const previousState = connection.player.state;
     if (state) {
+      connection.movementTick = ((connection.movementTick ?? 0) + 1) % 4;
       if (connection.player.state?.fighter !== state.fighter) connection.player.look = [];
       connection.player.state = state;
     }
@@ -106,8 +111,20 @@ export class Lobby extends DurableObject<Env> {
     } else if (wasHost && practice) {
       this.broadcast({ type: 'practice', state: practice }, socket);
     }
-    if (state || effects?.length) {
-      this.broadcast({ type: 'state', player: connection.player, effects }, socket);
+    // Persistent looks are already sent on welcome. Live effects, including
+    // projectiles from distant players, always carry the latest full-rate pose.
+    const player = { id: connection.player.id, state: connection.player.state };
+    if (effects?.length) {
+      this.broadcast({ type: 'state', player, effects }, socket);
+    } else if (state) {
+      const packets: string[] = [];
+      for (const peer of sockets) {
+        if (peer === socket) continue;
+        const stride = movementStride(previousState, state, this.connection(peer).player.state, connection.movementTick ?? 0);
+        if (!stride) continue;
+        packets[stride] ??= JSON.stringify({ type: 'state', player, stride: stride === 1 ? undefined : stride } satisfies LobbyMessage);
+        peer.send(packets[stride]);
+      }
     }
     if (host && host.socket !== socket && commands?.length) {
       this.send(host.socket, { type: 'practiceCommands', source: connection.player.id, commands });

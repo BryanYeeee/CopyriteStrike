@@ -6,6 +6,14 @@ The Worker relays movement, fighter swaps, form changes, and visual effects. Rem
 
 Players in a lobby share one set of training dummies. One client simulates their movement and knockback, and the Worker sends the latest state to other players and new arrivals. The Worker prefers a client with the game visible and hands off the latest dummy state when the host leaves or another player takes over.
 
+## Distance filtering
+
+The Colosseum horde runs locally. The Worker filters movement only in the shared training lobby. It sends all changes to peers within 120 m, every second routine movement update to peers between 120 and 220 m, and every fourth update beyond 220 m. At the maximum send rate that gives 8, 4 and 2 updates per second respectively. Distance is measured between the latest fighter positions in 3D. Looking away never suppresses an update.
+
+A remote client blends each reduced-rate snapshot over the corresponding interval. First snapshots, changes of fighter, form, stance, pose and grounded state, stops, large jumps in position, and live effects bypass the filter. Dummy state, host handoffs and commands use their original delivery paths. This reduces outgoing relay traffic. Client uploads to the Worker keep their original cadence.
+
+A local four-socket check with one moving sender and three receivers at 20, 160 and 280 m delivered 8, 4 and 2 of eight steady movement packets. All three saw the jump event and stop. The far client received every update again on moving within 30 m.
+
 ## Local development
 
 Run these in separate terminals. Open more than one tab at `http://localhost:5173` to share the local lobby.

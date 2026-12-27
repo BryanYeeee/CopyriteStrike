@@ -35,7 +35,12 @@ export class Mannequin implements Combatant {
   tether: Tethered | null = null;
   reel: Reel | null = null;
   landing?: Landing;
+  // Reuse accumulated post-mitigation damage so burn, healing and knockback agree.
+  readonly maxHealth: number;
   percent = 0;
+  retired = false;
+  get defeated(): boolean { return this.percent >= this.maxHealth; }
+
   facingYaw = 0;
   grounded = true;
   hitstop = 0;
@@ -50,6 +55,8 @@ export class Mannequin implements Combatant {
     this.homeZone = zoneAt(this.post);
     this.giant = scale === 10;
     this.guard = scale === 2;
+    // Regular 1× mannequins are persistent stress-test targets.
+    this.maxHealth = this.giant ? 120 : scale === 5 ? 18 : this.guard ? 3 : Infinity;
     if (scale === 5) this.legion = legionType(index);
     this.displayName = this.giant ? 'Armored Giant' : this.guard ? 'Staff Guard' : this.legion ?? 'Mannequin';
     this.radius = BASE_RADIUS * scale;

@@ -119,6 +119,8 @@ const fragmentShader = `
      for(int i=0;i<peopleCount;i++){
        vec3 delta=p-people[i].xyz;
        float scale=people[i].w;
+       // Both exponential lobes are negligible outside the projected footprint.
+       if(dot(delta.xz,delta.xz)>25.*scale*scale)continue;
        vec2 shadow=(delta.xz+vec2(.46,-.3)*scale)/scale;
        float contact=exp(-dot(shadow,shadow)*1.7);
        vec2 projected=delta.xz/scale+vec2(.66,-.41)*clamp(-delta.y/scale,0.,3.);
@@ -137,7 +139,13 @@ const fragmentShader = `
    #elif defined(CROWD)
      vec4 fan=texture2D(crowdAtlas,tex);
      if(fan.a<.34)discard;
-     color=shadeSurface(fan.rgb*base,n,p.xy*.15,0.,.67,0.);
+     // Spectators are small, flat atlas cards. Keep the baked sun occlusion
+     // without evaluating the stone normal map and reflection model per fan.
+     vec3 tint=fan.rgb*base;
+     if(night)tint=mix(tint,vec3(dot(tint,vec3(.3,.6,.1))),.56);
+     float lit=max(dot(n,sun),0.)*visibility(n);
+     vec3 ambient=night?vec3(.023,.034,.061):vec3(.22,.20,.17);
+     color=tint*(ambient+lit*(night?vec3(.065,.12,.24):vec3(1.38,1.19,.96)));
    #else
      vec2 st=abs(n.y)>.65?p.xz:vec2(abs(n.x)>.707?p.z:p.x,p.y);
      vec3 patina=texture2D(field,st/29.).rgb;

@@ -68,6 +68,60 @@ it('exposes the same bodies to aiming, sweeping, knockback and timed effects, th
   expect(sim.combat.all).toEqual([sim.fighter]);
 });
 
+it('takes one, three and twenty six-damage hits to kill a guard, Legion unit and giant', () => {
+  const { sim, crowd, tick } = setup(1250);
+  const hit = { damage: 6, baseKnockback: 1, knockbackGrowth: 0, launchAngle: 0 };
+  const dir = new Vector3(0, 0, -1);
+  let hits = 0, kills = 0;
+  sim.events.on('combat:hit', e => { hits++; if (e.ko) kills++; });
+  for (const [scale, count] of [[2, 1], [5, 3], [10, 20]]) {
+    const m = crowd.members.find(enemy => enemy.scale === scale)!;
+    for (let i = 0; i < count; i++) {
+      expect(m.defeated).toBe(false);
+      sim.combat.dealHit(m, hit, dir, 'player', 'test', m.position);
+    }
+    expect(m.defeated).toBe(true);
+    sim.combat.dealHit(m, hit, dir, 'player', 'test', m.position);
+    expect(sim.combat.heal(m, 100, 'player')).toBe(0);
+    tick();
+    expect(sim.combat.get(m.id)).toBeUndefined();
+  }
+  expect(hits).toBe(24);
+  expect(kills).toBe(3);
+  tick();
+  expect(crowd.alive).toBe(1247);
+  expect(crowd.members).toHaveLength(1250);
+  crowd.reset(1250);
+  expect(crowd.alive).toBe(1250);
+  expect(sim.combat.all).toHaveLength(1251);
+  expect(crowd.members.every(m => m.percent === 0)).toBe(true);
+});
+
+it('retires burn kills, skips them in queries and clears the whole crowd in one area hit', () => {
+  const { sim, crowd, tick } = setup(1250);
+  const guard = crowd.members.find(m => m.guard)!;
+  guard.position.copy(sim.fighter.position).z -= 2;
+  sim.combat.damagePercent(guard, 1.5, 'player', 'test');
+  expect(guard.defeated).toBe(false);
+  sim.combat.applyEffect(guard.id, 'player', { kind: 'burn', magnitude: 1.5, duration: 1, interval: 0.1 });
+  sim.combat.tickEffects(0.11);
+  expect(guard.defeated).toBe(true);
+  const from = sim.fighter.position.clone();
+  from.y += 1;
+  expect(sim.combat.raycast(from, new Vector3(0, 0, -1), 3, 'player', createCombatHit())).toBe(false);
+  let targets = 0;
+  sim.combat.forEachInRadius(from, 1000, 'player', m => {
+    targets++;
+    sim.combat.damagePercent(m, 150, 'player', 'test');
+  });
+  expect(targets).toBe(1249);
+  tick();
+  tick();
+  expect(crowd.alive).toBe(0);
+  expect(sim.combat.effectsFor(guard.id).burn).toBe(0);
+  expect(sim.combat.all).toEqual([sim.fighter]);
+});
+
 it('cancels a telegraphed hit if the target gets away', () => {
   const { crowd, sim, tick } = setup(1);
   const body = crowd.members[0];
@@ -105,6 +159,12 @@ it('matches the double-size combat capsule, staff reach and render tiers in the 
     const tier = view.root.children[scale === 2 ? 5 : 1] as Mesh<InstancedBufferGeometry>;
     expect(tier.geometry.instanceCount).toBe(1);
     expect(tier.geometry.getAttribute('sizeFactor').getX(0)).toBe(scale);
+    if (m.guard) {
+      sim.combat.damagePercent(m, 3, 'player', 'test');
+      view.update([m], camera, new Vector3(0, 0, -1), 1, false);
+      expect(tier.geometry.instanceCount).toBe(0);
+      expect(tier.visible).toBe(false);
+    }
   }
   view.resize(0);
 });

@@ -137,6 +137,9 @@ export const brdf = `
     if(!shadowReady)return 1.;
     vec3 clip=(sunMatrix*vec4(p+.13*n,1.)).xyz*.5+.5;
     clip.z-=.00017;
+    // A single bilinear depth comparison covers the same subpixel detail at range.
+    vec3 offset=cameraPosition-p;
+    if(dot(offset,offset)>10000.)return texture(sunDepth,clip);
     vec2 tap=.79/vec2(textureSize(sunDepth,0));
     return .25*(texture(sunDepth,clip+vec3(tap,0.))+texture(sunDepth,clip-vec3(tap,0.))
        +texture(sunDepth,clip+vec3(tap.x,-tap.y,0.))+texture(sunDepth,clip+vec3(-tap.x,tap.y,0.)));

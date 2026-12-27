@@ -112,10 +112,10 @@ export class GameHud {
     );
 
     this.unsubscribe.push(
-      events.on('combat:hit', ({ target, percent, damage, x, y, z }) => {
+      events.on('combat:hit', ({ target, percent, damage, x, y, z, ko }) => {
         if (damage <= 0) return;
         for (const card of this.cardsFor(target)) card.meter.hit(percent);
-        if (tuning.showDamagePopups) popups.show(damage, x, y, z);
+        if (tuning.showDamagePopups) popups.show(damage, x, y, z, ko);
       }),
       events.on('combat:reset', ({ target }) => {
         for (const card of this.cardsFor(target)) card.meter.reset(card.source.percent());
@@ -152,7 +152,7 @@ export class GameHud {
     this.updateTheme();
     this.crosshair.set(this.options.onTarget());
     const count = this.options.hordeSize?.() ?? 0;
-    this.clock.setHorde(count, count && this.options.hordeZone?.());
+    this.clock.setHorde(count, this.options.hordeZone?.());
     this.clock.setTime(this.options.simTime() - this.clockStart);
     for (const card of this.cards) card.update();
     this.abilities.update();

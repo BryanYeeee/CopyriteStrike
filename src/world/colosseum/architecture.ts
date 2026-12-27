@@ -2,7 +2,7 @@ import * as T from 'three';
 import { ARC, bay, BAYS, columns, GATE, RX, RZ, TUNNEL, WIDTH } from './layout';
 import type { materials } from './materials';
 
-type Palette = ReturnType<typeof materials>;
+type Palette = Pick<ReturnType<typeof materials>, 'stone' | 'trim' | 'bronze' | 'cloth'>;
 const ivory = 0xefd7ad,
   stone = 0xcda77b,
   gold = 0xc58b3b,
@@ -99,15 +99,29 @@ class Mason {
             : kind === 'bronze' || kind === 'cord'
               ? m.bronze
               : m.trim;
-      const mesh = new T.InstancedMesh(shapes[kind], material, parts.length);
-      const color = new T.Color();
-      parts.forEach(({ matrix, color: hex }, i) => {
-        mesh.setMatrixAt(i, matrix);
-        mesh.setColorAt(i, color.setHex(hex));
-      });
-      if (kind === 'canvas') mesh.scale.z = RZ / RX;
-      mesh.name = 'Colosseum ' + kind;
-      scene.add(mesh);
+      // A single batch for the entire bowl always intersects the camera. Split
+      // dense details into compact arcs so Three can reject whole offscreen draws.
+      const triangles = parts.length * shapes[kind].index!.count / 3;
+      const arcs = triangles > 15_000 ? 8 : 1;
+      const batches = Array.from({ length: arcs }, () => [] as Placement[]);
+      for (const part of parts) {
+        const e = part.matrix.elements;
+        const angle = Math.atan2(e[12], e[14]); // instance translation in XZ
+        const bucket = Math.floor((angle / (2 * PI) + 1) * arcs) % arcs;
+        batches[bucket].push(part);
+      }
+      for (const batch of batches) {
+        if (!batch.length) continue;
+        const mesh = new T.InstancedMesh(shapes[kind], material, batch.length);
+        const color = new T.Color();
+        batch.forEach(({ matrix, color: hex }, i) => {
+          mesh.setMatrixAt(i, matrix);
+          mesh.setColorAt(i, color.setHex(hex));
+        });
+        if (kind === 'canvas') mesh.scale.z = RZ / RX;
+        mesh.name = 'Colosseum ' + kind;
+        scene.add(mesh);
+      }
     }
   }
 }

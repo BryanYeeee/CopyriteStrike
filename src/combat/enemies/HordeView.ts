@@ -176,6 +176,7 @@ export class HordeView {
     for (const b of this.batches) b.g.instanceCount = 0;
     this.giants?.begin(night);
     for (const m of members) {
+      if (m.defeated) continue;
       const pos = this.sphere.center.lerpVectors(m.previous, m.position, alpha);
       pos.y += m.height / 2;
       this.sphere.radius = (m.guard ? 1.85 : m.legion ? 1.95 : m.phase === 'sweep' ? 1.5 : 1.24) * m.scale;

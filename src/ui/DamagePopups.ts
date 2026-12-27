@@ -9,7 +9,7 @@ export class DamagePopups {
   private readonly pool = Array.from({ length: POOL }, () => document.createElement('span'));
   private next = 0;
   private readonly animations: (Animation | undefined)[] = [];
-  private readonly pending = Array.from({ length: POOL }, () => ({ damage: 0, x: 0, y: 0, z: 0 }));
+  private readonly pending = Array.from({ length: POOL }, () => ({ damage: 0, ko: false, x: 0, y: 0, z: 0 }));
   private queued = 0;
 
   constructor(private readonly project: Project) {
@@ -17,10 +17,11 @@ export class DamagePopups {
     this.element.append(...this.pool);
   }
 
-  show(damage: number, x: number, y: number, z: number): void {
+  show(damage: number, x: number, y: number, z: number, ko = false): void {
     // Splash hits can affect hundreds of bodies. Only the last eight can be visible.
     const entry = this.pending[this.queued++ % POOL];
     entry.damage = damage;
+    entry.ko = ko;
     entry.x = x;
     entry.y = y;
     entry.z = z;
@@ -29,18 +30,18 @@ export class DamagePopups {
   flush(): void {
     for (let i = Math.max(0, this.queued - POOL); i < this.queued; i++) {
       const hit = this.pending[i % POOL];
-      this.draw(hit.damage, hit.x, hit.y, hit.z);
+      this.draw(hit.damage, hit.x, hit.y, hit.z, hit.ko);
     }
     this.queued = 0;
   }
 
-  private draw(damage: number, x: number, y: number, z: number): void {
+  private draw(damage: number, x: number, y: number, z: number, ko: boolean): void {
     const at = this.project(x, y, z);
     if (!at) return;
     const slot = this.next;
     const popup = this.pool[slot]!;
     this.next = (this.next + 1) % POOL;
-    popup.textContent = `${Math.round(damage * 10) / 10}%`;
+    popup.textContent = ko ? 'KO' : `${Math.round(damage * 10) / 10}%`;
     popup.style.left = `${at.x * 100}%`;
     popup.style.top = `${at.y * 100}%`;
     this.animations[slot]?.cancel();

@@ -44,7 +44,7 @@ export interface LobbyUpdate {
 export type LobbyMessage =
   | { type: 'welcome'; id: string; host: string; players: LobbyPlayer[]; practice?: PracticeState }
   | { type: 'join'; player: LobbyPlayer }
-  | { type: 'state'; player: LobbyPlayer; effects?: LobbyEffect[] }
+  | { type: 'state'; player: LobbyPlayer; effects?: LobbyEffect[]; stride?: 2 | 4 }
   | { type: 'practice'; state: PracticeState }
   | { type: 'practiceCommands'; source: string; commands: PracticeCommand[] }
   | { type: 'host'; id: string; practice?: PracticeState }

@@ -35,6 +35,7 @@ export interface GameEvents {
   'ability:released': { ability: string; anchorId?: string; speed: number };
   'combat:hit': {
     source: string; target: string; ability: string; damage: number; percent: number;
+    ko?: boolean;
     launchSpeed: number; x: number; y: number; z: number;
     sparkColor?: number;
   };

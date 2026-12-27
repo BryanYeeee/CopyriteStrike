@@ -78,6 +78,8 @@ export interface Combatant extends CombatIdentity {
   readonly colliderHandle?: number;
   readonly grounded: boolean;
   percent: number;
+  /** Only enemies with a finite damage budget can be defeated. */
+  readonly defeated?: boolean;
   /** Set each tick by whoever holds it; null when free. */
   tether: Tethered | null;
   /** Set by whoever yanks it; any launch or reset clears it. */
