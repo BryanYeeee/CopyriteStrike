@@ -34,8 +34,8 @@ export class Arsenal implements AbilityModule {
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
     this.left = Math.max(0, this.left - dt);
     if (button.pressed) this.queued = true;
-    // A press waits for the leader's contact, haste to take effect, or the end of a roll.
-    const wait = ctx.module<Combo>('fnj.combo')?.contactPending || ctx.module<HeavyMove>('fnj.heavy')?.casting ||
+    // A press waits for the leader's contact, RMB's cast or cleave, or the end of a roll.
+    const wait = ctx.module<Combo>('fnj.combo')?.contactPending || ctx.module<HeavyMove>('fnj.heavy')?.busy ||
       ROLLS.includes(ctx.motor.snapshot.stateId);
     if (this.queued && !wait) {
       this.queued = false;

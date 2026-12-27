@@ -36,6 +36,8 @@ export abstract class Actor {
   sweeping = false;
   /** Every other strike of a run is mirrored: a backhand, or the other fist. */
   protected mirrored = false;
+  /** How oversized this strike's fist is. */
+  protected heft = 1;
   /** Where the body faces before a strike turns it. */
   yaw = 0;
   protected readonly pose = createPose();
@@ -76,7 +78,8 @@ export abstract class Actor {
     this.preparing = duration;
   }
 
-  start(duration: number, contact: number, x: number, y: number, z: number, free = false): void {
+  start(duration: number, contact: number, x: number, y: number, z: number, free = false, heft = 1): void {
+    this.heft = heft;
     this.mirrored = this.time < this.windup + this.recovery + MIRROR_GAP && !this.mirrored;
     this.free = free;
     this.localised = false;

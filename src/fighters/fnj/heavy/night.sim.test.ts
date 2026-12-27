@@ -50,7 +50,7 @@ describe('the curse', () => {
     for (const swaps of [0, 2]) {
       const { hits, sim, stacks, tap } = setup(swaps);
       tap('primary');
-      sim.run(0.5);
+      sim.run(0.7);
       expect(hits).toContain('fnj.slash');
       expect(stacks()).toBe(0);
     }

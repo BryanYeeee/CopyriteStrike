@@ -31,10 +31,15 @@ const NIGHT: readonly Stroke[] = [
   stroke(0.08, 0.07, 0.12, 3), // crossing X cut
   stroke(0.13, 0.09, 0.22, 5, [8, 24, 35]), // leaping spin finisher
 ];
-/** Stands in for the grass (T131) and demon (T130) swords. */
+const DEMON: readonly Stroke[] = [
+  stroke(0.42, 0.14, 0.36, 11, [3, 8, 15]), // wide sweep, right to left
+  stroke(0.38, 0.14, 0.38, 12, [3, 8, 15]), // backswing, a step in
+  stroke(0.48, 0.13, 0.42, 16, [5, 4, 75]), // overhead crash that pops them up
+];
+/** Stands in for the grass sword (T131). */
 const PLAIN: readonly Stroke[] = [stroke(0.1, 0.06, 0.2, 5)];
 /** Stands in for J's flurry (T134). */
 const JABS: readonly Stroke[] = [stroke(0.09, 0.07, 0.12, 2.5)];
 
-export const F_STROKES: Readonly<Record<PairId, readonly Stroke[]>> = { grass: PLAIN, night: NIGHT, demon: PLAIN };
+export const F_STROKES: Readonly<Record<PairId, readonly Stroke[]>> = { grass: PLAIN, night: NIGHT, demon: DEMON };
 export const J_STROKES = JABS;

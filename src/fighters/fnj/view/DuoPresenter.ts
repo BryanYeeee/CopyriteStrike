@@ -10,6 +10,7 @@ import { animationSection, type AnimationTuning } from '../../../presentation/tu
 import type { CharacterPresenter, PresenterContext } from '../../types';
 import { findPair, PAIRS } from '../arsenal/pairs';
 import { fanAt, laneYaw, REST, sideOf, SIZE, slot } from '../duo/formation';
+import { Cracks } from './Cracks';
 import { FView } from './FView';
 import { JView } from './JView';
 import { NightAura } from './NightAura';
@@ -20,6 +21,8 @@ const _destination = new Vector3();
 const SELECT_SPACING = 0.49 * SIZE;
 const BLADE_LENGTH = 1.47 * SIZE;
 const FOLLOW_SHARPNESS = 40;
+/** The slam's fist, against an ordinary punch's. */
+const HAMMER_FIST = 1.9;
 const TURN_SHARPNESS = 26;
 const FAN_TIME = 0.18;
 /** Beyond this the partner was moved, not run (m). */
@@ -33,6 +36,7 @@ export class DuoPresenter implements CharacterPresenter {
   private readonly j = new JView();
   private readonly trail = new SwordTrail();
   private readonly aura = new NightAura();
+  private readonly cracks = new Cracks();
   private readonly anim: AnimationTuning;
   private readonly unsubscribe: () => void;
   private jLeads = false;
@@ -43,7 +47,7 @@ export class DuoPresenter implements CharacterPresenter {
 
   constructor(ctx: PresenterContext) {
     this.anim = ctx.store.register(animationSection, { owner: ctx.def.id });
-    this.root.add(this.f.rig.root, this.j.rig.root, this.trail.mesh, this.aura.mesh);
+    this.root.add(this.f.rig.root, this.j.rig.root, this.trail.mesh, this.cracks.mesh, this.aura.mesh);
     this.trail.setColor(PAIRS[0].spark);
     this.unsubscribe = ctx.events.on('ability:used', (e) => this.onAbility(e));
   }
@@ -68,6 +72,14 @@ export class DuoPresenter implements CharacterPresenter {
           this.initialized = false;
           this.stop();
         }
+        return;
+      case 'fnj.big':
+        if (!e.duration || !e.charge || e.x == null || e.y == null || e.z == null) return;
+        if (e.variant === 'grab') this.j.takeLead(); // the flash that says something big is coming
+        this.j.start(e.duration, e.charge, e.x, e.y, e.z, false, e.variant === 'hammer' ? HAMMER_FIST : 1);
+        return;
+      case 'fnj.crack':
+        if (e.x != null && e.y != null && e.z != null && e.radius) this.cracks.open(e.x, e.y, e.z, e.radius, e.variant === 'blood');
         return;
       case 'fnj.haste':
         this.aura.haste(e.variant, e.duration ?? 0);
@@ -143,6 +155,7 @@ export class DuoPresenter implements CharacterPresenter {
     partner.update(snap, dt, this.anim, partnerYaw, stride);
     this.trail.update(dt, this.f.sweeping, this.f.blade, BLADE_LENGTH);
     this.aura.update(dt, this.f.rig.root, this.f.blade);
+    this.cracks.update(dt);
   }
 
   /** Each body turns on its own, so a swap never spins one of them. */
@@ -159,6 +172,7 @@ export class DuoPresenter implements CharacterPresenter {
     this.unsubscribe();
     this.trail.dispose();
     this.aura.dispose();
+    this.cracks.dispose();
     this.f.dispose();
     this.j.dispose();
     this.root.removeFromParent();

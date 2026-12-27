@@ -53,6 +53,7 @@ export const comboSection = defineSection({
     bigEveryNight: int('Big attack every (night)', 5, 2, 12, 'beats'),
     bigEveryDemon: int('Big attack every (demon)', 3, 2, 12, 'beats'),
     lunge: num('Lunge', 0.8, 0, 3, 0.05, 'm'),
+    chaseLunge: num('Lunge at a set-up enemy', 4.5, 0, 10, 0.1, 'm'),
     airGravity: num('Fall gravity while striking', 0.45, 0, 1, 0.05, '×'),
     leadArc: num('Leader arc, each side', 60, 10, 180, 5, '°'),
     laneArc: num('Partner arc, each side', 45, 10, 180, 5, '°'),
@@ -70,9 +71,37 @@ export const nightSection = defineSection({
     curseMax: int('Most curse stacks', 8, 1, 20),
     curseTime: num('Curse lasts', 5, 0.5, 20, 0.25, 's'),
     curseInterval: num('Curse ticks every', 0.5, 0.1, 2, 0.05, 's'),
+    hammerRange: num('Hammer: grab range', 7, 1, 15, 0.25, 'm'),
+    hammerGrab: num('Hammer: reach out', 0.3, 0.05, 1, 0.01, 's'),
+    hammerPull: num('Hammer: pull in', 0.12, 0, 0.6, 0.01, 's'),
+    hammerSlam: num('Hammer: slam', 0.16, 0.02, 0.6, 0.01, 's'),
+    hammerPlace: num('Hammer: puts them ahead of F', 2, 1, 5, 0.1, 'm'),
+    hammerDamage: num('Hammer damage', 7, 0, 40, 0.5, '%'),
+    hammerStun: num('Hammer stun', 0.85, 0.1, 3, 0.05, 's'),
     hasteCast: num('Haste cast', 0.35, 0, 1.5, 0.01, 's'),
     hasteTime: num('Haste lasts', 4, 0.5, 20, 0.25, 's'),
     hasteRate: num('Haste attack speed', 1.6, 1, 3, 0.05, '×'),
   },
 });
 export type NightTuning = SectionValues<typeof nightSection>;
+
+export const demonSection = defineSection({
+  id: 'demon', label: 'Demon sword', scope: 'fighter', order: 56, collapsed: true,
+  params: {
+    reach: num('Reach', 3.9, 1, 10, 0.05, 'm'),
+    arc: num('Arc, each side', 75, 10, 180, 5, '°'),
+    punchGap: num('Between J’s two punches', 0.2, 0.05, 0.6, 0.01, 's'),
+    cleaveMin: num('Cleave: shortest hold', 0.35, 0.05, 2, 0.05, 's'),
+    cleaveCharge: num('Cleave: full charge', 1, 0.1, 4, 0.05, 's'),
+    cleaveSwing: num('Cleave: swing', 0.14, 0.02, 0.6, 0.01, 's'),
+    cleaveRecovery: num('Cleave: recovery', 0.35, 0, 1.5, 0.05, 's'),
+    cleaveLength: num('Cleave: length', 6, 1, 20, 0.25, 'm'),
+    cleaveWidth: num('Cleave: half width', 1, 0.2, 4, 0.1, 'm'),
+    cleaveSpeed: num('Cleave: crack speed', 40, 5, 120, 1, 'm/s'),
+    cleaveDamage: num('Cleave damage', 14, 0, 60, 0.5, '%'),
+    cleaveFull: num('Cleave damage, charged', 24, 0, 80, 0.5, '%'),
+    cleavePop: num('Cleave pop', 14, 0, 40, 0.5, 'm/s'),
+    cleavePopFull: num('Cleave pop, charged', 19, 0, 50, 0.5, 'm/s'),
+  },
+});
+export type DemonTuning = SectionValues<typeof demonSection>;

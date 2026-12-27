@@ -31,7 +31,7 @@ export class JView extends Actor {
     const [arm, other] = this.mirrored ? [LEFT, RIGHT] : [RIGHT, LEFT];
     const reach = MathUtils.smoothstep(up, 0.28, 1) * (1 - MathUtils.smoothstep(down, 0.15, 0.94));
     const { upper, fore, fist: resting, punch } = GOLD_ARM;
-    const size = MathUtils.lerp(resting, punch, weight - load * 0.25);
+    const size = MathUtils.lerp(resting, punch * this.heft, weight - load * 0.25);
     const fist = size / resting;
     let stretch = 1;
     if (reach > 0) {

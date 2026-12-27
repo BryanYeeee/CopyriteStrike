@@ -44,6 +44,23 @@ describe('the beat', () => {
     });
   }
 
+  it('splits an answer in two round the usual moment, but never a big one', () => {
+    const at = (every: number) => {
+      const beat = new Beat();
+      const landed: number[] = [];
+      beat.begin(F_STROKES.demon, 0.5, every, true, 0.2);
+      for (let t = DT; beat.busy; t += DT) {
+        beat.advance(DT, 0.8);
+        for (const a of beat.answers) if (a.contact) landed.push(t);
+      }
+      return landed;
+    };
+    const [a, b] = at(0);
+    expect(Math.abs(a! - 0.92)).toBeLessThan(DT * 1.01);
+    expect(Math.abs(b! - 1.12)).toBeLessThan(DT * 1.01);
+    expect(at(1)).toHaveLength(1);
+  });
+
   it('makes the answer to every nth beat the big one', () => {
     expect(hold(1, 11).answers.flatMap((a, i) => a.big ? [i + 1] : [])).toEqual([5, 10]);
     expect(hold(1, 7, 0.5, 3).answers.flatMap((a, i) => a.big ? [i + 1] : [])).toEqual([3, 6]);

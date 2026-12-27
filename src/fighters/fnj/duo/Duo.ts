@@ -4,6 +4,7 @@ import type { ButtonState } from '../../../input/actions';
 import { yawFromDirection } from '../../../movement/states/common';
 import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
 import type { Combo } from '../combo/Combo';
+import type { HeavyMove } from '../heavy/HeavyMove';
 import { SWAP } from '../icons';
 import { formationSection, swapSection, type FormationTuning, type SwapTuning } from '../tuning';
 import { J_BODY, laneYaw, sideOf } from './formation';
@@ -56,7 +57,7 @@ export class Duo implements AbilityModule {
     // A roll is waited out.
     if (!SWAP_STATES.includes(stateId) && !ROLLS.includes(stateId)) this.queued = false;
     let yaw = self.facingYaw;
-    if (this.queued && ctx.gate.allows('swap') && !combo?.contactPending) {
+    if (this.queued && ctx.gate.allows('swap') && !combo?.contactPending && !ctx.module<HeavyMove>('fnj.heavy')?.busy) {
       this.queued = false;
       yaw = this.trade(ctx, yaw);
     }

@@ -5,6 +5,10 @@ import type { Combatant } from '../../../combat/types';
 import { SOLIDS } from '../../../physics/collisionGroups';
 import { createHit } from '../../../physics/PhysicsWorld';
 import type { AbilityContext } from '../../types';
+import { SIZE } from '../duo/formation';
+
+/** Where J's arms reach from. */
+export const SHOULDER_HEIGHT = 0.8 * SIZE;
 
 const _point = new Vector3();
 const _to = new Vector3();

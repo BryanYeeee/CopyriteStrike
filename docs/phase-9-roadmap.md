@@ -113,6 +113,8 @@
 
 **Done when:** on night, J grabs the dummy, pulls it in front of F and hammers it flat; 2 on the slam and the demon sword lands on it while it is still stunned, and a late 2 is too late unless F is hasted.
 
+*Progress:* the demon swings, J's two punches per beat, `combo/bigs/` (`Setup`, `Hammer`), the night → demon sandwich, Blood Cleave and the broken ground (`Cracks`) are in. *Deviation:* once an enemy is placed, 2 cuts even an unlanded night stroke, or waiting for its contact would eat the window. Cleave adds `cleaveSwing`, `cleaveRecovery`, `cleaveWidth`, `cleaveSpeed`, `cleaveFull` and `cleavePopFull`. Still open: the lean of the three swings and the hammer hand (character art; both use existing strokes with a bigger fist).
+
 ⏸ **Checkpoint 2: the first sandwich.** Try:
 - Hold LMB on night and on demon. Haste, swap to demon, swap back when it runs out.
 - Night until J hammers, 2, demon. Do it late, then hasted.

@@ -5,7 +5,7 @@ import { contactAt, lengthOf, type Stroke } from './strokes';
 const EPS = 1e-9;
 /** Seconds of the partner's own windup, shown before their contact. */
 export const ANSWER_WINDUP = 0.12;
-const SLOTS = 4;
+const SLOTS = 6;
 
 export interface Answer {
   live: boolean;
@@ -41,24 +41,41 @@ export class Beat {
     return !!this.stroke && this.time < contactAt(this.stroke) - EPS;
   }
 
+  /** Time until the leader's stroke lands. */
+  get toContact(): number {
+    return this.stroke ? Math.max(0, contactAt(this.stroke) - this.time) : 0;
+  }
+
   get busy(): boolean {
     return !!this.stroke || this.answers.some((a) => a.live);
   }
 
-  begin(table: readonly Stroke[], delay: number, bigEvery: number, answerByJ: boolean): void {
+  /** `gap` above 0 splits an ordinary answer into two, that far apart round the usual moment. */
+  begin(table: readonly Stroke[], delay: number, bigEvery: number, answerByJ: boolean, gap = 0): void {
     this.index = this.next % table.length;
     this.next = this.index + 1;
     const s = this.stroke = table[this.index]!;
     this.time = this.idle = 0;
     this.count++;
+    const big = bigEvery > 0 && this.count % bigEvery === 0;
+    const at = contactAt(s) + delay * lengthOf(s);
+    if (big || gap <= 0) {
+      this.answer(at, answerByJ, big);
+      return;
+    }
+    this.answer(at - gap / 2, answerByJ, false);
+    this.answer(at + gap / 2, answerByJ, false);
+  }
+
+  private answer(left: number, byJ: boolean, big: boolean): void {
     const answer = this.answers.find((a) => !a.live);
     if (!answer) return;
     answer.live = true;
     answer.cued = answer.cue = answer.contact = false;
-    answer.left = contactAt(s) + delay * lengthOf(s);
-    answer.byJ = answerByJ;
+    answer.left = left;
+    answer.byJ = byJ;
     answer.index = this.index;
-    answer.big = bigEvery > 0 && this.count % bigEvery === 0;
+    answer.big = big;
   }
 
   /** `dt` is already scaled by the attack speed; `comboGap` is in the same time. */
@@ -89,6 +106,9 @@ export class Beat {
   cutRecovery(): void {
     if (!this.pending) this.stroke = null;
   }
+
+  /** Drops the stroke even if it hasn't landed. */
+  cut(): void { this.stroke = null; }
 
   /** The next stroke is the table's first, with the full run-up to a big attack. */
   restart(): void {
