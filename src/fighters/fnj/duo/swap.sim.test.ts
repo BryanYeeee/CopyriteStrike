@@ -108,7 +108,7 @@ it('waits for the leader’s contact, then lets the partner finish and hands the
   sim.run(0.12);
   expect(hits).toEqual(['fnj.slash']);
   expect(sim.fighter.form()).toBe('j');
-  sim.run(0.35);
+  sim.run(0.25);
   expect(hits).toEqual(['fnj.slash', 'fnj.punch']);
   sim.run(0.4);
   expect(hits[2]).toBe('fnj.punch');

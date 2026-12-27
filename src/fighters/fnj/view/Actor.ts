@@ -14,6 +14,8 @@ const UP = new Vector3(0, 1, 0);
 /** Slower than this, the partner is standing (m/s). */
 const STEP_SPEED = 0.6;
 const CUE_TIME = 0.3;
+/** A longer pause than this between strikes starts from the right again (s). */
+const MIRROR_GAP = 0.5;
 const CUE_NOD = 0.3;
 const CUE_GLOW = 0.55;
 
@@ -32,6 +34,8 @@ export interface Stroke {
 export abstract class Actor {
   readonly aim = new Vector3();
   sweeping = false;
+  /** Every other strike of a run is mirrored: a backhand, or the other fist. */
+  protected mirrored = false;
   /** Where the body faces before a strike turns it. */
   yaw = 0;
   protected readonly pose = createPose();
@@ -73,6 +77,7 @@ export abstract class Actor {
   }
 
   start(duration: number, contact: number, x: number, y: number, z: number, free = false): void {
+    this.mirrored = this.time < this.windup + this.recovery + MIRROR_GAP && !this.mirrored;
     this.free = free;
     this.localised = false;
     this.time = 0;

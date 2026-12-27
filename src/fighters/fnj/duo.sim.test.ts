@@ -169,19 +169,19 @@ for (const j of [false, true]) {
     if (j) { tap('Digit1'); sim.run(0.5); }
     expect(sim.fighter.height).toBeCloseTo(j ? J_BODY.standingHeight : F_HEIGHT);
     expect(sim.fighter.abilityStatus('primary')?.label).toBe(j ? 'Punch' : 'Slash');
-    let slot = partner();
+    const offset = () => partner().sub(sim.fighter.position);
     const pair = j ? ['fnj.punch', 'fnj.slash'] : ['fnj.slash', 'fnj.punch'];
     tap('KeyQ');
     expect(hits).toHaveLength(0);
-    sim.run(0.29);
+    sim.run(0.15);
     expect(hits).toEqual(pair.slice(0, 1));
     sim.run(0.5);
     expect(hits).toEqual(pair);
-    expect(dummy.percent).toBe(11);
-    slot = partner(); // facing the camera now
+    expect(dummy.percent).toBe(7.5);
+    const slot = offset(); // facing the camera now
     for (let i = 0; i < 4; i++) {
       tap('KeyQ');
-      sim.run(0.8, () => expect(partner().distanceTo(slot)).toBeLessThan(0.01));
+      sim.run(0.8, () => expect(offset().distanceTo(slot)).toBeLessThan(0.05));
     }
     expect(hits).toHaveLength(10);
   });
@@ -217,10 +217,11 @@ it('grows J’s fist during the windup, before the arm extends, and relaxes on i
   const hand = mesh.skeleton.bones[JOINTS.indexOf('handR')]!;
   const arm = mesh.skeleton.bones[JOINTS.indexOf('foreArmR')]!;
   tap('KeyQ');
-  sim.run(0.12, draw);
+  for (let i = 0; i < 30 && !(hand.scale.x > 1); i++) { sim.step(); draw(); }
   const partial = hand.scale.x;
   expect(partial).toBeGreaterThan(1);
-  sim.run(0.14, draw);
+  sim.step();
+  draw();
   expect(hand.scale.x).toBeGreaterThan(partial);
   expect(arm.scale.y).toBe(1);
   sim.fighter.launch(new Vector3(), 0.4, 0);
@@ -263,6 +264,6 @@ it('cancels the partner windup if the leader is interrupted before release', () 
   sim.run(0.17);
   sim.fighter.launch(new Vector3(), 0.4, 0);
   sim.run(0.65);
-  expect(moves).toEqual(['fnj.slash', 'fnj.windup', 'fnj.cancel']);
+  expect(moves).toEqual(['fnj.slash', 'fnj.cancel']);
   expect(hits).toEqual(['fnj.slash']);
 });

@@ -1,4 +1,4 @@
-import { defineSection, num, type SectionValues } from '../../config/params';
+import { defineSection, int, num, type SectionValues } from '../../config/params';
 
 export const formationSection = defineSection({
   id: 'formation', label: 'Formation', scope: 'fighter', order: 49, collapsed: true,
@@ -44,19 +44,28 @@ export type ArsenalTuning = SectionValues<typeof arsenalSection>;
 export const comboSection = defineSection({
   id: 'combo', label: 'Combo (LMB)', scope: 'fighter', order: 51, collapsed: true,
   params: {
-    markTime: num('Mark lasts', 4, 1, 10, 0.25, 's'),
+    partnerDelay: num('Partner answers after', 0.5, 0.2, 0.8, 0.01, 'beats'),
+    comboGap: num('Pause that resets it', 0.8, 0.1, 3, 0.05, 's'),
+    markTime: num('Mark lasts', 3, 0.5, 10, 0.25, 's'),
     turnRate: num('Turn while attacking', 900, 90, 1800, 10, '°/s'),
-    windup: num('Windup', 0.15, 0.08, 0.4, 0.01, 's', { applies: 'next-action' }),
-    delay: num('Partner windup', 0.32, 0.05, 0.7, 0.01, 's', { applies: 'next-action' }),
-    recovery: num('Recovery', 0.22, 0.12, 0.6, 0.01, 's', { applies: 'next-action' }),
-    swordReach: num('Sword reach', 2.6, 1, 4, 0.05, 'm'),
-    fistReach: num('Punch reach', 4.2, 1, 7, 0.05, 'm'),
-    swordDamage: num('Slash damage', 5, 0, 25, 0.5, '%'),
-    fistDamage: num('Punch damage', 6, 0, 25, 0.5, '%'),
-    setupSpeed: num('Opening hit knockback', 1, 0, 10, 0.25, 'm/s'),
-    base: num('Base knockback', 5, 0, 25, 0.5, 'm/s'),
-    growth: num('Knockback growth', 13, 0, 50, 0.5, 'm/s'),
-    angle: num('Launch angle', 22, 0, 90, 1, '°'),
+    bigEveryGrass: int('Big attack every (grass)', 5, 2, 12, 'beats'),
+    bigEveryNight: int('Big attack every (night)', 5, 2, 12, 'beats'),
+    bigEveryDemon: int('Big attack every (demon)', 3, 2, 12, 'beats'),
+    lunge: num('Lunge', 0.8, 0, 3, 0.05, 'm'),
+    airGravity: num('Fall gravity while striking', 0.45, 0, 1, 0.05, '×'),
+    leadArc: num('Leader arc, each side', 60, 10, 180, 5, '°'),
+    laneArc: num('Partner arc, each side', 45, 10, 180, 5, '°'),
+    swordReach: num('Grass and demon reach (for now)', 2.6, 1, 8, 0.05, 'm'),
+    punchReach: num('Punch reach', 4.5, 1, 8, 0.05, 'm'),
+    punchDamage: num('Punch damage', 2.5, 0, 25, 0.25, '%'),
   },
 });
 export type ComboTuning = SectionValues<typeof comboSection>;
+
+export const nightSection = defineSection({
+  id: 'night', label: 'Night sword', scope: 'fighter', order: 55, collapsed: true,
+  params: {
+    reach: num('Reach', 3, 1, 8, 0.05, 'm'),
+  },
+});
+export type NightTuning = SectionValues<typeof nightSection>;

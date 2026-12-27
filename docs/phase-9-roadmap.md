@@ -93,6 +93,8 @@
 
 **Done when:** holding LMB on the night sword is a fast, elaborate six-hit combo with J's fists landing exactly between the cuts, from their own angle.
 
+*Progress:* the beat, the partner's answers, buffering, lunges, the mark, multi-hit arcs and the six night strokes' timings and damage are in. J's fists alternate and F's cuts alternate forehand and backhand. Every `bigEvery`th answer is flagged but still a plain punch until T130; `chaseLunge` waits for the set-ups. Still open: the sword's aura and each stroke's own animation (character art).
+
 ### [ ] T129 — Curse (shared) and haste
 **Read:** §3 (Curse), §9.2 (Curse, RMB).
 **Scope:** the `'curse'` effect in `CombatEffects`, `CombatWorld.dealHit`, the protocol check and the status tag, with the two common `combat` keys; `CurseView`; `Haste` with the two-handed cast and the aura; the beat reads its rate. Add curse to combat.md §3 and §11.

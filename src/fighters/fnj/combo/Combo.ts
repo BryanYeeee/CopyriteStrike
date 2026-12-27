@@ -1,6 +1,5 @@
-// LMB: the leader strikes, then the partner from their own spot.
+// LMB: the leader's combo, with the partner answering from their own spot (§7).
 import { MathUtils, Vector3 } from 'three';
-import { areAllies } from '../../../combat/CombatWorld';
 import type { Combatant, HitSpec } from '../../../combat/types';
 import { angleDelta, clamp } from '../../../core/math';
 import type { ButtonState } from '../../../input/actions';
@@ -9,106 +8,142 @@ import { SOLIDS } from '../../../physics/collisionGroups';
 import { createHit } from '../../../physics/PhysicsWorld';
 import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
 import type { Arsenal } from '../arsenal/Arsenal';
+import type { PairId } from '../arsenal/pairs';
 import type { Duo } from '../duo/Duo';
 import { VAULT } from '../duo/VaultState';
 import { FIST, SLASH } from '../icons';
-import { comboSection, type ComboTuning } from '../tuning';
+import { comboSection, nightSection, type ComboTuning, type NightTuning } from '../tuning';
+import { ANSWER_WINDUP, Beat, type Answer } from './beat';
+import { contactAt, F_STROKES, J_STROKES, lengthOf, POKE, type Stroke } from './strokes';
+import { bodyPoint, reachTo, sweep } from './targeting';
 
 const _origin = new Vector3();
 const _point = new Vector3();
 const _toward = new Vector3();
-const _along = new Vector3();
+const _dir = new Vector3();
 const _wall = createHit();
+const _hits: Combatant[] = [];
 const ATTACK_STATES = ['ground', 'air', 'slide', VAULT];
 const SWORD_HEIGHT = 1.29;
 const SHOULDER_HEIGHT = 0.9;
 const FIST_SPARK = 0xff9a22;
+const ANSWER_RECOVERY = 0.14;
+/** A lunge stops this far short of touching (m). */
+const STANDOFF = 0.7;
 
 export class Combo implements AbilityModule {
   readonly id = 'fnj.combo';
+  /** Attack speed. Haste raises it (T129). */
+  rate = 1;
+  private readonly beat = new Beat();
   private tuning!: ComboTuning;
+  private night!: NightTuning;
   private offReset!: () => void;
-  private readonly forward = new Vector3();
-  private target: Combatant | null = null;
-  private mark = 0;
-  private elapsed = 0;
-  /** Who led when this one began: the roles hold even if the player swaps in the middle. */
+  private readonly forward = new Vector3(0, 0, -1);
+  /** The last enemy the leader hit; the partner goes for it. */
+  private mark: Combatant | null = null;
+  private markLeft = 0;
+  private lunge = 0;
+  /** Who led when this stroke began. */
   private jLed = false;
-  /** A press during a sword swap. */
+  private pairId: PairId = 'grass';
   private buffered = false;
-  // Hold timings through the swing so a panel edit cannot skip or repeat a hit.
-  private windup = 0;
-  private delay = 0;
-  private recovery = 0;
   private readonly state: AbilityStatus = { label: 'Slash', icon: SLASH, active: false, cooldown: 0 };
   private readonly hit: HitSpec = { damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: 0 };
 
   init(ctx: AbilityContext): void {
     this.tuning = ctx.tuning.register(comboSection, { owner: ctx.def.id });
+    this.night = ctx.tuning.register(nightSection, { owner: ctx.def.id });
     this.offReset = ctx.events.on('combat:reset', ({ target }) => {
-      if (this.target?.id === target) this.forget();
+      if (this.mark?.id === target) this.mark = null;
     });
   }
 
   get attacking(): boolean { return this.state.active; }
 
   /** The leader hasn't hit yet, so a swap has to wait. */
-  get contactPending(): boolean {
-    return this.state.active && this.elapsed < this.windup;
-  }
+  get contactPending(): boolean { return this.beat.pending; }
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
-    const { motor } = ctx;
-    const { state, tuning: t } = this;
+    const { beat, state, tuning: t } = this;
     const duo = ctx.module<Duo>('fnj.duo')!;
-    if (this.target) {
-      this.mark -= dt;
-      if (this.mark <= 0 || ctx.combat.get(this.target.id) !== this.target) this.forget();
+    const arsenal = ctx.module<Arsenal>('fnj.arsenal')!;
+    if (this.mark) {
+      this.markLeft -= dt;
+      if (this.markLeft <= 0 || ctx.combat.get(this.mark.id) !== this.mark) this.mark = null;
     }
+    if (arsenal.pair.id !== this.pairId) {
+      // A new sword cuts the old one's recovery and gets its full run-up.
+      this.pairId = arsenal.pair.id;
+      beat.cutRecovery();
+      beat.restart();
+    }
+    const canAttack = ATTACK_STATES.includes(ctx.motor.snapshot.stateId) && ctx.gate.allows('combo');
+    if (!canAttack) {
+      this.buffered = false;
+      this.cancel(ctx);
+    } else if (button.pressed) this.buffered = true;
+    if (canAttack && !beat.stroke && !arsenal.swapping && (button.held || this.buffered)) this.begin(ctx, duo);
+    // The stroke's last tick counts too, or the facing would drop a tick between strokes.
+    const swinging = !!beat.stroke;
+    beat.advance(dt * this.rate, t.comboGap * this.rate);
+    if (state.active) this.advance(ctx, duo, swinging, dt);
+
     state.label = duo.jLeads ? 'Punch' : 'Slash';
     state.icon = duo.jLeads ? FIST : SLASH;
-
-    const canAttack = ATTACK_STATES.includes(motor.snapshot.stateId) && ctx.gate.allows('combo');
-    if (!canAttack && state.active) this.cancel(ctx);
-    const swapping = ctx.module<Arsenal>('fnj.arsenal')!.swapping;
-    if (!canAttack) this.buffered = false;
-    else if (swapping && button.pressed) this.buffered = true;
-    if (!state.active && !swapping && canAttack && (button.pressed || button.held || this.buffered)) {
-      this.buffered = false;
-      this.jLed = duo.jLeads;
-      this.elapsed = 0;
-      this.windup = t.windup;
-      this.delay = t.delay;
-      this.recovery = t.recovery;
-      state.active = true;
-      this.forward.copy(ctx.intents.cameraForward).setY(0).normalize();
-      ctx.gate.begin('combo', () => this.cancel(ctx));
-    }
-    if (state.active) this.advance(ctx, duo, dt);
-    state.progress = this.target ? Math.min(1, this.mark / t.markTime) : undefined;
+    const every = this.bigEvery;
+    state.progress = beat.count ? ((beat.count - 1) % every + 1) / every : undefined;
   }
 
-  private advance(ctx: AbilityContext, duo: Duo, dt: number): void {
-    const { windup, delay, recovery, state } = this;
+  private get bigEvery(): number {
+    const t = this.tuning;
+    return this.pairId === 'grass' ? t.bigEveryGrass : this.pairId === 'night' ? t.bigEveryNight : t.bigEveryDemon;
+  }
+
+  private begin(ctx: AbilityContext, duo: Duo): void {
+    const { beat, state } = this;
+    this.buffered = false;
+    this.jLed = duo.jLeads;
+    beat.begin(this.jLed ? J_STROKES : F_STROKES[this.pairId], this.tuning.partnerDelay, this.bigEvery, !this.jLed);
+    this.lunge = this.tuning.lunge;
+    if (!state.active) {
+      // Mid-combo, `track` turns it instead: a snap here would show as a jerk.
+      this.forward.copy(ctx.intents.cameraForward).setY(0).normalize();
+      state.active = true;
+      ctx.gate.begin('combo', () => this.cancel(ctx));
+    }
+    const s = beat.stroke!;
+    this.show(ctx, duo, this.jLed, contactAt(s) / this.rate, lengthOf(s) / this.rate);
+  }
+
+  private advance(ctx: AbilityContext, duo: Duo, swinging: boolean, dt: number): void {
+    const { beat, state } = this;
     const yaw = this.track(ctx, dt);
-    if (duo.jLeads === this.jLed) ctx.motor.face(yaw);
-    const before = this.elapsed;
-    this.elapsed += dt;
-    if (before === 0) {
-      this.strike(ctx, duo, false, false);
-      ctx.events.emit('ability:used', {
-        ability: 'fnj.windup', variant: this.jLed ? 'slash' : 'punch', duration: delay,
-      });
+    if (swinging) {
+      if (duo.jLeads === this.jLed) ctx.motor.face(yaw);
+      if (beat.pending) this.step(ctx, dt);
+      this.float(ctx, dt);
     }
-    if (before < delay && this.elapsed >= delay) this.strike(ctx, duo, true, false);
-    if (before < windup && this.elapsed >= windup) this.strike(ctx, duo, false, true);
-    const second = delay + windup;
-    if (before < second && this.elapsed >= second) this.strike(ctx, duo, true, true);
-    state.cooldown = Math.max(0, 1 - this.elapsed / (second + recovery));
-    if (!state.cooldown) {
-      state.active = false;
-      ctx.gate.end('combo');
+    if (beat.contact) this.land(ctx, duo, this.jLed, this.leadStroke(), true);
+    for (const a of beat.answers) {
+      if (a.cue) this.show(ctx, duo, a.byJ, ANSWER_WINDUP / this.rate, (ANSWER_WINDUP + ANSWER_RECOVERY) / this.rate);
+      if (a.contact) this.land(ctx, duo, a.byJ, this.answerStroke(a), false);
     }
+    if (beat.busy) return;
+    state.active = false;
+    ctx.gate.end('combo');
+  }
+
+  private leadStroke(): Stroke {
+    const table = this.jLed ? J_STROKES : F_STROKES[this.pairId];
+    return table[this.beat.index % table.length]!;
+  }
+
+  /** F answers with his own sword's strokes, in order; J's punches use the tuned values. */
+  private answerStroke(a: Readonly<Answer>): Stroke | null {
+    if (a.byJ) return null;
+    const table = F_STROKES[this.pairId];
+    return table[a.index % table.length]!;
   }
 
   /** Strikes follow the camera round, so holding LMB never locks the facing. */
@@ -121,71 +156,98 @@ export class Combo implements AbilityModule {
     return next;
   }
 
-  private strike(ctx: AbilityContext, duo: Duo, assist: boolean, contact: boolean): void {
-    const punch = assist !== this.jLed;
-    const t = this.tuning;
-    const reach = punch ? t.fistReach : t.swordReach;
-    const led = punch === duo.jLeads;
-    _origin.copy(led ? ctx.self.position : duo.partner.position).y += punch ? SHOULDER_HEIGHT : SWORD_HEIGHT;
-    const best = this.pick(ctx, reach, punch ? 0.72 : 0.35, assist);
-    if (best) {
-      _point.copy(best.position).y += Math.min(best.height * 0.6, _origin.y - best.position.y + 0.35);
-    } else {
-      // With nobody there, the partner strikes along its own lane.
-      if (led) _along.copy(this.forward);
-      else facingDirection(duo.partner.yaw, _along);
-      const length = ctx.physics.raycast(_origin, _along, reach, SOLIDS, _wall) ? _wall.distance : reach;
-      _point.copy(_origin).addScaledVector(_along, length);
-    }
-    const ability = punch ? 'fnj.punch' : 'fnj.slash';
-    if (!contact) {
-      const duration = this.windup + this.recovery;
-      ctx.events.emit('ability:used', {
-        ability, variant: best ? undefined : 'free', x: _point.x, y: _point.y, z: _point.z, duration, charge: this.windup / duration,
-      });
-      return;
-    }
-    if (!best) return;
-    this.target = best;
-    this.mark = t.markTime;
-    this.hit.damage = punch ? t.fistDamage : t.swordDamage;
-    // Keep the opener in reach for the delayed assist. The second contact launches.
-    this.hit.baseKnockback = assist ? t.base : t.setupSpeed;
-    this.hit.knockbackGrowth = assist ? t.growth : 0;
-    this.hit.launchAngle = t.angle;
-    this.hit.sparkColor = punch ? FIST_SPARK : ctx.module<Arsenal>('fnj.arsenal')!.pair.spark;
-    ctx.combat.dealHit(best, this.hit, _toward.subVectors(_point, _origin), ctx.self.id, ability, _point);
+  /** Closes in on an enemy in or just out of reach. With nobody ahead he holds his ground. */
+  private step(ctx: AbilityContext, dt: number): void {
+    if (this.lunge <= 0) return;
+    const { self } = ctx;
+    this.origin(ctx, null, this.jLed);
+    const reach = this.reachOf(this.jLed);
+    const near = sweep(ctx, _origin, this.forward, reach + this.tuning.lunge, this.tuning.leadArc, _hits)[0];
+    if (!near) return;
+    _toward.subVectors(near.position, self.position).setY(0);
+    const gap = _toward.length();
+    const s = this.leadStroke();
+    const step = Math.min(this.lunge, this.tuning.lunge * this.rate * dt / contactAt(s), gap - near.radius - self.radius - STANDOFF);
+    if (step <= 0) return;
+    this.lunge -= step;
+    _toward.multiplyScalar(step / gap);
+    ctx.motor.addGroundMove(_toward.x, _toward.z);
   }
 
-  /** The nearest enemy ahead of `_origin`. The assist prefers the mark, at any angle. */
-  private pick(ctx: AbilityContext, reach: number, facing: number, assist: boolean): Combatant | null {
-    let best: Combatant | null = null;
-    let distance = Infinity;
-    for (const c of ctx.combat.all) {
-      if (c === ctx.self || areAllies(ctx.self, c)) continue;
-      _point.copy(c.position).y += Math.min(c.height - c.radius, Math.max(c.radius, _origin.y - c.position.y));
-      _toward.subVectors(_point, _origin);
-      const d = _toward.length();
-      if (d > reach + c.radius) continue;
-      const marked = assist && c === this.target;
-      if (!marked && (d >= distance || _toward.dot(this.forward) < d * facing)) continue;
-      if (ctx.physics.raycast(_origin, _toward.normalize(), d, SOLIDS, _wall)) continue;
-      best = c;
-      distance = d;
-      if (marked) break;
-    }
-    return best;
+  /** Strokes in the air hold the pair up a little. */
+  private float(ctx: AbilityContext, dt: number): void {
+    const { snapshot, tuning } = ctx.motor;
+    if (snapshot.stateId !== 'air' || snapshot.velocity.y >= 0) return;
+    const pull = tuning.air.gravity * tuning.air.fallGravityMultiplier;
+    ctx.motor.addVelocity(_toward.set(0, pull * (1 - this.tuning.airGravity) * dt, 0));
   }
 
-  private forget(): void {
-    this.target = null;
-    this.mark = 0;
+  private reachOf(byJ: boolean): number {
+    return byJ ? this.tuning.punchReach : this.pairId === 'night' ? this.night.reach : this.tuning.swordReach;
+  }
+
+  /** The striker's shoulder. Null `duo`: the leader's. */
+  private origin(ctx: AbilityContext, duo: Duo | null, byJ: boolean): boolean {
+    const led = !duo || byJ === duo.jLeads;
+    _origin.copy(led ? ctx.self.position : duo.partner.position).y += byJ ? SHOULDER_HEIGHT : SWORD_HEIGHT;
+    return led;
+  }
+
+  /** Which way a strike goes: the leader ahead; the partner at the mark, the lane's nearest, or along it. */
+  private aim(ctx: AbilityContext, duo: Duo, byJ: boolean, reach: number): Combatant | null {
+    if (this.origin(ctx, duo, byJ)) {
+      _dir.copy(this.forward);
+      return sweep(ctx, _origin, _dir, reach, this.tuning.leadArc, _hits)[0] ?? null;
+    }
+    facingDirection(duo.partner.yaw, _dir);
+    const marked = this.mark && reachTo(ctx, this.mark, _origin, reach) < Infinity ? this.mark : null;
+    const found = marked ?? sweep(ctx, _origin, _dir, reach, this.tuning.laneArc, _hits)[0] ?? null;
+    if (!found) return null;
+    _toward.subVectors(found.position, _origin).setY(0);
+    if (_toward.lengthSq() > 1e-6) _dir.copy(_toward).normalize();
+    return found;
+  }
+
+  /** Tells the presenters a strike has begun, and where it is going. */
+  private show(ctx: AbilityContext, duo: Duo, byJ: boolean, contact: number, duration: number): void {
+    const reach = this.reachOf(byJ);
+    const found = this.aim(ctx, duo, byJ, reach);
+    if (found) bodyPoint(found, _origin.y, _point);
+    else _point.copy(_origin).addScaledVector(_dir, ctx.physics.raycast(_origin, _dir, reach, SOLIDS, _wall) ? _wall.distance : reach);
+    ctx.events.emit('ability:used', {
+      ability: byJ ? 'fnj.punch' : 'fnj.slash', variant: found ? undefined : 'free',
+      x: _point.x, y: _point.y, z: _point.z, duration, charge: contact / duration,
+    });
+  }
+
+  /** Everyone in the arc is struck, from the striker's own spot. */
+  private land(ctx: AbilityContext, duo: Duo, byJ: boolean, s: Stroke | null, leading: boolean): void {
+    const { hit, tuning: t } = this;
+    const reach = this.reachOf(byJ);
+    const first = this.aim(ctx, duo, byJ, reach);
+    if (!first) return;
+    sweep(ctx, _origin, _dir, reach, leading ? t.leadArc : t.laneArc, _hits);
+    if (leading) {
+      this.mark = first;
+      this.markLeft = t.markTime;
+    }
+    hit.damage = s?.damage ?? t.punchDamage;
+    hit.baseKnockback = s?.base ?? POKE[0];
+    hit.knockbackGrowth = s?.growth ?? POKE[1];
+    hit.launchAngle = s?.angle ?? POKE[2];
+    hit.sparkColor = byJ ? FIST_SPARK : ctx.module<Arsenal>('fnj.arsenal')!.pair.spark;
+    const ability = byJ ? 'fnj.punch' : 'fnj.slash';
+    for (const c of _hits) {
+      bodyPoint(c, _origin.y, _point);
+      ctx.combat.dealHit(c, hit, _toward.subVectors(_point, _origin), ctx.self.id, ability, _point);
+    }
+    _hits.length = 0;
   }
 
   private cancel(ctx: AbilityContext): void {
     if (!this.state.active) return;
+    this.beat.cancel();
     this.state.active = false;
-    this.state.cooldown = 0;
     ctx.gate.end('combo');
     ctx.events.emit('ability:used', { ability: 'fnj.cancel' });
   }
@@ -193,9 +255,10 @@ export class Combo implements AbilityModule {
   status(): AbilityStatus { return this.state; }
 
   reset(): void {
-    this.forget();
+    this.beat.cancel();
+    this.mark = null;
+    this.pairId = 'grass';
     this.state.active = this.buffered = false;
-    this.state.cooldown = 0;
     this.state.progress = undefined;
   }
 

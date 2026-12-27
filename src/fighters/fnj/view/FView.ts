@@ -17,7 +17,7 @@ export class FView extends Actor {
   }
 
   protected shape({ load, swing, weight }: Readonly<Stroke>, _attacking: boolean, rolling: boolean): void {
-    if (!rolling) swordArm(this.pose, swing, weight);
+    if (!rolling) swordArm(this.pose, this.mirrored ? 1 - swing : swing, weight);
     if (!load) return;
     // Draw the blade up over the right shoulder before cutting across.
     addJoint(this.pose, 'handR', 1.38 * load);
