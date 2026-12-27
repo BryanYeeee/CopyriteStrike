@@ -232,13 +232,15 @@
 
 *Deviation:* 2 stays off under the parasol too, and a sky shot keeps only 35 % of its speed at the end of `flyTime`, or they would drift for half a minute.
 
-### [ ] T141 — Blue Form: flight, and F alone
+### [x] T141 — Blue Form: flight, and F alone
 **Read:** §14 (Look, F on his own, fly, End).
 **Scope:** the blue flight pose, wings, spikes and tail; `fnj.blueFlight` with the erratic presentation; F guarding and striking by himself where he stands; the streak home and folding back.
 
 **Tests:** §18 "Blue Form" (F, the return).
 
 **Done when:** J peels off as a wild blue bat-thing and swoops around while F holds his ground and hits what comes near; at the end J shoots straight back to his side.
+
+*Deviation:* Blue Form starts at once, on the ground or in the air, with no wind-up; F's own capsule doesn't exist while he guards, so enemies can walk through him, as they can the partner.
 
 ### [ ] T142 — Blue Form: arms and flurry
 **Read:** §14 (RMB, LMB).

@@ -80,8 +80,8 @@ export class Duo implements AbilityModule {
     }
     if (!this.queued) ctx.gate.end('swap');
     const body = this.jLeads ? ctx.def.body : J_BODY;
-    // On the launch's path, that says where both of them are.
-    if (!launch?.busy) this.partner.update(ctx, yaw, sideOf(this.jLeads), body.radius, !!combo?.attacking,
+    // On the launch's path, that says where both of them are. While J is away, F stays put.
+    if (!launch?.busy && !forms?.blue.busy) this.partner.update(ctx, yaw, sideOf(this.jLeads), body.radius, !!combo?.attacking,
       !!ctx.module<Special>('fnj.special')?.parallel, this.formation, dt);
     motor.attachPoint = this.partner.position;
     this.state.active = this.turning > 0;

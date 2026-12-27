@@ -107,15 +107,12 @@ it('holds a swap until the stroke has hit, or the roll is over', () => {
   expect(pair()).toBe(PAIRS[2].sword);
 });
 
-it('keeps J’s 4 for later without letting it act', () => {
-  const { sim, tap, hits } = setup();
+it('gives 4 to whoever leads: the Suit or Blue Form', () => {
+  const { sim, tap } = setup();
+  expect(sim.fighter.abilityStatus('d4')).toMatchObject({ label: 'Suit', active: false, cooldown: 0 });
   tap('Digit1');
   sim.run(0.5);
-  expect(sim.fighter.abilityStatus('d4')).toMatchObject({ label: '—', active: false, cooldown: 0 });
-  tap('Digit4');
-  sim.run(0.5);
-  expect(hits).toEqual([]);
-  expect(sim.motor.stateId).toBe('ground');
+  expect(sim.fighter.abilityStatus('d4')).toMatchObject({ label: 'Blue Form', active: false, cooldown: 0 });
 });
 
 it('holds every sword upright in the palm, swings it forward and returns to guard', () => {

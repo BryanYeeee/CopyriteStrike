@@ -8,6 +8,7 @@ import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
 import { ATTACK_STATES } from '../actionRules';
 import type { Arsenal } from '../arsenal/Arsenal';
 import type { Duo } from '../duo/Duo';
+import type { Forms } from '../forms/Forms';
 import type { HeavyMove } from '../heavy/HeavyMove';
 import type { Special } from '../special/Special';
 import { FIST, SLASH } from '../icons';
@@ -107,10 +108,16 @@ export class Combo implements AbilityModule {
       bigs.answer();
       this.due = false;
     }
+    const { blue } = ctx.module<Forms>('fnj.forms') ?? {};
     // J is busy being a parasol: F's sword alone, where you look.
     if (ctx.module<Special>('fnj.special')?.launch.drifting && !duo.jLeads) {
       strikes.forward.copy(ctx.intents.cameraForward).setY(0).normalize();
       this.alone.update(strikes, t, strikes.pairId, button.held || button.pressed, true, this.rate, dt);
+    } else if (blue?.away) {
+      // J is away: F turns to whoever comes within reach.
+      const near = strikes.aim(t, false, strikes.reachOf(t, false), false, 180);
+      if (near && !this.alone.busy) blue.guard.face(near.position);
+      this.alone.update(strikes, t, strikes.pairId, !!near, false, this.rate, dt);
     } else this.alone.stop();
     this.heldFor = button.held ? this.heldFor + dt : 0;
     if (heavy.byHand && !this.wasByHand) bigs.setup.end(); // J's own move is what it was for

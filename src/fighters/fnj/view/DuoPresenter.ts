@@ -2,6 +2,7 @@
 import { Group, Vector3 } from 'three';
 import { angleDelta, moveToward } from '../../../core/math';
 import type { GameEvents } from '../../../core/events';
+import { createSnapshot } from '../../../movement/snapshot';
 import type { MotorSnapshot } from '../../../movement/types';
 import { yawFromDirection } from '../../../movement/states/common';
 import type { Socket } from '../../../presentation/ProceduralRig';
@@ -10,6 +11,7 @@ import { animationSection, type AnimationTuning } from '../../../presentation/tu
 import type { CharacterPresenter, PresenterContext } from '../../types';
 import { findPair, PAIRS } from '../arsenal/pairs';
 import { fanAt, laneYaw, REST, sideOf, SIZE, slot } from '../duo/formation';
+import { BlueShow } from '../blue/BlueShow';
 import { LaunchShow } from '../launch/LaunchShow';
 import { SuitShow } from '../suit/SuitShow';
 import { BallView } from './BallView';
@@ -62,6 +64,9 @@ export class DuoPresenter implements CharacterPresenter {
   private readonly hero = new HeroShow(this.f, this.j);
   private readonly suit = new SuitShow(this.f, this.j);
   private readonly launch = new LaunchShow(this.f, this.j, this.hero.comic);
+  private readonly blue = new BlueShow(this.j);
+  /** What F is doing while J is away: standing there. */
+  private readonly still: MotorSnapshot = { ...createSnapshot(), grounded: true };
   /** What they fight with: put away in the Suit. */
   private readonly gear = new Group();
   private grass = true;
@@ -77,7 +82,7 @@ export class DuoPresenter implements CharacterPresenter {
 
   constructor(ctx: PresenterContext) {
     this.anim = ctx.store.register(animationSection, { owner: ctx.def.id });
-    this.root.add(this.launch.root, this.f.rig.root, this.j.rig.root, this.cracks.mesh, this.suit.root, this.hero.comic.root, this.gear);
+    this.root.add(this.launch.root, this.blue.root, this.f.rig.root, this.j.rig.root, this.cracks.mesh, this.suit.root, this.hero.comic.root, this.gear);
     this.gear.add(this.trail.mesh, this.bat.mesh, this.bat.trail.mesh, this.ball.mesh, this.ball.armMesh, ...this.whip.meshes, ...this.hero.arm.meshes, this.cue.mesh, this.aura.mesh);
     this.trail.setColor(PAIRS[0].spark);
     this.launch.color = PAIRS[0].spark;
@@ -138,6 +143,10 @@ export class DuoPresenter implements CharacterPresenter {
         this.ball.fling(e.duration, e.charge, e.x, e.y, e.z);
         this.j.start(e.duration, e.charge, e.x, e.y, e.z, 'throw');
         return;
+      case 'fnj.blue':
+        if (e.variant === 'enter') this.stop();
+        this.blue.onEvent(e);
+        return;
       case 'fnj.launch':
         this.launch.onEvent(e);
         return;
@@ -195,6 +204,7 @@ export class DuoPresenter implements CharacterPresenter {
 
   private stop(): void {
     this.launch.stop();
+    this.blue.stop();
     this.hero.stop();
     this.f.stop();
     this.j.stop();
@@ -234,15 +244,15 @@ export class DuoPresenter implements CharacterPresenter {
     const yaw = snap.facingYaw;
     const feet = this.partnerFeet;
     const target = snap.attachPoint ?? slot(snap.position, yaw, side, REST.spacing, REST.lane, _destination);
-    const { launch } = this;
+    const { blue, launch } = this;
     const fresh = !this.initialized || feet.distanceTo(target) > SNAP_DISTANCE;
     if (fresh) feet.copy(target);
     else {
       // The slot moves in sim ticks. Carry the partner along with the leader between them.
-      if (launch.moving) feet.addScaledVector(snap.velocity, dt);
+      if (launch.moving && !blue.active) feet.addScaledVector(snap.velocity, dt);
       feet.lerp(target, 1 - Math.exp(-(launch.flying ? FLY_SHARPNESS : FOLLOW_SHARPNESS) * dt));
     }
-    if (!snap.grounded && !launch.active) feet.y = snap.position.y;
+    if (!snap.grounded && !launch.active && !blue.active) feet.y = snap.position.y;
     if (fresh) this.lastFeet.copy(feet);
     const speed = Math.hypot(snap.velocity.x, snap.velocity.z);
     _dir.subVectors(feet, this.lastFeet).setY(0);
@@ -265,6 +275,7 @@ export class DuoPresenter implements CharacterPresenter {
       // He turns his back on whoever he is about to shoot F at.
       if (launch.loaded) leadYaw += Math.PI;
     }
+    if (blue.active) partnerYaw = this.f.yaw;
     const turn = fresh ? 1 : 1 - Math.exp(-TURN_SHARPNESS * dt);
     leadYaw = this.bodyYaw(lead, leadYaw, turn);
     partnerYaw = this.bodyYaw(partner, partnerYaw, turn);
@@ -284,8 +295,10 @@ export class DuoPresenter implements CharacterPresenter {
     this.bat.update(dt, this.j.feet, this.j.yaw);
     this.j.bat = this.bat.mesh.visible ? this.bat.way : null;
     lead.update(snap, dt, this.anim, leadYaw, speed);
-    partner.update(snap, dt, this.anim, partnerYaw, stride);
+    partner.update(blue.active ? this.still : snap, dt, this.anim, partnerYaw, stride);
     launch.finish(dt);
+    blue.update(snap, dt);
+    if (blue.active) this.j.rig.root.visible = false;
     this.whip.update(dt, this.f, this.grass && !this.f.posing && !launch.stiff);
     this.hero.update(dt);
     this.f.blade.bare(this.whip.out);
@@ -316,6 +329,7 @@ export class DuoPresenter implements CharacterPresenter {
     this.hero.dispose();
     this.suit.dispose();
     this.launch.dispose();
+    this.blue.dispose();
     this.cue.dispose();
     this.bat.dispose();
     this.ball.dispose();

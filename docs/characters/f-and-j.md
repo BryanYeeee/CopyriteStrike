@@ -381,7 +381,7 @@ The riskiest move: build it in the order of the roadmap's two tasks. **One objec
 ## 14. 4 (J): Blue Form
 J leaves F and goes wild in the air.
 
-**Look** (from the user's reference): start from the existing blue rig and its face. In flight he is **horizontal**, head first: a long, glossy, tapering body that bends in a lazy S, ending in a **pointed tail**, with small pale **spikes down his spine**, a pair of dark **bat wings** beating at the shoulders, and thin limbs tucked and dangling, one arm often reaching ahead. A huge toothy grin. The capsule stays small (`flyHeight`), because the length is only visual.
+**Look** (from the user's reference): start from the existing blue rig and its face. In flight he is **horizontal**, head first: a long, glossy, tapering body that bends in a lazy S, ending in a **pointed tail**, with small pale **spikes down his spine**, a pair of dark **bat wings** beating at the shoulders, and thin limbs tucked and dangling, one arm often reaching ahead. A huge toothy grin, added to the rig's face. The capsule stays small (`flyHeight`), because the length is only visual.
 
 **F on his own:** he stays exactly where he was (if airborne, he drops to the ground first), in a guard stance, and fights by himself: whenever an enemy is in reach of his active sword he turns to the nearest and runs his LMB strokes. No big attacks. He can't be hurt.
 
