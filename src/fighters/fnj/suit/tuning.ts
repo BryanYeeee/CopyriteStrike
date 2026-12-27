@@ -48,7 +48,7 @@ export const suitSection = defineSection({
     clapRecoil: num('Clap: recoil in the air', 13, 0, 40, 0.5, 'm/s', { hint: 'Full charge; half of it with none' }),
     clapRise: num('Clap: recoil upward', 5, 0, 30, 0.5, 'm/s'),
     leapHold: num('Leap: hold Space for', 0.17, 0.05, 0.6, 0.01, 's', { hint: 'Less is a plain jump' }),
-    leapSpeed: num('Leap speed', 24, 5, 60, 0.5, 'm/s'),
+    leapGravity: num('Leap gravity', 29, 5, 120, 1, 'm/s²', { hint: 'Holding Space, the jump just keeps going: less is higher' }),
     leapDrag: num('Leap drag', 1.6, 0, 10, 0.1, '1/s'),
     hangTime: num('Hang', 0.22, 0, 1, 0.01, 's'),
     dropSpeed: num('Drop speed', 44, 10, 120, 1, 'm/s'),

@@ -49,8 +49,7 @@ export class ElbowState implements MovementState {
       return;
     }
     this.fist = null;
-    this.go('rise');
-    ctx.velocity.y = this.t.leapSpeed;
+    this.go('rise'); // the jump just carries on: a second kick would feel like a double jump
   }
 
   private go(phase: ElbowPhase): void {
@@ -76,7 +75,7 @@ export class ElbowState implements MovementState {
       const keep = Math.exp(-t.leapDrag * dt);
       v.x *= keep;
       v.z *= keep;
-      v.y -= t.gravity * dt;
+      v.y -= t.leapGravity * dt;
       if (v.y <= TOP) this.go('hang');
     } else if (this.phase === 'hang') {
       v.multiplyScalar(Math.exp(-14 * dt));

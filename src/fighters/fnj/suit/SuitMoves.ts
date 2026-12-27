@@ -26,6 +26,8 @@ export class SuitMoves {
 
   init(ctx: AbilityContext, t: SuitTuning): () => void { return this.elbow.init(ctx, t); }
 
+  climbing(t: SuitTuning): boolean { return this.elbow.climbing(t); }
+
   /** Something is still under way. */
   busy(ctx: AbilityContext): boolean {
     return !!this.punches.active || this.clap.busy || this.elbow.busy(ctx);

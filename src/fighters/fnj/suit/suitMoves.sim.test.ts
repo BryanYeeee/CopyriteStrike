@@ -135,6 +135,23 @@ it('jumps on a tap, and leaps into an elbow drop on a hold', () => {
   expect(sim.motor.stateId).toBe('ground');
 });
 
+it('has one jump: holding Space only carries it on, and pressing again does nothing', () => {
+  for (const hold of [2 / 60, 0.12, 1]) {
+    const { sim, run } = setup();
+    sim.hold('jump');
+    run(1 / 60);
+    let last = sim.motor.velocity.y;
+    for (let i = 1; i < 60 && !sim.motor.snapshot.grounded; i++) {
+      if (i >= hold * 60) sim.release('jump');
+      if (hold < 1 && i === 16) sim.hold('jump');
+      run(1 / 60);
+      if (sim.motor.snapshot.grounded || sim.motor.snapshot.pose === 'fnj.hang') break;
+      expect(sim.motor.velocity.y).toBeLessThanOrEqual(last + 1e-6);
+      last = sim.motor.velocity.y;
+    }
+  }
+});
+
 it('lands on the point under the crosshair, no farther than dropRange, and slams everyone round it', () => {
   const near = setup([[1.5, 0, -10]]);
   near.sim.look.pitch = -0.42;

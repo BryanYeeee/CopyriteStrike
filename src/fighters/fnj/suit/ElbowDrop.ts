@@ -34,6 +34,9 @@ export class ElbowDrop {
     return ctx.events.on('movement:jumped', () => { this.held = 0; });
   }
 
+  /** Space still down from the jump: he keeps his speed until it becomes the leap. */
+  climbing(t: SuitTuning): boolean { return this.held >= 0 && this.held < t.leapHold; }
+
   busy(ctx: AbilityContext): boolean { return ctx.motor.snapshot.stateId === ELBOW; }
 
   /** On his way up or hanging: he can still change his mind. */

@@ -102,14 +102,23 @@ export function elbow(pose: Pose, phase: string): void {
     doubleBiceps(pose, 1);
     legs(pose, 1.3, -1.8, 1.1, -1.8, false, 0.22);
     torso(pose, 0.35, 0.5, 0);
+    handOnHip(pose);
   } else {
     // On his side: the lower knee tucked, the upper leg trailing. The arms are aimed later.
     const down = phase === 'fnj.landed';
     legs(pose, down ? 0.5 : -0.25, down ? -0.7 : -0.35, down ? 1.2 : 0.95, down ? -1.5 : -1.7, false, down ? 0.34 : 0.2);
     torso(pose, 0.1, 0.12, down ? -0.12 : 0.18);
     setJoint(pose, 'head', 0.1, -0.25, down ? 0.3 : 0.15);
+    handOnHip(pose);
     if (down) pose.drop = 0.3;
   }
+}
+
+/** The arm that isn't doing the work: left fist on his waist, elbow out. */
+function handOnHip(pose: Pose): void {
+  setJoint(pose, 'upperArmL', -0.1, 0, -0.95);
+  setJoint(pose, 'foreArmL', 0.25, 0, 1.95);
+  setJoint(pose, 'handL', 0, 0, 0.35);
 }
 
 /** Diving onto a fist, and the kneel it lands in. `s` 1 is the right hand; that arm is aimed later. */

@@ -198,7 +198,7 @@ export class SuitView extends Actor {
     }
   }
 
-  /** On his side, the point of his right elbow goes first, and the other arm flexes at the sky. */
+  /** On his side, the point of his right elbow goes first; the other fist stays on his hip. */
   private spear(): void {
     const { rig, snap } = this;
     if (snap.pose !== 'fnj.drop' && snap.pose !== 'fnj.landed' && snap.pose !== 'fnj.hang') return;
@@ -206,10 +206,7 @@ export class SuitView extends Actor {
     const yaw = rig.root.rotation.y + ROUND, x = Math.cos(yaw), z = -Math.sin(yaw), w = this.rolled;
     rig.aim('upperArmR', _dir.set(0.55 * x, -1, 0.55 * z), w);
     rig.aim('foreArmR', _dir.set(x, 0.75, z), w);
-    rig.aim('upperArmL', _dir.set(-0.15 * x, 1, -0.15 * z), w);
-    rig.aim('foreArmL', _dir.set(x, 0.35, z), w);
     rig.straighten('handR', w);
-    rig.straighten('handL', w);
   }
 
   /** The ground punch: one long arm straight down. */

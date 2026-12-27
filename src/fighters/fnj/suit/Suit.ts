@@ -49,7 +49,7 @@ export class Suit {
         sprintAccel: () => t.accel,
         groundTurnGrip: () => t.turnGrip,
       },
-      air: { gravity: () => t.gravity, jumpVelocity: () => t.jumpVelocity, maxAirJumps: () => 0 },
+      air: { gravity: () => (this.moves.climbing(t) ? 0 : t.gravity), jumpVelocity: () => t.jumpVelocity, maxAirJumps: () => 0 },
       roll: { maxAirRolls: () => 0 },
     });
     this.offJump = this.moves.init(ctx, t);
