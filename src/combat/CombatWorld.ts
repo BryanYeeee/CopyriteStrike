@@ -32,6 +32,7 @@ export class CombatWorld {
   get aimRange(): number { return this.tuning.aimRange; }
 
   private readonly list: Combatant[] = [];
+  private readonly byId = new Map<string, Combatant>();
   private readonly effects = new CombatEffects();
   relayEffect?: (targetId: string, effect: TimedEffect) => boolean;
   private readonly breakables = new Map<number, (damage: number, hit?: CoverHit) => void>();
@@ -125,17 +126,20 @@ export class CombatWorld {
   }
 
   get(id: string): Combatant | undefined {
-    return this.list.find((actor) => actor.id === id);
+    return this.byId.get(id);
   }
 
   add(c: Combatant): void {
     if (this.get(c.id)) throw new Error(`Duplicate combatant "${c.id}"`);
+    this.byId.set(c.id, c);
     this.list.push(c);
   }
 
   remove(c: Combatant): void {
-    const i = this.list.indexOf(c);
+    // Hordes despawn in reverse insertion order.
+    const i = this.list.lastIndexOf(c);
     if (i < 0) return;
+    this.byId.delete(c.id);
     this.list.splice(i, 1);
     this.effects.clear(c.id);
   }
@@ -234,8 +238,15 @@ export class CombatWorld {
     out: CombatHit, spares?: (target: Combatant) => boolean,
   ): boolean {
     let nearest = Infinity;
+    // Cheap swept bounds before the exact ray/capsule calculation.
+    const dx = dir.x * maxDistance, dz = dir.z * maxDistance;
+    const x0 = origin.x + Math.min(0, dx) - inflate, x1 = origin.x + Math.max(0, dx) + inflate;
+    const z0 = origin.z + Math.min(0, dz) - inflate, z1 = origin.z + Math.max(0, dz) + inflate;
     for (const c of this.list) {
-      if (c.id === ignoreId || spares?.(c)) continue;
+      if (c.id === ignoreId) continue;
+      const p = c.position;
+      if (p.x < x0 - c.radius || p.x > x1 + c.radius || p.z < z0 - c.radius || p.z > z1 + c.radius) continue;
+      if (spares?.(c)) continue;
       axis(c);
       const t = rayCapsule(origin, dir, maxDistance, _a, _b, c.radius + inflate);
       if (t < 0 || t >= nearest) continue;

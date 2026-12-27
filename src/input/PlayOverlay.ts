@@ -1,3 +1,5 @@
+import { HORDE_SIZES, hordeGroups, type CombatTuning } from '../combat/tuning';
+import type { TuningStore } from '../config/TuningStore';
 import { touchDevice } from './TouchControls';
 import type { StorageLike } from '../config/storage';
 import { STORAGE_KEYS } from '../core/constants';
@@ -107,6 +109,43 @@ export class PlayOverlay {
       this.refresh();
     });
     this.refresh();
+  }
+
+  addArenaModes(store: TuningStore, settings: CombatTuning): void {
+    const row = document.createElement('div');
+    row.className = 'play-mode';
+    row.innerHTML = `
+      <label>Arena mode <select>
+        <option>Practice</option><option>Crawlers</option><option>Horde</option>
+      </select></label>
+      <label>Enemies <select></select></label>
+    `;
+    const [mode, size] = row.querySelectorAll('select');
+    for (const value of HORDE_SIZES) {
+      const groups = hordeGroups(Number(value));
+      const scale = groups[0].scale;
+      let suffix = '';
+      if (groups.length > 1) suffix = ' (mixed sizes)';
+      else if (scale > 1) suffix = ` (${scale}× size)`;
+      else if (Number(value) >= 25000) suffix = ' (stress test)';
+      const option = new Option(Number(value).toLocaleString() + suffix, value);
+      option.title = groups.map(g => `${g.count.toLocaleString()} at ${g.scale}×`).join(' · ');
+      size.add(option);
+    }
+    const refresh = () => {
+      mode.value = settings.enemies ? settings.arenaEnemies : 'Practice';
+      size.value = settings.hordeSize;
+      size.parentElement!.hidden = mode.value !== 'Horde';
+    };
+    mode.onchange = () => {
+      const value = mode.value;
+      if (value !== 'Practice') store.set('combat', 'arenaEnemies', value);
+      store.set('combat', 'enemies', value !== 'Practice');
+    };
+    size.onchange = () => store.set('combat', 'hordeSize', size.value);
+    store.onChange((key) => { if (key === 'combat') refresh(); });
+    this.choices.after(row);
+    refresh();
   }
 
   setWorldStatus(message: string): void {

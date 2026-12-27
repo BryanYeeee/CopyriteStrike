@@ -13,12 +13,18 @@ export const COMMON_SECTIONS = [
 ];
 
 /** Registers the common sections and returns their live value objects. */
-export function registerCommonSections(store: TuningStore, options: { debugUrl: boolean; graphics?: Partial<GraphicsTuning> }) {
+export function registerCommonSections(store: TuningStore, options: {
+  debugUrl: boolean;
+  graphics?: Partial<GraphicsTuning>;
+  colosseum?: boolean;
+}) {
   return {
     camera: store.register(cameraSection),
     input: store.register(inputSection),
     graphics: store.register(graphicsSection, { defaults: options.graphics }),
-    combat: store.register(combatSection),
+    combat: store.register(combatSection, {
+      defaults: options.colosseum ? { enemies: true, arenaEnemies: 'Horde' } : undefined,
+    }),
     vfx: store.register(vfxSection),
     ui: store.register(uiSection),
     debug: store.register(debugSection, { defaults: { showHud: options.debugUrl } }),

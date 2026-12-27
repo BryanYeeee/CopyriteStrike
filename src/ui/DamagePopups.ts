@@ -8,6 +8,9 @@ export class DamagePopups {
   readonly element = document.createElement('div');
   private readonly pool = Array.from({ length: POOL }, () => document.createElement('span'));
   private next = 0;
+  private readonly animations: (Animation | undefined)[] = [];
+  private readonly pending = Array.from({ length: POOL }, () => ({ damage: 0, x: 0, y: 0, z: 0 }));
+  private queued = 0;
 
   constructor(private readonly project: Project) {
     this.element.className = 'gh-popups';
@@ -15,15 +18,33 @@ export class DamagePopups {
   }
 
   show(damage: number, x: number, y: number, z: number): void {
+    // Splash hits can affect hundreds of bodies. Only the last eight can be visible.
+    const entry = this.pending[this.queued++ % POOL];
+    entry.damage = damage;
+    entry.x = x;
+    entry.y = y;
+    entry.z = z;
+  }
+
+  flush(): void {
+    for (let i = Math.max(0, this.queued - POOL); i < this.queued; i++) {
+      const hit = this.pending[i % POOL];
+      this.draw(hit.damage, hit.x, hit.y, hit.z);
+    }
+    this.queued = 0;
+  }
+
+  private draw(damage: number, x: number, y: number, z: number): void {
     const at = this.project(x, y, z);
     if (!at) return;
-    const popup = this.pool[this.next]!;
+    const slot = this.next;
+    const popup = this.pool[slot]!;
     this.next = (this.next + 1) % POOL;
     popup.textContent = `${Math.round(damage * 10) / 10}%`;
     popup.style.left = `${at.x * 100}%`;
     popup.style.top = `${at.y * 100}%`;
-    for (const running of popup.getAnimations()) running.cancel();
-    popup.animate(
+    this.animations[slot]?.cancel();
+    this.animations[slot] = popup.animate(
       [
         { opacity: 1, transform: 'translate(-50%, -50%) scale(1.4)' },
         { opacity: 1, transform: 'translate(-50%, -110%) scale(1)', offset: 0.25 },

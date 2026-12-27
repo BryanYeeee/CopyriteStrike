@@ -5,6 +5,8 @@ import { SoulOutlinePass } from '../render/SoulOutlinePass';
 import { areAllies, CombatWorld } from '../combat/CombatWorld';
 import { testHit } from '../combat/debugHits';
 import { DUMMY_UI, DummyPresenter } from '../combat/dummy/DummyPresenter';
+import { ArenaHorde } from '../combat/enemies/ArenaHorde';
+import { HordeView } from '../combat/enemies/HordeView';
 import { Swarm } from '../combat/enemies/Swarm';
 import { Brawler, CRAWLER_SIZE, CRAWLER_SPAWNS } from '../combat/enemies/Brawler';
 import { BrawlerView } from '../combat/enemies/BrawlerView';
@@ -72,6 +74,7 @@ export class Game {
     const store = new TuningStore({ storage, events });
     const tuning = registerCommonSections(store, {
       debugUrl,
+      colosseum: !training,
       graphics: training ? undefined : {
         night: false, fogDensity: 0.0012, maxPixelRatio: 1, sunAzimuth: 122, sunElevation: 52,
         sunIntensity: 2.6, ambientIntensity: 1.7,
@@ -191,9 +194,14 @@ export class Game {
       return new BrawlerView(new Brawler(body, physics, combat, tuning.combat, random, arena ? closeDistance : undefined));
     });
     const swarm = new Swarm(enemies.map(view => view.enemy));
-    let fighting = false;
+    const horde = arena ? new ArenaHorde(combat, physics, tuning.combat) : null;
+    const hordeView = horde ? new HordeView() : null;
+    if (hordeView) scene.add(hordeView.root);
+    let fighting = false; // original crawler squad
+    let restartHorde = false;
     const resetEnemies = () => {
       swarm.reset();
+      restartHorde = true;
     };
     events.on('training:toggleEnemies', () => store.set('combat', 'enemies', !tuning.combat.enemies));
     events.on('training:resetDummy', resetEnemies);
@@ -201,7 +209,17 @@ export class Game {
       if (target === playerIdentity.id) resetEnemies();
     });
     const updateEnemies = (dt: number) => {
-      const enabled = tuning.combat.enemies && !remotes?.hasPlayers;
+      const soloEnemies = tuning.combat.enemies && !remotes?.hasPlayers;
+      const useHorde = soloEnemies && !!arena && tuning.combat.arenaEnemies === 'Horde';
+      const enabled = soloEnemies && !useHorde;
+      if (horde && hordeView) {
+        const count = useHorde ? Number(tuning.combat.hordeSize) : 0;
+        const resized = count !== horde.members.length;
+        if (resized || (restartHorde && count)) horde.reset(count);
+        if (resized) hordeView.resize(count);
+        restartHorde = false;
+        if (count && input.locked) horde.tick(dt, fighter);
+      }
       if (enabled !== fighting) {
         fighting = enabled;
         if (enabled) swarm.reset();
@@ -338,6 +356,7 @@ export class Game {
         meter: () => fighter.jumpMeter(),
       },
       simTime: () => fighter.motor.simTime,
+      hordeSize: () => horde?.members.length ?? 0,
       onTarget: () => fighter.aim.target !== null,
       project: (x, y, z) => {
         projected.set(x, y, z).project(renderer.camera);
@@ -362,6 +381,7 @@ export class Game {
       hud = new Hud(gameHud.region('top-right'), tuning.debug, () => {
         const { calls, triangles } = renderer.webgl.info.render;
         return (
+          (horde?.members.length ? `Horde ${horde.members.length} · ` : '') +
           `scale ${tuning.debug.timeScale.toFixed(2)} · draws ${calls}` +
           ` · tris ${(triangles / 1000).toFixed(1)}k\n${movementReadout(fighter, telemetry)}`
         );
@@ -504,6 +524,7 @@ export class Game {
     };
 
     overlay = new PlayOverlay(ui, input, storage, characterChoices, def.id, pickFighter, arena ? 'the Colosseum' : undefined);
+    if (arena) overlay.addArenaModes(store, tuning.combat);
     characterWheel = new CharacterWheel(
       ui, input, events, characterChoices, def.id, pickFighter,
       (open) => overlay.setWheelOpen(open),
@@ -567,6 +588,9 @@ export class Game {
         blasts.update(frameDt);
         camera.update(snap, frameDt, characterWheel.open);
         if (fighting) for (const view of enemies) view.protectCamera(renderer.camera.position, snap.position);
+        if (horde && hordeView) {
+          hordeView.update(horde.members, renderer.camera, snap.position, alpha, tuning.graphics.night);
+        }
         environment.update(renderer.camera);
         drawMotorDebug(debugDraw, fighter, snap);
         debugDraw.flush();

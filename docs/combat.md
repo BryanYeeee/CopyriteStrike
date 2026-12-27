@@ -3,7 +3,7 @@
 Shared by every fighter; Spidass's moves (`spidass-kit.md`) are built on it. The model is platform-fighter style: hits add **percent**, and the higher the percent, the faster and further a hit launches.
 
 ## 1. Scope
-The local fighter and practice dummies implement `Combatant`. Actor IDs identify runtime combatants, while fighter definition IDs identify the selected kit and its tuning. Two distinct actors with the same explicit team ID are allies. The local arena supports percent damage, knockback, hitstun, hitstop, projectiles, timed effects, team support, and temporary cover. Stocks, match flow, AI and PvP remain outside its scope.
+The local fighter and practice dummies implement `Combatant`. Actor IDs identify runtime combatants, while fighter definition IDs identify the selected kit and its tuning. Two distinct actors with the same explicit team ID are allies. The local arena supports percent damage, knockback, hitstun, hitstop, projectiles, timed effects, team support, and temporary cover. Solo players can select Crawlers or the [Colosseum Horde](arena-horde.md). Stocks, match flow and PvP remain outside its scope.
 
 ## 2. Files
 ```
@@ -16,6 +16,7 @@ combat/
   aim.ts           crosshair ray → AimResult
   tuning.ts        the `combat` common section
   dummy/           TrainingDummy.ts (sim), DummyPresenter.ts (render)
+  enemies/         Crawler squad and instanced Colosseum Horde
 vfx/               ProjectileView, WebSplats, HitSparks, LightningBeam, Shockwave, ExplosionFlash (render, read-only)
 ui/                the game HUD (gui.md)
 ```

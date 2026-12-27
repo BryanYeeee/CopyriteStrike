@@ -29,16 +29,24 @@ export class ClockView {
   readonly element = document.createElement('div');
   private readonly time = document.createElement('b');
   private shown = '';
+  private readonly caption = document.createElement('span');
+  private count = 0;
 
   constructor() {
     this.element.className = 'gh-clock';
     this.element.innerHTML = FRAME;
     this.time.className = 'gh-clock-time gh-numeral';
-    const caption = document.createElement('span');
+    const caption = this.caption;
     caption.className = 'gh-clock-caption';
     caption.textContent = 'Training';
     this.element.append(this.time, caption);
     this.setTime(0);
+  }
+
+  setHorde(count: number): void {
+    if (count === this.count) return;
+    this.count = count;
+    this.caption.textContent = count ? `Horde · ${count.toLocaleString()}` : 'Training';
   }
 
   /** Writes only when the displayed second changes. */

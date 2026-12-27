@@ -177,3 +177,26 @@
   .play-fighter-caption { font-size: 8px; }
   .play-fighter-name { font-size: 17px; }
 }
+
+.play-mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 18px;
+  margin-top: 16px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #b7b6bd;
+}
+.play-mode select {
+  background: #1b1e29;
+  color: #f7f0e2;
+  border: 2px solid #07080c;
+  padding: 6px 10px;
+  margin-left: 5px;
+  font: inherit;
+  cursor: pointer;
+}
+.play-mode select:focus-visible { outline: 2px solid #f2c14e; }
+.play-mode + .play-status:empty { min-height: 0; }

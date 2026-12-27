@@ -1,0 +1,109 @@
+import { Vector3 } from 'three';
+import { bounceSpeed } from '../bounce';
+import type { CombatTuning } from '../tuning';
+import type { Combatant, Landing, Reel, Tethered } from '../types';
+import { BASE_RADIUS, confine } from './arenaFloor';
+
+export type Motion = 'chase' | 'circle' | 'dodge' | 'jump' | 'windup' | 'punch' | 'stun';
+
+export class Mannequin implements Combatant {
+  readonly id: string;
+  readonly teamId = 'practice-opposition';
+  readonly displayName = 'Mannequin';
+  readonly radius: number;
+  readonly height: number;
+  readonly weight = 100;
+  readonly position = new Vector3();
+  readonly previous = new Vector3();
+  readonly velocity = new Vector3();
+  readonly direction = new Vector3();
+  tether: Tethered | null = null;
+  reel: Reel | null = null;
+  landing?: Landing;
+  percent = 0;
+  facingYaw = 0;
+  grounded = true;
+  hitstop = 0;
+  phase: Motion = 'chase';
+  remaining = 0;
+  cooldown = 0;
+  stride = 0;
+  next = -1;
+
+  constructor(readonly index: number, x: number, z: number, readonly scale: number) {
+    this.radius = BASE_RADIUS * scale;
+    this.height = 1.86 * scale;
+    this.id = 'horde-' + index;
+    this.previous.set(x, 0, z);
+    this.position.copy(this.previous);
+    this.facingYaw = Math.PI;
+    this.stride = index * 2.4;
+  }
+
+  begin(phase: Motion, seconds: number): void {
+    this.phase = phase;
+    this.remaining = seconds;
+  }
+
+  launch(v: Vector3, stun: number, stop: number, _effect?: string, landing?: Landing): void {
+    this.begin('stun', stun);
+    this.hitstop = stop;
+    if (this.reel?.pinned) return;
+    this.reel = null;
+    this.landing = landing;
+    this.velocity.copy(v);
+    this.grounded = false;
+  }
+
+  push(dv: Vector3): void {
+    if (this.reel?.pinned) return;
+    this.reel = null;
+    this.velocity.add(dv);
+    if (dv.y > 0) this.grounded = false;
+    this.begin('stun', Math.max(0.1, this.phase === 'stun' ? this.remaining : 0));
+  }
+
+  move(dt: number, tuning: CombatTuning): void {
+    const p = this.position, v = this.velocity, reel = this.reel;
+    if (reel) {
+      this.begin('stun', reel.stun);
+      reel.timeLeft -= dt;
+      v.copy(reel.point).sub(p).multiplyScalar(1 / dt);
+      if (!reel.follow) v.clampLength(0, reel.speed);
+      p.addScaledVector(v, dt);
+      if (!reel.follow && (reel.timeLeft <= 0 || p.distanceToSquared(reel.point) < 0.002)) {
+        if ((reel.hold ?? 0) > 0) {
+          reel.pinned = true;
+          reel.hold! -= dt;
+        } else {
+          this.reel = null;
+          v.set(0, reel.popUp, 0);
+        }
+      }
+    } else {
+      if (!this.grounded || v.y > 0) v.y -= tuning.dummyGravity * dt;
+      if (this.phase === 'stun' || this.tether) {
+        const drag = Math.exp(-tuning.launchDrag * dt);
+        v.x *= drag;
+        v.z *= drag;
+      }
+      p.addScaledVector(v, dt);
+      if (this.tether) {
+        const { point, length, holdDrag } = this.tether;
+        p.sub(point).clampLength(0, length).add(point);
+        v.multiplyScalar(Math.exp(-holdDrag * dt));
+      }
+    }
+    this.grounded = p.y <= 0 && v.y <= 0;
+    if (this.grounded) {
+      p.y = 0;
+      if (this.landing === 'stick') v.set(0, 0, 0);
+      v.y = this.landing === 'bounce' ? bounceSpeed(-v.y, tuning) : 0;
+      this.landing = undefined;
+      if (v.y > 0) this.grounded = false;
+    }
+    confine(p, this.previous, this.radius - BASE_RADIUS);
+    const dx = p.x - this.previous.x, dz = p.z - this.previous.z;
+    this.stride += Math.sqrt(dx * dx + dz * dz) * 3.3 / this.scale;
+  }
+}

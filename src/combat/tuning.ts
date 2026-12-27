@@ -1,5 +1,18 @@
 // Combat numbers shared by every fighter (docs/combat.md §11).
-import { bool, defineSection, num, type SectionValues } from '../config/params';
+import { bool, choice, defineSection, num, type SectionValues } from '../config/params';
+
+export const MIXED_HORDE = [
+  { count: 50, scale: 10 },
+  { count: 200, scale: 5 },
+  { count: 1000, scale: 2 },
+  { count: 2000, scale: 1 },
+] as const;
+export const MIXED_COUNT = '3250';
+export const HORDE_SIZES = ['100', '500', '1000', '2500', MIXED_COUNT, '5000', '7500', '10000', '15000', '20000', '25000', '50000', '90000'] as const;
+
+export function hordeGroups(count: number) {
+  return count === Number(MIXED_COUNT) ? MIXED_HORDE : [{ count, scale: count === 5000 ? 2 : 1 }];
+}
 
 export const combatSection = defineSection({
   id: 'combat', label: 'Combat', scope: 'common', order: 25, collapsed: false,
@@ -14,6 +27,9 @@ export const combatSection = defineSection({
     bounceMinUp: num('Floor bounce least rise', 13, 0, 40, 0.5, 'm/s'),
     aimRange: num('Aim range', 150, 20, 400, 5, 'm'),
     enemies: bool('Solo enemies (F8)', false),
+    arenaEnemies: choice('Colosseum enemies', 'Crawlers', ['Crawlers', 'Horde']),
+    hordeSize: choice('Horde count', MIXED_COUNT, HORDE_SIZES, { hint: '3,250 mixes 1×, 2×, 5× and 10× enemies. 5,000 uses 2× enemies.' }),
+    hordeAttackInterval: num('Horde punch interval', 0.95, 0.45, 4, 0.05, 's'),
     enemySpeed: num('Enemy pursuit', 16.2, 1, 24, 0.1, 'm/s'),
     enemyLeapChance: num('Enemy leap chance', 35, 0, 100, 1, '%'),
     enemyPunchDamage: num('Enemy punch damage', 6, 0, 30, 1, '%'),

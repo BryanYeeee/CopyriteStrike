@@ -119,6 +119,17 @@ describe('TuningStore defaults and reset', () => {
 });
 
 describe('TuningStore persistence', () => {
+  it('defaults only the Colosseum to the mixed horde and respects saved choices', () => {
+    const arena = { debugUrl: false, colosseum: true };
+    expect(registerCommonSections(new TuningStore(), arena).combat).toMatchObject({
+      enemies: true, arenaEnemies: 'Horde', hordeSize: '3250',
+    });
+    expect(registerCommonSections(new TuningStore(), { debugUrl: false }).combat.enemies).toBe(false);
+    const saved = { enemies: false, arenaEnemies: 'Crawlers', hordeSize: '100' };
+    const { storage } = fakeStorage({ combat: saved });
+    expect(registerCommonSections(new TuningStore({ storage }), arena).combat).toMatchObject(saved);
+  });
+
   it('unregisters fighter sections and restores their overrides when registered again', () => {
     const { store } = setup();
     store.register(air, { owner: 'spidass' });

@@ -40,6 +40,7 @@ export interface GameHudOptions {
   mouse: MouseSource;
   /** Seconds of simulation so far; the clock counts from the last opponent reset. */
   simTime(): number;
+  hordeSize?(): number;
   /** Whether the crosshair rests on someone. */
   onTarget(): boolean;
   project: Project;
@@ -49,6 +50,7 @@ export class GameHud {
   private readonly root = document.createElement('div');
   private readonly regions = {} as Record<HudRegion, HTMLElement>;
   private readonly crosshair = new Crosshair();
+  private readonly popups: DamagePopups;
   private readonly clock = new ClockView();
   /** Every card and the meter; the local player has two entries. */
   private readonly cards: (FighterCard | PlayerMeter)[];
@@ -92,7 +94,7 @@ export class GameHud {
     );
     if (others.length) this.regions['top-centre'].append(this.clock.element);
 
-    const popups = new DamagePopups(options.project);
+    const popups = this.popups = new DamagePopups(options.project);
     const bold = !!local.ui.decor?.bold;
     this.root.classList.toggle('gh-bold-decor', bold);
     this.root.append(
@@ -140,6 +142,7 @@ export class GameHud {
   }
 
   update(frameDt: number): void {
+    this.popups.flush();
     this.keyboard.frame(); // keys and buttons light the frame they go down
     this.mouse.frame();
     this.elapsed += frameDt;
@@ -147,6 +150,7 @@ export class GameHud {
     this.elapsed = 0;
     this.updateTheme();
     this.crosshair.set(this.options.onTarget());
+    this.clock.setHorde(this.options.hordeSize?.() ?? 0);
     this.clock.setTime(this.options.simTime() - this.clockStart);
     for (const card of this.cards) card.update();
     this.abilities.update();
