@@ -1,0 +1,27 @@
+import { defineSection, num, type SectionValues } from '../../../config/params';
+
+export const launchSection = defineSection({
+  id: 'launch', label: 'Launch F (3 as J)', scope: 'fighter', order: 60, collapsed: true,
+  params: {
+    loadTime: num('Loading', 0.45, 0.1, 2, 0.01, 's'),
+    growth: num('J grows', 1.8, 1, 4, 0.1, '×', { hint: 'Only the look: his capsule stays' }),
+    aimTime: num('Aims for', 5, 0.5, 30, 0.5, 's'),
+    aimSpeed: num('Shuffle speed', 3, 0, 15, 0.5, 'm/s'),
+    aimLift: num('View lifts by', 1.1, 0, 4, 0.05, 'm', { hint: 'While loaded, to see over him' }),
+    squashTime: num('Squash', 0.1, 0, 0.5, 0.01, 's', { hint: 'From LMB to the shot' }),
+    flySpeed: num('Flight speed', 46, 5, 90, 1, 'm/s'),
+    flyTime: num('Flies straight for', 0.9, 0.1, 4, 0.05, 's'),
+    followGap: num('J follows by', 2.6, 0.5, 5, 0.1, 'm', { applies: 'next-action' }),
+    pierceDamage: num('Pierce damage', 12, 0, 60, 0.5, '%'),
+    pierceBase: num('Pierce knockback', 9, 0, 60, 0.5, 'm/s'),
+    pierceGrowth: num('Pierce growth', 8, 0, 120, 1, 'm/s'),
+    impactDamage: num('Impact damage', 16, 0, 60, 0.5, '%'),
+    impactBase: num('Impact knockback', 13, 0, 60, 0.5, 'm/s'),
+    impactGrowth: num('Impact growth', 20, 0, 120, 1, 'm/s'),
+    impactRadius: num('Impact radius', 3.5, 0.5, 12, 0.1, 'm'),
+    impactShake: num('Impact shake', 24, 0, 80, 1, '%', { hint: 'As a hit of this damage would' }),
+    stickTime: num('Stuck for', 0.35, 0, 2, 0.01, 's'),
+    cooldown: num('Cooldown', 8, 0, 60, 0.5, 's'),
+  },
+});
+export type LaunchTuning = SectionValues<typeof launchSection>;

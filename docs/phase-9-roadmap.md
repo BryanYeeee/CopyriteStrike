@@ -212,13 +212,15 @@
 - Aww Yeah on the ground, in the air and into a crowd.
 - The Suit in the open and under a low ceiling; sprint, punch, clap, elbow drop; 4 to leave early; let it run out in mid-air.
 
-### [ ] T139 — Launch F: load, aim and flight
+### [x] T139 — Launch F: load, aim and flight
 **Read:** §13 (steps 1–5, first ending; Safety rules).
 **Scope:** `launchPath.ts` (pure), `LaunchF`, `fnj.launch`: the load, growth, aiming, F's arrow flight, J following on the same path, the world impact and re-forming. After `flyTime` in the air it simply falls until T140.
 
 **Tests:** §18 "Launch F": spacing, walls, floors, and every phase × launch, respawn, fighter switch and falling out of the world.
 
 **Done when:** J loads F like an arrow, fires him exactly where the crosshair points, and lands right behind him, every time.
+
+*Deviation:* J's growth is only drawn (his capsule stays small, so loading never needs room), F stops when his sword's tip hits rather than his body, and loading starts on the ground.
 
 ### [ ] T140 — Launch F: the parasol and swapping in flight
 **Read:** §13 (second ending, "Swapping").

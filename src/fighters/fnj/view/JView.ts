@@ -10,6 +10,7 @@ import { GOLD_ARM, makeJ } from './look';
 
 const LEG: LegLengths = [0.28, 0.25];
 const UP = new Vector3(0, 1, 0);
+const X = new Vector3(1, 0, 0);
 const _shoulder = new Vector3();
 const _dir = new Vector3();
 const _over = new Vector3();
@@ -22,6 +23,14 @@ export class JView extends Actor {
   held: Readonly<Vector3> | null = null;
   /** Which way the bat in both his hands points. */
   bat: Readonly<Vector3> | null = null;
+  /** Bent double with someone on his rear, 0..1, and how far that rear is squashed. */
+  cannon = 0;
+  recoil = 0;
+  /** How big he is now. */
+  set grown(size: number) { this.growth = size; }
+  /** Diving after F, 0..1, and which way. */
+  dive = 0;
+  readonly way = new Vector3(0, 0, -1);
   private move: JMove = jMoveFor(undefined);
   private readonly beat = createHeroBeat();
   /** As F's. */
@@ -42,6 +51,10 @@ export class JView extends Actor {
     const { pose, over, move, input, beat: b } = this;
     this.airy = !!move.hero && weight > 0;
     if (this.rolling) return;
+    if (this.cannon > 0 || this.dive > 0) {
+      this.launch();
+      return;
+    }
     if (this.standing) {
       // Bouncing on the spot like a rubber ball.
       const beat = Math.sin(input.time * 6.4), sway = Math.sin(input.time * 3.2);
@@ -100,6 +113,15 @@ export class JView extends Actor {
   /** Stretch the forearm to the target, and swell the fist on its own so a point-blank hit reads too. */
   protected finish({ up, down, weight }: Readonly<Stroke>): void {
     const { rig, move } = this;
+    const rear = 1 + 0.45 * this.cannon - 0.2 * this.recoil;
+    rig.swell('hips', rear, 1 + 0.3 * this.cannon - 0.35 * this.recoil);
+    rig.swell('spine', 1 / rear, 1 / (1 + 0.3 * this.cannon - 0.35 * this.recoil));
+    if (this.dive > 0) {
+      for (const side of [RIGHT, LEFT]) {
+        rig.aim(side.upper, this.way, 0.9 * this.dive);
+        rig.aim(side.fore, this.way, 0.9 * this.dive);
+      }
+    }
     if (move.hero && weight > 0) {
       this.hero(down, weight);
       return;
@@ -136,6 +158,39 @@ export class JView extends Actor {
     rig.aim(RIGHT.upper, _dir, 1);
     rig.aim(RIGHT.fore, _dir, 1);
     rig.straighten(RIGHT.hand, 1);
+  }
+
+  /** Bent double, hands on his knees, with F on his rear; then flat out after him. */
+  private launch(): void {
+    const { pose, over, cannon, dive, recoil } = this;
+    this.keen = true;
+    if (cannon > 0) {
+      const strain = 0.04 * Math.sin(this.input.time * 31) * cannon;
+      stance(over, LEG, 0.75 + 0.3 * recoil, -1.15 - 0.5 * recoil, 0.75 + 0.3 * recoil, -1.15 - 0.5 * recoil, 0.42);
+      setJoint(over, 'hips', -0.75 + strain);
+      setJoint(over, 'spine', -0.35);
+      setJoint(over, 'chest', -0.2);
+      setJoint(over, 'neck', 0.35);
+      setJoint(over, 'head', 0.65);
+      for (const [arm, s] of [[RIGHT, 1], [LEFT, -1]] as const) {
+        setJoint(over, arm.upper, 1.1, 0, s * 0.55);
+        setJoint(over, arm.fore, 0.35);
+      }
+      setJoint(over, 'thighL', 1.5, 0, -0.42);
+      setJoint(over, 'thighR', 1.5, 0, 0.42);
+      blendPose(pose, over, cannon, TORSO);
+      blendPose(pose, over, cannon, ARMS);
+      blendPose(pose, over, cannon, LEGS);
+      pose.drop += (over.drop - pose.drop) * cannon;
+      return;
+    }
+    const kick = 0.5 * Math.sin(this.input.time * 26);
+    legs(over, -0.25 + kick, -0.35, -0.25 - kick, -0.35);
+    torso(over, 0.1, 0, 0);
+    setJoint(over, 'head', 1.1);
+    blendPose(pose, over, dive, TORSO);
+    blendPose(pose, over, dive, LEGS);
+    this.rig.tilt.setFromAxisAngle(X, dive * (Math.asin(MathUtils.clamp(this.way.y, -1, 1)) - Math.PI / 2));
   }
 
   /** Fist to fist with F, then as far as F's grass arm goes. */

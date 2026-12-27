@@ -9,11 +9,12 @@ import type { HeavyMove } from '../heavy/HeavyMove';
 import { SWAP } from '../icons';
 import type { Special } from '../special/Special';
 import { formationSection, swapSection, type FormationTuning, type SwapTuning } from '../tuning';
+import { LAUNCH } from '../launch/LaunchState';
 import { J_BODY, laneYaw, sideOf } from './formation';
 import { PartnerBody } from './PartnerBody';
 import { VAULT } from './VaultState';
 
-const SWAP_STATES = ['ground', 'air', 'slide', VAULT];
+const SWAP_STATES = ['ground', 'air', 'slide', VAULT, LAUNCH];
 const ROLLS = ['roll', 'airRoll'];
 const REFUSED_TIME = 0.6;
 /** How far toward the old leader a bigger body may shift to clear a wall (m). */
@@ -33,6 +34,8 @@ export class Duo implements AbilityModule {
   private queued = false;
   /** In the Suit there is no partner, and no one to swap with. */
   private merged = false;
+  /** The launch looks over J's head (m). */
+  private lift = 0;
   private turning = 0;
   private refused = 0;
   private readonly drop = (): void => { this.queued = false; };
@@ -54,7 +57,9 @@ export class Duo implements AbilityModule {
     this.refused = Math.max(0, this.refused - dt);
     const forms = ctx.module<Forms>('fnj.forms');
     this.merged = !!forms?.merged;
-    if (forms?.busy) this.queued = false;
+    const launch = ctx.module<Special>('fnj.special')?.launch;
+    this.lift = launch?.lift ?? 0;
+    if (forms?.busy || launch?.loading) this.queued = false;
     else if (button.pressed) {
       this.queued = true;
       // Being launched drops the press.
@@ -69,24 +74,28 @@ export class Duo implements AbilityModule {
     // A roll is waited out.
     if (!SWAP_STATES.includes(stateId) && !ROLLS.includes(stateId)) this.queued = false;
     let yaw = self.facingYaw;
-    if (this.queued && ctx.gate.allows('swap') && !combo?.contactPending && !ctx.module<HeavyMove>('fnj.heavy')?.holdsLead) {
+    if (this.queued && (launch?.flying || ctx.gate.allows('swap')) && !combo?.contactPending && !ctx.module<HeavyMove>('fnj.heavy')?.holdsLead) {
       this.queued = false;
-      yaw = this.trade(ctx, yaw);
+      yaw = this.trade(ctx, yaw, !!launch?.flying);
     }
     if (!this.queued) ctx.gate.end('swap');
     const body = this.jLeads ? ctx.def.body : J_BODY;
-    this.partner.update(ctx, yaw, sideOf(this.jLeads), body.radius, !!combo?.attacking,
+    // On the launch's path, that says where both of them are.
+    if (!launch?.busy) this.partner.update(ctx, yaw, sideOf(this.jLeads), body.radius, !!combo?.attacking,
       !!ctx.module<Special>('fnj.special')?.parallel, this.formation, dt);
     motor.attachPoint = this.partner.position;
     this.state.active = this.turning > 0;
     this.state.label = this.refused ? 'No room' : this.jLeads ? 'Be F' : 'Be J';
   }
 
-  /** The motor moves into the partner's body, where it stands. Returns the leader's yaw. */
-  private trade(ctx: AbilityContext, yaw: number): number {
+  /**
+   * The motor moves into the partner's body, where it stands. `straight`: both face the same way.
+   * Returns the leader's yaw.
+   */
+  private trade(ctx: AbilityContext, yaw: number, straight: boolean): number {
     const { motor, self, intents } = ctx;
     const side = sideOf(this.jLeads);
-    const lane = MathUtils.degToRad(this.formation.laneAngle);
+    const lane = straight ? 0 : MathUtils.degToRad(this.formation.laneAngle);
     const dims = this.jLeads ? ctx.def.body : J_BODY;
     _from.copy(self.position);
     // A capsule on a slope touches it uphill of its feet, so it rests a little higher.
@@ -110,7 +119,7 @@ export class Duo implements AbilityModule {
     const next = laneYaw(yaw, side, lane);
     motor.face(next);
     const look = intents.cameraForward;
-    ctx.events.emit('camera:lookTurn', {
+    if (!straight) ctx.events.emit('camera:lookTurn', {
       yaw: laneYaw(yawFromDirection(look.x, look.z), side, lane),
       pitch: Math.asin(MathUtils.clamp(look.y, -1, 1)), delay: 0, time: this.swap.turnTime,
     });
@@ -132,13 +141,13 @@ export class Duo implements AbilityModule {
 
   /** Turn about the one you control, not the empty space beside them. */
   cameraShift(): Readonly<{ shoulder: number; up: number; centred: boolean }> {
-    this.shift.up = this.jLeads ? this.formation.jLift : 0;
+    this.shift.up = this.lift + (this.jLeads ? this.formation.jLift : 0);
     return this.shift;
   }
 
   reset(): void {
     this.jLeads = this.queued = this.merged = this.state.active = false;
-    this.turning = this.refused = 0;
+    this.turning = this.refused = this.lift = 0;
     this.partner.reset();
     this.state.label = 'Be J';
   }

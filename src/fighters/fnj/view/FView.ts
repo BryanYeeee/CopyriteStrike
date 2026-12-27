@@ -35,6 +35,11 @@ export class FView extends Actor implements Lash {
   set grip(at: Readonly<Vector3> | null) { this.watching = at; }
   get grip(): Readonly<Vector3> | null { return this.watching; }
   private brace = 0;
+  /** One straight line with his sword, 0..1: which way, how far round, and how much he quivers. */
+  arrow = 0;
+  readonly way = new Vector3(0, 0, -1);
+  roll = 0;
+  quiver = 0;
   /** The Aww Yeah punch: his right arm belongs to the grass, and the sword is in his left hand. */
   private heroic = false;
   private readonly beat = createHeroBeat();
@@ -79,6 +84,11 @@ export class FView extends Actor implements Lash {
     const { q, weight } = stroke;
     this.airy = this.posing;
     if (this.rolling) return;
+    this.keen = this.arrow > 0;
+    if (this.arrow > 0) {
+      this.straight();
+      return;
+    }
     const { time } = this.input;
     if (this.standing) {
       // On his toes: knees bent, weight shifting, the free fist up.
@@ -152,6 +162,10 @@ export class FView extends Actor implements Lash {
       rig.mount(this.leftHanded ? 'handL' : 'handR', this.blade);
     }
     if (this.rolling) return;
+    if (this.arrow > 0) {
+      this.point();
+      return;
+    }
     if (this.leftHanded) {
       // Fist to fist, then straight out from the shoulder, the sword held low behind him.
       const out = weight * this.beat.out, met = weight * this.beat.bump;
@@ -209,6 +223,36 @@ export class FView extends Actor implements Lash {
     this.hop = weight * beat.hop;
     this.step = weight * beat.step;
     this.squash = weight * beat.squash;
+  }
+
+  /** Loaded, flying or stuck: he is the arrow. */
+  private straight(): void {
+    const { pose, over, arrow, quiver, rig, way } = this;
+    const { time } = this.input;
+    const flap = 0.9 * quiver * Math.sin(time * 34);
+    legs(over, 0.03 + flap, -0.04 - 0.8 * quiver, 0.03 - flap, -0.04 - 0.8 * quiver);
+    torso(over, 0.05, 0, 0);
+    setJoint(over, 'head', 0.35);
+    swordArm(over, 0, 0);
+    blendPose(pose, over, arrow, TORSO);
+    blendPose(pose, over, arrow, LEGS);
+    pose.drop *= 1 - arrow;
+    const tip = Math.asin(MathUtils.clamp(way.y, -1, 1)) - Math.PI / 2;
+    rig.tilt.setFromAxisAngle(X, arrow * (tip + 0.16 * quiver * Math.sin(time * 47)));
+    rig.spin.setFromAxisAngle(UP, this.roll);
+  }
+
+  /** Both hands over his head on the hilt, and the blade straight on from there. */
+  private point(): void {
+    const { rig, arrow, way } = this;
+    rig.jointPosition('chest', _hand).addScaledVector(way, 1.15 * rig.root.scale.x);
+    for (const [upper, fore] of [['upperArmR', 'foreArmR'], ['upperArmL', 'foreArmL']] as const) {
+      rig.jointPosition(upper, _shoulder);
+      _dir.subVectors(_hand, _shoulder);
+      rig.aim(upper, _dir, arrow);
+      rig.aim(fore, _dir, arrow);
+    }
+    rig.aim('handR', way, arrow, BLADE);
   }
 
   /** Points the sword to the sky for a moment. */

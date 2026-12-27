@@ -361,12 +361,12 @@ F wears J as a huge muscle suit. **Fast but heavy**, a rampaging giant.
 ## 13. 3 (J): launch F
 The riskiest move: build it in the order of the roadmap's two tasks. **One object owns the flight.** `launchPath.ts` (pure) holds the origin, direction, phase and distance flown, and both bodies are *read from it*: F at `s`, J at `s − followGap`. Neither is simulated separately, so they can't drift apart and swapping leaders mid-flight is safe.
 
-1. **Load** (`loadTime`): J turns his back, his rear swells and grips F round the legs, and J grows ×`growth`. F stands loaded like an arrow, sword straight up over his head in both hands.
-2. **Aim:** the crosshair aims and F's whole body tilts to point along it. J shuffles slowly. 3 again or RMB lets F down (no cooldown); so does `aimTime` running out.
-3. **Launch** (LMB): J's rear squashes, then fires. F flies dead straight, **body and sword one line**, head first, spinning slowly with a coloured streak from the active sword. Enemies on the way are hit once each and don't stop him.
+1. **Load** (`loadTime`, on the ground; 3 held in the air waits for the floor): J turns his back, his rear swells and grips F round the legs, and J grows ×`growth`. F stands loaded like an arrow, sword straight up over his head in both hands.
+2. **Aim:** the crosshair aims and F's whole body tilts to point along it. J shuffles slowly, and the view lifts by `aimLift` to see over him. 3 again or RMB lets F down (no cooldown); so does `aimTime` running out.
+3. **Launch** (LMB): J's rear squashes (`squashTime`), then fires. LMB pressed while loading goes off as soon as he is ready. F flies dead straight, **body and sword one line**, head first, spinning slowly with a coloured streak from the active sword. Enemies on the way are hit once each and don't stop him.
 4. **Follow:** J shrinks back to normal in 0.15 s, jumps, and flies directly behind him on the same line. The motor (the leader) runs `fnj.launch`, a displacement state that moves to its place on the path.
 5. **It ends** one of two ways:
-   - *He hits the world:* an impact slam, the sword stuck in the ground for a moment. J arrives behind him and they walk back into formation from there.
+   - *His sword's tip hits the world:* an impact slam, and he is stuck there quivering like an arrow for `stickTime`. J arrives behind him and they walk back into formation from there.
    - *`flyTime` passes, or he starts to fall after an upward shot:* the path turns ballistic. As soon as he falls, J becomes a **parasol**: a round, scalloped golden canopy with his face on it, his arms the straps, holding F by the back. They drift down slowly with WASD steering until they land, or Ctrl lets go early.
 
 **Swapping (1)** works during the flight and the drift: the motor moves to the other place on the path. Diving, it is only a point of view, and LMB, RMB, 2, 3 and 4 do nothing. Drifting with F leading, LMB gives F's sword strokes alone (J is busy being a parachute); with J leading, LMB does nothing.
@@ -376,7 +376,7 @@ The riskiest move: build it in the order of the roadmap's two tasks. **One objec
 - If the leader's capsule can't reach its place for 0.2 s, end the flight and re-form where the leader is.
 - A launch by an enemy, a respawn, a fighter switch or falling out of the world ends every phase cleanly: sizes, poses, parasol and formation all restored. Test each one from each phase.
 
-`fnj.launch`: loadTime 0.45 s · growth 1.8 · aimTime 5 s · aimSpeed 3 m/s · flySpeed 46 m/s · flyTime 0.9 s · followGap 2.6 m · pierceDamage 12 · impactDamage 16 · impactRadius 3.5 m · fallSpeed 4.5 m/s · driftSpeed 8 m/s · cooldown 8 s
+`fnj.launch`: loadTime 0.45 s · growth 1.8 (only the look: J's capsule stays) · aimTime 5 s · aimSpeed 3 m/s · aimLift 1.1 m · squashTime 0.1 s · flySpeed 46 m/s · flyTime 0.9 s · followGap 2.6 m · pierceDamage 12 · impactDamage 16 · impactRadius 3.5 m · stickTime 0.35 s · fallSpeed 4.5 m/s · driftSpeed 8 m/s · cooldown 8 s
 
 ## 14. 4 (J): Blue Form
 J leaves F and goes wild in the air.

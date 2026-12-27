@@ -5,6 +5,7 @@ import type { Combo } from '../combo/Combo';
 import type { Duo } from '../duo/Duo';
 import type { Forms } from '../forms/Forms';
 import type { HeavyMove } from '../heavy/HeavyMove';
+import type { Special } from '../special/Special';
 import { arsenalSection, type ArsenalTuning } from '../tuning';
 import { PAIRS, type Pair } from './pairs';
 
@@ -34,7 +35,7 @@ export class Arsenal implements AbilityModule {
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
     this.left = Math.max(0, this.left - dt);
-    if (ctx.module<Forms>('fnj.forms')?.busy) this.queued = false;
+    if (ctx.module<Forms>('fnj.forms')?.busy || ctx.module<Special>('fnj.special')?.launch.busy) this.queued = false;
     else if (button.pressed) this.queued = true;
     // A press waits for the leader's contact or J's big attack, RMB's cast or cleave, or the end of a roll.
     const wait = ctx.module<Combo>('fnj.combo')?.contactPending || ctx.module<HeavyMove>('fnj.heavy')?.holdsPair ||
