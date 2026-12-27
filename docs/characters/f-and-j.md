@@ -361,7 +361,7 @@ F wears J as a huge muscle suit. **Fast but heavy**, a rampaging giant.
 ## 13. 3 (J): launch F
 The riskiest move: build it in the order of the roadmap's two tasks. **One object owns the flight.** `launchPath.ts` (pure) holds the origin, direction, phase and distance flown, and both bodies are *read from it*: F at `s`, J at `s − followGap`. Neither is simulated separately, so they can't drift apart and swapping leaders mid-flight is safe.
 
-1. **Load** (`loadTime`, on the ground; 3 held in the air waits for the floor): J turns his back, his rear swells and grips F round the legs, and J grows ×`growth`. F stands loaded like an arrow, sword straight up over his head in both hands.
+1. **Load** (`loadTime`, on the ground; 3 held in the air waits for the floor): J turns his back, goes face down on his hands with his legs in the air, and grows ×`growth`; his rear swells into two long, round cheeks (the user's reference) that close over F's legs. F stands loaded like an arrow, sword straight up over his head in both hands.
 2. **Aim:** the crosshair aims and F's whole body tilts to point along it. J shuffles slowly, and the view lifts by `aimLift` to see over him. 3 again or RMB lets F down (no cooldown); so does `aimTime` running out.
 3. **Launch** (LMB): J's rear squashes (`squashTime`), then fires. LMB pressed while loading goes off as soon as he is ready. F flies dead straight, **body and sword one line**, head first, spinning slowly with a coloured streak from the active sword. Enemies on the way are hit once each and don't stop him.
 4. **Follow:** J shrinks back to normal in 0.15 s, jumps, and flies directly behind him on the same line. The motor (the leader) runs `fnj.launch`, a displacement state that moves to its place on the path.
@@ -376,7 +376,7 @@ The riskiest move: build it in the order of the roadmap's two tasks. **One objec
 - If the leader's capsule can't reach its place for 0.2 s, end the flight and re-form where the leader is.
 - A launch by an enemy, a respawn, a fighter switch or falling out of the world ends every phase cleanly: sizes, poses, parasol and formation all restored. Test each one from each phase.
 
-`fnj.launch`: loadTime 0.45 s · growth 1.8 (only the look: J's capsule stays) · aimTime 5 s · aimSpeed 3 m/s · aimLift 1.1 m · squashTime 0.1 s · flySpeed 46 m/s · flyTime 0.9 s · followGap 2.6 m · pierceDamage 12 · impactDamage 16 · impactRadius 3.5 m · stickTime 0.35 s · fallSpeed 4.5 m/s · driftSpeed 8 m/s · cooldown 8 s
+`fnj.launch`: loadTime 0.45 s · growth 1.8 (only the look: J's capsule stays) · aimTime 5 s · aimSpeed 3 m/s · aimLift 1.3 m · squashTime 0.1 s · flySpeed 46 m/s · flyTime 0.9 s · followGap 2.6 m · pierceDamage 12 · impactDamage 16 · impactRadius 3.5 m · stickTime 0.35 s · fallSpeed 4.5 m/s · driftSpeed 8 m/s · cooldown 8 s
 
 ## 14. 4 (J): Blue Form
 J leaves F and goes wild in the air.

@@ -17,7 +17,7 @@ import { LAUNCH, LaunchState } from './LaunchState';
 import { launchSection, type LaunchTuning } from './tuning';
 
 /** J's rear once he has grown: above his feet, and toward the target (m). The view matches it. */
-export const REAR = { up: 1.2 * SIZE, out: 0.5 * SIZE };
+export const REAR = { up: 1.4 * SIZE, out: 0.8 * SIZE };
 /** F's middle past J's rear, sunk in to the knees, and his sword's tip past his middle (m). */
 const LOADED = 0.7 * SIZE;
 export const TIP = 1.6 * SIZE;

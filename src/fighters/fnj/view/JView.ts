@@ -9,6 +9,9 @@ import { jMoveFor, type JMove } from './jMoves';
 import { GOLD_ARM, makeJ } from './look';
 
 const LEG: LegLengths = [0.28, 0.25];
+/** Loaded, he is tipped this far forward (rad) and this much lower (m, model size). */
+const HEAD_DOWN = 1.95;
+const LOW = 0.44;
 const UP = new Vector3(0, 1, 0);
 const X = new Vector3(1, 0, 0);
 const _shoulder = new Vector3();
@@ -23,7 +26,7 @@ export class JView extends Actor {
   held: Readonly<Vector3> | null = null;
   /** Which way the bat in both his hands points. */
   bat: Readonly<Vector3> | null = null;
-  /** Bent double with someone on his rear, 0..1, and how far that rear is squashed. */
+  /** On his hands with someone in the grip of his rear, 0..1, and how far that rear is squashed. */
   cannon = 0;
   recoil = 0;
   /** How big he is now. */
@@ -113,9 +116,10 @@ export class JView extends Actor {
   /** Stretch the forearm to the target, and swell the fist on its own so a point-blank hit reads too. */
   protected finish({ up, down, weight }: Readonly<Stroke>): void {
     const { rig, move } = this;
-    const rear = 1 + 0.45 * this.cannon - 0.2 * this.recoil;
-    rig.swell('hips', rear, 1 + 0.3 * this.cannon - 0.35 * this.recoil);
-    rig.swell('spine', 1 / rear, 1 / (1 + 0.3 * this.cannon - 0.35 * this.recoil));
+    if (this.cannon > 0) {
+      this.handstand();
+      return;
+    }
     if (this.dive > 0) {
       for (const side of [RIGHT, LEFT]) {
         rig.aim(side.upper, this.way, 0.9 * this.dive);
@@ -160,28 +164,20 @@ export class JView extends Actor {
     rig.straighten(RIGHT.hand, 1);
   }
 
-  /** Bent double, hands on his knees, with F on his rear; then flat out after him. */
+  /** Face down on his hands, his rear in the air; then flat out after F. */
   private launch(): void {
     const { pose, over, cannon, dive, recoil } = this;
     this.keen = true;
     if (cannon > 0) {
-      const strain = 0.04 * Math.sin(this.input.time * 31) * cannon;
-      stance(over, LEG, 0.75 + 0.3 * recoil, -1.15 - 0.5 * recoil, 0.75 + 0.3 * recoil, -1.15 - 0.5 * recoil, 0.42);
-      setJoint(over, 'hips', -0.75 + strain);
-      setJoint(over, 'spine', -0.35);
-      setJoint(over, 'chest', -0.2);
-      setJoint(over, 'neck', 0.35);
-      setJoint(over, 'head', 0.65);
-      for (const [arm, s] of [[RIGHT, 1], [LEFT, -1]] as const) {
-        setJoint(over, arm.upper, 1.1, 0, s * 0.55);
-        setJoint(over, arm.fore, 0.35);
-      }
-      setJoint(over, 'thighL', 1.5, 0, -0.42);
-      setJoint(over, 'thighR', 1.5, 0, 0.42);
+      torso(over, 0.05 * Math.sin(this.input.time * 31), 0, 0);
+      setJoint(over, 'neck', 0.3);
+      setJoint(over, 'head', 0.55);
+      setJoint(over, 'footL', -0.5);
+      setJoint(over, 'footR', -0.5);
       blendPose(pose, over, cannon, TORSO);
-      blendPose(pose, over, cannon, ARMS);
       blendPose(pose, over, cannon, LEGS);
-      pose.drop += (over.drop - pose.drop) * cannon;
+      this.rig.tilt.setFromAxisAngle(X, -HEAD_DOWN * cannon);
+      pose.drop += (LOW + 0.1 * recoil - pose.drop) * cannon;
       return;
     }
     const kick = 0.5 * Math.sin(this.input.time * 26);
@@ -191,6 +187,33 @@ export class JView extends Actor {
     blendPose(pose, over, dive, TORSO);
     blendPose(pose, over, dive, LEGS);
     this.rig.tilt.setFromAxisAngle(X, dive * (Math.asin(MathUtils.clamp(this.way.y, -1, 1)) - Math.PI / 2));
+  }
+
+  /** Hands flat on the floor, walking him about; legs kicking in the air. */
+  private handstand(): void {
+    const { rig, cannon, input, recoil } = this;
+    const { x, y, z } = rig.root.position;
+    const front = rig.root.rotation.y, size = rig.root.scale.x;
+    const pace = Math.min(1, input.speed / 2), step = input.phase * 1.6;
+    for (const [arm, s, thigh, shin] of [[RIGHT, 1, 'thighR', 'shinR'], [LEFT, -1, 'thighL', 'shinL']] as const) {
+      const walk = s * Math.sin(step) * pace, lift = Math.max(0, s * Math.cos(step)) * pace;
+      rig.jointPosition(arm.upper, _shoulder);
+      _dir.set(x + size * (Math.cos(front) * s * 0.62 - Math.sin(front) * (0.45 + 0.2 * walk)), y + size * (0.16 + 0.2 * lift),
+        z + size * (-Math.sin(front) * s * 0.62 - Math.cos(front) * (0.45 + 0.2 * walk))).sub(_shoulder);
+      const long = _dir.length() / size;
+      rig.aim(arm.upper, _dir, cannon);
+      rig.aim(arm.fore, _dir, cannon);
+      rig.straighten(arm.hand, cannon);
+      const stretch = Math.max(0.4, (long - GOLD_ARM.upper) / GOLD_ARM.fore);
+      rig.swell(arm.fore, 1, MathUtils.lerp(1, stretch, cannon));
+      rig.swell(arm.hand, 1, MathUtils.lerp(1, 1 / stretch, cannon));
+      const kick = Math.sin(input.time * 9 + s) * 0.3 - 0.5 * recoil;
+      _dir.set(-Math.sin(front) * (0.55 + kick) + Math.cos(front) * s * 0.35, 1, -Math.cos(front) * (0.55 + kick) - Math.sin(front) * s * 0.35);
+      rig.aim(thigh, _dir, cannon);
+      _dir.x -= Math.sin(front) * 0.5;
+      _dir.z -= Math.cos(front) * 0.5;
+      rig.aim(shin, _dir, cannon);
+    }
   }
 
   /** Fist to fist with F, then as far as F's grass arm goes. */

@@ -4,10 +4,12 @@ import { Group, MathUtils, Vector3 } from 'three';
 import { damp } from '../../../core/math';
 import type { GameEvents } from '../../../core/events';
 import { SIZE } from '../duo/formation';
+import { REAR } from './LaunchF';
 import { Puffs } from '../suit/Puffs';
 import type { ComicFx } from '../view/ComicFx';
 import type { FView } from '../view/FView';
 import type { JView } from '../view/JView';
+import { Cheeks } from './Cheeks';
 import { Streaks } from './Streaks';
 
 /** J is his own size again this long after the shot (s). */
@@ -22,6 +24,7 @@ const _j = new Vector3();
 
 export class LaunchShow {
   readonly root = new Group();
+  private readonly cheeks = new Cheeks();
   private readonly streaks = new Streaks();
   private readonly smoke = new Puffs(0xf4ead6, 0.8, 14, 0.5, 0.5);
   private phase: 'off' | 'load' | 'squash' | 'fly' | 'stuck' = 'off';
@@ -33,7 +36,7 @@ export class LaunchShow {
   private readonly dir = new Vector3(0, 0, -1);
 
   constructor(private readonly f: FView, private readonly j: JView, private readonly comic: ComicFx) {
-    this.root.add(this.streaks.root, this.smoke.mesh);
+    this.root.add(this.cheeks.root, this.streaks.root, this.smoke.mesh);
   }
 
   /** Both bodies are where the launch says. */
@@ -99,9 +102,10 @@ export class LaunchShow {
     _f.copy(fFeet).y += MIDDLE_F;
     if (this.loaded) {
       // From J's rear, the way he will go.
-      _j.copy(jFeet).y += 1.2 * SIZE;
-      _j.x -= Math.sin(this.yaw) * 0.5 * SIZE;
-      _j.z -= Math.cos(this.yaw) * 0.5 * SIZE;
+      _j.copy(jFeet).y += REAR.up;
+      _j.x -= Math.sin(this.yaw) * REAR.out;
+      _j.z -= Math.cos(this.yaw) * REAR.out;
+      this.rear.copy(_j);
       _f.sub(_j);
       if (_f.lengthSq() > 0.05) dir.copy(_f).normalize();
       f.arrow = MathUtils.smoothstep(load, 0.35, 1);
@@ -122,10 +126,25 @@ export class LaunchShow {
     this.streaks.update(dt, phase === 'fly' ? _f : null, dir, f.roll);
   }
 
+  /** Once both are posed: the rear grows out of J's hips, squashes, and snaps out after F as it shrinks. */
+  finish(): void {
+    const { j, dir, time, phase } = this;
+    const shot = phase === 'fly' ? time / SHRINK : 1;
+    const size = this.loaded ? j.cannon * (this.size / this.growth) : phase === 'fly' && shot < 1 ? 1 - shot * shot : 0;
+    if (this.loaded) this.grip.copy(this.rear);
+    j.rig.jointPosition('hips', _j);
+    this.cheeks.update(_j, this.grip, dir, this.yaw, size, this.loaded ? j.recoil : -1.2);
+  }
+
+  /** Where the rear grips, now and as F left. */
+  private readonly rear = new Vector3();
+  private readonly grip = new Vector3();
+
   /** The leader's: which way J's rear points. */
   yaw = 0;
 
   dispose(): void {
+    this.cheeks.dispose();
     this.streaks.dispose();
     this.smoke.dispose();
     this.root.removeFromParent();

@@ -7,7 +7,7 @@ export const launchSection = defineSection({
     growth: num('J grows', 1.8, 1, 4, 0.1, '×', { hint: 'Only the look: his capsule stays' }),
     aimTime: num('Aims for', 5, 0.5, 30, 0.5, 's'),
     aimSpeed: num('Shuffle speed', 3, 0, 15, 0.5, 'm/s'),
-    aimLift: num('View lifts by', 1.1, 0, 4, 0.05, 'm', { hint: 'While loaded, to see over him' }),
+    aimLift: num('View lifts by', 1.3, 0, 4, 0.05, 'm', { hint: 'While loaded, to see over him' }),
     squashTime: num('Squash', 0.1, 0, 0.5, 0.01, 's', { hint: 'From LMB to the shot' }),
     flySpeed: num('Flight speed', 46, 5, 90, 1, 'm/s'),
     flyTime: num('Flies straight for', 0.9, 0.1, 4, 0.05, 's'),

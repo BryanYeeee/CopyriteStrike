@@ -285,6 +285,7 @@ export class DuoPresenter implements CharacterPresenter {
     this.j.bat = this.bat.mesh.visible ? this.bat.way : null;
     lead.update(snap, dt, this.anim, leadYaw, speed);
     partner.update(snap, dt, this.anim, partnerYaw, stride);
+    launch.finish();
     this.whip.update(dt, this.f, this.grass && !this.f.posing && !launch.active);
     this.hero.update(dt);
     this.f.blade.bare(this.whip.out);

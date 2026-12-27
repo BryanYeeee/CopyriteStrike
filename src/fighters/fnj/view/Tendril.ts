@@ -2,7 +2,6 @@
 import { BufferAttribute, BufferGeometry, CubicBezierCurve3, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 
 const RINGS = 20;
-const SIDES = 6;
 const _at = new Vector3();
 const _along = new Vector3();
 const _side = new Vector3();
@@ -15,18 +14,21 @@ export class Tendril {
   /** Set its four points, then call `update`. */
   readonly curve = new CubicBezierCurve3();
   readonly mesh: Mesh<BufferGeometry, MeshStandardMaterial>;
-  private readonly positions = new BufferAttribute(new Float32Array(RINGS * SIDES * 3), 3);
-  private readonly normals = new BufferAttribute(new Float32Array(RINGS * SIDES * 3), 3);
+  private readonly positions: BufferAttribute;
+  private readonly normals: BufferAttribute;
+  private readonly radii = new Float32Array(RINGS);
 
-  constructor(color: number) {
+  constructor(color: number, private readonly sides = 6) {
+    this.positions = new BufferAttribute(new Float32Array(RINGS * sides * 3), 3);
+    this.normals = new BufferAttribute(new Float32Array(RINGS * sides * 3), 3);
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', this.positions);
     geometry.setAttribute('normal', this.normals);
     const index: number[] = [];
     for (let r = 0; r < RINGS - 1; r++) {
-      for (let s = 0; s < SIDES; s++) {
-        const a = r * SIDES + s, b = r * SIDES + (s + 1) % SIDES;
-        index.push(a, b, a + SIDES, b, b + SIDES, a + SIDES);
+      for (let s = 0; s < sides; s++) {
+        const a = r * sides + s, b = r * sides + (s + 1) % sides;
+        index.push(a, b, a + sides, b, b + sides, a + sides);
       }
     }
     geometry.setIndex(index);
@@ -37,18 +39,34 @@ export class Tendril {
 
   /** Radii at the start and the end (m). */
   update(from: number, to: number): void {
+    for (let r = 0; r < RINGS; r++) this.radii[r] = from + (to - from) * r / (RINGS - 1);
+    this.draw(false);
+  }
+
+  /** A shaped tube: `profile` gives the share of `radius` at 0..1 along it. */
+  fatten(radius: number, profile: (t: number) => number): void {
+    for (let r = 0; r < RINGS; r++) this.radii[r] = radius * profile(r / (RINGS - 1));
+    this.draw(true);
+  }
+
+  /** `round`: light follows the swell as well as the tube. */
+  private draw(round: boolean): void {
+    const { radii, sides } = this;
+    const length = round ? this.curve.v0.distanceTo(this.curve.v3) || 1 : 1;
     for (let r = 0; r < RINGS; r++) {
       const t = r / (RINGS - 1);
       this.curve.getPoint(t, _at);
       tangent(this.curve, t, _along);
       _side.crossVectors(Math.abs(_along.y) > 0.95 ? X : UP, _along).normalize();
       _up.crossVectors(_along, _side);
-      const radius = from + (to - from) * t;
-      for (let s = 0; s < SIDES; s++) {
-        const angle = 2 * Math.PI * s / SIDES;
+      const radius = radii[r]!;
+      const slope = round ? (radii[Math.min(RINGS - 1, r + 1)]! - radii[Math.max(0, r - 1)]!) * (RINGS - 1) / (2 * length) : 0;
+      const flat = Math.hypot(1, slope);
+      for (let s = 0; s < sides; s++) {
+        const angle = 2 * Math.PI * s / sides;
         _normal.copy(_side).multiplyScalar(Math.cos(angle)).addScaledVector(_up, Math.sin(angle));
-        const i = r * SIDES + s;
-        this.normals.setXYZ(i, _normal.x, _normal.y, _normal.z);
+        const i = r * sides + s;
+        this.normals.setXYZ(i, (_normal.x - _along.x * slope) / flat, (_normal.y - _along.y * slope) / flat, (_normal.z - _along.z * slope) / flat);
         this.positions.setXYZ(i, _at.x + _normal.x * radius, _at.y + _normal.y * radius, _at.z + _normal.z * radius);
       }
     }
