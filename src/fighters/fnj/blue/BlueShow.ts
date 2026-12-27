@@ -9,6 +9,8 @@ import { ArmsView } from './ArmsView';
 import { BlueView } from './BlueView';
 import { MIDDLE } from './spots';
 
+/** The middle of his drawn body above his feet, times how big he is: he stands on them. */
+const RISE = 1.35;
 const _at = new Vector3();
 
 export class BlueShow {
@@ -76,7 +78,7 @@ export class BlueShow {
     if (this.entered) this.body.begin(snap.facingYaw, this.size);
     this.entered = false;
     this.body.dart = this.stage === 'home' ? Math.min(1, this.body.dart + dt / 0.12) : 0;
-    this.body.update(dt, _at.copy(snap.position).setY(snap.position.y + MIDDLE), snap.velocity, snap.facingYaw);
+    this.body.update(dt, _at.copy(snap.position).setY(snap.position.y + RISE * this.size), snap.velocity, snap.facingYaw);
     this.arms.update(dt, this.body.middle, snap.position, this.size);
   }
 

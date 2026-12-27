@@ -1,75 +1,46 @@
-// Blue J's wings and grin, added to his own rig (§14). Render only.
-import { BoxGeometry, BufferGeometry, DoubleSide, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, Shape, ShapeGeometry } from 'three';
-import { COBALT } from '../view/look';
+// Blue J's wings and teeth (§14). Render only.
+import {
+  BoxGeometry, BufferAttribute, CatmullRomCurve3, Color, DoubleSide, Group, Mesh, MeshStandardMaterial, Shape, ShapeGeometry, TubeGeometry, Vector3,
+  type Material,
+} from 'three';
+import { AZURE, COBALT } from './body';
 
-const BONE = 0.09;
+/** The points between the scallops of a wing's lower edge, from the tip in to his back. */
+const TIPS = [[0.6, 0.05], [0.53, -0.1], [0.39, -0.12], [0.24, -0.21]] as const;
+const WRIST = [0.13, 0.33] as const;
 
-function panel(points: readonly (readonly [number, number])[], side: number): BufferGeometry {
-  const shape = new Shape();
-  points.forEach(([x, y], i) => (i ? shape.lineTo(x, y) : shape.moveTo(x, y)));
-  // Flat over his back: +Y of the drawing is ahead.
-  return new ShapeGeometry(shape).rotateX(-Math.PI / 2).scale(side, 1, 1);
-}
-
-/** A bat's wing in two straight-edged panels with bones: `inner` turns at the shoulder, `outer` at the wrist. */
+/** A small bat's wing standing out from his back, as in the picture: it turns about its root. */
 export class Wing {
-  readonly inner = new Group();
-  readonly outer = new Group();
+  readonly root = new Group();
 
-  constructor(private readonly side: 1 | -1) {
-    const skin = new MeshStandardMaterial({ color: 0x7fbdee, roughness: 0.7, side: DoubleSide, flatShading: true });
-    const bone = new MeshStandardMaterial({ color: COBALT, roughness: 0.6, flatShading: true });
-    const wrist = 1.15;
-    this.inner.add(new Mesh(panel([[0, 0.3], [wrist, 0.7], [wrist, -0.75], [0.72, -0.4], [0, -0.62]], side), skin), this.outer);
-    this.outer.position.set(side * wrist, 0, 0);
-    this.outer.add(new Mesh(panel([[0, 0.7], [1.35, 0.1], [1.75, -0.7], [1.05, -0.45], [0.8, -1], [0.4, -0.5], [0, -0.75]], side), skin));
-    this.bone(this.inner, bone, [0, 0.3], [wrist, 0.7], 1.25);
-    this.bone(this.outer, bone, [0, 0.7], [1.35, 0.1], 1);
-    this.bone(this.outer, bone, [1.35, 0.1], [1.75, -0.7], 0.75);
-    this.bone(this.outer, bone, [0, 0.7], [0.8, -1], 0.7);
-    this.bone(this.inner, bone, [wrist, 0.7], [wrist + 0.05, 1], 1);
-    this.inner.traverse((o) => { o.castShadow = true; });
+  constructor(side: 1 | -1) {
+    const shape = new Shape();
+    shape.moveTo(0, 0).quadraticCurveTo(0.02, 0.24, ...WRIST).bezierCurveTo(0.3, 0.36, 0.5, 0.24, ...TIPS[0]);
+    for (let i = 1; i < TIPS.length; i++) {
+      const [x, y] = TIPS[i]!, [u, v] = TIPS[i - 1]!;
+      shape.quadraticCurveTo((x + u) / 2 - 0.02, (y + v) / 2 + 0.09, x, y);
+    }
+    shape.quadraticCurveTo(0.12, -0.04, 0, -0.06);
+    const skin = new ShapeGeometry(shape, 3), at = skin.getAttribute('position');
+    // His blue along the top, paler toward the edge.
+    const colors = new Float32Array(at.count * 3), top = new Color(COBALT), edge = new Color(AZURE).lerp(new Color(0xffffff), 0.3), mix = new Color();
+    for (let i = 0; i < at.count; i++) mix.lerpColors(edge, top, Math.min(1, Math.max(0, (at.getY(i) + 0.12) / 0.4))).toArray(colors, i * 3);
+    skin.setAttribute('color', new BufferAttribute(colors, 3));
+    this.root.add(new Mesh(skin, new MeshStandardMaterial({ vertexColors: true, roughness: 0.55, side: DoubleSide, emissive: AZURE, emissiveIntensity: 0.25 })));
+    const bone = new MeshStandardMaterial({ color: 0x1a5fae, roughness: 0.5, flatShading: true });
+    const rod = (thick: number, ...points: (readonly [number, number])[]): void => {
+      const curve = new CatmullRomCurve3(points.map(([x, y]) => new Vector3(x, y, 0)));
+      this.root.add(new Mesh(new TubeGeometry(curve, 5, thick, 4), bone));
+    };
+    rod(0.022, [0, -0.03], [0.04, 0.17], WRIST);
+    rod(0.017, WRIST, [0.32, 0.31], [0.5, 0.19], TIPS[0]);
+    for (const [x, y] of TIPS.slice(1)) rod(0.011, WRIST, [(WRIST[0] + x) / 2 + 0.05, (WRIST[1] + y) / 2 + 0.04], [x, y]);
+    this.root.children.forEach((o) => { o.castShadow = true; });
+    this.root.scale.x = side;
+    this.root.name = 'wing';
   }
 
-  private bone(to: Group, material: MeshStandardMaterial, [x, y]: readonly [number, number], [u, v]: readonly [number, number], thick: number): void {
-    const mesh = new Mesh(new BoxGeometry(BONE * thick, BONE * thick, Math.hypot(u - x, v - y) + BONE), material);
-    mesh.position.set(this.side * (x + u) / 2, 0, -(y + v) / 2);
-    mesh.rotation.y = Math.atan2(this.side * (u - x), -(v - y));
-    to.add(mesh);
-  }
-
-  dispose(): void { clear(this.inner); }
-}
-
-/** Five long cream petals fanned out from his muzzle, each in a black rim that is thickest outside. */
-export function eyes(): Group {
-  const group = new Group();
-  const black = new MeshStandardMaterial({ color: 0x0a0d18, roughness: 0.6, flatShading: true });
-  const cream = new MeshStandardMaterial({ color: 0xfff6cd, roughness: 0.4, emissive: 0xfff6cd, emissiveIntensity: 0.18, flatShading: true });
-  for (let i = -2; i <= 2; i++) {
-    const petal = new Group(), long = i ? 0.42 : 0.48;
-    const rim = new Mesh(leaf(0.104, long + 0.05, 0.05), black), white = new Mesh(leaf(0.068, long - 0.025, 0.05), cream);
-    white.position.set(0, 0.02, -0.022);
-    petal.add(rim, white);
-    petal.position.set(0, 0.12, -0.335);
-    petal.rotation.z = i * 0.7;
-    // Out from the muzzle, and wrapped back round his head.
-    rim.position.y = 0.09;
-    white.position.y += 0.09;
-    petal.rotation.order = 'ZXY';
-    petal.rotation.x = 0.14;
-    group.add(petal);
-  }
-  return group;
-}
-
-/** Narrow at the bottom, fullest near the top; `wide` is half its width. */
-function leaf(wide: number, long: number, thick: number): BufferGeometry {
-  const half = [[0.3, 0], [0.78, 0.35], [1, 0.66], [0.8, 0.88], [0.34, 1]] as const;
-  const shape = new Shape();
-  half.forEach(([x, y], i) => (i ? shape.lineTo(x * wide, y * long) : shape.moveTo(x * wide, 0)));
-  for (const [x, y] of [...half].reverse()) shape.lineTo(-x * wide, y * long);
-  return new ExtrudeGeometry(shape, { depth: thick, bevelEnabled: false }).translate(0, 0, -thick);
+  dispose(): void { clear(this.root); }
 }
 
 /** A mouthful of teeth from ear to ear, for the bite. */
@@ -94,6 +65,6 @@ export function clear(root: Group): void {
   root.traverse((o) => {
     if (!(o instanceof Mesh)) return;
     o.geometry.dispose();
-    (o.material as MeshStandardMaterial).dispose();
+    (o.material as Material).dispose();
   });
 }

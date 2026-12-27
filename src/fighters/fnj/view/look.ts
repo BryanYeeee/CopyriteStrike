@@ -1,5 +1,5 @@
 import { bodyParts, MODEL_HEIGHT, ProceduralRig, type RigPart, type SkeletonOverride } from '../../../presentation/ProceduralRig';
-import { BLUE_J_BODY, F_HEIGHT, J_BODY } from '../duo/formation';
+import { F_HEIGHT, J_BODY } from '../duo/formation';
 
 const INK = 0x221728, WHITE = 0xfffdf5, SKIN = 0xffc092;
 const BLUE = 0x13bce9, NAVY = 0x1151b8, GREEN = 0x75c82c;
@@ -57,29 +57,20 @@ export function makeF(): ProceduralRig {
   return rig;
 }
 
-/** Blue J's: the user's reference is a bright mid-blue with cream eyes. */
-export const COBALT = 0x1d74ce, AZURE = 0x58a9ea;
-const OCEAN = 0x1259ab;
-const TEAL = 0x19dbd8;
-const MIDNIGHT = 0x0a0d18;
 export const GOLD_ARM = { upper: 0.32, fore: 0.3, fist: 1, punch: 7.3 };
-export const BLUE_ARM = { upper: 0.42, fore: 0.36, fist: 0.43, punch: 4.38 };
 
-export function fist(side: typeof SIDES[number], blue: boolean): RigPart[] {
+export function fist(side: typeof SIDES[number]): RigPart[] {
   const hand = `hand${side}` as const;
   const s = side === 'L' ? -1 : 1;
-  const fur = blue ? COBALT : GOLD;
-  const trim = blue ? AZURE : HONEY;
-  const shade = blue ? OCEAN : AMBER;
   const parts = [
-    // The wristband is gold J's.
-    ...(blue ? [] : [box(hand, INK, [0.183, 0.047, 0.18], [0, 0.034, 0]), box(hand, 0xde2345, [0.19, 0.013, 0.19], [0, 0.027, 0])]),
-    box(hand, shade, [0.174, 0.07, 0.175], [0, 0.01, 0]),
-    box(hand, fur, [0.232, 0.19, 0.205], [0, -0.09, 0]),
-    box(hand, trim, [0.091, 0.136, 0.1], [-s * 0.108, -0.084, -0.052]),
+    box(hand, INK, [0.183, 0.047, 0.18], [0, 0.034, 0]),
+    box(hand, 0xde2345, [0.19, 0.013, 0.19], [0, 0.027, 0]),
+    box(hand, AMBER, [0.174, 0.07, 0.175], [0, 0.01, 0]),
+    box(hand, GOLD, [0.232, 0.19, 0.205], [0, -0.09, 0]),
+    box(hand, HONEY, [0.091, 0.136, 0.1], [-s * 0.108, -0.084, -0.052]),
   ];
   for (let i = 0; i < 4; i++) {
-    parts.push(box(hand, trim, [0.051, 0.11, 0.15], [(i - 1.5) * 0.058, -0.159, 0.02]));
+    parts.push(box(hand, HONEY, [0.051, 0.11, 0.15], [(i - 1.5) * 0.058, -0.159, 0.02]));
   }
   return parts;
 }
@@ -117,7 +108,7 @@ function buildJ(faceOnly: boolean): ProceduralRig {
       box(`foot${side}`, HONEY, [0.189, 0.14, 0.31], [0, 0, -0.078]),
       box(`upperArm${side}`, GOLD, [0.139, 0.345, 0.145], [0, -0.155, 0]),
       box(`foreArm${side}`, GOLD, [0.114, 0.31, 0.12], [0, -0.147, 0]),
-      ...fist(side, false),
+      ...fist(side),
     );
   }
   const shown = faceOnly ? parts.filter((p) => p.joint === 'head' && p.at[2] < -0.1) : parts;
@@ -129,25 +120,6 @@ function buildJ(faceOnly: boolean): ProceduralRig {
 export const makeJ = (): ProceduralRig => buildJ(false);
 export const makeJFace = (): ProceduralRig => buildJ(true);
 
-/** No neck and no brow: a dog's muzzle, with room over it for five petal eyes (`blue/parts.ts`). */
-function blueFace(): RigPart[] {
-  const parts = [
-    { ...box('head', COBALT, [0.98, 0.9, 0.96], [0, 0.24, 0.13]), bevel: 0.2 },
-    box('head', MIDNIGHT, [0.1, 0.085, 0.035], [0, -0.035, -0.385]),
-    box('head', 0xc8323c, [0.055, 0.045, 0.02], [0, -0.04, -0.4]),
-    { ...box('head', COBALT, [0.25, 0.13, 0.14], [0, 0.09, -0.4]), bevel: 0.04 },
-    { ...box('head', MIDNIGHT, [0.15, 0.085, 0.07], [0, 0.135, -0.465]), bevel: 0.025 },
-  ];
-  for (const side of [-1, 1]) {
-    parts.push(
-      // Jowls, then a folded ear.
-      { ...box('head', COBALT, [0.1, 0.17, 0.11], [side * 0.11, 0.05, -0.405], side * 0.32), bevel: 0.03 },
-      { ...box('head', OCEAN, [0.05, 0.16, 0.15], [side * 0.5, 0.2, -0.02], side * 0.12), bevel: 0.02 },
-    );
-  }
-  return parts;
-}
-
 export function scaleParts(parts: RigPart[], factor: number): RigPart[] {
   for (const part of parts) {
     for (const axis of [0, 1, 2] as const) {
@@ -157,38 +129,4 @@ export function scaleParts(parts: RigPart[], factor: number): RigPart[] {
     if (part.bevel) part.bevel *= factor;
   }
   return parts;
-}
-
-export function makeBlueJ(): ProceduralRig {
-  const layout: SkeletonOverride = {
-    hips: [null, 0, 0.89, 0], chest: ['spine', 0, 0.21, 0],
-    neck: ['chest', 0, 0.28, -0.13], head: ['neck', 0, 0.02, 0],
-  };
-  const parts: RigPart[] = [
-    // One big pear: the head runs straight into a fat body.
-    { ...box('hips', COBALT, [0.9, 0.62, 0.84], [0, 0.14, 0.07]), bevel: 0.17 },
-    { ...box('chest', COBALT, [0.88, 0.86, 0.82], [0, 0.158, 0.06]), bevel: 0.18,
-      rotate: [-0.18, 0, 0] },
-    ...scaleParts(blueFace(), 0.9),
-  ];
-  for (const side of SIDES) {
-    const s = side === 'L' ? -1 : 1;
-    layout[`thigh${side}`] = ['hips', s * 0.27, -0.01, 0.045];
-    layout[`shin${side}`] = [`thigh${side}`, 0, -0.44, 0];
-    layout[`foot${side}`] = [`shin${side}`, 0, -0.4, 0];
-    layout[`upperArm${side}`] = ['chest', s * 0.42, 0.16, -0.06];
-    layout[`foreArm${side}`] = [`upperArm${side}`, 0, -BLUE_ARM.upper, 0];
-    layout[`hand${side}`] = [`foreArm${side}`, 0, -BLUE_ARM.fore, 0];
-    parts.push(
-      { ...box(`thigh${side}`, COBALT, [0.12, 0.465, 0.13], [0, -0.22, 0]), bevel: 0.021 },
-      { ...box(`shin${side}`, COBALT, [0.1, 0.427, 0.105], [0, -0.2, 0]), bevel: 0.019 },
-      { ...box(`foot${side}`, COBALT, [0.097, 0.078, 0.176], [0, 0, -0.048]), bevel: 0.018 },
-      { ...box(`upperArm${side}`, COBALT, [0.125, 0.453, 0.13], [0, -0.2, 0]), bevel: 0.024 },
-      { ...box(`foreArm${side}`, COBALT, [0.1, 0.385, 0.105], [0, -0.18, 0]), bevel: 0.021 },
-      ...scaleParts(fist(side, true), BLUE_ARM.fist),
-    );
-  }
-  const rig = new ProceduralRig(parts, TEAL, layout);
-  rig.root.scale.setScalar(BLUE_J_BODY.standingHeight / MODEL_HEIGHT);
-  return rig;
 }

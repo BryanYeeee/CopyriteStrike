@@ -1,10 +1,11 @@
 // The five arms that burst out of blue J (§14): each stretches to whoever it holds; a free one gropes
 // about. Render only.
-import { BoxGeometry, Group, MathUtils, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import { Group, MathUtils, Vector3 } from 'three';
 import { damp } from '../../../core/math';
 import { SIZE } from '../duo/formation';
-import { AZURE, COBALT } from '../view/look';
 import { Tendril } from '../view/Tendril';
+import { COBALT, hand } from './body';
+import { clear } from './parts';
 import { ARMS, pulled, spotOf } from './spots';
 
 /** A groping hand is about this far out, times how big he is. */
@@ -16,25 +17,18 @@ const _spot = new Vector3();
 const _way = new Vector3();
 const _side = new Vector3();
 
-function hand(): Group {
-  const group = new Group();
-  const palm = new MeshStandardMaterial({ color: COBALT, roughness: 0.62 }), tips = new MeshStandardMaterial({ color: AZURE, roughness: 0.62 });
-  group.add(new Mesh(new BoxGeometry(0.42, 0.42, 0.16), palm));
-  // Four fingers and a thumb, curled round.
-  for (let i = 0; i < 5; i++) {
-    const finger = new Mesh(new BoxGeometry(0.09, 0.09, 0.36), tips);
-    const thumb = i === 4;
-    finger.position.set(thumb ? 0 : (i - 1.5) * 0.115, thumb ? -0.23 : 0.21, -0.2);
-    finger.rotation.x = thumb ? 0.35 : -0.35;
-    group.add(finger);
-  }
-  return group;
+/** His own mitt, turned to reach ahead. */
+function mitt(): Group {
+  const group = new Group(), own = hand();
+  own.rotation.x = Math.PI / 2;
+  own.scale.setScalar(4.6);
+  return group.add(own);
 }
 
 export class ArmsView {
   readonly root = new Group();
   private readonly arms = Array.from({ length: ARMS }, () => ({
-    tube: new Tendril(COBALT, 4), hand: hand(), from: new Vector3(), tip: new Vector3(),
+    tube: new Tendril(COBALT, 6), hand: mitt(), from: new Vector3(), tip: new Vector3(),
     held: false, time: 0, pull: 1, radius: 0.5, out: 0,
   }));
   private time = 0;
@@ -43,7 +37,6 @@ export class ArmsView {
 
   constructor() {
     for (const { tube, hand: h } of this.arms) {
-      // Four flat sides, like the rest of him.
       tube.mesh.material.flatShading = true;
       h.visible = false;
       this.root.add(tube.mesh, h);
@@ -117,11 +110,7 @@ export class ArmsView {
   dispose(): void {
     for (const { tube, hand: h } of this.arms) {
       tube.dispose();
-      h.traverse((o) => {
-        if (!(o instanceof Mesh)) return;
-        o.geometry.dispose();
-        (o.material as MeshStandardMaterial).dispose();
-      });
+      clear(h);
     }
   }
 }

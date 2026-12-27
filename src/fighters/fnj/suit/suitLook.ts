@@ -104,7 +104,7 @@ export function makeSuit(): ProceduralRig {
       slab(`upperArm${side}`, HONEY, [0.31, 0.36, 0.34], [0, -0.22, -0.02], 0.11),
       slab(`foreArm${side}`, GOLD, [0.33, 0.27, 0.35], [0, -0.09, 0], 0.1),
       slab(`foreArm${side}`, GOLD, [0.25, 0.26, 0.27], [0, -0.25, 0], 0.07),
-      ...scaleParts(fist(side, false), FISTS),
+      ...scaleParts(fist(side), FISTS),
       slab(`thigh${side}`, GOLD, [0.42, 0.34, 0.48], [0, -0.07, 0], 0.13),
       slab(`thigh${side}`, GOLD, [0.3, 0.26, 0.34], [0, -0.26, 0], 0.09),
       slab(`shin${side}`, GOLD, [0.26, 0.22, 0.29], [0, -0.09, 0.025], 0.08),
