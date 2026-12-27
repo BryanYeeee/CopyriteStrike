@@ -19,6 +19,8 @@ export interface GameEvents {
     duration?: number;
     /** A charge, 0..1 (the dinosaur's smash jump). */
     charge?: number;
+    /** Seconds it holds after contact, before the rest of `duration`. */
+    hold?: number;
   };
   'ability:ring': {
     x: number; y: number; z: number; start: number; reach: number; duration: number;

@@ -8,11 +8,16 @@ import { clearPose, createPose, setJoint } from '../../../presentation/pose';
 import { legs } from '../../../presentation/poses';
 import { stance, torso } from '../view/body';
 import type { FView } from '../view/FView';
+import { bump } from '../view/moves';
 import type { JView } from '../view/JView';
 import { GROW_AT } from './Suit';
 
 const X = new Vector3(1, 0, 0);
 const _way = new Vector3();
+const _mouth = new Vector3();
+/** How far J leans back to catch him, and how much further when he does (rad). */
+const LEAN = 0.55;
+const ROCK = 0.35;
 /** How far from F his mouth ends up, and how far F runs before he leaves the ground (m). */
 const AWAY = 2.7;
 const RUN = 1;
@@ -86,13 +91,13 @@ export class Entrance {
     rig.root.scale.set(j.size * (1 + fat), j.size * (1 + 0.6 * fat - 0.1 * Math.sin(gulp * 14)), j.size * (1 + fat));
     clearPose(pose);
     stance(pose, [0.28, 0.25], 0.3, -0.5, 0.3, -0.5, 0.2);
-    torso(pose, 0.22 * open, 0, 0);
+    torso(pose, 0.45 * open, 0, 0);
     const wide = 0.5 + 0.95 * open;
     setJoint(pose, 'upperArmL', 0.3, 0, -wide);
     setJoint(pose, 'upperArmR', 0.3, 0, wide);
     setJoint(pose, 'foreArmL', 0.5);
     setJoint(pose, 'foreArmR', 0.5);
-    rig.tilt.identity();
+    rig.tilt.setFromAxisAngle(X, LEAN * open + ROCK * bump(p, GULP - 0.14, GULP - 0.02, GULP + 0.1));
     rig.spin.identity();
     rig.apply(pose, share, share);
     rig.swell('head', 1 + 1.1 * open);
@@ -113,7 +118,9 @@ export class Entrance {
     rig.root.rotation.y = f.yaw;
     const along = RUN * run * run + (AWAY - RUN + 0.15) * air;
     rig.root.position.copy(snap.position).addScaledVector(_way, along);
-    rig.root.position.y += 0.62 * Math.sin(Math.PI * Math.min(1, air * 1.1)) - 0.12 * air;
+    rig.root.position.y += 1.15 * Math.sin(Math.PI * Math.min(1, air * 0.95));
+    // Down into his upturned mouth.
+    rig.root.position.lerp(this.j.rig.jointPosition('head', _mouth), MathUtils.smoothstep(air, 0.55, 1));
     // Arms first, feet last, and smaller all the way down.
     rig.root.scale.setScalar(f.size * (1 - 0.88 * MathUtils.smoothstep(air, 0.62, 1)));
     clearPose(pose);
@@ -133,7 +140,7 @@ export class Entrance {
       pose.drop = 0.12 * crouch;
     }
     rig.spin.identity();
-    rig.tilt.setFromAxisAngle(X, -1.62 * MathUtils.smoothstep(air, 0, 0.5));
+    rig.tilt.setFromAxisAngle(X, -1.45 * MathUtils.smoothstep(air, 0, 0.4) - 0.75 * MathUtils.smoothstep(air, 0.4, 0.9));
     rig.apply(pose, share, share);
   }
 

@@ -1,4 +1,4 @@
-// The Suit's two fists (§12). One punch a press; the other hand may follow long before the same one can.
+// The Suit's two fists (§12). One punch a press, as fast as they are pressed: the next cuts this one short.
 import { Vector3 } from 'three';
 import type { Combatant, HitSpec } from '../../../combat/types';
 import { yawFromDirection } from '../../../movement/states/common';
@@ -17,10 +17,9 @@ export class Punches {
   private hand: Hand | null = null;
   private time = 0;
   private landed = false;
-  private next: Hand | null = null;
-  /** Until the same hand is free again, after its recovery (s). */
-  private rest = 0;
-  private last: Hand | null = null;
+  /** Pressed faster than a fist can land: they follow in order. */
+  private readonly queue: Hand[] = ['l', 'l', 'l'];
+  private waiting = 0;
   private target: Combatant | null = null;
   private readonly forward = new Vector3(0, 0, -1);
   private readonly step = new Footwork();
@@ -29,18 +28,18 @@ export class Punches {
 
   get active(): Hand | null { return this.hand; }
 
-  press(hand: Hand): void { this.next = hand; }
+  press(hand: Hand): void {
+    if (this.waiting < this.queue.length) this.queue[this.waiting++] = hand;
+  }
 
   update(ctx: AbilityContext, t: SuitTuning, free: boolean, dt: number): void {
     const contact = t.punchWindup + t.punchStrike;
-    this.rest = Math.max(0, this.rest - dt);
-    if (!free) this.next = null;
-    if (this.next) {
-      const other = this.next !== (this.hand ?? this.last);
-      const ready = this.hand
-        ? other && this.landed && this.time >= contact + t.punchChain * t.punchRecovery - 1e-9
-        : other || this.rest <= 0;
-      if (ready) this.begin(ctx, t, this.next);
+    if (!free) this.waiting = 0;
+    if (this.waiting && (!this.hand || this.landed)) {
+      const next = this.queue[0]!;
+      this.queue.copyWithin(0, 1);
+      this.waiting--;
+      this.begin(ctx, t, next);
     }
     if (!this.hand) return;
     ctx.motor.face(yawFromDirection(this.forward.x, this.forward.z));
@@ -53,12 +52,10 @@ export class Punches {
     }
     if (this.time < contact + t.punchRecovery - 1e-9) return;
     this.hand = null;
-    this.rest = t.punchRepeat;
   }
 
   private begin(ctx: AbilityContext, t: SuitTuning, hand: Hand): void {
-    this.hand = this.last = hand;
-    this.next = null;
+    this.hand = hand;
     this.time = 0;
     this.landed = false;
     this.step.begin(t.punchLunge);
@@ -90,9 +87,9 @@ export class Punches {
     }
   }
 
-  /** `keep` leaves nothing queued either. */
+  /** Nothing left queued either. */
   drop(): void {
-    this.hand = this.next = this.last = null;
-    this.rest = 0;
+    this.hand = null;
+    this.waiting = 0;
   }
 }

@@ -42,10 +42,11 @@ export class Thunderclap {
     return true;
   }
 
-  /** Out of a sprint he digs his heels in. */
+  /** Out of a sprint he digs his heels in; in the air the wind he draws holds him up. */
   private brake(ctx: AbilityContext, t: SuitTuning, dt: number): void {
     const { velocity: v, grounded } = ctx.motor.snapshot;
     const speed = Math.hypot(v.x, v.z), most = t.runSpeed * t.clapPace;
+    if (!grounded && v.y < -t.clapFall) ctx.motor.addVelocity(_way.set(0, -t.clapFall - v.y, 0));
     if (!grounded || speed <= most) return;
     const lose = (1 - most / speed) * (1 - Math.exp(-BRAKE * dt));
     ctx.motor.addVelocity(_way.set(-v.x * lose, 0, -v.z * lose));
@@ -73,6 +74,10 @@ export class Thunderclap {
       ctx.combat.dealHit(c, hit, _way.normalize(), ctx.self.id, 'fnj.clap', bodyPoint(c, y, _at));
     }
     ctx.events.emit('camera:shake', { damage: hit.damage });
+    if (ctx.motor.snapshot.grounded) return;
+    // Nothing to brace against: it throws him back.
+    const { velocity: v } = ctx.motor.snapshot, back = t.clapRecoil * (0.5 + 0.5 * power);
+    ctx.motor.addVelocity(_way.set(Math.sin(yaw) * back - v.x, t.clapRise - v.y, Math.cos(yaw) * back - v.z));
   }
 
   drop(): void {

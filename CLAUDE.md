@@ -98,7 +98,7 @@ He floats, never walks. WASD float-move (strafing lies him on his side) · Space
 
 ## Controls (F&J, phase 9 target)
 Movement keys as Spidass, for both at once (double jump: J's hand launches F). The other one answers every attack from 45° to the side. 1 swaps who you control (the camera turns 45°; nobody moves) · 2 swaps the sword and J's matching shape: grass + spiky ball → night + hammer → demon blood + bat · P and F1–F4 as Spidass. Full map: `docs/characters/f-and-j.md` §1.
-- **As F:** hold LMB for the sword combo; every few beats J's big attack sets the enemy up for the next sword · RMB grass: hold to snare and slam, tap to yank to J; night: haste; demon: hold and release a cleave · 3 Aww Yeah punch · 4 the Suit (LMB and RMB punch left and right, hold both for a thunderclap, hold Space for an elbow drop, 4 again ends it).
+- **As F:** hold LMB for the sword combo; every few beats J's big attack sets the enemy up for the next sword · RMB grass: hold to snare and slam, tap to yank to J; night: haste; demon: hold and release a cleave · 3 Aww Yeah punch · 4 the Suit (LMB and RMB punch left and right, as fast as you click; in the air either is a ground punch onto the ring; hold both for a thunderclap, hold Space for an elbow drop, 4 again ends it).
 - **As J:** hold LMB for the flurry · RMB his shape: hold to spin the ball and release to throw it, grab and hammer, or the bat (2 right after a bat hit: F snares them out of the air) · 3 load F, aim, LMB launches him (1 swaps in flight) · 4 Blue Form (WASD fly, Space up, Ctrl down, Shift faster; LMB flurry, RMB hold five grabbing arms; F fights alone; 4 again ends it).
 
 ## Working rules for implementation sessions

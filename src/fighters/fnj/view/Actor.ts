@@ -63,6 +63,8 @@ export abstract class Actor {
   protected squash = 0;
   /** Set by `shape`: the pose is followed closely, without easing. */
   protected keen = false;
+  /** Set by `shape`: he hops in the air too. */
+  protected airy = false;
   /** Of its usual size. */
   protected growth = 1;
   /** The rig's scale at rest. */
@@ -178,7 +180,7 @@ export abstract class Actor {
     this.hop = this.step = this.squash = 0;
     this.shape(stroke);
     this.feet.copy(root.position);
-    if (snap.grounded) root.position.y += this.hop;
+    if (snap.grounded || this.airy) root.position.y += this.hop;
     root.position.x -= Math.sin(yaw) * this.step;
     root.position.z -= Math.cos(yaw) * this.step;
     const scale = size * this.growth;

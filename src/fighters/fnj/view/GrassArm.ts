@@ -8,11 +8,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { noise } from '../../../vfx/EnergyParticles';
 import { Motes } from './Motes';
 
-const SEGMENTS = 5;
-/** At full size: shoulder to fist, and how thick it is at each end (m). */
-const LENGTH = 4.6;
+const SEGMENTS = 7;
+/** How thick it is at each end, and how far its fist reaches past the wrist (m). */
 const THIN = 0.42;
 const THICK = 0.62;
+const KNUCKLES = 0.95;
+const FIST_SIZE = 1.6;
 /** Each segment overlaps the next. */
 const OVERLAP = 1.5;
 const LEAVES = 40;
@@ -87,6 +88,8 @@ export class GrassArm {
   private readonly pieces: readonly Mesh[];
   private readonly leaves = new Motes(LEAVES, 0xa8dc3a, 0.95);
   readonly meshes = [this.group, this.leaves.mesh];
+  /** Bursts out from this long after the start to `contact` (s). */
+  private from = 0;
   private readonly target = new Vector3();
   private readonly burst = new Vector3();
   private time = Infinity;
@@ -107,28 +110,29 @@ export class GrassArm {
     this.group.visible = false;
   }
 
-  /** `pose`: how long it stays after `contact`, before it withers. */
-  start(contact: number, pose: number, duration: number, target: Readonly<Vector3>): void {
+  /** Out from `from` to `contact`, still until `pose`, and withered by `end` (s from now). */
+  start(from: number, contact: number, pose: number, end: number, target: Readonly<Vector3>): void {
     this.time = 0;
+    this.from = from;
     this.contact = contact;
-    this.pose = contact + pose;
-    this.end = duration;
+    this.pose = pose;
+    this.end = end;
     this.target.copy(target);
   }
 
   stop(): void { this.time = Infinity; }
 
-  update(dt: number, shoulder: Readonly<Vector3>): void {
+  /** `lash`: how far it overshoots, as J's does. */
+  update(dt: number, shoulder: Readonly<Vector3>, lash: number): void {
     this.time += dt;
     const { time, contact } = this;
-    const grown = MathUtils.smoothstep(time, contact * 0.7, contact);
+    const grown = MathUtils.smoothstep(time, this.from, contact);
     const dry = MathUtils.smoothstep(time, this.pose, this.end);
     this.group.visible = grown > 0 && dry < 1;
     this.scatter(time - contact);
     if (!this.group.visible) return;
-    const over = 1 + 0.14 * Math.max(0, 1 - Math.abs(time - contact - 0.04) / 0.08);
     const throb = 1 + 0.03 * Math.sin(time * 34) * (1 - dry);
-    const length = LENGTH * grown * over * (1 - 0.75 * dry);
+    const length = Math.max(0.5, shoulder.distanceTo(this.target) * lash - KNUCKLES) * grown * (1 - 0.75 * dry);
     const girth = grown * throb * (1 - 0.85 * dry);
     this.material.color.lerpColors(FRESH, DRY, dry);
     _way.subVectors(this.target, shoulder).normalize();
@@ -140,7 +144,7 @@ export class GrassArm {
       const radius = MathUtils.lerp(THIN, THICK, i / SEGMENTS) * girth;
       piece.position.copy(_at);
       piece.quaternion.setFromUnitVectors(UP, _way).multiply(_spin.setFromAxisAngle(UP, 1.35 * i));
-      if (i === SEGMENTS) piece.scale.setScalar(radius * 1.05);
+      if (i === SEGMENTS) piece.scale.setScalar(radius * FIST_SIZE);
       else piece.scale.set(radius * (i % 2 ? 0.88 : 1), step * OVERLAP, radius * (i % 2 ? 1 : 0.88));
       if (i === SEGMENTS) this.burst.copy(_at);
       _at.addScaledVector(_way, step);

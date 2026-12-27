@@ -53,7 +53,7 @@ export class PartnerBody {
     this.fan = t.fanTime > 0 ? moveToward(this.fan, wanted, dt / t.fanTime) : wanted;
     this.yaw = laneYaw(yaw, side, lane, this.fan);
 
-    slot(feet, yaw, side, t.spacing, lane, _slot);
+    slot(feet, yaw, side, t.spacing, parallel ? 0 : lane, _slot); // parallel, they stand level
     const { position } = this;
     _dir.subVectors(_slot, position).setY(0);
     const gap = _dir.length();

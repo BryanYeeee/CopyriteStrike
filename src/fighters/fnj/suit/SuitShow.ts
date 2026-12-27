@@ -58,16 +58,25 @@ export class SuitShow {
     if (ability === 'fnj.clap') {
       this.charging = -1;
       const { position, rotation } = this.body.rig.root;
-      this.body.start((duration ?? 0.3) + 0.1, 0.14, position.x - 4 * Math.sin(rotation.y), y, position.z - 4 * Math.cos(rotation.y), 'clap');
+      // Off the ground it throws him back, and it takes him longer to gather himself.
+      const loose = this.body.airborne;
+      this.body.start((duration ?? 0.3) + (loose ? 0.35 : 0.1), loose ? 0.09 : 0.14, position.x - 4 * Math.sin(rotation.y), y, position.z - 4 * Math.cos(rotation.y), 'clap');
       this.body.muscles.kick(16);
       for (const share of [1, 0.72, 0.45]) this.fx.burst(x, y + 0.5 * (share - 0.7), z, (radius ?? 5) * share);
       this.dust.burst(x, y - 1.5, z, 0.5 * (radius ?? 5));
       return;
     }
-    if (ability === 'fnj.elbow') {
-      this.body.muscles.kick(20);
-      this.fx.burst(x, y + 0.15, z, (radius ?? 5) * 1.15);
-      this.dust.burst(x, y, z, radius ?? 5);
+    if (ability === 'fnj.elbow' || ability === 'fnj.smash') {
+      const elbow = ability === 'fnj.elbow', reach = radius ?? 5;
+      this.body.muscles.kick(elbow ? 24 : 14);
+      this.fx.burst(x, y + 0.15, z, reach * 1.15);
+      if (elbow) {
+        // The whole of him lands: rings stacked up, and dust to the edge.
+        this.fx.burst(x, y + 0.7, z, reach * 0.8);
+        this.fx.burst(x, y + 1.3, z, reach * 0.5);
+        this.dust.burst(x, y, z, reach * 0.5);
+      }
+      this.dust.burst(x, y, z, reach);
       return;
     }
     if (variant === 'enter') {

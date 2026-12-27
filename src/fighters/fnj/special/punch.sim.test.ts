@@ -59,7 +59,7 @@ it('turns the partner parallel for the pose and back after, and holds still', ()
   const at = sim.fighter.position.clone();
   run(0.3);
   expect(sim.fighter.position.distanceTo(at)).toBeLessThan(0.02);
-  run(0.8);
+  run(1.2);
   expect(sim.motor.stateId).toBe('ground');
   expect(Math.abs(angleDelta(j.rotation.y, sim.fighter.facingYaw))).toBeCloseTo(Math.PI / 4, 1);
   view.dispose();

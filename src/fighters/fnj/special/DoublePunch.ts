@@ -1,5 +1,5 @@
-// 3 as F: the Aww Yeah punch (§11). Side by side, F's right fist and J's left hit everything ahead of
-// both, and they hold the pose.
+// 3 as F: the Aww Yeah punch (§11). Side by side they bump fists, F's right and J's left hit everything
+// ahead of both, they hold the pose, and jump for joy.
 import { Vector3 } from 'three';
 import type { Combatant, HitSpec } from '../../../combat/types';
 import { yawFromDirection } from '../../../movement/states/common';
@@ -35,7 +35,7 @@ export class DoublePunch {
     const contact = t.windup + t.strike, duration = contact + t.pose + t.recovery;
     ctx.events.emit('ability:used', {
       ability: 'fnj.hero', x: x + this.forward.x * t.length, y: y + SHOULDER_HEIGHT, z: z + this.forward.z * t.length,
-      duration, charge: contact / duration,
+      duration, charge: contact / duration, hold: t.pose,
     });
   }
 
@@ -73,6 +73,7 @@ export class DoublePunch {
       ctx.combat.dealHit(c, hit, forward, ctx.self.id, 'fnj.hero', bodyPoint(c, _from.y, _at));
     }
     _to.copy(_from).addScaledVector(forward, Math.min(3, t.length));
+    ctx.events.emit('camera:shake', { damage: t.shake });
     ctx.events.emit('ability:used', { ability: 'fnj.heroHit', x: _to.x, y: _to.y, z: _to.z, radius: t.width });
   }
 

@@ -1,5 +1,5 @@
 // The Suit in motion: he flexes, breathes, runs and flies through the air, and his muscles keep bouncing.
-import { MathUtils, Vector3 } from 'three';
+import { MathUtils, Quaternion, Vector3 } from 'three';
 import type { MotorSnapshot } from '../../../movement/types';
 import { blendPose, clearPose, createPose, setJoint, type Pose } from '../../../presentation/pose';
 import type { AnimationTuning } from '../../../presentation/tuning';
@@ -8,7 +8,7 @@ import { Actor, type Stroke } from '../view/Actor';
 import { bump } from '../view/moves';
 import { Muscles } from './Muscles';
 import { LEGS, TORSO } from '../view/body';
-import { airborne, archer, doubleBiceps, elbow, haymaker, skid, stride, thunder } from './suitPoses';
+import { airborne, archer, doubleBiceps, elbow, haymaker, recoil, skid, smash, stride, thunder } from './suitPoses';
 import { BELLY, makeSuit, PEC_L, PEC_R } from './suitLook';
 
 const STANDING = 0.6;
@@ -29,9 +29,16 @@ const FORE = 0.36;
 const FIST = 0.3;
 const X = new Vector3(1, 0, 0);
 const ARMS = ['upperArmL', 'foreArmL', 'handL', 'upperArmR', 'foreArmR', 'handR'] as const;
-/** How far he tips over for the elbow drop (rad), and how fast. */
-const TIPPED = 0.8;
+const UP = new Vector3(0, 1, 0);
+const Z = new Vector3(0, 0, 1);
+/** For the elbow drop he lies over on his right side, his head this far round from square to it (rad). */
+const ROLLED = 1.3;
+const ROUND = 0.6;
+/** How far he tips forward diving onto a fist (rad), how fast he does either, and that arm's stretch. */
+const TIPPED = 0.6;
 const TIP_RATE = 7;
+const DIVE_ARM = 1.7;
+const _turn = new Quaternion();
 const _shoulder = new Vector3();
 const _dir = new Vector3();
 
@@ -49,10 +56,18 @@ export class SuitView extends Actor {
   private falling = 0;
   private move: 'l' | 'r' | 'clap' = 'r';
   private tipped = 0;
+  private rolled = 0;
 
   constructor() {
     super(makeSuit(), 0xffcb39);
     this.rig.root.name = 'Suit';
+  }
+
+  get airborne(): boolean { return !this.snap.grounded; }
+  /** The hand he is punching the ground with: 1 right, -1 left, 0 neither. */
+  private get smashing(): number {
+    const { pose } = this.snap;
+    return pose === 'fnj.dive-r' || pose === 'fnj.kneel-r' ? 1 : pose === 'fnj.dive-l' || pose === 'fnj.kneel-l' ? -1 : 0;
   }
 
   /** He has just been swallowed: swell up and show off for `duration`. */
@@ -89,10 +104,16 @@ export class SuitView extends Actor {
     clearPose(pose);
     this.keen = false;
     const dropping = snap.stateId === 'fnj.elbow';
-    const falling = dropping && snap.pose !== 'fnj.rise';
-    this.tipped = moveToward(this.tipped, falling ? (snap.pose === 'fnj.landed' ? 0.55 : 1) : 0, TIP_RATE * dt);
+    const { smashing } = this;
+    const kneeling = !!smashing && snap.grounded;
+    this.tipped = moveToward(this.tipped, smashing && !kneeling ? 1 : 0, 2 * TIP_RATE * dt);
+    this.rolled = moveToward(this.rolled, dropping && !smashing && snap.pose !== 'fnj.rise' ? 1 : 0, TIP_RATE * dt);
     if (this.tipped) this.rig.tilt.setFromAxisAngle(X, -TIPPED * this.tipped);
-    if (dropping) {
+    if (this.rolled) this.rig.tilt.setFromAxisAngle(UP, ROUND * this.rolled).multiply(_turn.setFromAxisAngle(Z, -ROLLED * this.rolled));
+    if (smashing) {
+      smash(pose, kneeling, smashing);
+      this.keen = true;
+    } else if (dropping) {
       elbow(pose, snap.pose);
       this.keen = snap.pose !== 'fnj.rise';
     } else if (snap.pose === 'slide') skid(pose);
@@ -114,7 +135,9 @@ export class SuitView extends Actor {
     const { over, pose, move, standing } = this;
     if (move === 'clap') thunder(over, q, Math.sin(this.input.time * 71), standing);
     else haymaker(over, q, move === 'r' ? 1 : -1, standing);
-    if (standing) blendPose(pose, over, weight, LEGS);
+    const loose = move === 'clap' && !this.grounded && q > 0.9;
+    if (loose) recoil(over, q);
+    if (standing || loose) blendPose(pose, over, weight, LEGS);
     if (standing) pose.drop += (over.drop - pose.drop) * weight;
     blendPose(pose, over, weight, TORSO);
     blendPose(pose, over, weight, ARMS);
@@ -175,16 +198,33 @@ export class SuitView extends Actor {
     }
   }
 
-  /** The point of his right elbow goes first, the fist folded back up beside his head. */
+  /** On his side, the point of his right elbow goes first, and the other arm flexes at the sky. */
   private spear(): void {
     const { rig, snap } = this;
-    if (snap.pose !== 'fnj.drop' && snap.pose !== 'fnj.landed') return;
-    const yaw = rig.root.rotation.y, ahead = snap.pose === 'fnj.landed' ? 0.35 : 0.8;
+    if (snap.pose !== 'fnj.drop' && snap.pose !== 'fnj.landed' && snap.pose !== 'fnj.hang') return;
+    // The way his head points.
+    const yaw = rig.root.rotation.y + ROUND, x = Math.cos(yaw), z = -Math.sin(yaw), w = this.rolled;
+    rig.aim('upperArmR', _dir.set(0.55 * x, -1, 0.55 * z), w);
+    rig.aim('foreArmR', _dir.set(x, 0.75, z), w);
+    rig.aim('upperArmL', _dir.set(-0.15 * x, 1, -0.15 * z), w);
+    rig.aim('foreArmL', _dir.set(x, 0.35, z), w);
+    rig.straighten('handR', w);
+    rig.straighten('handL', w);
+  }
+
+  /** The ground punch: one long arm straight down. */
+  private pound(s: number): void {
+    const { rig, snap } = this;
+    const side = s > 0 ? 'R' : 'L';
+    const yaw = rig.root.rotation.y, ahead = snap.grounded ? 0.3 : 0.55, w = snap.grounded ? 1 : this.tipped;
     _dir.set(-Math.sin(yaw) * ahead, -1, -Math.cos(yaw) * ahead);
-    rig.aim('upperArmR', _dir, 1);
-    _dir.set(-Math.sin(yaw) * 0.45, 1, -Math.cos(yaw) * 0.45);
-    rig.aim('foreArmR', _dir, 1);
-    rig.straighten('handR', 1);
+    rig.aim(`upperArm${side}`, _dir, w);
+    rig.aim(`foreArm${side}`, _dir, w);
+    rig.straighten(`hand${side}`, w);
+    const long = snap.grounded ? 1 : 1 + (DIVE_ARM - 1) * w;
+    rig.swell(`foreArm${side}`, 1, long);
+    const fist = snap.grounded ? 1.45 : 1.7;
+    rig.swell(`hand${side}`, fist, fist / long);
   }
 
   /** Both palms meet in front of his chest. */
@@ -210,6 +250,7 @@ export class SuitView extends Actor {
     const { rig } = this;
     this.spear();
     this.punch(q, this.move === 'clap' ? 0 : weight);
+    if (this.smashing) this.pound(this.smashing);
     if (this.move === 'clap') this.clasp(q, weight);
     rig.swell(PEC_L, 1 + 0.16 * at[0]!);
     rig.swell(PEC_R, 1 + 0.16 * at[1]!);

@@ -261,7 +261,7 @@ Times are windup / strike / recovery in seconds, at normal speed. Damage in %, k
 - The cast takes `hasteCast`. It can be cast moving or airborne, can be cancelled by a swap once it has taken effect, and can't be recast while active.
 - J's answers speed up with the beat.
 
-`fnj.night`: reach 3 m · curseMax 8 · curseTime 5 s · curseInterval 0.5 s · hasteCast 0.35 s · hasteTime 4 s · hasteRate 1.6 · hammerDamage 7 · hammerStun 0.85 s
+`fnj.night`: reach 3 m · curseMax 8 · curseTime 5 s · curseInterval 0.5 s · hasteCast 0.35 s · hasteTime 7 s · hasteRate 1.6 · hammerDamage 7 · hammerStun 0.85 s
 
 ### 9.3 Demon blood: the heavy hitter
 **LMB:** three huge swings, reach 3.9 m, arc ±75°. He leans his whole body into each one, and the sword drags him round.
@@ -317,14 +317,15 @@ F answers a ball or hammer aimed by hand with one swing, two when hasted, and fi
 
 ## 11. 3 (F): Aww Yeah punch
 A super-hero double punch, side by side: F's **right** fist and J's **left**, both straight ahead. The partner turns in from its lane, so the two are parallel.
-1. *Windup* 0.28 s: both crouch and draw back, grinning.
-2. *Strike* 0.1 s: J's arm stretches and his fist swells to giant size. F's **grass arm erupts**.
-3. *Hold the pose* 0.35 s: a wide stance, the free fist at the hip, the chest up. This frame is the whole point.
-4. *Recovery* 0.25 s: J's arm snaps back, and the grass arm withers and coils up again.
+They are **mirror images** (the user's call): the partner steps up level, both use one pose (`view/heroPose.ts`), and both fists stop at the same distance.
+1. *Windup* 0.2 s: a quick **fist bump** with the arms they are about to punch with, then both coil.
+2. *Strike* 0.06 s: J's arm stretches and his fist swells to giant size. F's **grass arm erupts**. Both lean into it.
+3. *Hold the pose* 0.55 s: the lunge, with comic-book impact stars on both fists (`view/ComicFx.ts`) and a camera shake. This frame is the whole point.
+4. *Celebration* 0.5 s: the arms snap back and both jump, fists to the sky, under a big **AWW YEAH!**
 
 **The grass arm** (from the user's reference): it bursts from his right shoulder, far bigger than he is, as thick as his whole torso. It is a trunk of four or five bulging, twisted, overlapping segments in dark olive green, covered in short leaf-shaped thorns with darker curl lines, and it ends in a flared crown of thorns around a fist. It grows so violently that his body trails off it a little. Use a thick, thorned `Tendril` plus a fist mesh.
 
-Hits everything in a box `length` × `width` ahead: 14 %, 12+32, 30°. The cooldown starts at the strike. It works in the air (they hang for the pose). Whatever sword he has stays in his left hand or pack.
+Hits everything in a box `length` × `width` ahead: 14 %, 22+52, 30°. The cooldown starts at the strike. It works in the air (they hang for the pose). Whatever sword he has stays in his left hand or pack.
 
 *Deviation:* the arm is its own chain of solid segments (`view/GrassArm.ts`), not a `Tendril`: a tube can't bulge, twist or carry thorns.
 
@@ -333,10 +334,10 @@ Hits everything in a box `length` × `width` ahead: 14 %, 12+32, 30°. The coold
 ## 12. 4 (F): the Suit
 F wears J as a huge muscle suit. **Fast but heavy**, a rampaging giant.
 
-**Look** (from the user's reference): a towering golden-yellow bodybuilder. J's face is the hood: two big round white eyes with black backs bulging from the top corners, his muzzle and little black nose hanging like a visor over the opening, a floppy jowl each side. **F's pale face scowls out of the mouth**, brows down. No neck, enormous round shoulders and arms, slab pecs, a ribbed six-pack drawn with thin dark lines, a narrow waist, thick thighs tapering to small feet. Its own rig (`suit/suitLook.ts`). Use the `scarf1–3` joints as left pec, right pec and belly, on springs, so the muscles **bounce**.
+**Look** (from the user's reference): a towering golden-yellow bodybuilder. J's face is the hood: two big round white eyes with black backs bulging from the top corners, his muzzle and little black nose hanging like a visor over the opening, a floppy jowl each side. **F's pale face scowls out of the mouth**, brows down. No neck, enormous round shoulders and arms, slab pecs, a six-pack drawn with thin dark lines, thick thighs tapering to small feet. **He is J blown up, not a bodybuilder:** one wide barrel from the hood to the hips with no waist, and from behind, shoulder blades, a spine line and round **butt cheeks**. Its own rig (`suit/suitLook.ts`). Use the `scarf1–3` joints as left pec, right pec and belly, on springs, so the muscles **bounce**.
 
 **Enter** (about 1.7 s, held still, on the ground, needs room; it retries and says "No room" as George's dinosaur does):
-1. J turns to face F and opens his mouth enormously wide.
+1. J turns to face F, **leans right back** and opens his mouth enormously wide.
 2. F takes two steps and **dolphin-dives** into it, arms first, feet last.
 3. J gulps, bulges and inflates into the suit.
 4. **The flex:** a sprinter's victory pose, one arm drawn back like an archer and the other pointing to the sky, then a snap into the double biceps. The pecs and arms bounce on each beat.
@@ -346,15 +347,16 @@ F wears J as a huge muscle suit. **Fast but heavy**, a rampaging giant.
 **Movement:** a temporary profile: run 10, sprint 23, strong acceleration, high gravity, no air jump, no rolls. The sprint is a real sprinter's run (upright drive, pumping arms, high knees), never arms swept back. Footfalls kick up dust and shake the camera a little.
 
 **Attacks**
-- **LMB: big left punch. RMB: big right punch.** One per press; holding doesn't repeat. Times 0.11 / 0.07 / 0.30. The *other* hand may start as soon as 45 % of the recovery has passed; the same hand waits for all of it plus 0.15 s. So the fast way is to alternate left, right, left, right. Reach 3.2 m, ±60°, 9 %, 8+24, 25°, a 2 m lunge. Punching doesn't slow a sprint.
-- **LMB + RMB held: thunderclap.** With both held for 0.15 s any running punch is dropped and he spreads his arms, trembling, while air is sucked in. Releasing either button claps: a shock ring that grows with the charge. Moves at 35 % speed while charging.
-- **Space:** a tap jumps. **Holding** it leaps high, hangs for a moment, tips over and comes down **elbow first** on the ground point under the crosshair (at most `dropRange` away). The slam hits in a radius and grows with the fall.
+- **LMB: big left punch. RMB: big right punch.** One per press, **as fast as they are clicked** (the user's call), with either hand; holding doesn't repeat. Times 0.02 / 0.03 / 0.28, and the next click cuts the recovery. Reach 3.2 m, ±60°, 4 %, 5+18, 25°, a 2 m lunge. Punching doesn't slow a sprint.
+- **LMB + RMB held: thunderclap.** With both held for 0.18 s he spreads his arms, trembling, while air is sucked in. Releasing either button claps: a shock ring that grows with the charge. Moves at 35 % speed while charging. In the air he sinks slowly while charging, and the clap **throws him back**, hands and feet trailing out in front.
+- **Space:** a tap jumps. **Holding** it leaps high, hangs for a moment, rolls onto his side and comes down **elbow first**, the other arm flexing (El Primo), on the ground point under the crosshair (at most `dropRange` away). The slam hits in a radius and grows with the fall.
+- **LMB or RMB in the air: ground punch.** He drops at once onto the ring that marks his landing point, fist first, into a superhero kneel. It works from a plain jump or the leap, and hits less hard than the elbow. Both buttons within 0.05 s are a clap instead.
 
 **Exit:** `suitTime` runs out, or 4 again. The suit pops like a balloon, F tumbles out in front and J lands in his slot. 1, 2 and 3 are off meanwhile.
 
-*Deviations:* he keeps the shared slide (on the seat of his pants, still flexing). Footfalls shake the view through a small shared event, `camera:shake`. A launch before F is swallowed calls the change off with no cooldown. A held Space jumps first and becomes the leap after `leapHold`, so a tap has no delay. The slam's radius grows with the fall too (4.5 → 7 m). When time runs out mid-move, he finishes the move before he pops; 4 pops him at once.
+*Deviations:* he keeps the shared slide (on the seat of his pants, still flexing). Footfalls shake the view through a small shared event, `camera:shake`. A launch before F is swallowed calls the change off with no cooldown. A held Space jumps first and becomes the leap after `leapHold`, so a tap has no delay. The slam's radius grows with the fall too (5 → 9 m). The two presses that begin a clap on the ground still throw their punches, since a punch can't wait. From low down the ring stays closer (`dropSlope`). When time runs out mid-move, he finishes the move before he pops; 4 pops him at once.
 
-`fnj.suit`: height 2.9 m · radius 0.75 m · runSpeed 10 m/s · sprintSpeed 23 m/s · jumpVelocity 17 m/s · gravity 40 m/s² · punchDamage 9 · clapMin 0.25 s · clapCharge 1.6 s · clapRadius 5 m (→ 14) · clapDamage 8 (→ 22) · clapBase 10 m/s (→ 22) · clapGrowth 20 m/s (→ 40) · leapSpeed 24 m/s · dropSpeed 44 m/s · dropRange 18 m · dropRadius 4.5 m · dropDamage 14 (→ 24 from 15 m up) · suitTime 20 s · cooldown 12 s · cameraScale 1.35
+`fnj.suit`: height 2.9 m · radius 0.75 m · runSpeed 10 m/s · sprintSpeed 23 m/s · jumpVelocity 17 m/s · gravity 40 m/s² · punchDamage 4 · clapMin 0.25 s · clapCharge 1.6 s · clapRadius 5 m (→ 14) · clapDamage 8 (→ 22) · clapBase 10 m/s (→ 22) · clapGrowth 20 m/s (→ 40) · leapSpeed 24 m/s · dropSpeed 44 m/s · dropRange 18 m · dropRadius 5 m (→ 9) · dropDamage 16 (→ 28 from 15 m up) · fistRadius 3.5 m · fistDamage 10 · clapRecoil 13 m/s · suitTime 20 s · cooldown 12 s · cameraScale 1.35
 
 ## 13. 3 (J): launch F
 The riskiest move: build it in the order of the roadmap's two tasks. **One object owns the flight.** `launchPath.ts` (pure) holds the origin, direction, phase and distance flown, and both bodies are *read from it*: F at `s`, J at `s − followGap`. Neither is simulated separately, so they can't drift apart and swapping leaders mid-flight is safe.

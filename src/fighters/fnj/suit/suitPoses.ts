@@ -103,14 +103,42 @@ export function elbow(pose: Pose, phase: string): void {
     legs(pose, 1.3, -1.8, 1.1, -1.8, false, 0.22);
     torso(pose, 0.35, 0.5, 0);
   } else {
-    // Elbow leading, the other hand clamped on that fist.
+    // On his side: the lower knee tucked, the upper leg trailing. The arms are aimed later.
     const down = phase === 'fnj.landed';
-    legs(pose, down ? 1.35 : 0.35, down ? -1.9 : -0.9, down ? -0.15 : -0.1, down ? -1.3 : -0.45, false, 0.24);
-    torso(pose, down ? -0.75 : -0.15, 0.7, 0);
-    setJoint(pose, 'upperArmR', 1.5, 0, 0.2);
-    setJoint(pose, 'foreArmR', 2.55);
-    setJoint(pose, 'upperArmL', down ? 0.6 : -0.6, 0, -0.8);
-    setJoint(pose, 'foreArmL', 0.9);
-    if (down) pose.drop = 0.36;
+    legs(pose, down ? 0.5 : -0.25, down ? -0.7 : -0.35, down ? 1.2 : 0.95, down ? -1.5 : -1.7, false, down ? 0.34 : 0.2);
+    torso(pose, 0.1, 0.12, down ? -0.12 : 0.18);
+    setJoint(pose, 'head', 0.1, -0.25, down ? 0.3 : 0.15);
+    if (down) pose.drop = 0.3;
   }
+}
+
+/** Diving onto a fist, and the kneel it lands in. `s` 1 is the right hand; that arm is aimed later. */
+export function smash(pose: Pose, landed: boolean, s: number): void {
+  const arm = s > 0 ? 'R' : 'L', other = s > 0 ? 'L' : 'R';
+  if (landed) {
+    // The other knee up, this one on the floor, the free arm flung up behind him.
+    if (s > 0) legs(pose, 1.5, -1.55, -0.1, -1.45, false, 0.22);
+    else legs(pose, -0.1, -1.45, 1.5, -1.55, false, 0.22);
+    torso(pose, -0.85, s * 0.5, -s * 0.12);
+    setJoint(pose, 'head', 0.75, -s * 0.2, 0);
+    setJoint(pose, `upperArm${other}`, -1.5, 0, -s * 0.75);
+    setJoint(pose, `foreArm${other}`, 0.25);
+    pose.drop = 0.3;
+  } else {
+    if (s > 0) legs(pose, 1.35, -1.9, -0.35, -0.9, false, 0.12);
+    else legs(pose, -0.35, -0.9, 1.35, -1.9, false, 0.12);
+    torso(pose, -0.35, s * 0.7, 0);
+    setJoint(pose, 'head', 0.3, -s * 0.3, 0);
+    setJoint(pose, `upperArm${other}`, -0.9, 0, -s * 1.1);
+    setJoint(pose, `foreArm${other}`, 1.2);
+  }
+  setJoint(pose, `upperArm${arm}`, 1.2, 0, s * 0.2);
+}
+
+/** A clap with nothing to brace against: his back leads, and hands and feet trail out in front. */
+export function recoil(pose: Pose, q: number): void {
+  const out = MathUtils.smoothstep(q, 0.9, 1.15) * (1 - MathUtils.smoothstep(q, 1.6, 2));
+  torso(pose, -0.5 * out, 0, 0);
+  setJoint(pose, 'head', 0.3 * out);
+  legs(pose, 0.3 + 1.35 * out, -0.5 + 0.48 * out, 0.15 + 1.25 * out, -0.6 + 0.5 * out, false, 0.22);
 }

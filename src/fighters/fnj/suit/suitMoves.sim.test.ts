@@ -36,14 +36,26 @@ function setup(dummies: [number, number, number][] = [], wall = false) {
 
 const LMB = 'ability.primary', RMB = 'ability.secondary';
 
-it('alternates left and right much faster than one hand can repeat, one punch a press', () => {
-  const rate = (buttons: readonly (typeof LMB | typeof RMB)[]) => {
-    const { tap, run, punches } = setup();
-    for (let i = 0; i < 30; i++) { tap(buttons[i % buttons.length]!); run(0.0667); }
-    return punches().length;
-  };
-  const alternating = rate([LMB, RMB]), same = rate([LMB]);
-  expect(alternating).toBeGreaterThan(same * 1.7);
+it('punches once a click, as fast as he is clicked, with either hand', () => {
+  for (const buttons of [[LMB], [RMB], [LMB, RMB]] as const) {
+    for (const gap of [2, 5, 9]) { // down to 15 clicks a second
+      const { sim, run, punches, moves } = setup();
+      for (let i = 0; i < 20; i++) {
+        const button = buttons[i % buttons.length]!;
+        sim.hold(button);
+        run(2 / 60);
+        sim.release(button);
+        run(gap / 60);
+      }
+      run(0.3);
+      expect(punches()).toHaveLength(20);
+      expect(moves.some((m) => m.ability === 'fnj.clap')).toBe(false);
+    }
+  }
+  const quick = setup([[0, 0, -2.5]]);
+  quick.tap(LMB);
+  quick.run(0.07);
+  expect(quick.hits).toHaveLength(1);
   const { sim, run, punches } = setup();
   sim.hold(LMB);
   run(1.5);
@@ -54,7 +66,7 @@ it('hits what is ahead with a lunge, and keeps a sprint going', () => {
   const { sim, run, tap, hits } = setup([[0, 0, -4.4], [0, 0, 3]]);
   tap(RMB);
   run(0.4);
-  expect(hits).toMatchObject([{ ability: 'fnj.suitPunch', damage: 9, target: 'd0' }]);
+  expect(hits).toMatchObject([{ ability: 'fnj.suitPunch', damage: 4, target: 'd0' }]);
   sim.hold('move.forward');
   sim.hold('sprintDodge');
   run(1.2);
@@ -66,9 +78,11 @@ it('hits what is ahead with a lunge, and keeps a sprint going', () => {
   expect(speed()).toBeGreaterThan(22);
 });
 
-it('claps when both are held, never punching as well, and grows with the charge', () => {
+it('claps when both are held, after the punches those presses threw, and grows with the charge', () => {
   const clap = (seconds: number) => {
-    const { sim, run, hits, last } = setup([[0, 0, -4]]);
+    const { sim, run, hits, last } = setup([[0, 0, -4.8]]);
+    sim.store.set('fnj.suit', 'punchReach', 1);
+    sim.store.set('fnj.suit', 'punchLunge', 0);
     sim.hold(LMB);
     run(1 / 60);
     sim.hold(RMB);
@@ -80,7 +94,7 @@ it('claps when both are held, never punching as well, and grows with the charge'
     expect(hits[0]!.ability).toBe('fnj.clap');
     return { damage: hits[0]!.damage, radius: last('fnj.clap')!.radius! };
   };
-  const quick = clap(0.2), full = clap(2.2);
+  const quick = clap(0.25), full = clap(2.2);
   expect(quick.damage).toBeCloseTo(8, 0);
   expect(quick.radius).toBeCloseTo(5, 0);
   expect(full.damage).toBeCloseTo(22, 0);
@@ -101,7 +115,7 @@ it('slows while charging the clap, shows it on both buttons, and needs a fresh p
   sim.hold(LMB);
   run(1 / 60);
   expect(moves.filter((m) => m.variant === 'clap')).toHaveLength(1);
-  expect(punches().length).toBeLessThanOrEqual(2); // the first press, dropped, and the new one
+  expect(punches().length).toBeLessThanOrEqual(3);
   expect(sim.fighter.abilityStatus('primary')!.label).toBe('Left');
 });
 
@@ -150,11 +164,13 @@ it('slams harder from higher, and never drops through a wall', () => {
   sim.hold('jump');
   run(2.5);
   expect(last('fnj.elbow')!.z!).toBeGreaterThan(-7);
-  expect(hits.some((h) => h.ability === 'fnj.elbow' && h.damage > 14)).toBe(true);
+  expect(hits.some((h) => h.ability === 'fnj.elbow' && h.damage > 16)).toBe(true);
 });
 
 it('drops whatever it was doing when launched or popped, and finishes the move when time runs out', () => {
   const { sim, run, tap, hits } = setup([[0, 0, -4]]);
+  sim.store.set('fnj.suit', 'punchReach', 1);
+  sim.store.set('fnj.suit', 'punchLunge', 0);
   sim.hold(LMB);
   sim.hold(RMB);
   run(0.6);
@@ -184,4 +200,56 @@ it('drops whatever it was doing when launched or popped, and finishes the move w
   late.run(1.5);
   expect(late.last('fnj.elbow')).toBeDefined();
   expect(late.sim.fighter.form()).toBeNull();
+});
+
+it('dives onto one fist at once from a jump or a leap, landing on the ring, softer than the elbow', () => {
+  for (const [button, leap] of [[LMB, false], [RMB, false], [LMB, true]] as const) {
+    const { sim, run, tap, hits, last, punches } = setup([[1, 0, -2.5]]);
+    sim.look.pitch = -0.9;
+    sim.hold('jump');
+    run(0.15);
+    if (!leap) sim.release('jump');
+    run(leap ? 0.35 : 0.1);
+    const ring = sim.motor.snapshot.attachPoint!.clone();
+    expect(ring.y).toBeCloseTo(0, 1);
+    tap(button);
+    run(0.1);
+    expect(sim.motor.snapshot.pose).toMatch(button === LMB ? /-l$/ : /-r$/);
+    run(0.3);
+    const smash = last('fnj.smash')!;
+    expect(Math.hypot(smash.x! - ring.x, smash.z! - ring.z)).toBeLessThan(1.5);
+    expect(last('fnj.elbow')).toBeUndefined();
+    expect(punches()).toHaveLength(0);
+    if (!leap) expect(hits).toMatchObject([{ ability: 'fnj.smash', damage: 10 }]); // from higher up it lands past him
+    run(0.6);
+    expect(sim.motor.stateId).toBe('ground');
+    expect(sim.motor.snapshot.attachPoint).toBeNull();
+  }
+  const { sim, run, hits } = setup([[1.5, 0, -4]]);
+  sim.look.pitch = -0.9;
+  sim.hold('jump');
+  run(2);
+  expect(hits.find((h) => h.ability === 'fnj.elbow')!.damage).toBeGreaterThan(15);
+});
+
+it('claps in the air instead when both are pressed, and it throws him back', () => {
+  for (const leap of [false, true]) {
+    const { sim, run, last } = setup();
+    sim.hold('jump');
+    run(0.15);
+    if (!leap) sim.release('jump');
+    else run(0.25);
+    sim.hold(LMB);
+    run(1 / 60);
+    sim.hold(RMB);
+    run(0.4);
+    expect(sim.motor.stateId).toBe('air');
+    expect(sim.motor.velocity.y).toBeGreaterThan(-6);
+    const { z } = sim.fighter.position;
+    sim.release(LMB);
+    run(0.3);
+    expect(last('fnj.clap')!.variant).toBe('clap');
+    expect(last('fnj.smash')).toBeUndefined();
+    expect(sim.fighter.position.z).toBeGreaterThan(z + 1); // he faces -Z
+  }
 });

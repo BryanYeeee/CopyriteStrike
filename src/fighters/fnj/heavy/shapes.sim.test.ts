@@ -97,7 +97,7 @@ describe('F’s big attacks', () => {
     const at: [string, number][] = [];
     sim.events.on('ability:used', (e) => { if (e.ability === 'fnj.haste') at.push([e.variant!, sim.motor.simTime]); });
     sim.hold('ability.primary');
-    run(8);
+    run(11);
     const casts = at.filter(([v]) => v === 'cast'), ends = at.filter(([v]) => v === 'end');
     expect(casts).toHaveLength(2);
     expect(casts[1]![1]).toBeGreaterThan(ends[0]![1]);

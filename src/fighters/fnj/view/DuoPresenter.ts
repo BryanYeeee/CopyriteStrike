@@ -15,7 +15,7 @@ import { BallView } from './BallView';
 import { BatView } from './BatView';
 import { Cracks } from './Cracks';
 import { FView } from './FView';
-import { GrassArm } from './GrassArm';
+import { HeroShow } from './HeroShow';
 import { JView } from './JView';
 import { LivingBlade } from './LivingBlade';
 import { NightAura } from './NightAura';
@@ -32,6 +32,8 @@ const PULL_TIME = 0.3;
 const PULL_CONTACT = 0.4;
 const TURN_SHARPNESS = 26;
 const FAN_TIME = 0.18;
+/** Turning in for the Aww Yeah punch (s). */
+const LEVEL_TIME = 0.05;
 /** Beyond this the partner was moved, not run (m). */
 const SNAP_DISTANCE = 6;
 /** Moving this much faster or slower than the leader, the partner looks where it runs (m/s). */
@@ -39,10 +41,6 @@ const SCAMPER = 2.5;
 
 /** How long they stay on guard after a strike (s). */
 const ON_GUARD = 0.6;
-
-/** How far out the hero punch's fists are drawn, and how far each leans away from the other (m). */
-const HERO_REACH = 5.2;
-const HERO_APART = 0.35;
 
 const ahead = ({ yaw, rig: { root: { position: p } } }: JView): [number, number, number] =>
   [p.x - 3 * Math.sin(yaw), p.y + SIZE, p.z - 3 * Math.cos(yaw)];
@@ -58,12 +56,10 @@ export class DuoPresenter implements CharacterPresenter {
   private readonly cue = new SwapCue();
   private readonly bat = new BatView();
   private readonly ball = new BallView();
-  private readonly grassArm = new GrassArm();
+  private readonly hero = new HeroShow(this.f, this.j);
   private readonly suit = new SuitShow(this.f, this.j);
   /** What they fight with: put away in the Suit. */
   private readonly gear = new Group();
-  /** Left of the hero pose: they face the same way (s). */
-  private heroic = 0;
   private grass = true;
   private readonly anim: AnimationTuning;
   private readonly unsubscribe: () => void;
@@ -77,8 +73,8 @@ export class DuoPresenter implements CharacterPresenter {
 
   constructor(ctx: PresenterContext) {
     this.anim = ctx.store.register(animationSection, { owner: ctx.def.id });
-    this.root.add(this.f.rig.root, this.j.rig.root, this.cracks.mesh, this.suit.root, this.gear);
-    this.gear.add(this.trail.mesh, this.bat.mesh, this.bat.trail.mesh, this.ball.mesh, this.ball.armMesh, ...this.whip.meshes, ...this.grassArm.meshes, this.cue.mesh, this.aura.mesh);
+    this.root.add(this.f.rig.root, this.j.rig.root, this.cracks.mesh, this.suit.root, this.hero.comic.root, this.gear);
+    this.gear.add(this.trail.mesh, this.bat.mesh, this.bat.trail.mesh, this.ball.mesh, this.ball.armMesh, ...this.whip.meshes, ...this.hero.arm.meshes, this.cue.mesh, this.aura.mesh);
     this.trail.setColor(PAIRS[0].spark);
     this.unsubscribe = ctx.events.on('ability:used', (e) => this.onAbility(e));
   }
@@ -141,11 +137,15 @@ export class DuoPresenter implements CharacterPresenter {
       case 'fnj.suitPunch':
       case 'fnj.clap':
       case 'fnj.elbow':
+      case 'fnj.smash':
         if (e.variant === 'enter') this.stop();
         this.suit.onEvent(e);
         return;
       case 'fnj.hero':
-        if (e.duration && e.charge && e.x != null && e.y != null && e.z != null) this.hero(e.duration, e.charge, e.x, e.y, e.z);
+        if (e.duration && e.charge && e.x != null && e.y != null && e.z != null) this.hero.start(e.duration, e.charge, e.hold ?? 0, e.x, e.y, e.z);
+        return;
+      case 'fnj.heroHit':
+        this.hero.land();
         return;
       case 'fnj.watch':
         if (e.duration && e.x != null && e.y != null && e.z != null && !this.j.attacking) this.j.start(e.duration, 0.5, e.x, e.y, e.z, 'watch');
@@ -184,24 +184,8 @@ export class DuoPresenter implements CharacterPresenter {
     }
   }
 
-  /** Both punch dead ahead from their own shoulders, a little apart so neither fist hides the other. */
-  private hero(duration: number, charge: number, x: number, y: number, z: number): void {
-    const from = this.f.rig.root.position;
-    _dir.set(x - from.x, 0, z - from.z).normalize();
-    _side.set(-_dir.z, 0, _dir.x);
-    this.heroic = duration;
-    const contact = duration * charge;
-    for (const body of [this.f, this.j]) {
-      const s = body === this.f ? -1 : 1;
-      _destination.copy(body.rig.root.position).addScaledVector(_dir, HERO_REACH).addScaledVector(_side, s * HERO_APART).setY(y);
-      body.start(duration, charge, _destination.x, _destination.y, _destination.z, 'hero');
-      if (body === this.f) this.grassArm.start(contact, (duration - contact) * 0.58, duration, _destination);
-    }
-  }
-
   private stop(): void {
-    this.heroic = 0;
-    this.grassArm.stop();
+    this.hero.stop();
     this.f.stop();
     this.j.stop();
     this.whip.stop();
@@ -223,6 +207,7 @@ export class DuoPresenter implements CharacterPresenter {
   update(snap: MotorSnapshot, dt: number, selectionBlend = 0): void {
     this.cracks.update(dt);
     this.suit.update(snap, dt, this.anim, this.partnerFeet);
+    this.hero.comic.update(dt);
     this.gear.visible = !this.suit.active;
     if (this.suit.active) return;
     if (this.suit.popped) {
@@ -253,8 +238,8 @@ export class DuoPresenter implements CharacterPresenter {
     this.lastFeet.copy(feet);
     this.fighting = this.f.attacking || this.j.attacking ? ON_GUARD : Math.max(0, this.fighting - dt);
     const attacking = this.fighting > 0;
-    this.heroic = Math.max(0, this.heroic - dt);
-    this.fan = moveToward(this.fan, this.heroic ? 0 : attacking ? 1 : fanAt(speed), dt / FAN_TIME);
+    const level = this.hero.level;
+    this.fan = moveToward(this.fan, level ? 0 : attacking ? 1 : fanAt(speed), dt / (level ? LEVEL_TIME : FAN_TIME));
     let leadYaw = yaw;
     let partnerYaw = laneYaw(yaw, side, REST.lane, this.fan);
     // Scampering round after a turn, it looks where it runs.
@@ -282,7 +267,7 @@ export class DuoPresenter implements CharacterPresenter {
     lead.update(snap, dt, this.anim, leadYaw, speed);
     partner.update(snap, dt, this.anim, partnerYaw, stride);
     this.whip.update(dt, this.f, this.grass && !this.f.posing);
-    this.grassArm.update(dt, this.f.rig.jointPosition('upperArmR', _side));
+    this.hero.update(dt);
     this.f.blade.bare(this.whip.out);
     this.cue.update(dt, this.f.feet);
     this.trail.update(dt, this.f.sweeping && !this.whip.out && !this.f.posing, this.f.blade, BLADE_LENGTH);
@@ -308,7 +293,7 @@ export class DuoPresenter implements CharacterPresenter {
     this.aura.dispose();
     this.cracks.dispose();
     this.whip.dispose();
-    this.grassArm.dispose();
+    this.hero.dispose();
     this.suit.dispose();
     this.cue.dispose();
     this.bat.dispose();

@@ -84,7 +84,7 @@ describe('haste', () => {
       time += SIM_DT;
     }
     expect(haste).toEqual(['cast', 'on', 'end']);
-    expect(Math.abs(time - 4.35)).toBeLessThan(0.06);
+    expect(Math.abs(time - 7.35)).toBeLessThan(0.06);
     expect(tags()).not.toContain('HASTE');
   });
 
@@ -102,6 +102,25 @@ describe('haste', () => {
     again.sim.run(1);
     again.tap('secondary');
     expect(again.haste).toEqual(['cast', 'on']);
+  });
+
+  it('stays on F through swaps to J and to every sword', () => {
+    for (const swords of [0, 1, 2]) {
+      const strokes = (hasted: boolean) => {
+        const { sim, tap, tags } = setup();
+        const lengths: number[] = [];
+        if (hasted) { tap('secondary'); tap('d1'); sim.run(0.6); }
+        else { tap('d1'); sim.run(0.6); }
+        for (let i = 0; i < swords; i++) { tap('d2'); sim.run(0.3); }
+        sim.events.on('ability:used', (e) => { if (e.ability === 'fnj.slash') lengths.push(e.duration!); });
+        sim.hold('ability.primary');
+        sim.run(1.6);
+        expect(sim.fighter.form()).toBe('j');
+        if (hasted) expect(tags()).toContain('HASTE');
+        return lengths[0]!;
+      };
+      expect(strokes(true)).toBeCloseTo(strokes(false) / 1.6, 1);
+    }
   });
 
   it('holds LMB and 2 until it takes effect', () => {
@@ -165,7 +184,7 @@ it('draws smoke on the night blade and round a hasted F, and none otherwise', ()
   tap('secondary');
   sim.run(0.5, draw);
   expect(aura()).toBeGreaterThan(blade);
-  sim.run(4.2, draw);
+  sim.run(7.2, draw);
   expect(aura()).toBeLessThanOrEqual(blade + 1);
   view.dispose();
 });
