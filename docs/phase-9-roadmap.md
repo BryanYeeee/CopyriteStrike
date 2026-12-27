@@ -57,7 +57,7 @@
 
 *Deviation:* beside a wall, a swap may shift the bigger body up to 0.12 m to fit. Pointer lock would not engage in the in-app browser, so movement was checked by sim tests and the swap through the live HUD and camera.
 
-### [ ] T126 — The jolly run, faces and J's hand launch
+### [x] T126 — The jolly run, faces and J's hand launch
 **Read:** §6; visual-direction.md §9, §10.
 **Scope:** `view/poses.ts` (idle, walk, run, sprint, jump, fall for both, bounced half a stride apart), `faces.ts`, J's rubber legs and lagging ears; `HandVault` and `VaultState` with J's platform hand and his snap back up.
 
@@ -67,7 +67,7 @@
 
 *Progress:* the launch physics (`HandVault`, `VaultState`) are in, using shared poses; as J the lift has no `followLag`. The jolly run, the smiles and the hand came with T144; ears and other faces were dropped (see its deviations).
 
-### [ ] T127 — Sword carry and swap animations
+### [x] T127 — Sword carry and swap animations
 **Read:** §8.
 **Scope:** hilts of the stowed swords in the backpack; the grass coil on the forearm, shown only when grass is stowed; the two-handed stow and draw, the coil and uncoil; J's hand morph. The pack is still cosmetic in combat here: swapping only blocks the next stroke for `swapTime`.
 
@@ -75,14 +75,14 @@
 
 **Done when:** every one of the three swaps shows where the old sword goes and where the new one comes from, in both directions, without ever feeling slow.
 
-*Progress:* `swapTime`, the buffered press and the coil showing only when grass is stowed are in. Still open: the hilts in the pack and the stow, draw and morph animations (character art).
+*Progress:* `swapTime`, the buffered press and the coil showing only when grass is stowed are in. The hilts, stow and draw came with T144, and a swap that cuts into another runs on from where his hand is. *Deviation:* J has no morph on the press, because he only takes a shape on to attack.
 
 ⏸ **Checkpoint 1: two bodies, one player.** Try:
 - Turn on the spot, circle-strafe and sprint in figures of eight as F, then as J.
 - Press 1 standing, running, in the air and next to a wall.
 - Double-jump with both leading. Swap swords standing, running and in the air.
 
-### [ ] T128 — The beat, night sword and J's punches
+### [x] T128 — The beat, night sword and J's punches
 **Read:** §7, §9.2 (LMB and J's assist); combat.md §3–§5.
 **Scope:**
 - `combo/beat.ts` (pure) and `Combo.ts`: strokes, the partner's half-beat answer, the beat count, buffering, `comboGap`, lunges, the attack-speed factor (1 for now), the swap that cuts recovery.
@@ -95,7 +95,7 @@
 
 *Progress:* the beat, the partner's answers, buffering, lunges, the mark, multi-hit arcs and the six night strokes' timings and damage are in. J's fists alternate and F's cuts alternate forehand and backhand. Every `bigEvery`th answer is flagged but still a plain punch until T130; `chaseLunge` waits for the set-ups. Still open: the sword's aura and each stroke's own animation (character art).
 
-### [ ] T129 — Curse (shared) and haste
+### [x] T129 — Curse (shared) and haste
 **Read:** §3 (Curse), §9.2 (Curse, RMB).
 **Scope:** the `'curse'` effect in `CombatEffects`, `CombatWorld.dealHit`, the protocol check and the status tag, with the two common `combat` keys; `CurseView`; `Haste` with the two-handed cast and the aura; the beat reads its rate. Add curse to combat.md §3 and §11.
 
@@ -105,7 +105,7 @@
 
 *Progress:* the curse, haste, their smoke (`CurseView`, `NightAura`, which also gives the night sword its T128 aura) and the `CURSED` and `HASTE` tags are in. 2 waits for the cast to take effect. Still open: the two-handed cast pose (character art).
 
-### [ ] T130 — Demon sword, and night's big: grab and hammer
+### [x] T130 — Demon sword, and night's big: grab and hammer
 **Read:** §7.4, §9.3 (LMB, J's assist, RMB), §9.2 (Big).
 **Scope:** the three heavy swings with J's two quick punches per beat; the `bigs/` interface (telegraph, contact, set-up) and the hammer; the first sandwich, night → demon; Blood Cleave.
 
@@ -120,7 +120,7 @@
 - Night until J hammers, 2, demon. Do it late, then hasted.
 - Hold LMB without swapping: it should still flow.
 
-### [ ] T131 — Tendril, the grass whip and the bat
+### [x] T131 — Tendril, the grass whip and the bat
 **Read:** §3 (Tendril), §9.1 (LMB), §9.3 (Big).
 **Scope:** `view/Tendril.ts`; the four whip strokes with the tipper; J's bat big with the twirl, the leg kick and the swing-through, placing the enemy at the tip; the demon → grass sandwich. J's grass assist is a temporary stand-in here; T133 replaces it with the spiky ball, his only attack in this pair.
 
@@ -130,7 +130,7 @@
 
 **Progress:** the whip, its tipper, the bat and the demon → grass set-up are built and tested. Still open: J's leg-kick pose and a pose of its own for each whip stroke. Deviations: from the bat's contact (not just the landing) 2 cuts F's stroke, or he would miss the stun; F never steps inside the whip's tip zone.
 
-### [ ] T132 — Grass RMB: snare, slam and yank
+### [x] T132 — Grass RMB: snare, slam and yank
 **Read:** §9.1 (RMB).
 **Scope:** `heavy/Snare.ts`: tap or hold, the wrap, the floor slam, the hold and its release, the yank to J, LMB during a hold.
 
@@ -140,7 +140,7 @@
 
 *Progress:* `heavy/Snare.ts` (wrap, slam, hold, yank) and its whip and coils are in. LMB during a hold comes with J's ball in T133, his only attack in this pair. *Deviations:* a tap is anything under `snareTap`; both start with the same wrap and small lift, so neither waits; the hold breaks 2 m past `snareRange` or behind cover. Still open: F's own poses for it (character art).
 
-### [ ] T133 — The spiky ball
+### [x] T133 — The spiky ball
 **Read:** §9.1 (J's assist, Big).
 **Scope:** the morningstar hand and its stretched arm, the orbit while LMB is held, the auto-aimed flail that drags the enemy back; the grass → night sandwich. This closes the loop.
 
@@ -269,17 +269,17 @@
 
 *Deviations:* the leader's accent is the live theme, not a form, so 1 never rebuilds the HUD; the flash is on tile 2, the button it asks for, and also marks J's own bat and hammer follow-ups; the clock no longer jumps when a form rebuilds the HUD (George's too).
 
-### [ ] T144 — Look and animation polish
+### [x] T144 — Look and animation polish
 **Read:** §6–§14 (look lines); visual-direction.md (performance budget).
 **Scope:** audit every move against the spec, LMB, RMB and the swap first: anticipation and follow-through, contact frames matching the sim, what the partner does, faces, telegraphs. The worst case: Blue Form with five arms, F's grass whip, and curse on every enemy, at about 60 FPS.
 
 **Done when:** every move matches the spec in play at about 60 FPS in the worst case.
 
-*Progress:* the audit and the user's list are in: whole-body sword strokes (`view/fBody.ts`), the sword carried easily, drawn from the pack and unsheathed from his arm (`view/Wield.ts`, `view/Pack.ts`), the jolly run and the crouch (`view/gait.ts`), rubber that widens into the fist (`view/Sleeve.ts`), J's smile and plain colours, the pull-out after a landing, and the double jump's hand (`view/HandLift.ts`). Blue J is one skin and one outline (`blue/bake.ts`): five arms holding five enemies, with F's whip out, take 31 draw calls (without shadows or the arena) and about 1.4 ms of script a frame. Still open: 60 FPS measured in a real match.
+*Progress:* the audit and the user's list are in: whole-body sword strokes (`view/fBody.ts`), the sword carried easily, drawn from the pack and unsheathed from his arm (`view/Wield.ts`, `view/Pack.ts`), the jolly run and the crouch (`view/gait.ts`), rubber that widens into the fist (`view/Sleeve.ts`), J's smile and plain colours, the pull-out after a landing, and the double jump's hand (`view/HandLift.ts`). Blue J is one skin and one outline (`blue/bake.ts`): five arms holding five enemies, with F's whip out, take 31 draw calls (without shadows or the arena) and about 1.4 ms of script a frame. In a real match at 1920×1080 (Radeon 780M, waiting for the GPU every frame), blue J's arms in a cursed crowd with F fighting beside him average 11 ms a frame, 17 ms at worst; an earlier run had one 0.2 s hitch as the arms first came out, not seen again. The arena alone is about 410k triangles, over the 250k budget (T16's to settle).
 
 *Deviations:* he draws with his right hand alone, in 0.44 s (0.62 s for grass), and a stroke cuts it short; no `faces.ts`; J's ears don't lag.
 
-### [ ] T145 — Docs sync
+### [x] T145 — Docs sync
 **Read:** CLAUDE.md; input-and-controls.md, combat.md and gui.md; characters/README.md.
 **Scope:** make `f-and-j.md` the as-built doc (record deviations as one-liners, drop §2's removals); add F&J sections to the docs above; replace the README's F&J section; CLAUDE.md's intro and controls. Tell the user to press *Reset all* for F&J once.
 

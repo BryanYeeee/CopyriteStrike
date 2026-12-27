@@ -203,3 +203,13 @@ The moves and their values are in `characters/m-man.md`.
 - Aimed hits set `launchAngle` from the hit direction's pitch, so a downward punch or spike sends them down.
 - Music Man's pulses use a near-zero `fixedLaunch` plus stun, which stops a target where it is.
 - A training enemy can be heavier through its own weight override (the big dummy, weight 180). F8 spawns or clears the enemies, which start cleared.
+
+## F&J interactions
+
+The moves and their values are in `characters/f-and-j.md`.
+
+- **Two strikers, one combatant:** both bodies hit as the player's combatant, each with its own origin and arc. Only the leader has a capsule and can be hit.
+- **Set-ups:** a big attack deals its hit, then a `Reel` puts the target on an exact spot, stunned, so it works at any percent. Until the stun ends the same pair's strokes only use `damagePercent`; the next pair's first stroke hits normally.
+- **Curse** (§3) comes from the night sword and works for hits by anyone.
+- A pinned or carried target drops from rest when it is let go, never with its old speed.
+- Reels aren't synchronised in shared lobbies.

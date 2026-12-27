@@ -11,7 +11,7 @@ Copyrite Strike's fighters. **Shared foundation, unique expression:** every figh
 | 03 | George Pig | Alpha *(provisional)*; Unfair in Dinosaur Mode | SMALL PIG. MASSIVE PROBLEMS. | `docs/characters/george-pig.md` |
 | 04 | 4V4T4R | Unfair | FOUR ELEMENTS. ONE FAN. YOUR TURN IS OVER. | `docs/characters/4v4t4r.md` |
 | 05 | M-Man | Alpha *(proposed)* | PUNCH THEM AWAY. BE THERE WHEN THEY LAND. *(proposed)* | `docs/characters/m-man.md` |
-| 06 | F&J | Alpha *(proposed)* | — | `docs/characters/f-and-j.md` (phase 9 target); first build [below](#06-fj) |
+| 06 | F&J | Alpha *(proposed)* | — | `docs/characters/f-and-j.md` |
 
 ## 01 Spidass
 A web-slinging momentum fighter. **Movement:** fast sprint, web swing and zip, wall crawl and wall jump, flip double jump. **LMB** web shooter (spread during a flip) · **RMB** web swing, or tether an enemy and yank it · **1** electric web · **2** concussive 360 · **3** spider drone · **4** web bomb. **Identity:** flow through the city on webs and pull enemies into kicks.
@@ -29,13 +29,4 @@ An elemental fighter whose moves chain into each other. **Movement:** 1 cycles A
 A cheerful flying brawler who juggles enemies in the air. **Movement:** he floats, never walks; hold Space to fly toward the camera, tap Shift to roll, strafe lying on his side. **LMB** jab, or hold a six-punch combo · **RMB** hold to zoom (fly-by punches, carry an enemy off, a timed charged punch), tap to burst or flank behind an enemy · **1** laser eyes, or heat vision on the one he carries · **2** Meteor Dive · **3** Sky Breaker, or a spike while carrying · **4** Music Man, a guitar that stuns everyone near. **Identity:** punch them away, get behind them, punch them back.
 
 ## 06 F&J
-**In progress.** Phase 9 rebuilds this fighter to `docs/characters/f-and-j.md`. What follows describes the first build, which is what the code does until those tasks land (T145 replaces this section).
-
-F starts in front with J behind him on the right. They share one damage meter. Only the leader takes hits.
-
-- **Q / LMB** starts a two-part attack. As the leader strikes, the partner winds up for 0.32 seconds. F raises his sword for a slash. J draws back a growing fist for a stretching punch. Hold to repeat.
-- **Automatic circling** starts when a second Q / LMB attack hits the same enemy within four seconds. The two hits of a single attack count once. The partner runs behind the enemy, then changes position after each follow-up, cycling through the left flank, right flank and back to centre. Each hit refreshes the window. The partner runs back if the window expires, you hit a different enemy or the target resets or moves more than 10 metres away.
-- **1** switches the leader. They walk past one another over 0.46 seconds. Pressing Q during the switch queues the next attack.
-- **2** cycles F’s sword while he leads. The order is gold → green → red → purple → gold. F keeps his sword while J leads and starts each life with gold. All four swords share the same damage and reach.
-- **2** switches J between gold and blue while he leads. Blue J stands 2.4 metres tall, matching 4V4T4R. He needs room to grow. J keeps his form when F takes the lead and returns to gold on respawn.
-- **F1 → Double control** adjusts the windup, flank speed, timing, reach, damage and knockback.
+Two characters played at once: F, a swordsman, and J, a stretchy, shape-shifting dog. Whoever you lead with, the other answers every attack half a beat later from 45° to the side. **Movement:** a bouncy run side by side; the double jump is J's hand throwing F. **1** swaps who you lead with (only the camera turns) · **2** changes F's sword and J's shape together: grass and spiky ball → night and hammer → demon blood and bat. **As F:** **LMB** sword combo · **RMB** snare or yank, haste, or a charged cleave · **3** Aww Yeah punch · **4** the Suit: both in one giant wrestler. **As J:** **LMB** stretchy flurry · **RMB** spin and throw the ball, grab and hammer, or bat · **3** Launch F like an arrow · **4** Blue Form: fly, tear, and grab five at once while F fights alone. They share one damage meter, and only the leader can be hit. **Identity:** swap swords as the partner's big attack lands, and each one sets up the next.

@@ -1,6 +1,6 @@
 # F&J
 
-Character 06. Two characters played at once: **F**, a swordsman in a white hooded cap with a backpack, and **J**, a stretchy, shape-shifting dog. This is the target spec for phase 9 (`docs/phase-9-roadmap.md`); T145 turns it into the as-built doc. "Finn" and "Jake" in the user's words are F and J here and in code.
+Character 06. Two characters played at once: **F**, a swordsman in a white hooded cap with a backpack, and **J**, a stretchy, shape-shifting dog. This is the as-built doc; phase 9 (`docs/phase-9-roadmap.md`) built it. "Finn" and "Jake" in the user's words are F and J here and in code.
 
 - Everything lives in `fighters/fnj/` except the shared extensions in §3. The other five fighters don't change in code, tuning or feel.
 - **The fantasy.** You play both at the same time. Every attack is a pair: the one you control strikes, and the other strikes half a beat later from a different angle. Think of a two-climber platform-fighter team for the delay, and of swapping whips mid-combo for the skill.
@@ -9,7 +9,7 @@ Character 06. Two characters played at once: **F**, a swordsman in a white hoode
   2. Swap swords for reach, buffs and situations (§8).
   3. Time the swap to the partner's **big attack**, which sets the enemy up for the *next* sword (§7.4).
 - **Where the effort goes.** LMB, RMB and the sword swap are the kit. Spend the polish there: timing curves, contact frames, whole-body poses, and how the two bodies answer each other. 3 and 4 are set pieces: readable and reliable.
-- Each section ends with its tuning: `key default`. Sections are fighter-scoped (`fnj.<id>`). Every number is a starting point.
+- Each section ends with its tuning: `key default`. Sections are fighter-scoped (`fnj.<id>`).
 - *(provisional)* marks a choice the user hasn't made. §17 lists them all.
 
 ## 1. Input map
@@ -49,16 +49,10 @@ capabilities: { sprint: true, slide: true, roll: true, airRoll: true },
 actions: { rules: FNJ_RULES, busy: ['roll', 'airRoll'] },
 ```
 
-## 2. What changes from the first build
-**Kept:** F's, gold J's and blue J's rigs in `look.ts`; the four sword models in `SwordView.ts`; the stretch-and-swell punch in `DuoPresenter`; `constrain` (the partner stays on this side of walls and stands on slopes); the shared damage meter; only the leader can be hit; the portrait and the Tab framing.
-
-**Removed:**
-- The 0.46 s walk-past switch. Switching is now a camera turn (§5).
-- `Flank` and automatic circling. The partner now holds a fixed 45° lane, which circling contradicts.
-- Gold in the sword rotation, and blue J on key 2 (blue is now key 4).
-- The `duo` section's shared reach and damage. Each sword and shape has its own.
-
-`duo.sim.test.ts` tests the removed behaviour. Rewrite those cases with the task that replaces them. Keep the ones that still hold: allies are spared, cover blocks, a launch cancels, both face together, the Tab framing.
+## 2. The two bodies
+- Their models are F's, gold J's and blue J's rigs in `view/look.ts` and `blue/body.ts`, and the four sword models in `view/SwordView.ts`. Extend them; never make replacement characters.
+- They share one damage meter, and only the leader can be hit. The partner stays on this side of walls and stands on slopes.
+- They always face the same way at speed, and Tab frames both.
 
 ## 3. Fit with the existing systems
 
@@ -66,10 +60,10 @@ actions: { rules: FNJ_RULES, busy: ['roll', 'airRoll'] },
 | System | Used for |
 |---|---|
 | `ProceduralRig` (`aim`, `swell`, `straighten`, `mount`), `ActionLayer`, `SwordTrail`, `HitSparks`, `Shockwave` | every pose, stretch, slash and impact |
-| `MotorSnapshot.attachPoint` | the partner's feet for rendering and remote players. Publish it **every tick** (today it is null in formation) |
+| `MotorSnapshot.attachPoint` | the partner's feet for rendering and remote players. Published **every tick** |
 | `MotorApi.teleport(p, true)`, `resizeBody`, `face` | the leader swap (§5) |
 | `camera:lookTurn` event | the 45° camera turn on a swap |
-| `cameraShift()` with `centred`, `cameraScale()` | the pivot fix (§4.3), J's lower view, the Suit's pull-back |
+| `cameraShift()` with `centred`, `cameraScale()` | turning on the spot (§4.3), J's lower view, the Suit's pull-back |
 | `Reel` (`hold`, `pinned`, `follow`) | every grab, pull and placement: snare, hammer, flail drag, blue's arms. `dealHit` clears a reel, so deal the hit first and set the reel after it |
 | `PressGesture` | grass RMB tap or hold |
 | `overlayTuning` + `useTuning` | the Suit's movement profile, slowed charging and aiming |
@@ -77,30 +71,35 @@ actions: { rules: FNJ_RULES, busy: ['roll', 'airRoll'] },
 | `DinoModeAbility` / `TransformState` (George) | the pattern for the Suit's phases, room check and retry. Copy the pattern, not the code |
 | `AvatarFlightState` (4V4T4R) | the pattern for Blue Form's flight |
 
-**Shared extensions** (each in the task that first needs it; other fighters must play exactly as before)
-| Extension | What | Task |
-|---|---|---|
-| Curse | `EffectKind` gains `'curse'`. Its magnitude is a stack count. Every `interval` it deals `stacks · combat.curseDamage` through `damagePercent` (ability `'curse'`). In `CombatWorld.dealHit` the launch speed is multiplied by `1 + stacks · combat.curseKnockback`, for hits from anyone, but not when `fixedLaunch` is set. Add the kind to `CombatEffects` (periodic), `protocol.ts` validation and the `CURSED` status tag | T129 |
+**Shared extensions** (other fighters play exactly as before)
+| Extension | What |
+|---|---|
+| Skin outline | a `ProceduralRig` skin may bring its own outline mesh, so a body of many blocks is one skin and one outline |
+| Curse | `EffectKind` gains `'curse'`. Its magnitude is a stack count. Every `interval` it deals `stacks · combat.curseDamage` through `damagePercent` (ability `'curse'`). In `CombatWorld.dealHit` the launch speed is multiplied by `1 + stacks · combat.curseKnockback`, for hits from anyone, but not when `fixedLaunch` is set. Add the kind to `CombatEffects` (periodic), `protocol.ts` validation and the `CURSED` status tag |
 
 `combat` (common) gains: curseDamage 0.25 % per stack · curseKnockback 0.06 per stack.
 
-**`view/Tendril.ts` (F&J only): build this once and reuse it.** A tapered tube along a cubic curve: preallocated geometry, about 20 rings of 6 sides, vertices rewritten in place. Inputs: start, end, two control points, radius along the length, colour, and optional thorns (small cones that follow the rings). It draws the grass whip, the snare, the giant grass arm, the arm to the spiky ball, the grab arm and blue's five arms. Straight punches keep using the rig's own stretch.
+**`view/Tendril.ts` (F&J only), reused everywhere.** A tapered tube along a cubic curve: preallocated geometry, about 20 rings of 6 sides, vertices rewritten in place. Inputs: start, end, two control points, radius along the length, colour, and optional thorns (small cones that follow the rings). It draws the giant grass arm, the arm to the spiky ball, the grab arm and blue's five arms. Straight punches keep using the rig's own stretch.
 
-**Remote players.** Every `ability:used` variant replays on remote presenters, in the task that adds it. Persistent looks (`fnj.pair`, `fnj.form`) go in `effectProtocol.ts`'s `lookKey`, replacing `fnj.sword`. Reels aren't synchronised in shared lobbies (as with M-Man's carry): record it and move on.
+**Remote players.** Every `ability:used` variant replays on remote presenters. Persistent looks (`fnj.pair`, `fnj.form`) go in `effectProtocol.ts`'s `lookKey`, replacing `fnj.sword`. Reels aren't synchronised in shared lobbies (as with M-Man's carry).
 
 **Folder layout**
 ```
 fighters/fnj/
   definition.ts  actionRules.ts  hud.ts  icons.ts  tuning.ts
-  duo/       Duo.ts  formation.ts (pure)  PartnerBody.ts  HandVault.ts  VaultState.ts
-  combo/     Combo.ts  beat.ts (pure)  strokes.ts (tables)  targeting.ts  bigs/ (ball, hammer, bat, F's)
-  arsenal/   Arsenal.ts  pairs.ts
-  heavy/     HeavyMove.ts  Snare.ts  Haste.ts  Cleave.ts  BallSpin.ts  Hammer.ts  Bat.ts
-  special/   Special.ts  DoublePunch.ts  LaunchF.ts  launchPath.ts (pure)  Parasol.ts
-  forms/     Forms.ts  suit/  blue/
-  view/      DuoPresenter.ts (thin dispatcher)  FView.ts  JView.ts  poses.ts  faces.ts  Tendril.ts  SwordView.ts  look.ts …
+  duo/       Duo  formation (pure)  PartnerBody  HandVault  VaultState  HoldState
+  combo/     Combo  beat (pure)  strokes, swings (tables)  targeting  Strikes  Orbit  Footwork  Alone  bigs/
+  arsenal/   Arsenal  pairs  swords  Curse
+  heavy/     HeavyMove  Snare  Haste  Cleave  Shapes  BallSpin  HandBat
+  special/   Special  DoublePunch
+  launch/    LaunchF  launchPath (pure)  LaunchState  LaunchHits  Drift  swing · LaunchShow  Cheeks  Parasol  Streaks
+  forms/     Forms
+  suit/      Suit  SuitMoves  Punches  Thunderclap  ElbowDrop  ElbowState · SuitShow  SuitView  suitLook  Muscles …
+  blue/      BlueForm  BlueFlight  Arms  Flurry  Guard · BlueShow  BlueView  body  parts  bake  ArmsView  Swipes …
+  view/      DuoPresenter (dispatcher)  FView  JView  Actor  look  gait  fBody  Wield  Pack  Sleeve  HandLift
+             moves, jMoves (strokes and big attacks)  LivingBlade  Tendril  SwordView  BallView  BatView  effects …
 ```
-Folders appear with their first files. Keep files to about 300 lines. Pure math gets Vitest tests.
+Each set piece keeps its own `tuning.ts` beside it. Keep files to about 300 lines. Pure math has Vitest tests.
 
 ## 4. Formation
 
@@ -123,12 +122,11 @@ Folders appear with their first files. Keep files to about 300 lines. Pure math 
 - **Turning:** the partner doesn't swing rigidly on the end of a stick. It runs to its slot at up to `catchUp` m/s with its own stride and turn, so a quick turn reads as J scampering round. Beyond `leash` it snaps to the slot.
 - In the air it keeps the leader's height. `constrain` still applies.
 
-### 4.3 The rotation fix
-Rotating looks wrong today for two reasons. Fix both:
-1. **Camera.** The follow camera orbits a point `camera.shoulderOffset` (0.9 m) to the right of the leader, which is almost exactly where the partner stands. So you orbit the wrong character. F&J return `cameraShift()` with `centred: true`: the pivot is on the leader. Leading as J also lowers it by `jLift`, because he is short.
-2. **Bodies.** The partner is glued to the leader's yaw. §4.2's own-pace catch-up replaces that.
+### 4.3 Turning on the spot
+1. **Camera.** The usual follow camera orbits a point `camera.shoulderOffset` (0.9 m) to the right of the leader, which is almost exactly where the partner stands. So F&J return `cameraShift()` with `centred: true`: the pivot is on the leader. Leading as J also lowers it by `jLift`, because he is short.
+2. **Bodies.** The partner runs to its slot at its own pace (§4.2).
 
-`fnj.formation`: spacing 1.7 m · laneAngle 45° · fanTime 0.18 s · catchUp 20 m/s · leash 8 m · jLift −0.75 m
+`fnj.formation`: spacing 1.7 m · laneAngle 45° · fanTime 0.18 s · catchUp 30 m/s · leash 8 m · jLift −0.75 m
 
 ## 5. 1: swap
 - On the press the other one becomes the leader **where they stand**. The motor teleports to the partner's feet with its velocity kept, takes the new body size and the partner's lane yaw, and the old leader becomes the partner on its own spot. No walking, no trade of places.
@@ -163,9 +161,9 @@ Never the shared `sprint` pose (arms swept back) for these two. In `view/gait.ts
   1. *Load* (`loadTime`): vertical velocity eases to `−sink`; horizontal velocity is kept.
   2. *Heave* (`heaveTime`): it ramps smoothly up to `launchSpeed`, plus `boost` along the wish direction.
   3. Leave through `transition('air', { launched: true })`.
-- With J leading, the motion is the same. F leaves first, and J, who is you, is pulled up after him `followLag` later.
+- With J leading, the motion is the same, and both rise together.
 
-`fnj.vault`: loadTime 0.09 s · sink 1.5 m/s · heaveTime 0.11 s · launchSpeed 17 m/s · boost 3 m/s · followLag 0.06 s
+`fnj.vault`: loadTime 0.09 s · sink 1.5 m/s · heaveTime 0.11 s · launchSpeed 17 m/s · boost 3 m/s
 `fnj.gait` (presentation): bounce 0.13 m · squash 0.07 · lean 11° back (the stride is `fnj.anim`'s)
 
 ## 7. LMB: the beat
@@ -200,7 +198,7 @@ The partner's big attack is a **telegraph** (loud, readable), a **contact**, and
 | `demon` | baseball swing | at the grass sword's tip | `grass` |
 
 - **The sandwich:** hold LMB → big attack → 2 → the new sword's first stroke lands on the set-up enemy.
-- **The swap cancels.** Pressing 2 any time from contact onward cuts the leader's recovery. It never interrupts J's big attack: he finishes it in the old shape, then morphs.
+- **The swap cancels.** Pressing 2 any time from contact onward cuts the leader's recovery. It never interrupts J's big attack: he finishes it in the old shape.
 - **It always comes, and it has the stage.** On its beat it comes out whether or not anyone is there (the user's call): with nobody in reach he swings at the air or slams the ground, and whoever steps in before it lands is still hit. While it winds up F holds off, and for `swapPause` after it lands: that gap is the moment to press 2. A ring in the next sword's colour closes on F and tile 2 reads "Swap!". A 2 pressed during the wind-up is remembered and goes off as he lands it. No swap: F carries on.
 - **Nothing spoils a set-up.** From the telegraph until the stun ends, the leader's strokes *with the same pair* only deal damage to that enemy (`damagePercent`: no launch, no extra stun), finishers and tippers included. The new pair's first stroke hits normally and ends the set-up. The same holds for F's big attacks when J leads.
 - **The window is real.** Stuns are short enough that a late swap misses. The hammer stun fits an un-hasted demon stroke only if you swap within about 0.1 s of the slam. Haste (§9.2) buys about 0.2 s more.
@@ -215,11 +213,12 @@ The partner's big attack is a **telegraph** (loud, readable), a **contact**, and
   - *night ↔ demon:* his right hand goes over his shoulder, drops the old sword in the backpack and pulls the new one out, over his head and down in front of him.
   - *grass → other:* the blade shrinks and **winds back round his right forearm** as that hand goes up for the other sword.
   - *other → grass:* the sword goes into the pack, his hands meet at his hip, and he **draws the grass blade out of his own forearm** like a scabbard, flinging both arms apart.
-- **Carried look:** whichever of night and demon isn't in use shows its **hilt poking out of the top of the backpack** (`view/Pack.ts`), at crossed angles with its guard. Grass is bound to him: whenever it isn't in use, it is a band of vines round his forearm.
-- J morphs with it: his hand squashes to a blob and pops into the new shape over `morphTime`.
+- **Carried look:** whichever of night and demon isn't in use shows its **small hilt poking out of the top of the backpack** (`view/Pack.ts`): a detail, always below his head and out of the view ahead. Grass is bound to him: whenever it isn't in use, it is a band of vines round his forearm.
+- **A swap cutting into another** runs on from where his hand is: on its way out it turns back to the pack for the next one.
+- J's shape changes with it. He only takes it on to attack, so his plain hands show nothing on the press.
 - J leading: the same action, seen from J. F still does his animation.
 
-`fnj.arsenal`: swapTime 0.16 s · morphTime 0.18 s
+`fnj.arsenal`: swapTime 0.16 s
 
 ## 9. F leading: the three swords
 **His whole body swings the sword** (`view/fBody.ts`). Every stroke is one of six cuts (forehand, backhand, overhead, rising, whirl, haul), each with its own windup, hit and follow-through for his hips, shoulders, both feet and his free arm. The hips and feet lead the blade and the free arm trails it: he measures the enemy with it, rips it back to his ribs, or throws it wide. His feet are planted where the cut needs them; on the run he leaps into each cut instead. One stroke starts from wherever the last left him.
@@ -425,7 +424,7 @@ J leaves F and goes wild in the air.
 **Settled by the user (2026-12-26). Don't reopen these:**
 - J stands to F's right and F to J's left, each angled 45° outward. A swap is only the camera, so it feels like two real characters.
 - The 45° angle closes while running and opens again when they stop or attack (§4.2).
-- No automatic circling (§2).
+- No automatic circling: the partner holds its 45° lane.
 - In the grass pair with F leading, J attacks **only** with the spiky ball: the orbit and the flail, never punches (§9.1).
 - Blood Cleave is the demon sword's RMB for now (§9.3). The user plans to add something to it later, so keep `Cleave.ts` self-contained.
 
@@ -436,9 +435,8 @@ J leaves F and goes wild in the air.
 4. The snare has no time limit.
 5. Time limits and cooldowns for the Suit, Blue Form and Launch F.
 6. F can't be hurt while J is blue.
-7. Blue Form keeps the current blue model's face, with wings, spikes and a tail added.
 
-## 18. Tests
+## 18. What the tests hold
 Sim tests sit beside each part (`*.sim.test.ts`), pure math in `*.test.ts`.
 - **Formation:** the slot is symmetric (swapping twice, or once, moves neither body by more than 1 cm); lane yaws are ±45°; the partner never passes through a wall; it catches up after a quick turn without exceeding `catchUp`; `attachPoint` is published every tick.
 - **Swap:** velocity is kept; the camera turn has the right sign both ways; no room undoes it completely; it waits for contact.
@@ -451,4 +449,4 @@ Sim tests sit beside each part (`*.sim.test.ts`), pure math in `*.test.ts`.
 - **Suit:** alternating is faster than repeating a hand; both held never also punches; clap scales; room check; the body and profile are restored after exit, launch and respawn.
 - **Launch F:** F and J stay `followGap` apart on the path; swapping mid-flight changes neither position; every phase × every interruption restores everything.
 - **Blue Form:** at most five are held; F strikes on his own and doesn't move; the return ends in formation, also when blocked.
-- **Presentation:** the sprint pose keeps both hands in front of the hips' backward line at some point of every stride (never swept back); the unused swords' hilts are visible; the coil shows exactly when grass is stowed.
+- **Presentation:** the sprint pose keeps both hands in front of the hips' backward line at some point of every stride (never swept back); the unused swords' hilts are visible; the blade never jumps when one swap cuts into another; the coil shows exactly when grass is stowed.
