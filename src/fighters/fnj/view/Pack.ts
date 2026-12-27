@@ -5,11 +5,12 @@ import { PAIRS } from '../arsenal/pairs';
 import { hiltOf } from './SwordView';
 
 /** Each one's place in the pack's mouth, and how far it leans out (rad), so his head never hides them. */
-const SEATS = [{ x: -0.13, lean: 0.62, back: 0.18 }, { x: 0.13, lean: -0.62, back: 0.26 }] as const;
+const SEATS = [{ x: -0.13, lean: 0.42, back: 0.3 }, { x: 0.13, lean: -0.42, back: 0.36 }] as const;
 const TOP = 0.27;
 /** From the middle of the grip to the guard. */
 const GUARD = 0.24;
-const SIZE = 0.92;
+/** Small: a detail to notice, never in the way of what is ahead. */
+const SIZE = 0.42;
 const POP = 0.16;
 
 export class Pack {
@@ -38,7 +39,7 @@ export class Pack {
       // Dropped in, it bounces once.
       const t = Math.min(1, hilt.age / POP), kick = Math.sin(Math.PI * t) * (1 - t);
       holder.scale.setScalar(SIZE);
-      holder.position.y = TOP + 0.14 * kick;
+      holder.position.y = TOP + 0.07 * kick;
       holder.rotation.set(seat.back + sway, 0, seat.lean + 0.5 * sway * Math.sign(seat.lean));
     }
   }
