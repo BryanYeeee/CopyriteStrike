@@ -154,6 +154,43 @@ it('carries every sword easily, tip up and ahead, swings it forward and returns 
   view.dispose();
 });
 
+it('keeps the blade moving smoothly when one swap interrupts another', () => {
+  const { sim, present } = setup(30);
+  const { view, draw } = present();
+  const was = new Vector3();
+  const now = new Vector3();
+  let held = '';
+  let most = 0;
+  const look = () => {
+    draw();
+    view.root.updateMatrixWorld(true);
+    const blade = PAIRS.map((p) => view.root.getObjectByName(p.model.name + ' sword')).find(Boolean)!;
+    now.set(0, 1, 0).transformDirection(blade.matrixWorld);
+    // The grass blade starts as a stub in his wrist, so it may start pointing anywhere.
+    const stub = blade.name !== held && blade.name.startsWith('Green');
+    held = blade.name;
+    if (was.lengthSq() > 0 && !stub) most = Math.max(most, was.angleTo(now));
+    was.copy(now);
+  };
+  const press = () => { sim.input.press('Digit2'); sim.run(1 / 60, look); sim.input.release('Digit2'); };
+  /** The furthest the blade turns in a frame (rad), with a second press `gap` frames after the first. */
+  const fastest = (gap: number) => {
+    most = 0;
+    press();
+    if (gap) { sim.run(gap / 60, look); press(); }
+    sim.run(0.7, look);
+    return most;
+  };
+  sim.run(0.3, look);
+  const plain = Math.max(fastest(0), fastest(0), fastest(0));
+  expect(plain).toBeLessThan(0.8);
+  // Two presses a go: three goes start from each of the three swords.
+  for (const gap of [3, 9, 20]) {
+    for (let go = 0; go < 3; go++) expect(fastest(gap), `${gap} frames, go ${go}`).toBeLessThan(plain * 1.4);
+  }
+  view.dispose();
+});
+
 it('has the new sword out for a stroke that comes straight after a swap', () => {
   const { sim, tap, present } = setup();
   const { view, draw } = present();
