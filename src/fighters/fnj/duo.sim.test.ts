@@ -45,7 +45,7 @@ it('cycles the three pairs on 2 whoever leads, wraps, and resets to the first', 
   function equipped(index: number, j: boolean) {
     const pair = PAIRS[index]!;
     expect(view.root.getObjectByName('F')!.getObjectByName(pair.model.name + ' sword')).toBeDefined();
-    expect(view.root.getObjectByName('Grass bracelet')?.visible).toBe(index === 0);
+    expect(view.root.getObjectByName('Grass bracelet')?.visible).toBe(index !== 0);
     expect(sim.fighter.abilityStatus('d2')?.label).toBe(j ? pair.shape : pair.sword);
   }
   expect(PAIRS.map((p) => p.id)).toEqual(['grass', 'night', 'demon']);
@@ -70,6 +70,41 @@ it('changes pair once per press while 2 is held', () => {
   sim.hold('ability.d2');
   sim.run(0.5);
   expect(sim.fighter.abilityStatus('d2')?.label).toBe(PAIRS[1].sword);
+});
+
+it('blocks the next stroke only while the hands swap, and buffers a tap', () => {
+  const { sim, tap, hits } = setup();
+  const moves: string[] = [];
+  sim.events.on('ability:used', e => moves.push(e.ability));
+  tap('Digit2');
+  tap('KeyQ');
+  expect(moves).toEqual(['fnj.pair']);
+  sim.run(0.16);
+  expect(moves).toContain('fnj.slash');
+  sim.run(0.8);
+  expect(hits).toEqual(['fnj.slash', 'fnj.punch']);
+});
+
+it('holds a swap until the stroke has hit, or the roll is over', () => {
+  const { sim, tap, hits } = setup();
+  const pair = () => sim.fighter.abilityStatus('d2')?.label;
+  tap('KeyQ');
+  tap('Digit2');
+  expect(hits).toEqual([]);
+  expect(pair()).toBe(PAIRS[0].sword);
+  sim.run(0.15);
+  expect(hits).toEqual(['fnj.slash']);
+  expect(pair()).toBe(PAIRS[1].sword);
+  sim.run(1);
+  sim.hold('move.back');
+  sim.run(0.2);
+  tap('ShiftLeft');
+  sim.run(0.05);
+  expect(sim.motor.stateId).toBe('roll');
+  tap('Digit2');
+  expect(pair()).toBe(PAIRS[1].sword);
+  sim.run(1);
+  expect(pair()).toBe(PAIRS[2].sword);
 });
 
 it('reports the slots that are still to come without letting them act', () => {
@@ -99,6 +134,7 @@ it('holds every sword upright in the palm, swings it forward and returns to guar
     tap('Digit2');
     draw();
   }
+  sim.run(0.2, draw); // the hands finish swapping
   tap('KeyQ');
   sim.run(0.15, draw);
   expect(Math.abs(bladeY())).toBeLessThan(0.35);

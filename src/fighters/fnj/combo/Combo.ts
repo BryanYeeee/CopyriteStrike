@@ -34,6 +34,8 @@ export class Combo implements AbilityModule {
   private elapsed = 0;
   /** Who led when this one began: the roles hold even if the player swaps in the middle. */
   private jLed = false;
+  /** A press during a sword swap. */
+  private buffered = false;
   // Hold timings through the swing so a panel edit cannot skip or repeat a hit.
   private windup = 0;
   private delay = 0;
@@ -68,7 +70,11 @@ export class Combo implements AbilityModule {
 
     const canAttack = ATTACK_STATES.includes(motor.snapshot.stateId) && ctx.gate.allows('combo');
     if (!canAttack && state.active) this.cancel(ctx);
-    if (!state.active && canAttack && (button.pressed || button.held)) {
+    const swapping = ctx.module<Arsenal>('fnj.arsenal')!.swapping;
+    if (!canAttack) this.buffered = false;
+    else if (swapping && button.pressed) this.buffered = true;
+    if (!state.active && !swapping && canAttack && (button.pressed || button.held || this.buffered)) {
+      this.buffered = false;
       this.jLed = duo.jLeads;
       this.elapsed = 0;
       this.windup = t.windup;
@@ -188,7 +194,7 @@ export class Combo implements AbilityModule {
 
   reset(): void {
     this.forget();
-    this.state.active = false;
+    this.state.active = this.buffered = false;
     this.state.cooldown = 0;
     this.state.progress = undefined;
   }

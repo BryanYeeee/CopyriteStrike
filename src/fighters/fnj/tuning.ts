@@ -33,6 +33,14 @@ export const vaultSection = defineSection({
 });
 export type VaultTuning = SectionValues<typeof vaultSection>;
 
+export const arsenalSection = defineSection({
+  id: 'arsenal', label: 'Sword swap (2)', scope: 'fighter', order: 53, collapsed: true,
+  params: {
+    swapTime: num('Before the next stroke', 0.16, 0, 0.6, 0.01, 's'),
+  },
+});
+export type ArsenalTuning = SectionValues<typeof arsenalSection>;
+
 export const comboSection = defineSection({
   id: 'combo', label: 'Combo (LMB)', scope: 'fighter', order: 51, collapsed: true,
   params: {

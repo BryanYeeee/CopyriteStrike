@@ -75,6 +75,8 @@
 
 **Done when:** every one of the three swaps shows where the old sword goes and where the new one comes from, in both directions, without ever feeling slow.
 
+*Progress:* `swapTime`, the buffered press and the coil showing only when grass is stowed are in. Still open: the hilts in the pack and the stow, draw and morph animations (character art).
+
 ⏸ **Checkpoint 1: two bodies, one player.** Try:
 - Turn on the spot, circle-strafe and sprint in figures of eight as F, then as J.
 - Press 1 standing, running, in the air and next to a wall.

@@ -147,7 +147,7 @@ export class SwordView extends Mesh<BufferGeometry, MeshStandardMaterial> {
     const name = sword.name + ' sword';
     if (this.name === name) return;
     this.name = name;
-    this.bracelet.visible = sword.name === 'Green';
+    this.bracelet.visible = sword.name !== 'Green'; // grass coils up while it is stowed
     this.geometry.dispose();
     this.geometry = buildSword(sword.name);
   }
