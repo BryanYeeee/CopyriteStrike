@@ -20,8 +20,8 @@ const _toward = new Vector3();
 const _along = new Vector3();
 const _wall = createHit();
 const ATTACK_STATES = ['ground', 'air', 'slide', VAULT];
-const SWORD_HEIGHT = 1.15;
-const SHOULDER_HEIGHT = 0.79;
+const SWORD_HEIGHT = 1.29;
+const SHOULDER_HEIGHT = 0.9;
 const FIST_SPARK = 0xff9a22;
 
 export class Combo implements AbilityModule {

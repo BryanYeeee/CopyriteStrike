@@ -6,10 +6,10 @@ import { SIM_DT } from '../../core/constants';
 import { box, createSim, testLevel } from '../../movement/testHarness';
 import { JOINTS } from '../../presentation/pose';
 import { rememberLook, type LobbyEffect } from '../../multiplayer/effectProtocol';
-import { jchrist } from '../jchrist/definition';
 import { findFighter } from '../registry';
 import { PAIRS } from './arsenal/pairs';
 import { fnj } from './definition';
+import { F_HEIGHT, J_BODY } from './duo/formation';
 
 beforeAll(async () => { await RAPIER.init(); });
 
@@ -149,10 +149,10 @@ it('holds every sword upright in the palm, swings it forward and returns to guar
   view.dispose();
 });
 
-it('starts at JC height with J behind the right elbow', () => {
+it('starts at full height with J behind the right elbow', () => {
   expect(findFighter('fnj')).toBe(fnj);
   const { sim, partner } = setup();
-  expect(sim.fighter.height).toBe(jchrist.body.standingHeight);
+  expect(sim.fighter.height).toBe(F_HEIGHT);
   expect(partner().x).toBeGreaterThan(0);
   expect(partner().z).toBeGreaterThan(0);
   sim.look.yaw = Math.PI / 2;
@@ -167,7 +167,7 @@ for (const j of [false, true]) {
   it(`strikes one-two with ${j ? 'J' : 'F'} leading and never circles, however often it hits`, () => {
     const { sim, dummy, tap, hits, partner } = setup();
     if (j) { tap('Digit1'); sim.run(0.5); }
-    expect(sim.fighter.height).toBeCloseTo(j ? 1.24 : 2);
+    expect(sim.fighter.height).toBeCloseTo(j ? J_BODY.standingHeight : F_HEIGHT);
     expect(sim.fighter.abilityStatus('primary')?.label).toBe(j ? 'Punch' : 'Slash');
     let slot = partner();
     const pair = j ? ['fnj.punch', 'fnj.slash'] : ['fnj.slash', 'fnj.punch'];
@@ -206,7 +206,7 @@ it('gives the elastic punch extra reach, cancels on launch and restores F on res
   sim.run(0.6);
   expect(hits).toHaveLength(1);
   sim.fighter.respawn();
-  expect(sim.fighter.height).toBe(2);
+  expect(sim.fighter.height).toBe(F_HEIGHT);
   expect(sim.fighter.form()).toBeNull();
 });
 

@@ -15,6 +15,8 @@ const ROLLS = ['roll', 'airRoll'];
 const REFUSED_TIME = 0.6;
 /** How far toward the old leader a bigger body may shift to clear a wall (m). */
 const NUDGE = 0.12;
+/** A capsule at rest floats this far above the floor (m); lower, the fit test can graze it. */
+const REST_GAP = 0.02;
 const _from = new Vector3();
 const _to = new Vector3();
 
@@ -75,7 +77,7 @@ export class Duo implements AbilityModule {
     _from.copy(self.position);
     // A capsule on a slope touches it uphill of its feet, so it rests a little higher.
     _to.copy(this.partner.position);
-    _to.y += dims.radius * (1 / Math.max(0.5, this.partner.groundY) - 1);
+    _to.y += REST_GAP + dims.radius * (1 / Math.max(0.5, this.partner.groundY) - 1);
     motor.teleport(_to, true);
     let fits = motor.resizeBody(dims);
     if (!fits) {

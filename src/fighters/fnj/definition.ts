@@ -13,7 +13,7 @@ import { duoPortrait } from './view/portrait';
 
 export const fnj: FighterDefinition = {
   id: 'fnj', displayName: 'F&J',
-  body: { radius: 0.4, standingHeight: F_HEIGHT, lowHeight: 1, tetherOrigin: 1.5 },
+  body: { radius: 0.45, standingHeight: F_HEIGHT, lowHeight: 1.1, tetherOrigin: 1.68 },
   capabilities: { sprint: true, slide: true, roll: true, airRoll: true },
   ui: {
     accent: '#49dbff', accent2: '#ffcb39', decor: null,

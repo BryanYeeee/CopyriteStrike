@@ -2,12 +2,12 @@
 import type { Vector3 } from 'three';
 import { clamp } from '../../../core/math';
 
-export const F_HEIGHT = 2;
-export const J_BODY = { standingHeight: 1.24, radius: 0.35, lowHeight: 0.8 };
+export const F_HEIGHT = 2.24;
+export const J_BODY = { standingHeight: 1.42, radius: 0.4, lowHeight: 0.9 };
 export const BLUE_J_BODY = { standingHeight: 2.4, radius: 0.39, lowHeight: 1.2 };
 
 /** Used before the sim has published a slot (character select, the first frame). */
-export const REST = { spacing: 1.2, lane: Math.PI / 4 };
+export const REST = { spacing: 1.7, lane: Math.PI / 4 };
 
 /** Leader speeds (m/s) between which the partner's outward angle closes. */
 const FAN_FROM = 1;

@@ -6,8 +6,8 @@ const { spacing, lane } = REST;
 
 it('puts J to the right and a little behind F, and F to the left of J', () => {
   const j = slot(new Vector3(), 0, sideOf(false), spacing, lane, new Vector3());
-  expect(j.x).toBeCloseTo(1.11, 2);
-  expect(j.z).toBeCloseTo(0.46, 2);
+  expect(j.x).toBeCloseTo(1.57, 2);
+  expect(j.z).toBeCloseTo(0.65, 2);
   const f = slot(new Vector3(), 0, sideOf(true), spacing, lane, new Vector3());
   expect(f.x).toBeCloseTo(-j.x);
   expect(f.z).toBeCloseTo(j.z);

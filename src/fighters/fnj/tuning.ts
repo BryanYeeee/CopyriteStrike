@@ -3,7 +3,7 @@ import { defineSection, num, type SectionValues } from '../../config/params';
 export const formationSection = defineSection({
   id: 'formation', label: 'Formation', scope: 'fighter', order: 49, collapsed: true,
   params: {
-    spacing: num('Spacing', 1.2, 0.8, 2.5, 0.05, 'm'),
+    spacing: num('Spacing', 1.7, 0.8, 3.5, 0.05, 'm'),
     laneAngle: num('Lane angle', 45, 0, 90, 1, '°'),
     fanTime: num('Angle opens or closes in', 0.18, 0, 0.6, 0.01, 's'),
     catchUp: num('Partner catch-up speed', 20, 5, 40, 0.5, 'm/s'),
@@ -49,8 +49,8 @@ export const comboSection = defineSection({
     windup: num('Windup', 0.15, 0.08, 0.4, 0.01, 's', { applies: 'next-action' }),
     delay: num('Partner windup', 0.32, 0.05, 0.7, 0.01, 's', { applies: 'next-action' }),
     recovery: num('Recovery', 0.22, 0.12, 0.6, 0.01, 's', { applies: 'next-action' }),
-    swordReach: num('Sword reach', 2.25, 1, 4, 0.05, 'm'),
-    fistReach: num('Punch reach', 3.65, 1, 7, 0.05, 'm'),
+    swordReach: num('Sword reach', 2.6, 1, 4, 0.05, 'm'),
+    fistReach: num('Punch reach', 4.2, 1, 7, 0.05, 'm'),
     swordDamage: num('Slash damage', 5, 0, 25, 0.5, '%'),
     fistDamage: num('Punch damage', 6, 0, 25, 0.5, '%'),
     setupSpeed: num('Opening hit knockback', 1, 0, 10, 0.25, 'm/s'),
