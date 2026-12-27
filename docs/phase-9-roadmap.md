@@ -108,7 +108,7 @@
 
 ### [ ] T131 — Tendril, the grass whip and the bat
 **Read:** §3 (Tendril), §9.1 (LMB), §9.3 (Big).
-**Scope:** `view/Tendril.ts`; the four whip strokes with the tipper; J's bat big with the twirl, the leg kick and the swing-through, placing the enemy at the tip; the demon → grass sandwich. J's grass assist is still punches here.
+**Scope:** `view/Tendril.ts`; the four whip strokes with the tipper; J's bat big with the twirl, the leg kick and the swing-through, placing the enemy at the tip; the demon → grass sandwich. J's grass assist is a temporary stand-in here; T133 replaces it with the spiky ball, his only attack in this pair.
 
 **Tests:** §18 "Grass" (tipper) and "Sandwich" for demon → grass; the tendril allocates nothing per frame.
 

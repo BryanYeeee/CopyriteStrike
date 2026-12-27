@@ -119,7 +119,7 @@ Folders appear with their first files. Keep files to about 300 lines. Pure math 
 
 ### 4.2 Moving together
 - **Standing or attacking:** the partner faces along its lane.
-- **Running:** both face the way they run. The partner's outward angle fades out as speed goes from 1 to 4 m/s and back in as they stop, over `fanTime`. *(provisional: running sideways at 45° would look broken)*
+- **Running:** both face the way they run. The partner's outward angle fades out as speed goes from 1 to 4 m/s and back in as they stop, over `fanTime`.
 - **Turning:** the partner doesn't swing rigidly on the end of a stick. It runs to its slot at up to `catchUp` m/s with its own stride and turn, so a quick turn reads as J scampering round. Beyond `leash` it snaps to the slot.
 - In the air it keeps the leader's height. `constrain` still applies.
 
@@ -226,7 +226,7 @@ Times are windup / strike / recovery in seconds, at normal speed. Damage in %, k
 - **Tipper:** contact in the last `tipZone` metres deals `tipDamage` and launches (7+18, 30°), with a white crack, a leaf burst and a sharper hitstop.
 - Drawn with a `Tendril`: a bend travels from hand to tip during the strike and straightens on the contact tick.
 
-**J's assist in this pair is different: the spiky ball.** His whole hand is a morningstar on a stretched arm, whirling 360° around him for as long as LMB is held.
+**J's assist in this pair is different: the spiky ball.** His whole hand is a morningstar on a stretched arm, whirling 360° around him for as long as LMB is held. With F leading this pair, it is his only attack: he never punches.
 - It hits everything within `orbitRadius` every `orbitTick` (1.5 %, a tiny push). It covers the close range the whip can't.
 - **Big: the flail.** The orbit tightens for 0.2 s, then the ball flies at the mark (or the nearest visible enemy within `flailRange`; he aims for you). It hits for 6 %, hooks them and drags them back to 2 m in front of F with a 0.5 s stun.
 
@@ -276,7 +276,7 @@ Red slash trails with dripping sparks, a longer hitstop, camera shake.
 **J's assist:** the beat is slow, so he throws **two** quick punches per beat to fill the gaps.
 **Big: the bat.** His arms become one big baseball bat. He twirls it (0.25 s), lifts his front leg (0.15 s) and steps through a full swing (0.12 s) that meets the popped-up enemy: 8 %, a comic crack. The enemy flies straight to `tipZone / 2` inside the grass sword's reach along F's front and is stunned 0.5 s on arrival.
 
-**RMB: Blood Cleave** *(provisional: the user hasn't described a demon RMB)*. Hold to heave the sword overhead, up to `cleaveCharge`; release to split the ground. A line of red cracks runs `cleaveLength` ahead and pops enemies up. Damage and pop grow with the charge. It is slow on purpose, and haste shortens it.
+**RMB: Blood Cleave** (kept for now; §17). Hold to heave the sword overhead, up to `cleaveCharge`; release to split the ground. A line of red cracks runs `cleaveLength` ahead and pops enemies up. Damage and pop grow with the charge. It is slow on purpose, and haste shortens it.
 
 `fnj.demon`: reach 3.9 m · batDamage 8 · batSpeed 34 m/s · batStun 0.5 s · cleaveMin 0.35 s · cleaveCharge 1 s · cleaveLength 6 m · cleaveDamage 14 (→ 24 charged) · cleavePop 14 m/s
 
@@ -403,19 +403,22 @@ J leaves F and goes wild in the air.
 - In the Suit: LMB "Left", RMB "Right", both "Clap" with its charge; Space hints "Hold: elbow drop". In Blue Form: LMB "Flurry", RMB "Arms".
 - Slots that can't act read "—". **Tags:** HASTE, SUIT, BLUE, LAUNCH.
 
-## 17. Provisional choices
-1. **Lane sides.** J is angled 45° to F's right and F 45° to J's left. The brief also says F sits to the *right* after a swap, but if nobody moves he can only be on the left, which is what its J section says.
-2. The partner's 45° angle closes while running (§4.2).
-3. Automatic circling is removed (§2).
-4. Blood Cleave, the demon sword's RMB (§9.3).
-5. In the grass pair J's close-range assist is the spinning ball, not punches.
-6. Partner big attacks place the enemy; the same moves by hand launch them (§10).
-7. `bigEvery` is 3 for the demon sword and 5 for the others.
-8. Haste can't be recast while it runs, and has no other cooldown.
-9. The snare has no time limit.
-10. Time limits and cooldowns for the Suit, Blue Form and Launch F.
-11. F can't be hurt while J is blue.
-12. Blue Form keeps the current blue model's face, with wings, spikes and a tail added.
+## 17. Settled and provisional choices
+**Settled by the user (2026-12-26). Don't reopen these:**
+- J stands to F's right and F to J's left, each angled 45° outward. A swap is only the camera, so it feels like two real characters.
+- The 45° angle closes while running and opens again when they stop or attack (§4.2).
+- No automatic circling (§2).
+- In the grass pair with F leading, J attacks **only** with the spiky ball: the orbit and the flail, never punches (§9.1).
+- Blood Cleave is the demon sword's RMB for now (§9.3). The user plans to add something to it later, so keep `Cleave.ts` self-contained.
+
+**Provisional:**
+1. Partner big attacks place the enemy; the same moves by hand launch them (§10).
+2. `bigEvery` is 3 for the demon sword and 5 for the others.
+3. Haste can't be recast while it runs, and has no other cooldown.
+4. The snare has no time limit.
+5. Time limits and cooldowns for the Suit, Blue Form and Launch F.
+6. F can't be hurt while J is blue.
+7. Blue Form keeps the current blue model's face, with wings, spikes and a tail added.
 
 ## 18. Tests
 Sim tests sit beside each part (`*.sim.test.ts`), pure math in `*.test.ts`.
