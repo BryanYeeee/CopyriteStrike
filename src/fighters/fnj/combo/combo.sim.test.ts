@@ -61,7 +61,7 @@ describe('the combo', () => {
     expect(progress()).toBeCloseTo(2 / 5);
     tap('d1');
     sim.run(0.1);
-    expect(progress()).toBeCloseTo(2 / 5);
+    expect(progress()).toBeCloseTo(2 / 4); // F's big attacks come every 4
     tap('d2');
     expect(progress()).toBeUndefined();
   });

@@ -150,28 +150,32 @@
 
 *Progress:* the orbit (`combo/Orbit`), the flail (`combo/bigs/Flail`), `BallView` and the grass → night set-up are in, and the loop is tested all the way round. *Deviations:* LMB while F holds a snare has J pelt whoever is pinned with the ball, without dragging them; strokes lunge up to `chaseLunge` at the mark at any time, not only after a big attack, or a demon swing from 80 % would end the combo. *Tuning:* from about 40 %, repeated whip cracks launch them out of the flail's range.
 
-*Checkpoint 3 changes (the user's calls):* the grass sword, flail and snare reach five times as far; the snare never breaks while RMB is held; big attacks always come out on their beat, F pauses for them, and a closing ring and tile 2 show when to swap (`swapPause`); the whip is the sword's own blade (`view/LivingBlade`, replacing the separate tendril); every stroke and big attack has its own full-body motion (`view/moves`, `view/jMoves`), which closes the "poses" items left open in T128–T132.
+*Checkpoint 3 changes (the user's calls):* the grass sword, flail and snare reach five times as far; the snare never breaks while RMB is held; big attacks always come out on their beat, F pauses for them, and a closing ring and tile 2 show when to swap (`swapPause`); the whip is the sword's own blade (`view/LivingBlade`, replacing the separate tendril); every stroke and big attack has its own full-body motion (`view/moves`, `view/jMoves`), which closes the "poses" items left open in T128–T132. The bat swings level, all the way round him, with a trail.
 
 ⏸ **Checkpoint 3: the full loop.** This is the kit's core; spend the review here. Try:
 - The full rotation on one dummy, swapping on every big attack.
 - The same without ever swapping, one sword at a time.
 - Snare, then hold LMB; yank into the ball; several enemies at once (F8).
 
-### [ ] T134 — Leading as J
+### [x] T134 — Leading as J
 **Read:** §10.
 **Scope:** J's five-stroke flurry; F's answers with each sword and his three big attacks; `BallSpin`, `Hammer` and `Bat` on RMB, aimed by hand and launching; 1 in the middle of a combo hands the beat over.
 
 **Tests:** F's answers use the active sword and alternate; each F big lands the enemy inside J's matching RMB; the ball grows while held and always comes back.
 
-**Done when:** J is as complete to play as F: hold LMB for the slurry, and use RMB on whatever F sets up.
+**Done when:** J is as complete to play as F: hold LMB for the flurry, and use RMB on whatever F sets up.
 
-### [ ] T135 — Bat into grass
+*Deviations:* F's big attacks come every 4 of J's beats whatever the sword (`bigEveryJ`), and J pauses for them with the same ring as in F's lead, but round J and on the RMB tile, since RMB is what they set up. RMB pressed early waits for them. F's demon pop is a crack in the ground reaching 30 m, because his demon swings knock high-percent enemies out of any short range. The ball's throw reaches 45 m, to match the flail. Checked by sim tests and frame strips; pointer lock doesn't engage in the in-app browser.
+
+### [x] T135 — Bat into grass
 **Read:** §10 ("Bat into grass").
 **Scope:** the chase window after a bat launch, F's automatic snare out of the air, the slam and the short hold; the baseball polish (twirl, leg kick, follow-through, watching it fly).
 
 **Tests:** the snare catches a launched dummy within the window and range and not outside them; holding RMB extends the pin.
 
 **Done when:** J bats the dummy away, 2, and F's sword snatches it out of the air and slams it down.
+
+*Deviation:* `chaseRange` is 60 m, not 16, to match the five-times grass sword: a hard bat hit is past 16 m well inside the window. 1 works while F holds them, so you can take him over mid-snare.
 
 ⏸ **Checkpoint 4: both sides.** Try:
 - Every pair as J: LMB, RMB, tap and hold.

@@ -1,26 +1,42 @@
-// RMB: the active pair's heavy move. Grass: snare. Night: haste. Demon: Blood Cleave. J's come with T134.
+// RMB: the active pair's heavy move. F: snare, haste, Blood Cleave. J: ball, hammer, bat (`Shapes`).
 import type { Combatant } from '../../../combat/types';
 import type { ButtonState } from '../../../input/actions';
 import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
 import { ATTACK_STATES } from '../actionRules';
 import type { Arsenal } from '../arsenal/Arsenal';
+import type { PairId } from '../arsenal/pairs';
+import type { Combo } from '../combo/Combo';
 import type { Duo } from '../duo/Duo';
-import { CLEAVER, HAMMER, SABRE, WHIP } from '../icons';
-import { demonSection, grassSection, nightSection, type DemonTuning, type GrassTuning, type NightTuning } from '../tuning';
+import { BALL, BAT, CLEAVER, HAMMER, SABRE, WHIP } from '../icons';
+import {
+  demonSection, flurrySection, grassSection, nightSection,
+  type DemonTuning, type FlurryTuning, type GrassTuning, type NightTuning,
+} from '../tuning';
 import { Cleave } from './Cleave';
 import { Haste } from './Haste';
+import { Shapes } from './Shapes';
 import { Snare } from './Snare';
+
+const F_FACE = { grass: ['Snare', WHIP], night: ['Haste', SABRE], demon: ['Cleave', CLEAVER] } as const;
+const J_FACE = { grass: ['Ball', BALL], night: ['Hammer', HAMMER], demon: ['Bat', BAT] } as const;
 
 export class HeavyMove implements AbilityModule {
   readonly id = 'fnj.heavy';
-  /** Each sword's values, for the combo and J's big attacks too. */
+  /** Each sword's values, for the combo and the big attacks too. */
   grass!: GrassTuning;
   night!: NightTuning;
   demon!: DemonTuning;
+  flurry!: FlurryTuning;
+  /** Swings F owes J's last blow; the combo takes them. */
+  answers = 0;
   private ctx!: AbilityContext;
+  private pair: PairId = 'grass';
+  /** RMB pressed while F was setting someone up. */
+  private queued = false;
   private readonly haste = new Haste();
   private readonly cleave = new Cleave();
   private readonly snare = new Snare();
+  private readonly shapes = new Shapes();
   private readonly state: AbilityStatus = { label: '—', icon: HAMMER, active: false, cooldown: 0 };
 
   init(ctx: AbilityContext): void {
@@ -28,10 +44,19 @@ export class HeavyMove implements AbilityModule {
     this.grass = ctx.tuning.register(grassSection, { owner: ctx.def.id });
     this.night = ctx.tuning.register(nightSection, { owner: ctx.def.id });
     this.demon = ctx.tuning.register(demonSection, { owner: ctx.def.id });
+    this.flurry = ctx.tuning.register(flurrySection, { owner: ctx.def.id });
   }
 
-  /** F's hands are busy: the combo and both swaps wait. */
-  get busy(): boolean { return this.haste.casting || this.cleave.busy || this.snare.busy; }
+  /** The leader's hands are busy: the combo waits. */
+  get busy(): boolean { return this.haste.casting || this.cleave.busy || this.snare.busy || this.shapes.busy; }
+  /** 1 waits. F snaring by himself doesn't need the player to stay J. */
+  get holdsLead(): boolean { return this.busy && !this.snare.alone; }
+  /** 2 waits. */
+  get holdsPair(): boolean { return this.haste.casting || this.cleave.busy || this.snare.busy || this.shapes.pending; }
+
+  /** J is using his shape by hand. */
+  get byHand(): boolean { return this.shapes.busy; }
+  get struck(): Combatant | null { return this.shapes.struck; }
 
   /** Whoever F has on the floor: J may still attack. */
   get pinned(): Combatant | null { return this.snare.pinned; }
@@ -39,28 +64,56 @@ export class HeavyMove implements AbilityModule {
   /** Multiplies the beat, whoever leads and whatever the sword. */
   get attackRate(): number { return this.haste.left > 0 ? this.night.hasteRate : 1; }
 
+  /** F's big attack: haste, without stopping J. */
+  hasten(ctx: AbilityContext): void { this.haste.start(ctx, this.night); }
+
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
-    const { haste, cleave, snare, grass, night, demon, state } = this;
+    const { haste, cleave, snare, shapes, state } = this;
     const duo = ctx.module<Duo>('fnj.duo')!;
+    const combo = ctx.module<Combo>('fnj.combo');
+    const { jLeads } = duo;
+    const rate = this.attackRate;
     const ready = ATTACK_STATES.includes(ctx.motor.snapshot.stateId);
     if (!ready) {
       haste.drop(ctx);
       cleave.drop(ctx);
+      shapes.drop(ctx);
+      this.queued = false;
+      this.answers = 0;
     }
-    haste.update(ctx, night, dt);
-    cleave.update(ctx, demon, button.held, this.attackRate, dt * this.attackRate);
-    snare.update(ctx, duo, grass, button.held, ready, this.attackRate, dt * this.attackRate);
-    const pair = duo.jLeads ? null : ctx.module<Arsenal>('fnj.arsenal')!.pair.id;
-    const canSnare = pair === 'grass', canHaste = pair === 'night', canCleave = pair === 'demon';
-    if (button.pressed && ready && !this.busy && ctx.gate.allows('heavy')) {
-      if (canSnare) snare.begin(ctx, grass, this.attackRate);
-      else if (canHaste) haste.begin(ctx, night);
-      else if (canCleave) cleave.begin(ctx, demon, this.attackRate);
+    haste.update(ctx, this.night, dt);
+    cleave.update(ctx, this.demon, button.held, rate, dt * rate);
+    snare.update(ctx, duo, this.grass, button.held, ready, rate, dt * rate);
+    const answers = shapes.update(ctx, this, button.held, dt);
+    if (answers) this.answers = answers;
+    const pair = ctx.module<Arsenal>('fnj.arsenal')!.pair.id;
+    if (pair !== this.pair) {
+      this.pair = pair;
+      // Bat into grass: F has the whip, and someone is still in the air.
+      const chased = shapes.chased && pair === 'grass' && jLeads && !snare.busy ? shapes.follow(ctx) : null;
+      if (chased) snare.snatch(ctx, duo, this.grass, this.flurry, chased, rate);
     }
-    state.label = canSnare ? 'Snare' : canHaste ? 'Haste' : canCleave ? 'Cleave' : '—';
-    state.icon = canSnare ? WHIP : canHaste ? SABRE : canCleave ? CLEAVER : HAMMER;
-    state.active = canHaste ? haste.casting || haste.left > 0 : canCleave ? cleave.busy : snare.busy;
-    state.progress = canHaste && haste.left > 0 ? Math.min(1, haste.left / night.hasteTime) : cleave.power || undefined;
+    if (button.pressed) this.queued = true;
+    if (!jLeads || !combo?.serving) {
+      if (this.queued && ready && !this.busy && ctx.gate.allows('heavy')) this.begin(ctx, duo, rate);
+      this.queued = false;
+    }
+    [state.label, state.icon] = (jLeads ? J_FACE : F_FACE)[pair];
+    state.active = this.busy || (pair === 'night' && !jLeads && haste.left > 0);
+    state.tint = undefined;
+    state.progress = pair === 'night' && haste.left > 0 ? Math.min(1, haste.left / this.night.hasteTime)
+      : cleave.power || shapes.power || undefined;
+    if (combo?.cue !== 'heavy') return;
+    state.label = 'Now!';
+    state.active = true;
+    state.tint = '#ffcb39';
+  }
+
+  private begin(ctx: AbilityContext, duo: Duo, rate: number): void {
+    if (duo.jLeads) this.shapes.begin(ctx, duo, this, this.pair);
+    else if (this.pair === 'grass') this.snare.begin(ctx, duo, this.grass, rate);
+    else if (this.pair === 'night') this.haste.begin(ctx, this.night);
+    else this.cleave.begin(ctx, this.demon, rate);
   }
 
   statusTag(): string | null { return this.haste.left > 0 ? 'HASTE' : null; }
@@ -70,7 +123,10 @@ export class HeavyMove implements AbilityModule {
     this.haste.reset(this.ctx);
     this.cleave.reset();
     this.snare.reset(this.ctx);
-    this.state.active = false;
+    this.shapes.halt();
+    this.pair = 'grass';
+    this.queued = this.state.active = false;
+    this.answers = 0;
     this.state.progress = undefined;
   }
 

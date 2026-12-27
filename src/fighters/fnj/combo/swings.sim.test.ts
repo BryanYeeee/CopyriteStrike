@@ -32,16 +32,16 @@ it('keeps every sword’s own speed whoever leads', () => {
   for (const sword of [0, 1, 2]) {
     const f = starts(sword, false), j = starts(sword, true);
     expect(j.gaps.length).toBeGreaterThan(1);
-    // F leading stops for J's big attack; compare the run-up to it.
-    j.gaps.slice(0, sword === 2 ? 2 : 4).forEach((gap, i) => expect(Math.abs(gap - f.gaps[i]!)).toBeLessThan(0.04));
+    // Both stop for the big attacks; compare the run-up to them.
+    j.gaps.slice(0, [2, 4, 1][sword]).forEach((gap, i) => expect(Math.abs(gap - f.gaps[i]!)).toBeLessThan(0.04));
   }
   expect(starts(2, true).gaps[0]).toBeGreaterThan(3 * starts(1, true).gaps[0]!);
 });
 
 it('leaves J’s flurry at its own speed, and hastes both', () => {
-  const night = starts(1, true, false, 2), demon = starts(2, true, false, 2);
+  const night = starts(1, true, false, 1.2), demon = starts(2, true, false, 1.2);
   expect(demon.punches.length).toBe(night.punches.length);
-  const hasted = starts(2, true, true, 2);
+  const hasted = starts(2, true, true, 1.2);
   expect(hasted.gaps[0]).toBeCloseTo(demon.gaps[0]! / 1.6, 1);
   expect(hasted.punches.length).toBeGreaterThan(demon.punches.length);
 });

@@ -57,7 +57,7 @@ export class Duo implements AbilityModule {
     // A roll is waited out.
     if (!SWAP_STATES.includes(stateId) && !ROLLS.includes(stateId)) this.queued = false;
     let yaw = self.facingYaw;
-    if (this.queued && ctx.gate.allows('swap') && !combo?.contactPending && !ctx.module<HeavyMove>('fnj.heavy')?.busy) {
+    if (this.queued && ctx.gate.allows('swap') && !combo?.contactPending && !ctx.module<HeavyMove>('fnj.heavy')?.holdsLead) {
       this.queued = false;
       yaw = this.trade(ctx, yaw);
     }

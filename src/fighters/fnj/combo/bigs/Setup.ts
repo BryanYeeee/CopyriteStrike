@@ -35,11 +35,12 @@ export class Setup {
    * Flies them to `point`, however hurt or heavy, and stuns them there. Call it after the hit,
    * which clears any reel.
    */
-  send(speed: number, stun: number): void {
+  send(speed: number, stun: number, popUp = 0): void {
     const { target, reel } = this;
     if (!target) return;
     reel.speed = speed;
     reel.stun = stun;
+    reel.popUp = popUp;
     reel.timeLeft = reel.point.distanceTo(target.position) / speed + LATE;
     target.tether = null;
     target.reel = reel;

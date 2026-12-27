@@ -22,15 +22,19 @@ export class Haste {
       this.cast -= dt;
       if (this.cast > 1e-9) return;
       this.cast = 0;
-      this.left = t.hasteTime;
       ctx.gate.end('heavy');
-      this.emit(ctx, 'on', t.hasteTime);
+      this.start(ctx, t);
     } else if (this.left > 0) {
       this.left -= dt;
       if (this.left > 1e-9) return;
       this.left = 0;
       this.emit(ctx, 'end', 0);
     }
+  }
+
+  start(ctx: AbilityContext, t: NightTuning): void {
+    this.left = t.hasteTime;
+    this.emit(ctx, 'on', t.hasteTime);
   }
 
   /** Interrupted before it took effect. Haste already running is kept. */

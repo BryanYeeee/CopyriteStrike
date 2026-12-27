@@ -31,6 +31,14 @@ export function reachTo(ctx: AbilityContext, c: Combatant, origin: Vector3, reac
   return distance;
 }
 
+/** Whoever is under the crosshair, or the nearest to it within `assist` degrees. `eye`: where the range is measured from. */
+export function pick(ctx: AbilityContext, eye: Vector3, range: number, assist: number): Combatant | null {
+  const fair = (c: Combatant): boolean => reachTo(ctx, c, eye, range) < Infinity;
+  const { target, origin, dir } = ctx.aim;
+  if (target && fair(target)) return target;
+  return ctx.combat.findInCone(origin, dir, assist, range, ctx.self.id, fair);
+}
+
 /** Whether `c` stands in the last `zone` metres of the reach. */
 export function atTip(c: Combatant, origin: Vector3, reach: number, zone: number): boolean {
   return bodyPoint(c, origin.y, _point).distanceTo(origin) >= reach - zone;

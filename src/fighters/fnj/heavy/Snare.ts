@@ -3,16 +3,16 @@
 // letting go frees them (or F being launched): not distance, walls or a roll.
 import { Vector3 } from 'three';
 import type { Combatant, HitSpec, Reel } from '../../../combat/types';
-import { areAllies } from '../../../combat/CombatWorld';
 import { facingDirection, yawFromDirection } from '../../../movement/states/common';
 import { SOLIDS } from '../../../physics/collisionGroups';
 import { createHit } from '../../../physics/PhysicsWorld';
 import type { AbilityContext } from '../../types';
 import { ATTACK_STATES } from '../actionRules';
-import { reachTo } from '../combo/targeting';
+import { feetOf } from '../combo/bigs/aheadOfF';
+import { pick, reachTo } from '../combo/targeting';
 import type { Duo } from '../duo/Duo';
 import { SIZE } from '../duo/formation';
-import type { GrassTuning } from '../tuning';
+import type { FlurryTuning, GrassTuning } from '../tuning';
 
 const DOWN = new Vector3(0, -1, 0);
 const _eye = new Vector3();
@@ -36,6 +36,9 @@ export class Snare {
   private pressed = 0;
   private wait = 0;
   private missed = false;
+  /** F's own doing, after J's bat: how far he reaches, and how long he holds on. */
+  private solo: FlurryTuning | null = null;
+  private readonly feet = new Vector3();
   private target: Combatant | null = null;
   private floor: number | null = null;
   private readonly held = new Vector3();
@@ -48,16 +51,33 @@ export class Snare {
   };
 
   get busy(): boolean { return this.phase !== 'off'; }
+  /** F is doing it by himself, whoever leads. */
+  get alone(): boolean { return this.busy && !!this.solo; }
   /** Whoever is pinned to the floor. */
   get pinned(): Combatant | null { return this.phase === 'hold' ? this.target : null; }
 
-  begin(ctx: AbilityContext, t: GrassTuning, rate: number): void {
+  begin(ctx: AbilityContext, duo: Duo, t: GrassTuning, rate: number): void {
+    this.solo = null;
+    this.feet.copy(feetOf(ctx, duo, false));
+    this.lash(ctx, t, pick(ctx, this.eye(), t.snareRange, t.snareAssist), rate);
+  }
+
+  /** F alone snares someone J has batted away, out of the air (§10). */
+  snatch(ctx: AbilityContext, duo: Duo, t: GrassTuning, solo: FlurryTuning, target: Combatant, rate: number): void {
+    this.feet.copy(feetOf(ctx, duo, false));
+    if (ctx.combat.get(target.id) !== target || reachTo(ctx, target, this.eye(), solo.chaseRange) === Infinity) return;
+    this.solo = solo;
+    this.lash(ctx, t, target, rate);
+  }
+
+  private lash(ctx: AbilityContext, t: GrassTuning, target: Combatant | null, rate: number): void {
     this.enter('lash');
     this.pressed = 0;
-    this.target = this.find(ctx, t);
+    this.target = target;
     ctx.gate.begin('heavy', () => this.drop(ctx));
-    if (this.target) this.middle(this.target, _at);
-    else _at.copy(this.eye(ctx)).addScaledVector(ctx.aim.dir, t.snareRange);
+    // Ahead of someone in flight.
+    if (target) this.middle(target, _at).addScaledVector(target.velocity, this.solo ? t.snareLash : 0);
+    else _at.copy(this.eye()).addScaledVector(ctx.aim.dir, t.snareRange);
     const duration = t.snareLash + t.snareMiss;
     ctx.events.emit('ability:used', {
       ability: 'fnj.slash', variant: this.target ? 'snare' : 'snare-free',
@@ -70,14 +90,15 @@ export class Snare {
     if (!this.busy) return;
     this.time += dt;
     this.pressed += dt / rate;
+    this.feet.copy(feetOf(ctx, duo, false));
     if (this.phase === 'recover') {
       if (this.time < this.wait - EPS) return;
       this.finish(ctx);
-      if (held && this.missed && ready) this.begin(ctx, t, rate); // still held: he keeps trying
+      if (held && this.missed && ready && !this.solo) this.begin(ctx, duo, t, rate); // still held: he keeps trying
       return;
     }
     if (this.phase === 'lash') {
-      this.face(ctx);
+      this.face(ctx, duo);
       if (this.time >= t.snareLash - EPS) this.wrap(ctx, t, rate);
       return;
     }
@@ -100,16 +121,17 @@ export class Snare {
       }
       return;
     }
-    this.face(ctx);
+    this.face(ctx, duo);
     if (this.phase === 'lift') this.lift(ctx, duo, t, target, held, rate);
     else if (this.phase === 'slam') this.slam(ctx, t, target, dt);
-    else if (!held || (t.maxHold > 0 && this.time >= t.maxHold - EPS)) this.recover(ctx, t.snareRecovery);
+    else if ((!held && !(this.solo && this.time < this.solo.chaseHold - EPS)) || (t.maxHold > 0 && this.time >= t.maxHold - EPS)) this.recover(ctx, t.snareRecovery);
   }
 
   private wrap(ctx: AbilityContext, t: GrassTuning, rate: number): void {
-    const target = this.target ??= this.find(ctx, t);
+    const range = this.solo?.chaseRange ?? t.snareRange;
+    const target = this.target ??= this.solo ? null : pick(ctx, this.eye(), range, t.snareAssist);
     if (!target || target.reel || ctx.combat.get(target.id) !== target ||
-      reachTo(ctx, target, this.eye(ctx), t.snareRange) === Infinity) {
+      reachTo(ctx, target, this.eye(), range) === Infinity) {
       this.target = null;
       this.recover(ctx, t.snareMiss);
       this.missed = true;
@@ -127,7 +149,7 @@ export class Snare {
   }
 
   private lift(ctx: AbilityContext, duo: Duo, t: GrassTuning, target: Combatant, held: boolean, rate: number): void {
-    if (!held && this.pressed < t.snareTap) {
+    if (!held && !this.solo && this.pressed < t.snareTap) {
       this.yank(ctx, duo, t, target);
       return;
     }
@@ -178,23 +200,13 @@ export class Snare {
     facingDirection(duo.partner.yaw, out).multiplyScalar(t.yankPlace).add(duo.partner.position);
   }
 
-  /** Under the crosshair, or the nearest to it. */
-  private find(ctx: AbilityContext, t: GrassTuning): Combatant | null {
-    const eye = this.eye(ctx);
-    const fair = (c: Combatant): boolean => !areAllies(ctx.self, c) && reachTo(ctx, c, eye, t.snareRange) < Infinity;
-    const { target, origin, dir } = ctx.aim;
-    if (target && fair(target)) return target;
-    // From the crosshair's own line; `fair` measures the range from him.
-    return ctx.combat.findInCone(origin, dir, t.snareAssist, t.snareRange, ctx.self.id, fair);
-  }
-
   private under(ctx: AbilityContext, c: Combatant): number | null {
     _at.copy(c.position).y += c.radius;
     return ctx.physics.raycast(_at, DOWN, DROP, SOLIDS, _hit) ? _at.y - _hit.distance : null;
   }
 
-  private eye(ctx: AbilityContext): Vector3 {
-    _eye.copy(ctx.self.position).y += EYE;
+  private eye(): Vector3 {
+    _eye.copy(this.feet).y += EYE;
     return _eye;
   }
 
@@ -203,7 +215,8 @@ export class Snare {
     return out;
   }
 
-  private face(ctx: AbilityContext): void {
+  private face(ctx: AbilityContext, duo: Duo): void {
+    if (duo.jLeads) return; // F's body turns by itself
     if (!ATTACK_STATES.includes(ctx.motor.snapshot.stateId)) return; // a roll keeps its own way
     if (this.target) _at.subVectors(this.target.position, ctx.self.position).setY(0);
     else _at.copy(ctx.intents.cameraForward).setY(0);

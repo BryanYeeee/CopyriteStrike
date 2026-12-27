@@ -47,15 +47,16 @@ export class Beat {
     return !!this.stroke || this.answers.some((a) => a.live);
   }
 
-  /** `gap` above 0 splits an ordinary answer into two, that far apart round the usual moment. */
+  /** Every `bigEvery`th beat asks for a big attack; the others only if they are `answered`.
+   * `gap` above 0 splits an ordinary answer into two, that far apart round the usual moment. */
   begin(table: readonly Stroke[], delay: number, bigEvery: number, answered: boolean, gap = 0): void {
     this.index = this.next % table.length;
     this.next = this.index + 1;
     const s = this.stroke = table[this.index]!;
     this.time = this.idle = 0;
     this.count++;
-    if (!answered) return;
     const big = bigEvery > 0 && this.count % bigEvery === 0;
+    if (!answered && !big) return;
     const at = contactAt(s) + delay * lengthOf(s);
     if (big || gap <= 0) {
       this.answer(at, big);

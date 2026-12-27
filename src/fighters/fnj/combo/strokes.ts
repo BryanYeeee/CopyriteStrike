@@ -40,11 +40,17 @@ const DEMON: readonly Stroke[] = [
 const GRASS: readonly Stroke[] = [
   stroke(0.16, 0.12, 0.2, 4), stroke(0.16, 0.12, 0.2, 4), stroke(0.16, 0.12, 0.2, 4), stroke(0.16, 0.12, 0.2, 4),
 ];
-/** Stands in for J's flurry (T134). */
-const JABS: readonly Stroke[] = [stroke(0.09, 0.07, 0.12, 2.5)];
+/** J's flurry, the same in every shape (§10). */
+const FLURRY: readonly Stroke[] = [
+  stroke(0.09, 0.07, 0.12, 2.5), // stretch jab, left
+  stroke(0.09, 0.07, 0.12, 2.5), // stretch jab, right
+  stroke(0.13, 0.09, 0.16, 3.5), // giant slap
+  stroke(0.14, 0.09, 0.18, 4), // long-leg roundhouse
+  stroke(0.18, 0.1, 0.26, 6, [7, 20, 35]), // double fists from above
+];
 
 export const F_STROKES: Readonly<Record<PairId, readonly Stroke[]>> = { grass: GRASS, night: NIGHT, demon: DEMON };
-export const J_STROKES = JABS;
+export const J_STROKES = FLURRY;
 
 /** Names a stroke for the presenters. `free`: at nobody, so its aim turns with the body. */
 export const strokeCue = (set: string, index: number, free: boolean): string => set + index + (free ? '-free' : '');
