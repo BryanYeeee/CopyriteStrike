@@ -12,6 +12,8 @@ export const combatSection = defineSection({
     bounceKeep: num('Floor bounce keep', 0.8, 0, 1.2, 0.05, '×'),
     bounceMinSpeed: num('Floor bounce from', 5, 0, 40, 0.5, 'm/s'),
     bounceMinUp: num('Floor bounce least rise', 13, 0, 40, 0.5, 'm/s'),
+    curseDamage: num('Curse damage per stack', 0.25, 0, 3, 0.05, '%'),
+    curseKnockback: num('Curse knockback per stack', 0.06, 0, 0.5, 0.01, '×'),
     aimRange: num('Aim range', 150, 20, 400, 5, 'm'),
     enemies: bool('Solo enemies (F8)', false),
     enemySpeed: num('Enemy pursuit', 16.2, 1, 24, 0.1, 'm/s'),

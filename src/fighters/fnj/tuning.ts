@@ -67,6 +67,12 @@ export const nightSection = defineSection({
   id: 'night', label: 'Night sword', scope: 'fighter', order: 55, collapsed: true,
   params: {
     reach: num('Reach', 4.2, 1, 10, 0.05, 'm'),
+    curseMax: int('Most curse stacks', 8, 1, 20),
+    curseTime: num('Curse lasts', 5, 0.5, 20, 0.25, 's'),
+    curseInterval: num('Curse ticks every', 0.5, 0.1, 2, 0.05, 's'),
+    hasteCast: num('Haste cast', 0.35, 0, 1.5, 0.01, 's'),
+    hasteTime: num('Haste lasts', 4, 0.5, 20, 0.25, 's'),
+    hasteRate: num('Haste attack speed', 1.6, 1, 3, 0.05, '×'),
   },
 });
 export type NightTuning = SectionValues<typeof nightSection>;

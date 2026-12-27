@@ -12,7 +12,7 @@ function setup(solids: Solid[] = []) {
   const sim = createSim({ def: fnj, level: testLevel(solids) });
   sim.place(0, 0, 0);
   const hits: GameEvents['combat:hit'][] = [];
-  sim.events.on('combat:hit', (e) => hits.push({ ...e }));
+  sim.events.on('combat:hit', (e) => { if (e.ability !== 'curse') hits.push({ ...e }); });
   const enemy = (id: string, x: number, z: number, teamId = 'enemy') => {
     const dummy = new TrainingDummy(sim.physics, sim.motor.baseTuning.collision, sim.combatTuning, sim.events,
       { position: [x, 0, z], yawDeg: 180 }, { id, teamId });

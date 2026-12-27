@@ -302,7 +302,8 @@ export class Fighter implements Combatant {
     const effects = this.services.combat.effectsFor(this.id);
     if (effects.root) out.push('ROOTED');
     if (effects.burn) out.push('BURNING');
-    if (effects.slow) out.push('SLOWED');
+    if (effects.curse && out.length < 3) out.push('CURSED');
+    if (effects.slow && out.length < 3) out.push('SLOWED');
     for (const { module } of this.abilities) {
       const tag = module.statusTag?.();
       if (tag && out.length < 3) out.push(tag);

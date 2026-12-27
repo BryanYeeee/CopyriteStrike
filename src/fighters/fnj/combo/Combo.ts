@@ -7,13 +7,15 @@ import { facingDirection, yawFromDirection } from '../../../movement/states/comm
 import { SOLIDS } from '../../../physics/collisionGroups';
 import { createHit } from '../../../physics/PhysicsWorld';
 import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
+import { ATTACK_STATES } from '../actionRules';
 import type { Arsenal } from '../arsenal/Arsenal';
+import type { Curse } from '../arsenal/Curse';
 import type { PairId } from '../arsenal/pairs';
 import type { Duo } from '../duo/Duo';
 import { SIZE } from '../duo/formation';
-import { VAULT } from '../duo/VaultState';
+import type { HeavyMove } from '../heavy/HeavyMove';
 import { FIST, SLASH } from '../icons';
-import { comboSection, nightSection, type ComboTuning, type NightTuning } from '../tuning';
+import { comboSection, type ComboTuning, type NightTuning } from '../tuning';
 import { ANSWER_WINDUP, Beat, type Answer } from './beat';
 import { contactAt, F_STROKES, J_STROKES, lengthOf, POKE, type Stroke } from './strokes';
 import { bodyPoint, reachTo, sweep } from './targeting';
@@ -24,7 +26,6 @@ const _toward = new Vector3();
 const _dir = new Vector3();
 const _wall = createHit();
 const _hits: Combatant[] = [];
-const ATTACK_STATES = ['ground', 'air', 'slide', VAULT];
 const SWORD_HEIGHT = 1.15 * SIZE;
 const SHOULDER_HEIGHT = 0.8 * SIZE;
 const FIST_SPARK = 0xff9a22;
@@ -34,8 +35,8 @@ const STANDOFF = 0.7;
 
 export class Combo implements AbilityModule {
   readonly id = 'fnj.combo';
-  /** Attack speed. Haste raises it (T129). */
-  rate = 1;
+  /** Attack speed: haste raises it, and the partner's answers with it. */
+  private rate = 1;
   private readonly beat = new Beat();
   private tuning!: ComboTuning;
   private night!: NightTuning;
@@ -54,7 +55,6 @@ export class Combo implements AbilityModule {
 
   init(ctx: AbilityContext): void {
     this.tuning = ctx.tuning.register(comboSection, { owner: ctx.def.id });
-    this.night = ctx.tuning.register(nightSection, { owner: ctx.def.id });
     this.offReset = ctx.events.on('combat:reset', ({ target }) => {
       if (this.mark?.id === target) this.mark = null;
     });
@@ -69,6 +69,9 @@ export class Combo implements AbilityModule {
     const { beat, state, tuning: t } = this;
     const duo = ctx.module<Duo>('fnj.duo')!;
     const arsenal = ctx.module<Arsenal>('fnj.arsenal')!;
+    const heavy = ctx.module<HeavyMove>('fnj.heavy')!;
+    this.night = heavy.night;
+    this.rate = heavy.attackRate;
     if (this.mark) {
       this.markLeft -= dt;
       if (this.markLeft <= 0 || ctx.combat.get(this.mark.id) !== this.mark) this.mark = null;
@@ -84,7 +87,7 @@ export class Combo implements AbilityModule {
       this.buffered = false;
       this.cancel(ctx);
     } else if (button.pressed) this.buffered = true;
-    if (canAttack && !beat.stroke && !arsenal.swapping && (button.held || this.buffered)) this.begin(ctx, duo);
+    if (canAttack && !beat.stroke && !arsenal.swapping && !heavy.casting && (button.held || this.buffered)) this.begin(ctx, duo);
     // The stroke's last tick counts too, or the facing would drop a tick between strokes.
     const swinging = !!beat.stroke;
     beat.advance(dt * this.rate, t.comboGap * this.rate);
@@ -245,6 +248,7 @@ export class Combo implements AbilityModule {
     for (const c of _hits) {
       bodyPoint(c, _origin.y, _point);
       ctx.combat.dealHit(c, hit, _toward.subVectors(_point, _origin), ctx.self.id, ability, _point);
+      if (!byJ && this.pairId === 'night') ctx.module<Curse>('fnj.curse')!.add(ctx, c);
     }
     _hits.length = 0;
   }

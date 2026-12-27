@@ -53,6 +53,8 @@ An ability fills a preallocated `HitSpec` from its live tuning at hit time. It n
 
 A `'bounce'` launch that meets the floor falling at `bounceMinSpeed` or more rebounds at `max(fall · bounceKeep, bounceMinUp)`, keeping its horizontal speed. It applies to the next contact only; a fighter who recovers from hitstun first loses it.
 
+**Curse** (`applyEffect` kind `'curse'`, F&J's night sword): the magnitude is a stack count. Each interval it deals `stacks · curseDamage` %, and every hit on the target launches `1 + stacks · curseKnockback` times faster, whoever deals it, except a `fixedLaunch`. The source caps the stacks. The victim's card shows `CURSED`.
+
 ## 4. Knockback (`knockback.ts`, pure, tested)
 ```
 P       = target.percent after this hit's damage is added (capped at 999)
@@ -169,6 +171,8 @@ Events: `architecture.md` §6.
 | bounceKeep | × | 0.8 | 0–1.2 |
 | bounceMinSpeed | m/s | 5 | 0–40 |
 | bounceMinUp | m/s | 13 | 0–40 |
+| curseDamage | % per stack | 0.25 | 0–3 |
+| curseKnockback | × per stack | 0.06 | 0–0.5 |
 | aimRange | m | 150 | 20–400 |
 | dummyWeight | — | 100 | 50–200 |
 | dummyGravity | m/s² | 30 | 5–80 |

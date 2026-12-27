@@ -1,6 +1,7 @@
 import type { FighterDefinition } from '../types';
 import { FNJ_RULES } from './actionRules';
 import { Arsenal } from './arsenal/Arsenal';
+import { Curse } from './arsenal/Curse';
 import { Combo } from './combo/Combo';
 import { Duo } from './duo/Duo';
 import { BLUE_J_BODY, F_BODY, SIZE } from './duo/formation';
@@ -31,7 +32,7 @@ export const fnj: FighterDefinition = {
     secondary: () => new HeavyMove(),
     primary: () => new Combo(),
   },
-  passives: [() => new HandVault()],
+  passives: [() => new HandVault(), () => new Curse()],
   actions: { rules: FNJ_RULES, busy: ['roll', 'airRoll'] },
   createPortraitSubject: duoPortrait,
   createPresenter: (ctx) => new DuoPresenter(ctx),

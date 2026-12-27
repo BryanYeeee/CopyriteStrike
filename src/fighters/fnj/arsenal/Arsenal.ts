@@ -3,6 +3,7 @@ import type { ButtonState } from '../../../input/actions';
 import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
 import type { Combo } from '../combo/Combo';
 import type { Duo } from '../duo/Duo';
+import type { HeavyMove } from '../heavy/HeavyMove';
 import { arsenalSection, type ArsenalTuning } from '../tuning';
 import { PAIRS, type Pair } from './pairs';
 
@@ -33,8 +34,9 @@ export class Arsenal implements AbilityModule {
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
     this.left = Math.max(0, this.left - dt);
     if (button.pressed) this.queued = true;
-    // A press waits for the leader's contact, or for the end of a roll.
-    const wait = ctx.module<Combo>('fnj.combo')?.contactPending || ROLLS.includes(ctx.motor.snapshot.stateId);
+    // A press waits for the leader's contact, haste to take effect, or the end of a roll.
+    const wait = ctx.module<Combo>('fnj.combo')?.contactPending || ctx.module<HeavyMove>('fnj.heavy')?.casting ||
+      ROLLS.includes(ctx.motor.snapshot.stateId);
     if (this.queued && !wait) {
       this.queued = false;
       this.left = this.tuning.swapTime;

@@ -12,6 +12,7 @@ import { findPair, PAIRS } from '../arsenal/pairs';
 import { fanAt, laneYaw, REST, sideOf, SIZE, slot } from '../duo/formation';
 import { FView } from './FView';
 import { JView } from './JView';
+import { NightAura } from './NightAura';
 
 const _dir = new Vector3();
 const _side = new Vector3();
@@ -31,6 +32,7 @@ export class DuoPresenter implements CharacterPresenter {
   private readonly f = new FView();
   private readonly j = new JView();
   private readonly trail = new SwordTrail();
+  private readonly aura = new NightAura();
   private readonly anim: AnimationTuning;
   private readonly unsubscribe: () => void;
   private jLeads = false;
@@ -41,7 +43,7 @@ export class DuoPresenter implements CharacterPresenter {
 
   constructor(ctx: PresenterContext) {
     this.anim = ctx.store.register(animationSection, { owner: ctx.def.id });
-    this.root.add(this.f.rig.root, this.j.rig.root, this.trail.mesh);
+    this.root.add(this.f.rig.root, this.j.rig.root, this.trail.mesh, this.aura.mesh);
     this.trail.setColor(PAIRS[0].spark);
     this.unsubscribe = ctx.events.on('ability:used', (e) => this.onAbility(e));
   }
@@ -53,6 +55,7 @@ export class DuoPresenter implements CharacterPresenter {
         if (!pair) return;
         this.f.blade.equip(pair.model);
         this.trail.setColor(pair.spark);
+        this.aura.onBlade = pair.id === 'night';
         return;
       }
       case 'fnj.windup':
@@ -65,6 +68,9 @@ export class DuoPresenter implements CharacterPresenter {
           this.initialized = false;
           this.stop();
         }
+        return;
+      case 'fnj.haste':
+        this.aura.haste(e.variant, e.duration ?? 0);
         return;
       case 'fnj.cancel':
         this.stop();
@@ -136,6 +142,7 @@ export class DuoPresenter implements CharacterPresenter {
     lead.update(snap, dt, this.anim, leadYaw, speed);
     partner.update(snap, dt, this.anim, partnerYaw, stride);
     this.trail.update(dt, this.f.sweeping, this.f.blade, BLADE_LENGTH);
+    this.aura.update(dt, this.f.rig.root, this.f.blade);
   }
 
   /** Each body turns on its own, so a swap never spins one of them. */
@@ -151,6 +158,7 @@ export class DuoPresenter implements CharacterPresenter {
   dispose(): void {
     this.unsubscribe();
     this.trail.dispose();
+    this.aura.dispose();
     this.f.dispose();
     this.j.dispose();
     this.root.removeFromParent();

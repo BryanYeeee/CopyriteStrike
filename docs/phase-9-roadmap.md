@@ -103,6 +103,8 @@
 
 **Done when:** a cursed dummy visibly rots, takes ticking damage and flies further; haste makes F a blur for four seconds.
 
+*Progress:* the curse, haste, their smoke (`CurseView`, `NightAura`, which also gives the night sword its T128 aura) and the `CURSED` and `HASTE` tags are in. 2 waits for the cast to take effect. Still open: the two-handed cast pose (character art).
+
 ### [ ] T130 — Demon sword, and night's big: grab and hammer
 **Read:** §7.4, §9.3 (LMB, J's assist, RMB), §9.2 (Big).
 **Scope:** the three heavy swings with J's two quick punches per beat; the `bigs/` interface (telegraph, contact, set-up) and the hammer; the first sandwich, night → demon; Blood Cleave.

@@ -20,7 +20,7 @@ function setup(distance = 1.2, wall = false, teamId = 'enemy') {
     { position: [0, 0, -distance], yawDeg: 180 }, { id: 'dummy', teamId });
   sim.combat.add(dummy);
   const hits: string[] = [];
-  sim.events.on('combat:hit', e => hits.push(e.ability));
+  sim.events.on('combat:hit', e => { if (e.ability !== 'curse') hits.push(e.ability); });
   function tap(code: string) {
     sim.input.press(code);
     sim.step();
