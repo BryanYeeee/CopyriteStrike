@@ -3,7 +3,7 @@ import { defineSection, num, type SectionValues } from '../../../config/params';
 export const blueSection = defineSection({
   id: 'blue', label: 'Blue Form (4 as J)', scope: 'fighter', order: 61, collapsed: true,
   params: {
-    blueTime: num('Lasts', 14, 1, 120, 1, 's'),
+    blueTime: num('Lasts', 20, 1, 120, 1, 's'),
     cooldown: num('Cooldown', 14, 0, 120, 1, 's', { hint: 'From being back beside F' }),
     size: num('How big', 2.3, 1, 5, 0.1, '×', { applies: 'next-action', hint: 'His body, and the ring his arms hold them in' }),
     flySpeed: num('Speed', 17, 2, 60, 0.5, 'm/s'),

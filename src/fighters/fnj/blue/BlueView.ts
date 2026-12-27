@@ -17,7 +17,7 @@ const Z = new Vector3(0, 0, 1);
 const PIVOT = 0.9;
 /** How quickly he comes round (1/s), and how far he leans into full speed (rad). */
 const TURN = 11;
-const LEAN = 0.6;
+const LEAN = 1.3;
 /** Never drawn steeper than about this (tan), so he can't flip over at the top of a climb. */
 const LEVEL = 0.6;
 /** The slow sway of his limbs, and his wings (rad/s). */
@@ -178,7 +178,7 @@ export class BlueView {
       const side = s > 0 ? 'R' : 'L';
       const slow = Math.sin(time * SWIM + 1.4 * s);
       // Hovering, both arms hang; going, one reaches ahead and the other trails; home bound, both reach.
-      const reach = dart > 0 ? 1 : going * (s > 0 ? 1 : -0.45), hang = 1 - Math.abs(reach);
+      const reach = dart > 0 ? 1 : going * (s > 0 ? 1 : -0.85), hang = 1 - Math.abs(reach);
       _to.copy(facing).multiplyScalar(reach + 0.12 * hang).addScaledVector(right, s * (0.2 + 0.25 * hang)).addScaledVector(top, -0.1 - 0.9 * hang + 0.06 * slow);
       rig.aim(`upperArm${side}`, _to, 1);
       _to.addScaledVector(facing, 0.45 * hang).addScaledVector(right, -s * 0.2).addScaledVector(top, 0.1 * slow);
@@ -189,9 +189,9 @@ export class BlueView {
       else _aim.copy(wild.aim(fist));
       this.grow(`upperArm${side}`, `foreArm${side}`, `hand${side}`, ARM.upper, ARM.fore, Math.max(whirl, wild.weight(fist)), whirl > 0 ? 0.6 * FIST : FIST);
       // Hovering, his knees are up a little; going, his legs trail.
-      _to.copy(facing).multiplyScalar(MathUtils.lerp(0.55, -0.6, going) + 0.06 * slow).addScaledVector(right, s * 0.22).addScaledVector(top, -0.8);
+      _to.copy(facing).multiplyScalar(MathUtils.lerp(0.55, -1, going) + 0.06 * slow).addScaledVector(right, s * 0.22).addScaledVector(top, MathUtils.lerp(-0.8, -0.3, going));
       rig.aim(`thigh${side}`, _to, 1);
-      _to.addScaledVector(facing, MathUtils.lerp(-0.85, -0.7, going)).addScaledVector(top, -0.1);
+      _to.addScaledVector(facing, MathUtils.lerp(-0.85, -0.7, going)).addScaledVector(top, 0.2 * going - 0.1);
       rig.aim(`shin${side}`, _to, 1);
     }
     _aim.copy(wild.aim('foot'));

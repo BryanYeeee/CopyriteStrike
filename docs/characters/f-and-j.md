@@ -382,7 +382,7 @@ The riskiest move: build it in the order of the roadmap's two tasks. **One objec
 ## 14. 4 (J): Blue Form
 J leaves F and goes wild in the air.
 
-**Look** (the user's reference: the second of their three blue Jakes, traced from it; `blue/body.ts`): `size` times as big, bright mid-blue with a thin ink outline, cut in chunky flat facets with squared-off sides. **One upright gumdrop**, about 1.8 times as tall as wide, his head overlapping his body with no neck; never flat, segmented or dragon-like. **Five big cream petal eyes**, black down one side, fan from a small dog's muzzle to his crown; slim arms and legs, a big ice spike on the crown and three down the back, and **small, pale, boned bat wings** low on his back that never touch his head. He hovers slouched with his arms hanging, and leans into speed with one arm ahead. Only the dart home is flat. He stands on the capsule's feet and is drawn bigger than it (`flyHeight`).
+**Look** (the user's reference: the second of their three blue Jakes, traced from it; `blue/body.ts`): `size` times as big, bright mid-blue with a thin ink outline, cut in chunky flat facets with squared-off sides. **One upright gumdrop**, about 1.8 times as tall as wide, his head overlapping his body with no neck; never flat, segmented or dragon-like. **Five big cream petal eyes**, black down one side, fan from a small dog's muzzle to his crown; slim arms and legs, a big ice spike on the crown and three down the back, and **small, pale, boned bat wings** low on his back that never touch his head. He hovers slouched with his arms hanging, and at speed he flies nearly flat, one arm ahead, the other and his legs trailing. He stands on the capsule's feet and is drawn bigger than it (`flyHeight`).
 
 **F on his own:** he stays exactly where he was (if airborne, he drops to the ground first), in a guard stance, and fights by himself: whenever an enemy is in reach of his active sword he turns to the nearest and runs his LMB strokes. No big attacks. He can't be hurt.
 
@@ -394,7 +394,7 @@ J leaves F and goes wild in the air.
 
 **End:** the time runs out, or 4 again. He drops anyone he holds and **streaks straight back to F** (`returnSpeed`), then folds back into gold J in his slot beside him, still leading. If something blocks the way for 1.5 s he teleports there.
 
-`fnj.blue`: size 2.3 · flySpeed 17 m/s · fastSpeed 25 m/s · response 8 1/s · flyHeight 2.4 m · blueTime 14 s · armCount 5 · armRange 16 m · pullSpeed 30 m/s · armHold 3 s · armCooldown 0 s · flurryTick 0.18 s · flurryRadius 6 m · flurryDamage 2.7 · eighth hit: base 16 m/s, growth 22 m/s, angle 40°, finishRest 0.45 s · cameraScale 2.1 · returnSpeed 42 m/s · cooldown 14 s
+`fnj.blue`: size 2.3 · flySpeed 17 m/s · fastSpeed 25 m/s · response 8 1/s · flyHeight 2.4 m · blueTime 20 s · armCount 5 · armRange 16 m · pullSpeed 30 m/s · armHold 3 s · armCooldown 0 s · flurryTick 0.18 s · flurryRadius 6 m · flurryDamage 2.7 · eighth hit: base 16 m/s, growth 22 m/s, angle 40°, finishRest 0.45 s · cameraScale 2.1 · returnSpeed 42 m/s · cooldown 14 s
 
 ## 15. Action rules (`actionRules.ts`)
 | Entry | Blocks | Runs |
