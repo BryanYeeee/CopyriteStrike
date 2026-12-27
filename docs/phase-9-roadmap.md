@@ -184,7 +184,7 @@
 
 *Checkpoint 4 changes (the user's calls):* as F, J's big attack needs LMB held; as J, no "Now!" and no ring; F's demon pop starts sooner, goes higher and leaves a longer moment for the bat, which tilts up to meet them; F keeps using his big attacks while LMB and RMB are both held; the hammer grabs from 16 m; bat into grass pulls them in, and pins only while RMB is held; a snared enemy no longer gets the bat's speed back when let go. Also: hammer into demon blood (2 after a hammer by hand has F cut them), and F casts haste as his big attack only once the last one has run out.
 
-### [ ] T136 — Aww Yeah punch
+### [x] T136 — Aww Yeah punch
 **Read:** §11.
 **Scope:** `DoublePunch`, the thorned grass arm (thick `Tendril` and fist crown), J's giant fist, the held hero pose, on the ground and in the air.
 

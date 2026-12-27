@@ -6,6 +6,7 @@ import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
 import type { Combo } from '../combo/Combo';
 import type { HeavyMove } from '../heavy/HeavyMove';
 import { SWAP } from '../icons';
+import type { Special } from '../special/Special';
 import { formationSection, swapSection, type FormationTuning, type SwapTuning } from '../tuning';
 import { J_BODY, laneYaw, sideOf } from './formation';
 import { PartnerBody } from './PartnerBody';
@@ -63,7 +64,8 @@ export class Duo implements AbilityModule {
     }
     if (!this.queued) ctx.gate.end('swap');
     const body = this.jLeads ? ctx.def.body : J_BODY;
-    this.partner.update(ctx, yaw, sideOf(this.jLeads), body.radius, !!combo?.attacking, this.formation, dt);
+    this.partner.update(ctx, yaw, sideOf(this.jLeads), body.radius, !!combo?.attacking,
+      !!ctx.module<Special>('fnj.special')?.parallel, this.formation, dt);
     motor.attachPoint = this.partner.position;
     this.state.active = this.turning > 0;
     this.state.label = this.refused ? 'No room' : this.jLeads ? 'Be F' : 'Be J';

@@ -14,6 +14,7 @@ import { SwordView } from './SwordView';
 
 const LEG: LegLengths = [0.45, 0.43];
 const OFF_ARM = ['upperArmL', 'foreArmL'] as const;
+const BOTH_ARMS = ['upperArmL', 'foreArmL', 'upperArmR', 'foreArmR'] as const;
 const UP = new Vector3(0, 1, 0);
 /** Along the blade, in the hand's own space. */
 const BLADE = new Vector3(0, 0, -1);
@@ -31,6 +32,9 @@ export class FView extends Actor implements Lash {
   set grip(at: Readonly<Vector3> | null) { this.watching = at; }
   get grip(): Readonly<Vector3> | null { return this.watching; }
   private brace = 0;
+  /** The Aww Yeah punch: his right arm belongs to the grass, and the sword is in his left hand. */
+  private heroic = false;
+  private leftHanded = false;
   /** Which way the arm, forearm and blade point, and did when this stroke began. */
   private readonly ways = [new Vector3(), new Vector3(), new Vector3()] as const;
   private readonly olds = [new Vector3(), new Vector3(), new Vector3()] as const;
@@ -48,8 +52,11 @@ export class FView extends Actor implements Lash {
 
   get floor(): number { return this.feet.y; }
 
+  get posing(): boolean { return this.heroic && this.stroke.weight > 0; }
+
   protected choose(cue: string | undefined): void {
     this.move = moveFor(cue);
+    this.heroic = cue === 'hero';
     this.chained = this.stroke.weight > 0.3;
     for (let i = 0; i < 3; i++) this.olds[i]!.copy(this.ways[i]!);
   }
@@ -68,6 +75,10 @@ export class FView extends Actor implements Lash {
     }
     swordArm(pose, 0, 0);
     this.turn = 0;
+    if (this.posing) {
+      this.hero(q, weight);
+      return;
+    }
     if (weight > 0) {
       const clock = MathUtils.degToRad(move.from);
       const sideways = Math.cos(clock), down = -Math.sin(clock);
@@ -113,7 +124,22 @@ export class FView extends Actor implements Lash {
   protected finish({ q, weight }: Readonly<Stroke>, dt: number): void {
     const { rig, move, ways, olds } = this;
     this.brace = MathUtils.clamp(this.brace + (this.grip ? dt : -dt) / 0.12, 0, 1);
+    if (this.leftHanded !== this.posing) {
+      this.leftHanded = this.posing;
+      rig.mount(this.leftHanded ? 'handL' : 'handR', this.blade);
+    }
     if (this.rolling) return;
+    if (this.leftHanded) {
+      // Straight out from the shoulder, the sword held low behind him.
+      rig.jointPosition('upperArmR', _shoulder);
+      _dir.subVectors(this.aim, _shoulder);
+      const out = weight * MathUtils.smoothstep(q, 0.55, 0.95);
+      rig.aim('upperArmR', _dir, out);
+      rig.aim('foreArmR', _dir, out);
+      rig.straighten('handR', out);
+      rig.aim('handL', _dir.normalize().multiplyScalar(-1).addScaledVector(UP, 0.45), 1, BLADE);
+      return;
+    }
     rig.aim('handR', UP, 1, BLADE); // guard: upright, whatever the body does
     let hold = weight;
     let both = !!move.both;
@@ -144,6 +170,28 @@ export class FView extends Actor implements Lash {
     _dir.subVectors(_hand, _shoulder);
     rig.aim('upperArmL', _dir, hold);
     rig.aim('foreArmL', _dir, hold);
+  }
+
+  /** Coils right down, then a wide stance with his chest up, and stays there. */
+  private hero(q: number, weight: number): void {
+    const { pose, over } = this;
+    const coil = bump(q, 0, 0.5, 0.85);
+    const out = MathUtils.smoothstep(q, 0.55, 0.95) * (1 - MathUtils.smoothstep(q, 1.58, 2));
+    torso(over, 0.16 * out - 0.4 * coil, 0.5 * out - 1.1 * coil, 0);
+    setJoint(over, 'upperArmR', -1.1 * coil, 0, 0.35 * coil);
+    setJoint(over, 'foreArmR', 2 * coil);
+    setJoint(over, 'upperArmL', 0.7 * coil - 0.75 * out, 0, -0.3 - 0.45 * out);
+    setJoint(over, 'foreArmL', 0.4 + 0.6 * coil + 1.2 * out);
+    if (this.grounded) stance(over, LEG, 0.75 * coil + 0.65 * out, -1.4 * coil - 0.6 * out, 0.7 * coil - 0.6 * out, -1.4 * coil - 0.1 * out, 0.16 + 0.16 * out);
+    else legs(over, 0.9 * coil + 0.7 * out, -1.5 * coil - 1.1 * out, 0.9 * coil - 0.5 * out, -1.5 * coil - 0.4 * out);
+    blendPose(pose, over, weight, TORSO);
+    blendPose(pose, over, weight, BOTH_ARMS);
+    blendPose(pose, over, weight, LEGS);
+    if (this.grounded) pose.drop += (over.drop - pose.drop) * weight;
+    // The arm grows so hard that it lifts him off his feet for a moment.
+    this.hop = weight * 0.28 * bump(q, 0.85, 1.08, 1.4);
+    this.step = weight * (0.35 * out - 0.15 * coil);
+    this.squash = weight * (0.12 * bump(q, 0.7, 0.95, 1.2) - 0.12 * coil);
   }
 
   /** Points the sword to the sky for a moment. */

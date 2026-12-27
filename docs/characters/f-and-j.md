@@ -326,6 +326,8 @@ A super-hero double punch, side by side: F's **right** fist and J's **left**, bo
 
 Hits everything in a box `length` × `width` ahead: 14 %, 12+32, 30°. The cooldown starts at the strike. It works in the air (they hang for the pose). Whatever sword he has stays in his left hand or pack.
 
+*Deviation:* the arm is its own chain of solid segments (`view/GrassArm.ts`), not a `Tendril`: a tube can't bulge, twist or carry thorns.
+
 `fnj.doublePunch`: length 8 m · width 3.2 m · damage 14 · cooldown 6 s
 
 ## 12. 4 (F): the Suit

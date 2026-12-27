@@ -201,3 +201,21 @@ export const flurrySection = defineSection({
   },
 });
 export type FlurryTuning = SectionValues<typeof flurrySection>;
+
+export const punchSection = defineSection({
+  id: 'doublePunch', label: 'Aww Yeah punch (3)', scope: 'fighter', order: 58, collapsed: true,
+  params: {
+    length: num('Length', 8, 1, 30, 0.25, 'm'),
+    width: num('Width', 3.2, 0.5, 12, 0.1, 'm'),
+    damage: num('Damage', 14, 0, 60, 0.5, '%'),
+    base: num('Knockback', 12, 0, 60, 0.5, 'm/s'),
+    growth: num('Knockback growth', 32, 0, 120, 1, 'm/s'),
+    angle: num('Launch angle', 30, 0, 90, 1, '°'),
+    windup: num('Wind-up', 0.28, 0.05, 1, 0.01, 's'),
+    strike: num('Strike', 0.1, 0.02, 0.5, 0.01, 's'),
+    pose: num('Hold the pose', 0.35, 0, 2, 0.01, 's'),
+    recovery: num('Recovery', 0.25, 0, 1, 0.01, 's'),
+    cooldown: num('Cooldown', 6, 0, 60, 0.5, 's'),
+  },
+});
+export type PunchTuning = SectionValues<typeof punchSection>;

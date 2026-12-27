@@ -87,8 +87,9 @@ export class JView extends Actor {
     const holding = !!this.held && (weight <= 0 || !!move.holds);
     const striking = weight > 0 && !move.holds && !move.leg && !move.shades;
     const reach = !striking ? 0 : weight * (move.overhead ? MathUtils.smoothstep(up, 0, 0.3) : MathUtils.smoothstep(up, 0.28, 1)) *
-      (1 - MathUtils.smoothstep(down, 0.2, 0.94));
-    const size = MathUtils.lerp(resting, punch * move.heft, striking ? weight * (1 - MathUtils.smoothstep(down, 0.3, 1)) : 0);
+      (1 - MathUtils.smoothstep(down, move.stays ?? 0.2, 0.94));
+    const size = MathUtils.lerp(resting, punch * move.heft, striking ? weight * (1 - MathUtils.smoothstep(down, move.stays ?? 0.3, 1)) *
+      (move.stays ? 0.12 + 0.88 * MathUtils.smoothstep(up, 0.6, 1) : 1) : 0);
     this.arm(arm, reach, size, move.overhead || move.round ? up : 1);
     this.kick(move.leg ? weight * MathUtils.smoothstep(up, 0.45, 1) * (1 - MathUtils.smoothstep(down, 0.2, 0.9)) : 0);
     if (move.shades && weight > 0) this.shade(weight);

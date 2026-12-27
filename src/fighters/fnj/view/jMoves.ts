@@ -25,6 +25,8 @@ export interface JMove {
   readonly leg?: boolean;
   /** A hand to his brow. */
   readonly shades?: boolean;
+  /** Holds the finish until this share of what follows contact. */
+  readonly stays?: number;
   /** Something in his hand does the reaching. */
   readonly holds?: boolean;
   /** The fist, against an ordinary punch's. */
@@ -69,6 +71,15 @@ const MOVES: Readonly<Record<string, JMove>> = {
     lunge: [[0, 0], [0.5, 0], [1, 1], [1.5, 0.8], [2, 0]],
     hop: [[0, 0], [0.5, 0.9], [1, 0], [2, 0]],
     squash: [[0, 0], [0.2, -0.18], [0.55, 0.2], [1, -0.24], [1.35, 0.05], [2, 0]],
+  },
+  // Side by side with F: a fist as big as he is, and he stays there.
+  hero: {
+    heft: 1.3, left: true, stays: 0.58,
+    bend: [[0, 0], [0.5, -0.35], [1, 0.12], [1.58, 0.12], [2, 0]],
+    twist: [[0, 0], [0.5, -1.2], [1, 0.65], [1.58, 0.65], [2, 0]],
+    lunge: [[0, 0], [0.5, 0.2], [1, 1], [1.58, 1], [2, 0]],
+    step: [[0, 0], [0.5, 0.3], [1, 0.75], [1.58, 0.75], [2, 0]],
+    squash: [[0, 0], [0.5, -0.24], [0.9, 0.2], [1.1, -0.06], [1.3, 0], [2, 0]],
   },
   watch: {
     heft: 0.14, left: true, shades: true,

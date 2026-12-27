@@ -42,14 +42,14 @@ export class PartnerBody {
   }
 
   update(
-    ctx: AbilityContext, yaw: number, side: number, radius: number, attacking: boolean,
+    ctx: AbilityContext, yaw: number, side: number, radius: number, attacking: boolean, parallel: boolean,
     t: FormationTuning, dt: number,
   ): void {
     const feet = ctx.self.position;
     const { velocity } = ctx.motor.snapshot;
     const speed = Math.hypot(velocity.x, velocity.z);
     const lane = MathUtils.degToRad(t.laneAngle);
-    const wanted = attacking ? 1 : fanAt(speed);
+    const wanted = parallel ? 0 : attacking ? 1 : fanAt(speed);
     this.fan = t.fanTime > 0 ? moveToward(this.fan, wanted, dt / t.fanTime) : wanted;
     this.yaw = laneYaw(yaw, side, lane, this.fan);
 
