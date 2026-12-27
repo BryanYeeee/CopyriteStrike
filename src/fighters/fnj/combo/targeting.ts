@@ -31,6 +31,11 @@ export function reachTo(ctx: AbilityContext, c: Combatant, origin: Vector3, reac
   return distance;
 }
 
+/** Whether `c` stands in the last `zone` metres of the reach. */
+export function atTip(c: Combatant, origin: Vector3, reach: number, zone: number): boolean {
+  return bodyPoint(c, origin.y, _point).distanceTo(origin) >= reach - zone;
+}
+
 /** Whether `c` is within `arc` degrees either side of `dir`, seen from above. */
 export function inArc(c: Combatant, origin: Vector3, dir: Vector3, arc: number): boolean {
   const x = c.position.x - origin.x, z = c.position.z - origin.z;

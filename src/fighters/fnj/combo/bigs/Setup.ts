@@ -10,17 +10,21 @@ export class Setup {
   target: Combatant | null = null;
   /** They have been put down, and the stun is running. */
   placed = false;
+  /** The big attack has landed: from here on, 2 is the follow-up. */
+  struck = false;
   private pair: PairId = 'grass';
   private left = 0;
 
   begin(target: Combatant, pair: PairId): void {
     this.target = target;
     this.pair = pair;
-    this.placed = false;
+    this.placed = this.struck = false;
   }
 
+  strike(): void { this.struck = true; }
+
   place(stun: number): void {
-    this.placed = true;
+    this.placed = this.struck = true;
     this.left = stun + HITSTOP;
   }
 
@@ -37,6 +41,6 @@ export class Setup {
 
   end(): void {
     this.target = null;
-    this.placed = false;
+    this.placed = this.struck = false;
   }
 }

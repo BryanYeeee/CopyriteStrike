@@ -5,13 +5,14 @@ import { ATTACK_STATES } from '../actionRules';
 import type { Arsenal } from '../arsenal/Arsenal';
 import type { Duo } from '../duo/Duo';
 import { CLEAVER, HAMMER, SABRE } from '../icons';
-import { demonSection, nightSection, type DemonTuning, type NightTuning } from '../tuning';
+import { demonSection, grassSection, nightSection, type DemonTuning, type GrassTuning, type NightTuning } from '../tuning';
 import { Cleave } from './Cleave';
 import { Haste } from './Haste';
 
 export class HeavyMove implements AbilityModule {
   readonly id = 'fnj.heavy';
-  /** The night sword's values, for its combo and curse too. */
+  /** Each sword's values, for the combo and J's big attacks too. */
+  grass!: GrassTuning;
   night!: NightTuning;
   demon!: DemonTuning;
   private ctx!: AbilityContext;
@@ -21,6 +22,7 @@ export class HeavyMove implements AbilityModule {
 
   init(ctx: AbilityContext): void {
     this.ctx = ctx;
+    this.grass = ctx.tuning.register(grassSection, { owner: ctx.def.id });
     this.night = ctx.tuning.register(nightSection, { owner: ctx.def.id });
     this.demon = ctx.tuning.register(demonSection, { owner: ctx.def.id });
   }

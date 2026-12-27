@@ -57,7 +57,6 @@ export const comboSection = defineSection({
     airGravity: num('Fall gravity while striking', 0.45, 0, 1, 0.05, '×'),
     leadArc: num('Leader arc, each side', 60, 10, 180, 5, '°'),
     laneArc: num('Partner arc, each side', 45, 10, 180, 5, '°'),
-    swordReach: num('Grass reach (for now)', 2.6, 1, 8, 0.05, 'm'),
     punchReach: num('Punch reach', 4.5, 1, 12, 0.05, 'm'),
     punchDamage: num('Punch damage', 2.5, 0, 25, 0.25, '%'),
   },
@@ -91,6 +90,13 @@ export const demonSection = defineSection({
     reach: num('Reach', 3.9, 1, 10, 0.05, 'm'),
     arc: num('Arc, each side', 75, 10, 180, 5, '°'),
     punchGap: num('Between J’s two punches', 0.2, 0.05, 0.6, 0.01, 's'),
+    batRange: num('Bat: reach', 6, 1, 15, 0.25, 'm'),
+    batTwirl: num('Bat: twirl', 0.25, 0, 1, 0.01, 's'),
+    batLift: num('Bat: leg lift', 0.15, 0, 0.6, 0.01, 's'),
+    batSwing: num('Bat: swing', 0.12, 0.02, 0.6, 0.01, 's'),
+    batDamage: num('Bat damage', 8, 0, 40, 0.5, '%'),
+    batSpeed: num('Bat: flight speed', 34, 5, 100, 1, 'm/s'),
+    batStun: num('Bat stun', 0.5, 0.1, 3, 0.05, 's'),
     cleaveMin: num('Cleave: shortest hold', 0.35, 0.05, 2, 0.05, 's'),
     cleaveCharge: num('Cleave: full charge', 1, 0.1, 4, 0.05, 's'),
     cleaveSwing: num('Cleave: swing', 0.14, 0.02, 0.6, 0.01, 's'),
@@ -105,3 +111,17 @@ export const demonSection = defineSection({
   },
 });
 export type DemonTuning = SectionValues<typeof demonSection>;
+
+export const grassSection = defineSection({
+  id: 'grass', label: 'Grass sword', scope: 'fighter', order: 54, collapsed: true,
+  params: {
+    reach: num('Reach', 7, 1, 15, 0.1, 'm'),
+    arc: num('Arc, each side', 50, 10, 180, 5, '°'),
+    tipZone: num('Tip zone', 1.3, 0, 5, 0.1, 'm', { hint: 'The last stretch of the reach, where it cracks' }),
+    tipDamage: num('Tip damage', 8, 0, 40, 0.5, '%'),
+    tipBase: num('Tip knockback', 7, 0, 40, 0.5, 'm/s'),
+    tipGrowth: num('Tip knockback growth', 18, 0, 80, 1, 'm/s'),
+    tipAngle: num('Tip launch angle', 30, 0, 90, 1, '°'),
+  },
+});
+export type GrassTuning = SectionValues<typeof grassSection>;

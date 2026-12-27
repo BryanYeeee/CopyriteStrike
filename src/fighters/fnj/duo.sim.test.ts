@@ -92,7 +92,7 @@ it('holds a swap until the stroke has hit, or the roll is over', () => {
   tap('Digit2');
   expect(hits).toEqual([]);
   expect(pair()).toBe(PAIRS[0].sword);
-  sim.run(0.15);
+  sim.run(0.3);
   expect(hits).toEqual(['fnj.slash']);
   expect(pair()).toBe(PAIRS[1].sword);
   sim.run(1);
@@ -173,11 +173,11 @@ for (const j of [false, true]) {
     const pair = j ? ['fnj.punch', 'fnj.slash'] : ['fnj.slash', 'fnj.punch'];
     tap('KeyQ');
     expect(hits).toHaveLength(0);
-    sim.run(0.15);
+    sim.run(j ? 0.15 : 0.3);
     expect(hits).toEqual(pair.slice(0, 1));
     sim.run(0.5);
     expect(hits).toEqual(pair);
-    expect(dummy.percent).toBe(7.5);
+    expect(dummy.percent).toBe(6.5);
     const slot = offset(); // facing the camera now
     for (let i = 0; i < 4; i++) {
       tap('KeyQ');
@@ -188,7 +188,7 @@ for (const j of [false, true]) {
 }
 
 it('spares allies, respects cover and whiffs out of range', () => {
-  for (const { sim, hits } of [setup(1.2, true), setup(1.2, false, 'player'), setup(7)]) {
+  for (const { sim, hits } of [setup(1.2, true), setup(1.2, false, 'player'), setup(12)]) {
     sim.hold('ability.primary');
     sim.run(1.5);
     expect(hits).toHaveLength(0);
@@ -197,6 +197,8 @@ it('spares allies, respects cover and whiffs out of range', () => {
 
 it('gives the elastic punch extra reach, cancels on launch and restores F on respawn', () => {
   const { sim, tap, hits } = setup(3.4);
+  tap('Digit2'); // out of the night sword's reach
+  sim.run(0.3);
   tap('Digit1');
   tap('KeyQ');
   sim.run(1.25);
@@ -261,7 +263,7 @@ it('cancels the partner windup if the leader is interrupted before release', () 
   const moves: string[] = [];
   sim.events.on('ability:used', e => moves.push(e.ability));
   tap('KeyQ');
-  sim.run(0.17);
+  sim.run(0.29);
   sim.fighter.launch(new Vector3(), 0.4, 0);
   sim.run(0.65);
   expect(moves).toEqual(['fnj.slash', 'fnj.cancel']);

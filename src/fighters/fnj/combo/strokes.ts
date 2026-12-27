@@ -36,10 +36,12 @@ const DEMON: readonly Stroke[] = [
   stroke(0.38, 0.14, 0.38, 12, [3, 8, 15]), // backswing, a step in
   stroke(0.48, 0.13, 0.42, 16, [5, 4, 75]), // overhead crash that pops them up
 ];
-/** Stands in for the grass sword (T131). */
-const PLAIN: readonly Stroke[] = [stroke(0.1, 0.06, 0.2, 5)];
+/** Right diagonal, left diagonal, flat sweep, overhead lash. The tip's own numbers are tuned. */
+const GRASS: readonly Stroke[] = [
+  stroke(0.16, 0.12, 0.2, 4), stroke(0.16, 0.12, 0.2, 4), stroke(0.16, 0.12, 0.2, 4), stroke(0.16, 0.12, 0.2, 4),
+];
 /** Stands in for J's flurry (T134). */
 const JABS: readonly Stroke[] = [stroke(0.09, 0.07, 0.12, 2.5)];
 
-export const F_STROKES: Readonly<Record<PairId, readonly Stroke[]>> = { grass: PLAIN, night: NIGHT, demon: DEMON };
+export const F_STROKES: Readonly<Record<PairId, readonly Stroke[]>> = { grass: GRASS, night: NIGHT, demon: DEMON };
 export const J_STROKES = JABS;

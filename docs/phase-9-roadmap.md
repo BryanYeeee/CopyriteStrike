@@ -128,6 +128,8 @@
 
 **Done when:** the grass sword lashes out and cracks at the tip; J bats the dummy out to exactly that distance, and 2 cracks it there.
 
+**Progress:** the whip, its tipper, the bat and the demon → grass set-up are built and tested. Still open: J's leg-kick pose and a pose of its own for each whip stroke. Deviations: from the bat's contact (not just the landing) 2 cuts F's stroke, or he would miss the stun; F never steps inside the whip's tip zone.
+
 ### [ ] T132 — Grass RMB: snare, slam and yank
 **Read:** §9.1 (RMB).
 **Scope:** `heavy/Snare.ts`: tap or hold, the wrap, the floor slam, the hold and its release, the yank to J, LMB during a hold.

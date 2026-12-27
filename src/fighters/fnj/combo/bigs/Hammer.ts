@@ -3,15 +3,15 @@
 import { Vector3 } from 'three';
 import type { Combatant, HitSpec, Reel } from '../../../../combat/types';
 import type { AbilityContext } from '../../../types';
-import { facingDirection } from '../../../../movement/states/common';
 import type { Duo } from '../../duo/Duo';
+import type { HeavyMove } from '../../heavy/HeavyMove';
 import type { NightTuning } from '../../tuning';
 import { reachTo, SHOULDER_HEIGHT } from '../targeting';
+import { aheadOfF } from './aheadOfF';
 import type { Setup } from './Setup';
 
 const _down = new Vector3(0, -1, 0);
 const _at = new Vector3();
-const _ahead = new Vector3();
 const SPARK = 0xffb02e;
 /** The swing after the slam, for the animation only (s). */
 const SETTLE = 0.22;
@@ -32,7 +32,7 @@ export class Hammer {
 
   get active(): boolean { return this.phase !== 'off'; }
 
-  begin(ctx: AbilityContext, t: NightTuning, target: Combatant, rate: number): void {
+  begin(ctx: AbilityContext, { night: t }: HeavyMove, target: Combatant, rate: number): void {
     this.phase = 'reach';
     this.time = 0;
     this.target = target;
@@ -41,7 +41,7 @@ export class Hammer {
 
   /** `forward`: the leader's aim. `dt` is scaled by the attack speed. */
   update(
-    ctx: AbilityContext, duo: Duo, t: NightTuning, setup: Setup, forward: Readonly<Vector3>, rate: number, dt: number,
+    ctx: AbilityContext, duo: Duo, { night: t }: HeavyMove, setup: Setup, forward: Readonly<Vector3>, rate: number, dt: number,
   ): void {
     if (!this.active) return;
     const { target, reel } = this;
@@ -66,9 +66,7 @@ export class Hammer {
       target.reel = reel;
     }
     // In front of F even while he moves, until the slam.
-    if (duo.jLeads) facingDirection(duo.partner.yaw, _ahead);
-    else _ahead.copy(forward);
-    _at.copy(duo.jLeads ? duo.partner.position : ctx.self.position).addScaledVector(_ahead, t.hammerPlace);
+    aheadOfF(ctx, duo, forward, t.hammerPlace, _at);
     const share = this.phase === 'pull' && t.hammerPull > 0 ? Math.min(1, this.time / t.hammerPull) : 1;
     reel.point.lerpVectors(this.from, _at, share);
     if (this.phase === 'pull') {

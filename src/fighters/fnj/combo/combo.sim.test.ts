@@ -69,7 +69,9 @@ describe('the combo', () => {
   it('steps in on an enemy out of reach, and stands still with nobody there', () => {
     for (const near of [true, false]) {
       const { sim, hits, enemy, tap } = setup();
-      if (near) enemy('a', 0, -3.4);
+      if (near) enemy('a', 0, -3.8);
+      tap('d2');
+      sim.run(0.3);
       tap('primary');
       sim.run(0.5);
       expect(-sim.fighter.position.z > 0.5).toBe(near);
@@ -85,7 +87,7 @@ describe('targeting', () => {
     enemy('b', 0.7, -1.4);
     enemy('behind', 0, 2.4);
     tap('primary');
-    sim.run(0.16);
+    sim.run(0.3);
     expect(hits.map((h) => h.target).sort()).toEqual(['a', 'b']);
   });
 

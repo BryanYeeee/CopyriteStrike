@@ -15,13 +15,13 @@ import type { Duo } from '../duo/Duo';
 import { SIZE } from '../duo/formation';
 import type { HeavyMove } from '../heavy/HeavyMove';
 import { FIST, SLASH } from '../icons';
-import { comboSection, type ComboTuning, type DemonTuning, type NightTuning } from '../tuning';
+import { comboSection, type ComboTuning } from '../tuning';
 import { ANSWER_WINDUP, Beat } from './beat';
-import { Hammer } from './bigs/Hammer';
-import { Setup } from './bigs/Setup';
+import { Bigs } from './bigs/Bigs';
+import { Footwork } from './Footwork';
 import { contactAt, F_STROKES, J_STROKES, lengthOf, POKE, type Stroke } from './strokes';
 import { Swings } from './swings';
-import { bodyPoint, reachTo, SHOULDER_HEIGHT, sweep } from './targeting';
+import { atTip, bodyPoint, reachTo, SHOULDER_HEIGHT, sweep } from './targeting';
 
 const _origin = new Vector3();
 const _point = new Vector3();
@@ -42,17 +42,15 @@ export class Combo implements AbilityModule {
   private readonly beat = new Beat();
   private readonly swings = new Swings();
   private tuning!: ComboTuning;
-  private night!: NightTuning;
-  private demon!: DemonTuning;
-  private readonly setup = new Setup();
-  private readonly hammer = new Hammer();
+  /** Owns the swords' values. */
+  private heavy!: HeavyMove;
+  private readonly bigs = new Bigs();
+  private readonly footwork = new Footwork();
   private offReset!: () => void;
   private readonly forward = new Vector3(0, 0, -1);
   /** The last enemy the leader hit; the partner goes for it. */
   private mark: Combatant | null = null;
   private markLeft = 0;
-  private lunge = 0;
-  private lungeSpan = 0;
   /** Who led when this stroke began. */
   private jLed = false;
   private pairId: PairId = 'grass';
@@ -69,17 +67,15 @@ export class Combo implements AbilityModule {
 
   get attacking(): boolean { return this.state.active; }
 
-  /** The leader hasn't hit yet, so a swap has to wait. Not on a placed enemy: that swap is the point. */
-  get contactPending(): boolean { return this.beat.pending && !this.setup.placed; }
+  /** The leader hasn't hit yet, so a swap has to wait. Not after a big attack: that swap is the point. */
+  get contactPending(): boolean { return this.beat.pending && !this.bigs.setup.struck; }
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
     const { beat, state, tuning: t } = this;
     const duo = ctx.module<Duo>('fnj.duo')!;
     const arsenal = ctx.module<Arsenal>('fnj.arsenal')!;
-    const heavy = ctx.module<HeavyMove>('fnj.heavy')!;
-    this.night = heavy.night;
-    this.demon = heavy.demon;
-    this.setup.update(ctx.combat, dt);
+    const heavy = this.heavy = ctx.module<HeavyMove>('fnj.heavy')!;
+    this.bigs.setup.update(ctx.combat, dt);
     this.rate = heavy.attackRate;
     if (this.mark) {
       this.markLeft -= dt;
@@ -88,7 +84,7 @@ export class Combo implements AbilityModule {
     if (arsenal.pair.id !== this.pairId) {
       // A new sword cuts the old one's recovery and gets its full run-up.
       this.pairId = arsenal.pair.id;
-      if (this.setup.placed) beat.cut();
+      if (this.bigs.setup.struck) beat.cut();
       else beat.cutRecovery();
       beat.restart();
       this.swings.restart();
@@ -123,10 +119,10 @@ export class Combo implements AbilityModule {
     const { beat, state } = this;
     this.buffered = false;
     this.jLed = duo.jLeads;
-    const hammers = !this.jLed && this.pairId === 'night';
-    const gap = !this.jLed && this.pairId === 'demon' ? this.demon.punchGap : 0;
-    beat.begin(this.jLed ? J_STROKES : F_STROKES[this.pairId], this.tuning.partnerDelay, hammers ? this.bigEvery : 0, !this.jLed, gap);
-    this.lunge = this.lungeSpan = this.setup.placed ? this.tuning.chaseLunge : this.tuning.lunge;
+    const big = !this.jLed && this.bigs.has(this.pairId);
+    const gap = !this.jLed && this.pairId === 'demon' ? this.heavy.demon.punchGap : 0;
+    beat.begin(this.jLed ? J_STROKES : F_STROKES[this.pairId], this.tuning.partnerDelay, big ? this.bigEvery : 0, !this.jLed, gap);
+    this.footwork.begin(this.bigs.setup.struck ? this.tuning.chaseLunge : this.tuning.lunge);
     if (!state.active) {
       // Mid-combo, `track` turns it instead: a snap here would show as a jerk.
       this.forward.copy(ctx.intents.cameraForward).setY(0).normalize();
@@ -152,12 +148,12 @@ export class Combo implements AbilityModule {
     if (swinging) {
       if (duo.jLeads === this.jLed) ctx.motor.face(yaw);
       if (beat.pending) this.step(ctx, dt);
-      this.float(ctx, dt);
+      this.footwork.float(ctx, this.tuning.airGravity, dt);
     }
     if (beat.contact) this.land(ctx, duo, this.jLed, this.leadStroke(), true);
     for (const a of beat.answers) {
       // J's hands are full, or about to be.
-      if (a.cue && (this.hammer.active || (a.big && this.startBig(ctx, duo)))) a.live = a.cue = a.contact = false;
+      if (a.cue && (this.bigs.active || (a.big && this.startBig(ctx, duo)))) a.live = a.cue = a.contact = false;
       if (a.cue) this.show(ctx, duo, true, ANSWER_WINDUP / this.rate, (ANSWER_WINDUP + ANSWER_RECOVERY) / this.rate, false);
       if (a.contact) this.land(ctx, duo, true, null, false);
     }
@@ -165,19 +161,15 @@ export class Combo implements AbilityModule {
     if (swings.cue) this.show(ctx, duo, false, contactAt(swings.stroke!) / this.rate, lengthOf(swings.stroke!) / this.rate, false);
     if (swings.contact) this.land(ctx, duo, false, swings.stroke, false);
     swings.settle();
-    this.hammer.update(ctx, duo, this.night, this.setup, this.forward, this.rate, dt * this.rate);
-    if (beat.busy || swings.busy || this.hammer.active) return;
+    this.bigs.update(ctx, duo, this.heavy, this.forward, this.rate, dt * this.rate);
+    if (beat.busy || swings.busy || this.bigs.active) return;
     state.active = false;
     ctx.gate.end('combo');
   }
 
-  /** False with nobody to grab: he throws an ordinary punch instead. */
   private startBig(ctx: AbilityContext, duo: Duo): boolean {
-    const target = this.aim(ctx, duo, true, this.night.hammerRange, false);
-    if (!target || target.reel) return false;
-    this.setup.begin(target, this.pairId);
-    this.hammer.begin(ctx, this.night, target, this.rate);
-    return true;
+    const target = this.aim(ctx, duo, true, this.bigs.range(this.pairId, this.heavy), false);
+    return this.bigs.begin(ctx, this.heavy, this.pairId, target, this.rate);
   }
 
   private leadStroke(): Stroke {
@@ -197,38 +189,23 @@ export class Combo implements AbilityModule {
 
   /** Closes in on an enemy in or just out of reach. With nobody ahead he holds his ground. */
   private step(ctx: AbilityContext, dt: number): void {
-    if (this.lunge <= 0) return;
-    const { self } = ctx;
+    const { footwork } = this;
     this.origin(ctx, null, this.jLed);
     const reach = this.reachOf(this.jLed);
-    const near = sweep(ctx, _origin, this.forward, reach + this.lungeSpan, this.leadArc, _hits)[0];
+    const near = sweep(ctx, _origin, this.forward, reach + footwork.span, this.leadArc, _hits)[0];
     if (!near) return;
-    _toward.subVectors(near.position, self.position).setY(0);
-    const gap = _toward.length();
-    // Spread evenly over what is left of the windup, so even a long chase glides.
-    const share = dt * this.rate / (this.beat.toContact + dt * this.rate);
-    const step = Math.min(this.lunge, gap - near.radius - self.radius - STANDOFF) * share;
-    if (step <= 0) return;
-    this.lunge -= step;
-    _toward.multiplyScalar(step / gap);
-    ctx.motor.addGroundMove(_toward.x, _toward.z);
-  }
-
-  /** Strokes in the air hold the pair up a little. */
-  private float(ctx: AbilityContext, dt: number): void {
-    const { snapshot, tuning } = ctx.motor;
-    if (snapshot.stateId !== 'air' || snapshot.velocity.y >= 0) return;
-    const pull = tuning.air.gravity * tuning.air.fallGravityMultiplier;
-    ctx.motor.addVelocity(_toward.set(0, pull * (1 - this.tuning.airGravity) * dt, 0));
+    // The whip wants its tip on them, so he never steps inside that.
+    const keep = !this.jLed && this.pairId === 'grass' ? reach - this.heavy.grass.tipZone / 2 : near.radius + ctx.self.radius + STANDOFF;
+    footwork.step(ctx, near, keep, dt * this.rate / (this.beat.toContact + dt * this.rate));
   }
 
   private reachOf(byJ: boolean): number {
-    if (byJ) return this.tuning.punchReach;
-    return this.pairId === 'night' ? this.night.reach : this.pairId === 'demon' ? this.demon.reach : this.tuning.swordReach;
+    return byJ ? this.tuning.punchReach : this.heavy[this.pairId].reach;
   }
 
   private get leadArc(): number {
-    return !this.jLed && this.pairId === 'demon' ? this.demon.arc : this.tuning.leadArc;
+    if (this.jLed || this.pairId === 'night') return this.tuning.leadArc;
+    return this.heavy[this.pairId].arc;
   }
 
   /** The striker's shoulder. Null `duo`: the leader's. */
@@ -272,6 +249,7 @@ export class Combo implements AbilityModule {
   /** Everyone in the arc is struck, from the striker's own spot. No stroke: J's tuned punch. */
   private land(ctx: AbilityContext, duo: Duo, byJ: boolean, s: Stroke | null, leading: boolean): void {
     const { hit, tuning: t } = this;
+    const { setup } = this.bigs;
     const reach = this.reachOf(byJ);
     const first = this.aim(ctx, duo, byJ, reach, leading);
     if (!first) return;
@@ -280,18 +258,22 @@ export class Combo implements AbilityModule {
       this.mark = first;
       this.markLeft = t.markTime;
     }
-    hit.damage = s?.damage ?? t.punchDamage;
-    hit.baseKnockback = s?.base ?? POKE[0];
-    hit.knockbackGrowth = s?.growth ?? POKE[1];
-    hit.launchAngle = s?.angle ?? POKE[2];
-    hit.sparkColor = byJ ? FIST_SPARK : ctx.module<Arsenal>('fnj.arsenal')!.pair.spark;
     const ability = byJ ? 'fnj.punch' : 'fnj.slash';
     for (const c of _hits) {
+      const tip = !byJ && this.pairId === 'grass' && atTip(c, _origin, reach, this.heavy.grass.tipZone);
+      if (tip) this.crack(ctx, c);
+      else {
+        hit.damage = s?.damage ?? t.punchDamage;
+        hit.baseKnockback = s?.base ?? POKE[0];
+        hit.knockbackGrowth = s?.growth ?? POKE[1];
+        hit.launchAngle = s?.angle ?? POKE[2];
+        hit.sparkColor = byJ ? FIST_SPARK : ctx.module<Arsenal>('fnj.arsenal')!.pair.spark;
+      }
       bodyPoint(c, _origin.y, _point);
       // Nothing spoils a set-up but the sword it was made for.
-      if (this.setup.protects(c, this.pairId, leading)) ctx.combat.damagePercent(c, hit.damage, ctx.self.id, ability);
+      if (setup.protects(c, this.pairId, leading)) ctx.combat.damagePercent(c, hit.damage, ctx.self.id, ability);
       else {
-        if (c === this.setup.target) this.setup.end();
+        if (c === setup.target) setup.end();
         ctx.combat.dealHit(c, hit, _toward.subVectors(_point, _origin), ctx.self.id, ability, _point);
       }
       if (!byJ && this.pairId === 'night') ctx.module<Curse>('fnj.curse')!.add(ctx, c);
@@ -299,11 +281,24 @@ export class Combo implements AbilityModule {
     _hits.length = 0;
   }
 
+  /** The whip's end snaps: a harder hit that launches. */
+  private crack(ctx: AbilityContext, c: Combatant): void {
+    const { hit } = this;
+    const t = this.heavy.grass;
+    hit.damage = t.tipDamage;
+    hit.baseKnockback = t.tipBase;
+    hit.knockbackGrowth = t.tipGrowth;
+    hit.launchAngle = t.tipAngle;
+    hit.sparkColor = 0xffffff;
+    bodyPoint(c, _origin.y, _point);
+    ctx.events.emit('ability:used', { ability: 'fnj.tip', x: _point.x, y: _point.y, z: _point.z });
+  }
+
   private cancel(ctx: AbilityContext): void {
     if (!this.state.active) return;
     this.beat.cancel();
     this.swings.restart();
-    this.hammer.stop(this.setup);
+    this.bigs.stop();
     this.state.active = false;
     ctx.gate.end('combo');
     ctx.events.emit('ability:used', { ability: 'fnj.cancel' });
@@ -314,8 +309,8 @@ export class Combo implements AbilityModule {
   reset(): void {
     this.beat.cancel();
     this.swings.restart();
-    this.hammer.stop(this.setup);
-    this.setup.end();
+    this.bigs.stop();
+    this.bigs.setup.end();
     this.mark = null;
     this.pairId = 'grass';
     this.state.active = this.buffered = false;
