@@ -32,7 +32,8 @@ it('keeps every sword’s own speed whoever leads', () => {
   for (const sword of [0, 1, 2]) {
     const f = starts(sword, false), j = starts(sword, true);
     expect(j.gaps.length).toBeGreaterThan(1);
-    j.gaps.forEach((gap, i) => expect(Math.abs(gap - f.gaps[i]!)).toBeLessThan(0.04));
+    // F leading stops for J's big attack; compare the run-up to it.
+    j.gaps.slice(0, sword === 2 ? 2 : 4).forEach((gap, i) => expect(Math.abs(gap - f.gaps[i]!)).toBeLessThan(0.04));
   }
   expect(starts(2, true).gaps[0]).toBeGreaterThan(3 * starts(1, true).gaps[0]!);
 });

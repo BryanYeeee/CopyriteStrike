@@ -2,117 +2,126 @@
 // drags them back in front of F. While F has someone pinned, J pelts them with it instead.
 import { Vector3 } from 'three';
 import type { Combatant, HitSpec } from '../../../../combat/types';
-import type { AbilityContext } from '../../../types';
-import type { Duo } from '../../duo/Duo';
-import type { HeavyMove } from '../../heavy/HeavyMove';
-import type { GrassTuning } from '../../tuning';
+import { SOLIDS } from '../../../../physics/collisionGroups';
+import { createHit } from '../../../../physics/PhysicsWorld';
 import { bodyPoint, reachTo, SHOULDER_HEIGHT } from '../targeting';
 import { aheadOfF } from './aheadOfF';
-import type { Setup } from './Setup';
+import type { Big, BigFrame } from './Big';
 
-const _from = new Vector3();
+const _hand = new Vector3();
 const _way = new Vector3();
+const _wall = createHit();
 const SPARK = 0xffcb39;
 /** They may run this much past its range once it is thrown (m). */
 const SLACK = 3;
+/** How far he throws it at nobody (m). */
+const EMPTY = 14;
 
-export class Flail {
+export class Flail implements Big {
+  target: Combatant | null = null;
+  /** Bring them to F, or only hit them. */
+  drags = true;
   private phase: 'off' | 'wind' | 'out' | 'back' = 'off';
   private time = 0;
-  private target: Combatant | null = null;
-  /** Bring them to F, or only hit them. */
-  private drags = false;
   private readonly ball = new Vector3();
+  /** Where it is going, when it isn't at someone. */
+  private readonly spot = new Vector3();
   private readonly hit: HitSpec = {
     damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: 0, stun: 0, sparkColor: SPARK,
   };
 
+  get pending(): boolean { return this.phase === 'wind' || this.phase === 'out'; }
   get active(): boolean { return this.phase !== 'off'; }
 
-  begin(ctx: AbilityContext, { grass: t }: HeavyMove, target: Combatant, rate: number, drags = true): void {
+  begin(f: BigFrame): void {
     this.phase = 'wind';
     this.time = 0;
-    this.target = target;
-    this.drags = drags;
-    ctx.events.emit('ability:used', {
-      ability: 'fnj.big', variant: 'flail', x: target.position.x, y: target.position.y, z: target.position.z,
-      duration: t.flailWind / rate, charge: 1,
+    const hand = this.hand(f);
+    f.ctx.events.emit('ability:used', {
+      ability: 'fnj.big', variant: 'flail', x: hand.x, y: hand.y, z: hand.z, duration: f.heavy.grass.flailWind / f.rate, charge: 1,
     });
   }
 
-  /** `dt` is scaled by the attack speed. */
-  update(
-    ctx: AbilityContext, duo: Duo, { grass: t }: HeavyMove, setup: Setup, forward: Readonly<Vector3>, rate: number, dt: number,
-  ): void {
-    if (!this.active) return;
-    this.time += dt;
+  update(f: BigFrame): boolean {
+    if (!this.active) return false;
+    const t = f.heavy.grass;
+    const { ball } = this;
+    const { setup } = f;
+    const hand = this.hand(f);
+    this.time += f.dt;
     if (this.phase === 'back') {
       // In front of F even while he moves.
-      if (this.drags && setup.sending) aheadOfF(ctx, duo, forward, t.flailPlace, setup.point);
-      if (this.time >= this.ball.distanceTo(this.hand(ctx, duo)) / t.flailSpeed) this.phase = 'off';
-      return;
+      if (setup.sending) aheadOfF(f.ctx, f.duo, f.forward, t.flailPlace, setup.point);
+      if (this.time >= ball.distanceTo(hand) / t.flailSpeed) this.phase = 'off';
+      return false;
     }
-    const { target, ball } = this;
-    const hand = this.hand(ctx, duo);
-    if (!target || ctx.combat.get(target.id) !== target || reachTo(ctx, target, hand, t.flailRange + SLACK) === Infinity) {
-      this.miss(setup);
-      return;
+    const { target } = this;
+    if (target && (f.ctx.combat.get(target.id) !== target || reachTo(f.ctx, target, hand, t.flailRange + SLACK) === Infinity)) {
+      this.target = null;
+      if (this.drags) setup.end();
     }
-    bodyPoint(target, hand.y, _way);
     if (this.phase === 'wind') {
-      if (this.time < t.flailWind - 1e-9) return;
-      this.phase = 'out';
-      this.time = 0;
-      ball.copy(hand);
-      const out = _way.distanceTo(ball) / t.flailSpeed;
-      ctx.events.emit('ability:used', {
-        ability: 'fnj.ball', x: _way.x, y: _way.y, z: _way.z, duration: 2 * out / rate, charge: 0.5,
-      });
-      return;
+      if (this.time < t.flailWind - 1e-9) return false;
+      this.fling(f, hand);
+      return false;
     }
-    _way.sub(ball);
+    if (this.target) bodyPoint(this.target, hand.y, this.spot);
+    _way.subVectors(this.spot, ball);
     const gap = _way.length();
-    const step = t.flailSpeed * dt;
-    if (gap > step + target.radius) {
+    const step = t.flailSpeed * f.dt;
+    if (gap > step + (this.target?.radius ?? 0)) {
       ball.addScaledVector(_way, step / gap);
-      return;
+      return false;
     }
-    ball.add(_way);
-    this.land(ctx, duo, t, setup, forward, target);
-  }
-
-  private land(
-    ctx: AbilityContext, duo: Duo, t: GrassTuning, setup: Setup, forward: Readonly<Vector3>, target: Combatant,
-  ): void {
+    ball.copy(this.spot);
     this.phase = 'back';
     this.time = 0;
+    if (this.target) this.land(f, this.target, hand);
+    this.target = null;
+    return true;
+  }
+
+  private fling(f: BigFrame, hand: Vector3): void {
+    const t = f.heavy.grass;
+    this.phase = 'out';
+    this.time = 0;
+    this.ball.copy(hand);
+    if (this.target) bodyPoint(this.target, hand.y, this.spot);
+    else {
+      const reach = Math.min(EMPTY, t.flailRange);
+      const open = f.ctx.physics.raycast(hand, f.forward as Vector3, reach, SOLIDS, _wall) ? _wall.distance : reach;
+      this.spot.copy(hand).addScaledVector(f.forward, open);
+    }
+    const { x, y, z } = this.spot;
+    f.ctx.events.emit('ability:used', {
+      ability: 'fnj.ball', x, y, z, duration: 2 * this.spot.distanceTo(hand) / t.flailSpeed / f.rate, charge: 0.5,
+    });
+  }
+
+  private land(f: BigFrame, target: Combatant, hand: Vector3): void {
+    const { ctx, setup } = f;
     const { hit, drags } = this;
+    const t = f.heavy.grass;
     hit.damage = t.flailDamage;
     hit.stun = t.flailStun;
     const taken = !!target.reel;
-    _way.subVectors(this.ball, this.hand(ctx, duo));
-    ctx.combat.dealHit(target, hit, _way, ctx.self.id, 'fnj.flail', this.ball);
+    ctx.combat.dealHit(target, hit, _way.subVectors(this.ball, hand), ctx.self.id, 'fnj.flail', this.ball);
     if (!drags) return;
     if (taken) {
       setup.end(); // someone else has hold of them
       return;
     }
-    aheadOfF(ctx, duo, forward, t.flailPlace, setup.point);
+    aheadOfF(ctx, f.duo, f.forward, t.flailPlace, setup.point);
     setup.send(t.flailSpeed, t.flailStun);
   }
 
-  private hand(ctx: AbilityContext, duo: Duo): Vector3 {
-    _from.copy(duo.jLeads ? ctx.self.position : duo.partner.position).y += SHOULDER_HEIGHT;
-    return _from;
+  private hand({ ctx, duo }: BigFrame): Vector3 {
+    _hand.copy(duo.jLeads ? ctx.self.position : duo.partner.position).y += SHOULDER_HEIGHT;
+    return _hand;
   }
 
-  private miss(setup: Setup): void {
+  stop(): void {
     this.phase = 'off';
     this.target = null;
-    if (this.drags) setup.end();
-  }
-
-  stop(setup: Setup): void {
-    if (this.active) this.miss(setup);
   }
 }

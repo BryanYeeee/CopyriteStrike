@@ -45,3 +45,6 @@ const JABS: readonly Stroke[] = [stroke(0.09, 0.07, 0.12, 2.5)];
 
 export const F_STROKES: Readonly<Record<PairId, readonly Stroke[]>> = { grass: GRASS, night: NIGHT, demon: DEMON };
 export const J_STROKES = JABS;
+
+/** Names a stroke for the presenters. `free`: at nobody, so its aim turns with the body. */
+export const strokeCue = (set: string, index: number, free: boolean): string => set + index + (free ? '-free' : '');

@@ -40,6 +40,9 @@ export class BatView {
     this.mesh.castShadow = true;
   }
 
+  /** A point along it, for the arm that swings it. */
+  readonly end = new Vector3();
+
   start(duration: number, contact: number, x: number, y: number, z: number): void {
     this.time = 0;
     this.duration = duration;
@@ -65,6 +68,7 @@ export class BatView {
     _dir.copy(_flat).applyAxisAngle(UP, -angle).multiplyScalar(Math.cos(lift)).addScaledVector(UP, Math.sin(lift));
     this.mesh.quaternion.setFromUnitVectors(UP, _dir);
     this.mesh.position.copy(hand);
+    this.end.copy(hand).addScaledVector(_dir, 1.5);
     const grow = MathUtils.smoothstep(t, 0, TWIRL) * (1 - MathUtils.smoothstep(after, 0.6, 1));
     this.mesh.scale.setScalar(Math.max(1e-3, length * grow));
   }

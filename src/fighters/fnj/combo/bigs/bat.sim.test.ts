@@ -8,7 +8,7 @@ import { fnj } from '../../definition';
 beforeAll(async () => { await RAPIER.init(); });
 
 /** The middle of the grass sword's tip zone. */
-const TIP = 7 - 1.3 / 2;
+const TIP = 35 - 6.5 / 2;
 
 function setup(distance: number, scale = 1) {
   const sim = createSim({ def: fnj });
@@ -53,7 +53,7 @@ describe('the grass whip', () => {
   };
 
   it('cracks only in the tip zone', () => {
-    const near = lash(3), tip = lash(6.4);
+    const near = lash(15), tip = lash(TIP);
     expect(near.hits[0]).toMatchObject({ ability: 'fnj.slash', damage: 4 });
     expect(near.moves).not.toContain('fnj.tip');
     expect(tip.hits[0]).toMatchObject({ ability: 'fnj.slash', damage: 8 });
@@ -62,8 +62,8 @@ describe('the grass whip', () => {
   });
 
   it('keeps his distance: he closes in from outside the tip, never from inside it', () => {
-    expect(lash(3).sim.fighter.position.z).toBeCloseTo(0, 1);
-    const far = lash(7.6);
+    expect(lash(15).sim.fighter.position.z).toBeCloseTo(0, 1);
+    const far = lash(35.8);
     expect(far.sim.fighter.position.z).toBeLessThan(-0.5);
     expect(far.moves).toContain('fnj.tip');
   });
@@ -89,6 +89,20 @@ describe('the bat', () => {
       expect(Math.hypot(dummy.position.x - at.x, dummy.position.z - at.z)).toBeLessThan(0.1);
     });
   }
+
+  it('comes out with nobody there, and hits whoever steps in before it lands', () => {
+    for (const late of [false, true]) {
+      const { sim, dummy, hits, moves, run, step, demon } = setup(80);
+      demon();
+      sim.hold('ability.primary');
+      for (let i = 0; i < 400 && !moves.includes('fnj.big'); i++) step();
+      expect(moves).toContain('fnj.big');
+      if (late) dummy.follow(new Vector3(0, 0, -2));
+      run(0.8);
+      expect(moves).toContain('fnj.cue');
+      expect(hits.some((h) => h.ability === 'fnj.bat')).toBe(late);
+    }
+  });
 
   it('is dropped if the pair are hit first', () => {
     const { sim, hits, moves, step, run, demon } = setup(2);

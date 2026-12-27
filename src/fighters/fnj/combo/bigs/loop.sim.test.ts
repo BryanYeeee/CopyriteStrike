@@ -163,8 +163,7 @@ describe('grass → night → demon → grass, 2 on every big attack', () => {
 
   it('goes all the way round from 0 %', () => rotate(LAP));
 
-  // From about 40 %, five whip cracks in a row launch them out of the flail's range.
-  it('never ends while their percent is low', () => {
-    for (const percent of [0, 20]) rotate([...LAP, ...LAP, ...LAP, 'fnj.flail'], percent);
+  it('never ends, however hurt they are', () => {
+    for (const percent of [0, 60, 120]) rotate([...LAP, ...LAP, ...LAP, 'fnj.flail'], percent);
   });
 });

@@ -62,15 +62,44 @@ describe('holding the snare', () => {
     expect(dummy.reel).not.toBeNull();
   });
 
-  it('lets go when the target resets, a wall comes between, he is launched, or he respawns', () => {
+  it('holds on whatever F does: running far off, jumping, rolling, or a wall between', () => {
+    const { sim, dummy, run, press, release } = setup([0, 0, -6], { solids: [box([4, 2, -6], [0.4, 4, 6])] });
+    press();
+    run(0.6);
+    const at = dummy.position.clone();
+    const held = () => {
+      expect(dummy.reel).not.toBeNull();
+      expect(dummy.position.distanceTo(at)).toBeLessThan(0.05);
+    };
+    sim.place(8, 0, -6);
+    run(0.5, held);
+    sim.hold('sprintDodge', 'move.back');
+    run(3, held);
+    expect(sim.fighter.position.distanceTo(at)).toBeGreaterThan(20);
+    sim.hold('jump');
+    run(0.6, held);
+    sim.release('jump');
+    sim.release('sprintDodge');
+    run(1, held);
+    sim.hold('sprintDodge');
+    run(0.05, held);
+    sim.release('sprintDodge');
+    run(0.1, held);
+    expect(sim.motor.stateId).toBe('roll');
+    run(1, held);
+    release();
+    run(0.05);
+    expect(dummy.reel).toBeNull();
+  });
+
+  it('lets go when the target resets, he is launched, or he respawns', () => {
     const cases: ((s: ReturnType<typeof setup>) => void)[] = [
       ({ dummy }) => dummy.reset(),
-      ({ sim }) => sim.place(8, 0, -6),
       ({ sim }) => sim.fighter.launch(new Vector3(0, 3, 0), 0.3, 0),
       ({ sim }) => sim.fighter.respawn(),
     ];
     for (const interrupt of cases) {
-      const s = setup([0, 0, -6], { solids: [box([4, 2, -6], [0.4, 4, 6])] });
+      const s = setup();
       s.press();
       s.run(0.6);
       expect(s.dummy.reel).not.toBeNull();
@@ -117,13 +146,26 @@ describe('tapping it', () => {
   }
 });
 
+it('keeps trying while it is held', () => {
+  const s = setup([0, 0, -60]);
+  s.press();
+  s.run(1);
+  expect(s.dummy.reel).toBeNull();
+  s.dummy.follow(new Vector3(0, 0, -10));
+  s.run(1);
+  expect(s.dummy.reel).not.toBeNull();
+});
+
 it('helps the aim a little, and misses allies, cover, and whoever is too far or too wide', () => {
   const caught = (s: ReturnType<typeof setup>) => { s.press(); s.run(0.6); return !!s.dummy.reel; };
   expect(caught(setup([0.9, 0, -7]))).toBe(true);
+  expect(caught(setup([0, 0, -44]))).toBe(true);
   expect(caught(setup([5, 0, -5]))).toBe(false);
-  expect(caught(setup([0, 0, -13]))).toBe(false);
+  expect(caught(setup([0, 0, -50]))).toBe(false);
   expect(caught(setup([0, 0, -6], { teamId: 'player' }))).toBe(false);
   const miss = setup([0, 0, -6], { solids: [box([0, 2, -3], [6, 4, 0.3])] });
   expect(caught(miss)).toBe(false);
+  miss.release();
+  miss.run(0.6);
   expect(miss.busy()).toBe(false);
 });

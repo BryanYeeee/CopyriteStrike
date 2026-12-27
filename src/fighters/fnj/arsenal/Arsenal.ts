@@ -34,7 +34,7 @@ export class Arsenal implements AbilityModule {
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
     this.left = Math.max(0, this.left - dt);
     if (button.pressed) this.queued = true;
-    // A press waits for the leader's contact, RMB's cast or cleave, or the end of a roll.
+    // A press waits for the leader's contact or J's big attack, RMB's cast or cleave, or the end of a roll.
     const wait = ctx.module<Combo>('fnj.combo')?.contactPending || ctx.module<HeavyMove>('fnj.heavy')?.busy ||
       ROLLS.includes(ctx.motor.snapshot.stateId);
     if (this.queued && !wait) {
@@ -45,6 +45,12 @@ export class Arsenal implements AbilityModule {
     }
     this.state.active = this.swapping;
     this.label(!!ctx.module<Duo>('fnj.duo')?.jLeads);
+    if (!ctx.module<Combo>('fnj.combo')?.swapCue) return;
+    // The tile lights up in the next sword's colour.
+    const next = PAIRS[(this.index + 1) % PAIRS.length]!;
+    this.state.active = true;
+    this.state.label = 'Swap!';
+    this.state.tint = next.tint;
   }
 
   private announce(ctx: AbilityContext): void {

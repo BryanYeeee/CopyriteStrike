@@ -3,25 +3,24 @@
 import { Vector3 } from 'three';
 import type { Combatant, HitSpec, Reel } from '../../../../combat/types';
 import type { AbilityContext } from '../../../types';
-import type { Duo } from '../../duo/Duo';
-import type { HeavyMove } from '../../heavy/HeavyMove';
 import type { NightTuning } from '../../tuning';
 import { reachTo, SHOULDER_HEIGHT } from '../targeting';
 import { aheadOfF } from './aheadOfF';
-import type { Setup } from './Setup';
+import type { Big, BigFrame } from './Big';
 
 const _down = new Vector3(0, -1, 0);
 const _at = new Vector3();
 const SPARK = 0xffb02e;
+const EPS = 1e-9;
 /** The swing after the slam, for the animation only (s). */
-const SETTLE = 0.22;
+const SETTLE = 0.34;
+/** Roughly a body's middle, for a grab at nobody (m). */
+const MIDDLE = 0.9;
 
-type Phase = 'off' | 'reach' | 'pull' | 'slam';
-
-export class Hammer {
-  private phase: Phase = 'off';
+export class Hammer implements Big {
+  target: Combatant | null = null;
+  private phase: 'off' | 'reach' | 'pull' | 'slam' = 'off';
   private time = 0;
-  private target: Combatant | null = null;
   private readonly from = new Vector3();
   private readonly reel: Reel = {
     point: new Vector3(), speed: 0, popUp: 0, stun: 0, timeLeft: Infinity, follow: true, pinned: true,
@@ -30,74 +29,77 @@ export class Hammer {
     damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: 0, stun: 0, landing: 'stick', sparkColor: SPARK,
   };
 
-  get active(): boolean { return this.phase !== 'off'; }
+  get pending(): boolean { return this.phase !== 'off'; }
+  get active(): boolean { return this.pending; }
 
-  begin(ctx: AbilityContext, { night: t }: HeavyMove, target: Combatant, rate: number): void {
+  begin(f: BigFrame): void {
+    const t = f.heavy.night;
     this.phase = 'reach';
     this.time = 0;
-    this.target = target;
-    this.show(ctx, 'grab', target, t.hammerGrab / rate, (t.hammerGrab + t.hammerPull) / rate);
+    this.show(f, 'grab', t.hammerGrab, t.hammerPull);
   }
 
-  /** `forward`: the leader's aim. `dt` is scaled by the attack speed. */
-  update(
-    ctx: AbilityContext, duo: Duo, { night: t }: HeavyMove, setup: Setup, forward: Readonly<Vector3>, rate: number, dt: number,
-  ): void {
-    if (!this.active) return;
-    const { target, reel } = this;
-    if (!target || ctx.combat.get(target.id) !== target || (this.phase !== 'reach' && target.reel !== reel)) {
-      this.stop(setup);
-      return;
-    }
-    this.time += dt;
+  update(f: BigFrame): boolean {
+    if (!this.pending) return false;
+    const { ctx, duo } = f;
+    const t = f.heavy.night;
+    if (this.target && (ctx.combat.get(this.target.id) !== this.target ||
+      (this.phase !== 'reach' && this.target.reel !== this.reel))) this.lose(f);
+    this.time += f.dt;
     if (this.phase === 'reach') {
-      if (this.time < t.hammerGrab - 1e-9) return;
-      _at.copy(duo.jLeads ? ctx.self.position : duo.partner.position).y += SHOULDER_HEIGHT;
-      if (target.reel || reachTo(ctx, target, _at, t.hammerRange) === Infinity) {
-        this.stop(setup);
-        return;
-      }
+      if (this.time < t.hammerGrab - EPS) return false;
       this.time -= t.hammerGrab;
       this.phase = 'pull';
-      this.from.copy(target.position);
-      reel.point.copy(this.from);
-      reel.pinned = true;
-      target.tether = null;
-      target.reel = reel;
+      _at.copy(duo.jLeads ? ctx.self.position : duo.partner.position).y += SHOULDER_HEIGHT;
+      const { target } = this;
+      if (target && (target.reel || reachTo(ctx, target, _at, t.hammerRange) === Infinity)) this.lose(f);
+      else if (target) this.grab(target);
     }
     // In front of F even while he moves, until the slam.
-    aheadOfF(ctx, duo, forward, t.hammerPlace, _at);
+    aheadOfF(ctx, duo, f.forward, t.hammerPlace, _at);
     const share = this.phase === 'pull' && t.hammerPull > 0 ? Math.min(1, this.time / t.hammerPull) : 1;
-    reel.point.lerpVectors(this.from, _at, share);
+    this.reel.point.lerpVectors(this.from, _at, share);
     if (this.phase === 'pull') {
-      if (this.time < t.hammerPull - 1e-9) return;
+      if (this.time < t.hammerPull - EPS) return false;
       this.time -= t.hammerPull;
       this.phase = 'slam';
-      this.show(ctx, 'hammer', target, t.hammerSlam / rate, (t.hammerSlam + SETTLE) / rate);
+      this.show(f, 'hammer', t.hammerSlam, SETTLE);
     }
-    if (this.time < t.hammerSlam - 1e-9) return;
-    this.slam(ctx, t, setup, target);
+    if (this.time < t.hammerSlam - EPS) return false;
+    this.slam(ctx, t, f);
+    return true;
   }
 
-  private slam(ctx: AbilityContext, t: NightTuning, setup: Setup, target: Combatant): void {
-    const { hit } = this;
+  private grab(target: Combatant): void {
+    this.from.copy(target.position);
+    this.reel.point.copy(this.from);
+    this.reel.pinned = true;
+    target.tether = null;
+    target.reel = this.reel;
+  }
+
+  private slam(ctx: AbilityContext, t: NightTuning, f: BigFrame): void {
+    const { hit, target } = this;
     this.letGo();
     this.phase = 'off';
     this.target = null;
+    if (target) _at.copy(target.position);
+    ctx.events.emit('ability:used', { ability: 'fnj.crack', x: _at.x, y: _at.y, z: _at.z, radius: t.hammerPlace });
+    if (!target) return;
     hit.damage = t.hammerDamage;
     hit.stun = t.hammerStun;
-    _at.copy(target.position).y += target.height;
+    _at.y += target.height;
     ctx.combat.dealHit(target, hit, _down, ctx.self.id, 'fnj.hammer', _at);
-    ctx.events.emit('ability:used', {
-      ability: 'fnj.crack', x: target.position.x, y: target.position.y, z: target.position.z, radius: t.hammerPlace,
-    });
-    setup.place(t.hammerStun);
+    f.setup.place(t.hammerStun);
   }
 
-  private show(ctx: AbilityContext, variant: 'grab' | 'hammer', target: Combatant, contact: number, duration: number): void {
-    ctx.events.emit('ability:used', {
-      ability: 'fnj.big', variant, x: target.position.x, y: target.position.y + target.height * 0.6, z: target.position.z,
-      duration, charge: contact / duration,
+  private show(f: BigFrame, variant: 'grab' | 'hammer', contact: number, after: number): void {
+    const { target } = this;
+    if (target) _at.copy(target.position).y += target.height * 0.6;
+    else aheadOfF(f.ctx, f.duo, f.forward, f.heavy.night.hammerPlace, _at).y += MIDDLE;
+    const duration = contact + after;
+    f.ctx.events.emit('ability:used', {
+      ability: 'fnj.big', variant, x: _at.x, y: _at.y, z: _at.z, duration: duration / f.rate, charge: contact / duration,
     });
   }
 
@@ -105,11 +107,15 @@ export class Hammer {
     if (this.target?.reel === this.reel) this.target.reel = null;
   }
 
-  stop(setup: Setup): void {
-    if (!this.active) return;
+  private lose(f: BigFrame): void {
+    this.letGo();
+    this.target = null;
+    f.setup.end();
+  }
+
+  stop(): void {
     this.letGo();
     this.phase = 'off';
     this.target = null;
-    setup.end();
   }
 }

@@ -83,15 +83,15 @@ describe('the hammer', () => {
     untilSlam();
   });
 
-  it('is an ordinary punch with nobody to grab', () => {
+  it('still slams the ground on its beat with nobody to grab', () => {
     const { sim, hits, run } = setup(0, 30);
     const moves: string[] = [];
     sim.events.on('ability:used', (e) => moves.push(e.ability));
     sim.hold('ability.primary');
     run(2.5);
     expect(hits).toEqual([]);
-    expect(moves).not.toContain('fnj.big');
-    expect(moves.filter((m) => m === 'fnj.punch').length).toBeGreaterThan(6);
+    expect(moves).toContain('fnj.crack');
+    expect(moves.filter((m) => m === 'fnj.punch').length).toBeGreaterThanOrEqual(4);
   });
 });
 
@@ -111,6 +111,36 @@ describe('the sandwich, night → demon', () => {
 
   it('lands the demon sword on a stunned enemy when 2 is pressed on the slam', () => {
     expect(firstDemon(0, false).stun).toBeGreaterThan(0);
+  });
+
+  it('remembers 2 pressed while J is winding up, and swaps as he lands it', () => {
+    const { sim, hits, run, tap, step, untilSlam } = setup();
+    let grabbed = false;
+    sim.events.on('ability:used', (e) => { grabbed ||= e.ability === 'fnj.big'; });
+    sim.hold('ability.primary');
+    for (let i = 0; i < 300 && !grabbed; i++) step();
+    tap('d2');
+    run(0.2);
+    expect(sim.fighter.abilityStatus('d2')?.label).toBe('Night sword');
+    untilSlam();
+    const from = hits.length;
+    run(0.8);
+    expect(sim.fighter.abilityStatus('d2')?.label).toBe('Demon sword');
+    expect(hits.slice(from).find((h) => h.ability === 'fnj.slash')!.stun).toBeGreaterThan(0);
+  });
+
+  it('has F hold off until J is done, and lights up 2', () => {
+    const { sim, run, step } = setup();
+    const log: string[] = [];
+    sim.events.on('ability:used', (e) => { if (['fnj.big', 'fnj.slash', 'fnj.cue'].includes(e.ability)) log.push(e.ability); });
+    sim.hold('ability.primary');
+    for (let i = 0; i < 300 && !log.includes('fnj.cue'); i++) step();
+    expect(log.slice(log.indexOf('fnj.big'))).toEqual(['fnj.big', 'fnj.big', 'fnj.cue']);
+    step();
+    expect(sim.fighter.abilityStatus('d2')).toMatchObject({ label: 'Swap!', active: true });
+    run(0.4);
+    expect(sim.fighter.abilityStatus('d2')?.label).toBe('Night sword');
+    expect(log.at(-1)).toBe('fnj.slash'); // nobody swapped: he carries on
   });
 
   it('is too late 0.3 s after the slam, unless F is hasted', () => {

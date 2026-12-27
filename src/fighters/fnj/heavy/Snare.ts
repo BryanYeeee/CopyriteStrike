@@ -1,5 +1,6 @@
 // Grass's RMB (§9.1): the blade wraps an enemy. Hold to slam them down and keep them there; tap to
-// yank them to J. Both start the same way, so neither waits to see which it is.
+// yank them to J. Both start the same way, so neither waits to see which it is. Once wrapped, only
+// letting go frees them (or F being launched): not distance, walls or a roll.
 import { Vector3 } from 'three';
 import type { Combatant, HitSpec, Reel } from '../../../combat/types';
 import { areAllies } from '../../../combat/CombatWorld';
@@ -7,6 +8,7 @@ import { facingDirection, yawFromDirection } from '../../../movement/states/comm
 import { SOLIDS } from '../../../physics/collisionGroups';
 import { createHit } from '../../../physics/PhysicsWorld';
 import type { AbilityContext } from '../../types';
+import { ATTACK_STATES } from '../actionRules';
 import { reachTo } from '../combo/targeting';
 import type { Duo } from '../duo/Duo';
 import { SIZE } from '../duo/formation';
@@ -19,8 +21,6 @@ const _hit = createHit();
 const SPARK = 0xa8dc3a;
 const EYE = 1.15 * SIZE;
 const EPS = 1e-9;
-/** The blade stretches this much past its range before it lets go (m). */
-const SLACK = 2;
 /** The slam looks this far down for a floor (m). */
 const DROP = 40;
 /** Extra time for the yank before it gives up on a blocked way (s). */
@@ -35,6 +35,7 @@ export class Snare {
   /** Since the press, whatever the attack speed. */
   private pressed = 0;
   private wait = 0;
+  private missed = false;
   private target: Combatant | null = null;
   private floor: number | null = null;
   private readonly held = new Vector3();
@@ -59,18 +60,20 @@ export class Snare {
     else _at.copy(this.eye(ctx)).addScaledVector(ctx.aim.dir, t.snareRange);
     const duration = t.snareLash + t.snareMiss;
     ctx.events.emit('ability:used', {
-      ability: 'fnj.slash', variant: this.target ? undefined : 'free',
+      ability: 'fnj.slash', variant: this.target ? 'snare' : 'snare-free',
       x: _at.x, y: _at.y, z: _at.z, duration: duration / rate, charge: t.snareLash / duration,
     });
   }
 
   /** `dt` is scaled by the attack speed. */
-  update(ctx: AbilityContext, duo: Duo, t: GrassTuning, held: boolean, rate: number, dt: number): void {
+  update(ctx: AbilityContext, duo: Duo, t: GrassTuning, held: boolean, ready: boolean, rate: number, dt: number): void {
     if (!this.busy) return;
     this.time += dt;
     this.pressed += dt / rate;
     if (this.phase === 'recover') {
-      if (this.time >= this.wait - EPS) this.finish(ctx);
+      if (this.time < this.wait - EPS) return;
+      this.finish(ctx);
+      if (held && this.missed && ready) this.begin(ctx, t, rate); // still held: he keeps trying
       return;
     }
     if (this.phase === 'lash') {
@@ -83,9 +86,8 @@ export class Snare {
       this.recover(ctx, t.snareRecovery);
       return;
     }
-    // Reset, taken by someone else, or behind a wall.
-    if (!target || target.reel !== reel || ctx.combat.get(target.id) !== target ||
-      reachTo(ctx, target, this.eye(ctx), t.snareRange + SLACK) === Infinity) {
+    // Reset, or taken by someone else.
+    if (!target || target.reel !== reel || ctx.combat.get(target.id) !== target) {
       this.recover(ctx, t.snareRecovery);
       return;
     }
@@ -110,6 +112,7 @@ export class Snare {
       reachTo(ctx, target, this.eye(ctx), t.snareRange) === Infinity) {
       this.target = null;
       this.recover(ctx, t.snareMiss);
+      this.missed = true;
       return;
     }
     const { reel } = this;
@@ -182,7 +185,7 @@ export class Snare {
     const { target, origin, dir } = ctx.aim;
     if (target && fair(target)) return target;
     // From the crosshair's own line; `fair` measures the range from him.
-    return ctx.combat.findInCone(origin, dir, t.snareAssist, t.snareRange + SLACK, ctx.self.id, fair);
+    return ctx.combat.findInCone(origin, dir, t.snareAssist, t.snareRange, ctx.self.id, fair);
   }
 
   private under(ctx: AbilityContext, c: Combatant): number | null {
@@ -201,6 +204,7 @@ export class Snare {
   }
 
   private face(ctx: AbilityContext): void {
+    if (!ATTACK_STATES.includes(ctx.motor.snapshot.stateId)) return; // a roll keeps its own way
     if (this.target) _at.subVectors(this.target.position, ctx.self.position).setY(0);
     else _at.copy(ctx.intents.cameraForward).setY(0);
     if (_at.lengthSq() > 1e-4) ctx.motor.face(yawFromDirection(_at.x, _at.z));
@@ -220,6 +224,7 @@ export class Snare {
 
   private recover(ctx: AbilityContext, time: number): void {
     this.letGo(ctx);
+    this.missed = false;
     this.wait = time;
     this.enter('recover');
   }

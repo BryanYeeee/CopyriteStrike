@@ -198,6 +198,7 @@ The partner's big attack is a **telegraph** (loud, readable), a **contact**, and
 
 - **The sandwich:** hold LMB → big attack → 2 → the new sword's first stroke lands on the set-up enemy.
 - **The swap cancels.** Pressing 2 any time from contact onward cuts the leader's recovery. It never interrupts J's big attack: he finishes it in the old shape, then morphs.
+- **It always comes, and it has the stage.** On its beat it comes out whether or not anyone is there (the user's call): with nobody in reach he swings at the air or slams the ground, and whoever steps in before it lands is still hit. While it winds up F holds off, and for `swapPause` after it lands: that gap is the moment to press 2. A ring in the next sword's colour closes on F and tile 2 reads "Swap!". A 2 pressed during the wind-up is remembered and goes off as he lands it. No swap: F carries on.
 - **Nothing spoils a set-up.** From the telegraph until the stun ends, the leader's strokes *with the same pair* only deal damage to that enemy (`damagePercent`: no launch, no extra stun), finishers and tippers included. The new pair's first stroke hits normally and ends the set-up. The same holds for F's big attacks when J leads.
 - **The window is real.** Stuns are short enough that a late swap misses. The hammer stun fits an un-hasted demon stroke only if you swap within about 0.1 s of the slam. Haste (§9.2) buys about 0.2 s more.
 - **Telegraph** (presentation only): J's big shape swells with a bright outline flash at the start, and a rising squash-and-stretch leads into contact.
@@ -224,18 +225,18 @@ Times are windup / strike / recovery in seconds, at normal speed. Damage in %, k
 **LMB, a whip-sword.** The blade grows as it swings, lashes out to `reach`, **snaps** at full stretch, and springs back short. Four strokes: right diagonal, left diagonal, flat sweep, overhead lash.
 - Each stroke 0.16 / 0.12 / 0.20, arc ±50°, damage 4, poke.
 - **Tipper:** contact in the last `tipZone` metres deals `tipDamage` and launches (7+18, 30°), with a white crack, a leaf burst and a sharper hitstop.
-- Drawn with a `Tendril`: a bend travels from hand to tip during the strike and straightens on the contact tick.
+- **The whip is the sword.** `LivingBlade` bends and stretches the grass sword's own blade (its model, cut into thin bands); the hilt stays in his hand. The tip trails the hand and catches up on the contact tick. It runs on past the nearest enemy to the farthest it cuts, or to a wall. The same blade wraps whoever he snares.
 
 **J's assist in this pair is different: the spiky ball.** His whole hand is a morningstar on a stretched arm, whirling 360° around him for as long as LMB is held. With F leading this pair, it is his only attack: he never punches.
 - It hits everything within `orbitRadius` every `orbitTick` (1.5 %, a tiny push). It covers the close range the whip can't.
 - **Big: the flail.** The orbit tightens for 0.2 s, then the ball flies at the mark (or the nearest visible enemy within `flailRange`; he aims for you). It hits for 6 %, hooks them and drags them back to 2 m in front of F with a 0.5 s stun.
 
 **RMB** (crosshair with `snareAssist` cone help, range `snareRange`):
-- **Hold: snare.** The blade lashes out, wraps the enemy in a spiral, lifts them a little and **slams them to the floor**, grounded. They stay wrapped and pinned for as long as RMB is held; releasing lets them go. LMB during a hold has J attack alone.
+- **Hold: snare.** The blade lashes out, wraps the enemy in a spiral, lifts them a little and **slams them to the floor**, grounded. They stay wrapped and pinned for as long as RMB is held, wherever F runs, jumps or rolls and whatever comes between; a miss tries again while it is held; releasing lets them go. LMB during a hold has J attack alone.
 - **Tap: yank.** It wraps them and pulls them to 1.6 m in front of **J**, into the ball.
 - A miss lashes and springs back in 0.35 s.
 
-`fnj.grass`: reach 7 m · tipZone 1.3 m · damage 4 · tipDamage 8 · orbitRadius 2.4 m · orbitTick 0.3 s · orbitDamage 1.5 · flailRange 9 m · flailSpeed 32 m/s · flailDamage 6 · flailStun 0.5 s · snareRange 9 m · snareAssist 12° · slamDamage 8 · yankDamage 3 · yankSpeed 30 m/s · maxHold 0 s (0 = no limit)
+`fnj.grass`: reach 35 m · tipZone 6.5 m · damage 4 · tipDamage 8 · orbitRadius 2.4 m · orbitTick 0.3 s · orbitDamage 1.5 · flailRange 45 m · flailSpeed 110 m/s · flailDamage 6 · flailStun 0.5 s · snareRange 45 m · snareAssist 12° · slamDamage 8 · yankDamage 3 · yankSpeed 110 m/s · maxHold 0 s (0 = no limit)
 
 ### 9.2 Night: medium range, fast, cursed
 **Look:** a dark, smoky violet aura licks along the blade, thicker with haste. The guard's eye glows and looks at the mark.
@@ -274,11 +275,11 @@ Times are windup / strike / recovery in seconds, at normal speed. Damage in %, k
 Red slash trails with dripping sparks, a longer hitstop, camera shake.
 
 **J's assist:** the beat is slow, so he throws **two** quick punches per beat to fill the gaps.
-**Big: the bat.** His arms become one big baseball bat. He twirls it (0.25 s), lifts his front leg (0.15 s) and steps through a full swing (0.12 s) that meets the popped-up enemy: 8 %, a comic crack. The enemy flies straight to `tipZone / 2` inside the grass sword's reach along F's front and is stunned 0.5 s on arrival.
+**Big: the bat.** His arms become one big baseball bat. He twirls it (0.25 s), lifts his front leg (0.15 s) and steps through a full swing (0.12 s) that meets the popped-up enemy: 8 %, a comic crack. The enemy flies straight to `tipZone / 2` inside the grass sword's reach along F's front and is stunned 0.7 s on arrival.
 
 **RMB: Blood Cleave** (kept for now; §17). Hold to heave the sword overhead, up to `cleaveCharge`; release to split the ground. A line of red cracks runs `cleaveLength` ahead and pops enemies up. Damage and pop grow with the charge. It is slow on purpose, and haste shortens it.
 
-`fnj.demon`: reach 3.9 m · batDamage 8 · batSpeed 34 m/s · batStun 0.5 s · cleaveMin 0.35 s · cleaveCharge 1 s · cleaveLength 6 m · cleaveDamage 14 (→ 24 charged) · cleavePop 14 m/s
+`fnj.demon`: reach 3.9 m · batDamage 8 · batSpeed 90 m/s · batStun 0.7 s · cleaveMin 0.35 s · cleaveCharge 1 s · cleaveLength 6 m · cleaveDamage 14 (→ 24 charged) · cleavePop 14 m/s
 
 ## 10. J leading
 F keeps the sword he last held and stands 45° to J's left. The same beat engine runs with the roles reversed.

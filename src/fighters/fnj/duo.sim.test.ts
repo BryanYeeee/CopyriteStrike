@@ -189,7 +189,7 @@ for (const j of [false, true]) {
 }
 
 it('spares allies, respects cover and whiffs out of range', () => {
-  for (const { sim, hits } of [setup(1.2, true), setup(1.2, false, 'player'), setup(12)]) {
+  for (const { sim, hits } of [setup(1.2, true), setup(1.2, false, 'player'), setup(60)]) {
     sim.hold('ability.primary');
     sim.run(1.5);
     expect(hits).toHaveLength(0);

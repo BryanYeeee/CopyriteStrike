@@ -206,13 +206,13 @@ export class ProceduralRig {
     if (sunk > 0 || followFloor) this.pivot.position.y += sunk / this.root.scale.y;
   }
 
-  /** Points a limb's lower end along a world direction. Call after `apply`. */
-  aim(joint: JointName, worldDir: THREE.Vector3, weight: number): void {
+  /** Points a limb's lower end (or another local axis) along a world direction. Call after `apply`. */
+  aim(joint: JointName, worldDir: THREE.Vector3, weight: number, axis: THREE.Vector3 = DOWN): void {
     const bone = this.bones[joint];
     bone.parent!.updateWorldMatrix(true, false);
     bone.parent!.getWorldQuaternion(_parent).invert();
     _dir.copy(worldDir).applyQuaternion(_parent).normalize();
-    bone.quaternion.slerp(_quat.setFromUnitVectors(DOWN, _dir), weight);
+    bone.quaternion.slerp(_quat.setFromUnitVectors(axis, _dir), weight);
   }
 
   /** Straightens a joint, after `apply`. */

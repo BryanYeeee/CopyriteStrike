@@ -15,8 +15,9 @@ import { BatView } from './BatView';
 import { Cracks } from './Cracks';
 import { FView } from './FView';
 import { JView } from './JView';
+import { LivingBlade } from './LivingBlade';
 import { NightAura } from './NightAura';
-import { WhipView } from './WhipView';
+import { SwapCue } from './SwapCue';
 
 const _dir = new Vector3();
 const _side = new Vector3();
@@ -24,20 +25,18 @@ const _destination = new Vector3();
 const SELECT_SPACING = 0.49 * SIZE;
 const BLADE_LENGTH = 1.47 * SIZE;
 const FOLLOW_SHARPNESS = 40;
-/** The slam's fist, against an ordinary punch's. */
-const HAMMER_FIST = 1.9;
-const BAT_FIST = 0.35;
 /** F's swing as he slams or yanks someone: its length past the pull (s), and when it peaks. */
 const PULL_TIME = 0.3;
 const PULL_CONTACT = 0.4;
-/** How far out and up he holds the bat (m). */
-const BAT_ARM = 0.7 * SIZE;
 const TURN_SHARPNESS = 26;
 const FAN_TIME = 0.18;
 /** Beyond this the partner was moved, not run (m). */
 const SNAP_DISTANCE = 6;
 /** Moving this much faster or slower than the leader, the partner looks where it runs (m/s). */
 const SCAMPER = 2.5;
+
+const ahead = ({ yaw, rig: { root: { position: p } } }: JView): [number, number, number] =>
+  [p.x - 3 * Math.sin(yaw), p.y + SIZE, p.z - 3 * Math.cos(yaw)];
 
 export class DuoPresenter implements CharacterPresenter {
   readonly root = new Group();
@@ -46,7 +45,8 @@ export class DuoPresenter implements CharacterPresenter {
   private readonly trail = new SwordTrail();
   private readonly aura = new NightAura();
   private readonly cracks = new Cracks();
-  private readonly whip = new WhipView();
+  private readonly whip = new LivingBlade();
+  private readonly cue = new SwapCue();
   private readonly bat = new BatView();
   private readonly ball = new BallView();
   private grass = true;
@@ -60,7 +60,7 @@ export class DuoPresenter implements CharacterPresenter {
 
   constructor(ctx: PresenterContext) {
     this.anim = ctx.store.register(animationSection, { owner: ctx.def.id });
-    this.root.add(this.f.rig.root, this.j.rig.root, this.trail.mesh, this.cracks.mesh, this.bat.mesh, this.ball.mesh, this.ball.armMesh, ...this.whip.meshes, this.aura.mesh);
+    this.root.add(this.f.rig.root, this.j.rig.root, this.trail.mesh, this.cracks.mesh, this.bat.mesh, this.ball.mesh, this.ball.armMesh, ...this.whip.meshes, this.cue.mesh, this.aura.mesh);
     this.trail.setColor(PAIRS[0].spark);
     this.unsubscribe = ctx.events.on('ability:used', (e) => this.onAbility(e));
   }
@@ -75,10 +75,11 @@ export class DuoPresenter implements CharacterPresenter {
         this.aura.onBlade = pair.id === 'night';
         this.grass = pair.id === 'grass';
         this.whip.stop();
+        this.cue.stop();
         return;
       }
       case 'fnj.windup':
-        if (e.duration) (e.variant === 'slash' ? this.f : this.j).prepare(e.duration);
+        if (e.duration) (e.variant === 'slash' ? this.f : this.j).prepare(e.duration, e.variant === 'slash' ? 'cleave' : undefined);
         return;
       case 'fnj.lead':
         this.setRemoteForm(e.variant ?? null);
@@ -93,24 +94,28 @@ export class DuoPresenter implements CharacterPresenter {
         if (e.variant !== 'hammer') this.j.takeLead(); // the flash that says something big is coming
         if (e.variant === 'flail') {
           this.ball.wind(e.duration);
+          this.j.start(e.duration * 1.1, 1 / 1.1, ...ahead(this.j), 'wind-free');
           return;
         }
         if (e.variant === 'bat') {
-          // The bat does the reaching; his arm only points the way.
           this.bat.start(e.duration, e.charge, e.x, e.y, e.z);
-          const { position } = this.j.rig.root;
-          _dir.set(e.x - position.x, 0, e.z - position.z).normalize().multiplyScalar(BAT_ARM);
-          this.j.start(e.duration, e.charge, position.x + _dir.x, position.y + BAT_ARM, position.z + _dir.z, true, BAT_FIST);
-          return;
         }
-        this.j.start(e.duration, e.charge, e.x, e.y, e.z, false, e.variant === 'hammer' ? HAMMER_FIST : 1);
+        this.j.start(e.duration, e.charge, e.x, e.y, e.z, e.variant);
         return;
       case 'fnj.orbit':
         this.ball.orbit(e.variant === 'on');
         return;
       case 'fnj.ball':
-        if (e.duration && e.charge && e.x != null && e.y != null && e.z != null) this.ball.fling(e.duration, e.charge, e.x, e.y, e.z);
+        if (!e.duration || !e.charge || e.x == null || e.y == null || e.z == null) return;
+        this.ball.fling(e.duration, e.charge, e.x, e.y, e.z);
+        this.j.start(e.duration, e.charge, e.x, e.y, e.z, 'throw');
         return;
+      case 'fnj.cue': {
+        const next = PAIRS[(PAIRS.findIndex((p) => p.id === e.variant) + 1) % PAIRS.length]!;
+        this.cue.start(next.spark, e.duration ?? 0);
+        this.f.takeLead(next.spark);
+        return;
+      }
       case 'fnj.crack':
         if (e.x != null && e.y != null && e.z != null && e.radius) this.cracks.open(e.x, e.y, e.z, e.radius, e.variant === 'blood');
         return;
@@ -122,11 +127,12 @@ export class DuoPresenter implements CharacterPresenter {
         else {
           this.whip.hold(this.f.aim, e.x, e.y, e.z, e.duration ?? 0, e.radius ?? 0.4);
           // Another swing drags them down, or home.
-          if (e.variant !== 'wrap') this.f.start((e.duration ?? 0) + PULL_TIME, PULL_CONTACT, e.x, e.y, e.z);
+          if (e.variant !== 'wrap') this.f.start((e.duration ?? 0) + PULL_TIME, PULL_CONTACT, e.x, e.y, e.z, 'pull');
         }
         return;
       case 'fnj.haste':
         this.aura.haste(e.variant, e.duration ?? 0);
+        if (e.variant === 'cast') this.f.raise((e.duration ?? 0) + PULL_TIME);
         return;
       case 'fnj.cancel':
         this.stop();
@@ -134,8 +140,7 @@ export class DuoPresenter implements CharacterPresenter {
       case 'fnj.punch':
       case 'fnj.slash':
         if (!e.duration || !e.charge || e.charge >= 1 || e.x == null || e.y == null || e.z == null) return;
-        (e.ability === 'fnj.punch' ? this.j : this.f).start(e.duration, e.charge, e.x, e.y, e.z, e.variant === 'free');
-        if (this.grass && e.ability === 'fnj.slash') this.whip.start(e.duration, e.charge);
+        (e.ability === 'fnj.punch' ? this.j : this.f).start(e.duration, e.charge, e.x, e.y, e.z, e.variant);
     }
   }
 
@@ -143,6 +148,7 @@ export class DuoPresenter implements CharacterPresenter {
     this.f.stop();
     this.j.stop();
     this.whip.stop();
+    this.cue.stop();
     this.bat.stop();
     this.ball.stop();
   }
@@ -151,7 +157,7 @@ export class DuoPresenter implements CharacterPresenter {
     const j = form === 'j';
     if (j === this.jLeads) return;
     // Nobody moves: the old leader is the partner from where they stand.
-    this.partnerFeet.copy((this.jLeads ? this.j : this.f).rig.root.position);
+    this.partnerFeet.copy((this.jLeads ? this.j : this.f).feet);
     this.lastFeet.copy(this.partnerFeet);
     this.jLeads = j;
   }
@@ -199,15 +205,18 @@ export class DuoPresenter implements CharacterPresenter {
       leadYaw += selectionBlend * angleDelta(leadYaw, yaw);
       partnerYaw += selectionBlend * angleDelta(partnerYaw, yaw);
     }
+    this.f.grip = this.whip.grip;
     lead.update(snap, dt, this.anim, leadYaw, speed);
     partner.update(snap, dt, this.anim, partnerYaw, stride);
-    this.trail.update(dt, this.f.sweeping, this.f.blade, BLADE_LENGTH);
+    this.whip.update(dt, this.f, this.grass);
+    this.f.blade.bare(this.whip.out);
+    this.cue.update(dt, this.f.feet);
+    this.trail.update(dt, this.f.sweeping && !this.whip.out, this.f.blade, BLADE_LENGTH);
     this.aura.update(dt, this.f.rig.root, this.f.blade);
     this.cracks.update(dt);
-    this.whip.update(dt, this.f.blade, this.f.aim);
     this.ball.update(dt, this.j.rig.root.position, this.j.rig.socket('handR', _side));
-    this.j.ball = this.ball.shown ? this.ball.position : null;
     this.bat.update(dt, this.j.rig.socket('handR', _side));
+    this.j.held = this.ball.shown ? this.ball.position : this.bat.mesh.visible ? this.bat.end : null;
   }
 
   /** Each body turns on its own, so a swap never spins one of them. */
@@ -226,6 +235,7 @@ export class DuoPresenter implements CharacterPresenter {
     this.aura.dispose();
     this.cracks.dispose();
     this.whip.dispose();
+    this.cue.dispose();
     this.bat.dispose();
     this.ball.dispose();
     this.f.dispose();

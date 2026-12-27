@@ -9,7 +9,9 @@ const SPIKES = 18;
 const RADIUS = 0.34 * SIZE;
 /** Where it whirls: how far out, and turns per second. */
 const ORBIT = 2;
-const SPIN = 2 * Math.PI * 1.9;
+const SPIN = 2 * Math.PI * 1.4;
+/** Its size while it only whirls: full size means it is coming. */
+const QUIET = 0.68;
 const GROW = 0.14;
 const HEIGHT = 0.75 * SIZE;
 const _spot = new Vector3();
@@ -47,6 +49,7 @@ export class BallView {
   private size = 0;
   private angle = 0;
   private tight = 0;
+  private loud = 0;
   private winding = 0;
   private time = Infinity;
   private contact = 0;
@@ -89,8 +92,10 @@ export class BallView {
     this.size = MathUtils.clamp(this.size + (out ? dt : -dt) / GROW, 0, 1);
     this.mesh.visible = this.armMesh.visible = this.size > 0;
     if (!this.mesh.visible) return;
-    this.tight += ((this.winding > 0 ? 1 : 0) - this.tight) * (1 - Math.exp(-14 * dt));
-    this.angle += SPIN * (1 + this.tight) * dt;
+    const share = 1 - Math.exp(-14 * dt);
+    this.tight += ((this.winding > 0 ? 1 : 0) - this.tight) * share;
+    this.loud += ((this.winding > 0 || flung ? 1 : 0) - this.loud) * share;
+    this.angle += SPIN * (1 + 1.6 * this.tight) * dt;
     const reach = ORBIT * (1 - 0.5 * this.tight) * this.size;
     const { position } = this.mesh;
     position.set(
@@ -101,7 +106,7 @@ export class BallView {
       if (this.time < this.contact) position.lerpVectors(this.from, this.target, this.time / this.contact);
       else position.lerpVectors(this.target, _spot, (this.time - this.contact) / (this.duration - this.contact));
     }
-    this.mesh.scale.setScalar(this.size);
+    this.mesh.scale.setScalar(this.size * MathUtils.lerp(QUIET, 1.25, this.loud));
     this.mesh.rotation.set(this.angle * 1.3, this.angle, 0);
     this.reach(hand, position, flung);
   }

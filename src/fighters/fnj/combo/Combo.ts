@@ -17,10 +17,11 @@ import type { HeavyMove } from '../heavy/HeavyMove';
 import { FIST, SLASH } from '../icons';
 import { comboSection, type ComboTuning } from '../tuning';
 import { ANSWER_WINDUP, Beat } from './beat';
+import type { BigFrame } from './bigs/Big';
 import { Bigs } from './bigs/Bigs';
 import { Footwork } from './Footwork';
 import { Orbit } from './Orbit';
-import { contactAt, F_STROKES, J_STROKES, lengthOf, POKE, type Stroke } from './strokes';
+import { contactAt, F_STROKES, J_STROKES, lengthOf, POKE, strokeCue, type Stroke } from './strokes';
 import { Swings } from './swings';
 import { atTip, bodyPoint, reachTo, SHOULDER_HEIGHT, sweep } from './targeting';
 
@@ -31,6 +32,8 @@ const _dir = new Vector3();
 const _wall = createHit();
 const _hits: Combatant[] = [];
 const SWORD_HEIGHT = 1.15 * SIZE;
+/** The whip runs on past whoever it cuts (m). */
+const WHIP_PAST = 2;
 const FIST_SPARK = 0xff9a22;
 const ANSWER_RECOVERY = 0.14;
 /** A lunge stops this far short of touching (m). */
@@ -46,6 +49,7 @@ export class Combo implements AbilityModule {
   /** Owns the swords' values. */
   private heavy!: HeavyMove;
   private readonly bigs = new Bigs();
+  private frame: BigFrame | null = null;
   private readonly footwork = new Footwork();
   private readonly orbit = new Orbit();
   private offReset!: () => void;
@@ -69,8 +73,14 @@ export class Combo implements AbilityModule {
 
   get attacking(): boolean { return this.state.active; }
 
-  /** The leader hasn't hit yet, so a swap has to wait. Not after a big attack: that swap is the point. */
-  get contactPending(): boolean { return this.beat.pending && !this.bigs.setup.struck; }
+  /**
+   * The leader or J's big attack hasn't hit yet, so a swap waits for it. Pressed early, it goes off
+   * as the big attack lands; after that, at once: that swap is the point.
+   */
+  get contactPending(): boolean { return this.bigs.pending || (this.beat.pending && !this.bigs.setup.struck); }
+
+  /** The moment to press 2. */
+  get swapCue(): boolean { return this.bigs.cue; }
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
     const { beat, state, tuning: t } = this;
@@ -79,6 +89,9 @@ export class Combo implements AbilityModule {
     const heavy = this.heavy = ctx.module<HeavyMove>('fnj.heavy')!;
     this.bigs.setup.update(ctx.combat, dt);
     this.rate = heavy.attackRate;
+    const frame = this.frame ??= { ctx, duo, heavy, setup: this.bigs.setup, forward: this.forward, rate: 1, dt: 0 };
+    frame.rate = this.rate;
+    frame.dt = dt * this.rate;
     if (this.mark) {
       this.markLeft -= dt;
       if (this.markLeft <= 0 || ctx.combat.get(this.mark.id) !== this.mark) this.mark = null;
@@ -90,6 +103,7 @@ export class Combo implements AbilityModule {
       else beat.cutRecovery();
       beat.restart();
       this.swings.restart();
+      this.bigs.answer();
     }
     const canAttack = ATTACK_STATES.includes(ctx.motor.snapshot.stateId) && ctx.gate.allows('combo');
     if (!canAttack) {
@@ -97,13 +111,14 @@ export class Combo implements AbilityModule {
       this.cancel(ctx);
     } else if (button.pressed) this.buffered = true;
     // Taking F back mid-swing, that swing finishes first: a swap can't hurry a sword.
-    const free = !beat.stroke && (duo.jLeads || !this.swings.busy) && !arsenal.swapping && !heavy.busy;
+    // J's big attack has the stage to itself, and a moment after.
+    const free = !beat.stroke && !this.bigs.pending && !this.bigs.cue && (duo.jLeads || !this.swings.busy) && !arsenal.swapping && !heavy.busy;
     if (canAttack && free && (button.held || this.buffered)) this.begin(ctx, duo);
     if (state.active && this.jLed && beat.stroke && !this.swings.busy && !arsenal.swapping) this.swing();
     if (canAttack && heavy.pinned && button.held && !this.bigs.active) this.pelt(ctx, heavy.pinned);
     // The stroke's last tick counts too, or the facing would drop a tick between strokes.
     const swinging = !!beat.stroke;
-    beat.advance(dt * this.rate, t.comboGap * this.rate);
+    beat.advance(dt * this.rate, this.bigs.active || this.bigs.cue ? Infinity : t.comboGap * this.rate);
     this.swings.advance(dt * this.rate);
     if (state.active) this.advance(ctx, duo, swinging, button.held, dt);
     const whirls = state.active && this.pairId === 'grass' && !duo.jLeads && !this.bigs.active;
@@ -130,7 +145,7 @@ export class Combo implements AbilityModule {
     this.footwork.begin(this.mark || this.bigs.setup.struck ? this.tuning.chaseLunge : this.tuning.lunge);
     this.engage(ctx);
     const s = beat.stroke!;
-    this.show(ctx, duo, this.jLed, contactAt(s) / this.rate, lengthOf(s) / this.rate, true);
+    this.show(ctx, duo, this.jLed, contactAt(s) / this.rate, lengthOf(s) / this.rate, true, beat.index);
   }
 
   private engage(ctx: AbilityContext): void {
@@ -144,7 +159,7 @@ export class Combo implements AbilityModule {
   private pelt(ctx: AbilityContext, pinned: Combatant): void {
     this.buffered = false;
     this.engage(ctx);
-    this.bigs.pelt(ctx, this.heavy, pinned, this.rate);
+    this.bigs.pelt(this.frame!, pinned);
   }
 
   /** F joins J's combo half a beat in, then swings back to back for as long as it runs. */
@@ -159,8 +174,8 @@ export class Combo implements AbilityModule {
   private advance(ctx: AbilityContext, duo: Duo, swinging: boolean, held: boolean, dt: number): void {
     const { beat, state } = this;
     const yaw = this.track(ctx, dt);
+    if ((swinging || held || this.bigs.pending) && !this.heavy.busy && duo.jLeads === this.jLed) ctx.motor.face(yaw);
     if (swinging) {
-      if (duo.jLeads === this.jLed) ctx.motor.face(yaw);
       if (beat.pending) this.step(ctx, dt);
       this.footwork.float(ctx, this.tuning.airGravity, dt);
     }
@@ -168,23 +183,30 @@ export class Combo implements AbilityModule {
     for (const a of beat.answers) {
       // J's hands are full, or about to be. With the ball he never punches.
       if (a.cue && (this.bigs.active || (a.big && this.startBig(ctx, duo)) || this.pairId === 'grass')) a.live = a.cue = a.contact = false;
-      if (a.cue) this.show(ctx, duo, true, ANSWER_WINDUP / this.rate, (ANSWER_WINDUP + ANSWER_RECOVERY) / this.rate, false);
+      if (a.cue) this.show(ctx, duo, true, ANSWER_WINDUP / this.rate, (ANSWER_WINDUP + ANSWER_RECOVERY) / this.rate, false, 0);
       if (a.contact) this.land(ctx, duo, true, null, false);
     }
     const { swings } = this;
-    if (swings.cue) this.show(ctx, duo, false, contactAt(swings.stroke!) / this.rate, lengthOf(swings.stroke!) / this.rate, false);
+    if (swings.cue) this.show(ctx, duo, false, contactAt(swings.stroke!) / this.rate, lengthOf(swings.stroke!) / this.rate, false, swings.index);
     if (swings.contact) this.land(ctx, duo, false, swings.stroke, false);
     swings.settle();
-    this.bigs.update(ctx, duo, this.heavy, this.forward, this.rate, dt * this.rate);
+    const seeking = this.bigs.seeking;
+    if (seeking) this.bigs.offer(this.findBig(ctx, duo, seeking));
+    this.bigs.update(this.frame!, this.tuning.swapPause, dt);
     // Held, the next stroke follows at once: ending here would drop the facing and the ball for a tick.
-    if (held || beat.busy || swings.busy || this.bigs.active) return;
+    if (held || beat.busy || swings.busy || this.bigs.active || this.bigs.cue) return;
     state.active = false;
     ctx.gate.end('combo');
   }
 
   private startBig(ctx: AbilityContext, duo: Duo): boolean {
-    const target = this.aim(ctx, duo, true, this.bigs.range(this.pairId, this.heavy), false, this.pairId === 'grass' ? 180 : undefined);
-    return this.bigs.begin(ctx, this.heavy, this.pairId, target, this.rate);
+    this.bigs.begin(this.frame!, this.pairId, this.findBig(ctx, duo, this.pairId));
+    return true;
+  }
+
+  /** The mark, or the nearest on any side: he picks for himself. */
+  private findBig(ctx: AbilityContext, duo: Duo, pair: PairId): Combatant | null {
+    return this.aim(ctx, duo, true, this.bigs.range(pair, this.heavy), false, 180);
   }
 
   private leadStroke(): Stroke {
@@ -251,16 +273,28 @@ export class Combo implements AbilityModule {
 
   /** Tells the presenters a strike has begun, and where it is going. */
   private show(
-    ctx: AbilityContext, duo: Duo, byJ: boolean, contact: number, duration: number, leading: boolean,
+    ctx: AbilityContext, duo: Duo, byJ: boolean, contact: number, duration: number, leading: boolean, index: number,
   ): void {
     const reach = this.reachOf(byJ);
     const found = this.aim(ctx, duo, byJ, reach, leading);
-    if (found) bodyPoint(found, _origin.y, _point);
-    else _point.copy(_origin).addScaledVector(_dir, ctx.physics.raycast(_origin, _dir, reach, SOLIDS, _wall) ? _wall.distance : reach);
+    if (found) {
+      bodyPoint(found, _origin.y, _point);
+      if (!byJ && this.pairId === 'grass') this.stretch(ctx, reach);
+    } else _point.copy(_origin).addScaledVector(_dir, ctx.physics.raycast(_origin, _dir, reach, SOLIDS, _wall) ? _wall.distance : reach);
     ctx.events.emit('ability:used', {
-      ability: byJ ? 'fnj.punch' : 'fnj.slash', variant: found ? undefined : 'free',
+      ability: byJ ? 'fnj.punch' : 'fnj.slash', variant: strokeCue(byJ ? 'jab' : this.pairId, index, !found),
       x: _point.x, y: _point.y, z: _point.z, duration, charge: contact / duration,
     });
+  }
+
+  /** The blade runs on past the nearest, to the farthest it will cut or a wall. `_point`: its tip. */
+  private stretch(ctx: AbilityContext, reach: number): void {
+    let far = 0;
+    for (const c of _hits) far = Math.max(far, c.position.distanceTo(_origin));
+    _toward.subVectors(_point, _origin).normalize();
+    far = Math.min(reach, far + WHIP_PAST);
+    if (ctx.physics.raycast(_origin, _toward, far, SOLIDS, _wall)) far = _wall.distance;
+    _point.copy(_origin).addScaledVector(_toward, far);
   }
 
   /** Everyone in the arc is struck, from the striker's own spot. No stroke: J's tuned punch. */

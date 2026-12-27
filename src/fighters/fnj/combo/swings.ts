@@ -8,6 +8,8 @@ export class Swings {
   /** Set for the one step in which the swing begins, and in which it lands. */
   cue = false;
   contact = false;
+  /** The running swing's place in its table. */
+  index = 0;
   private time = 0;
   private next = 0;
 
@@ -15,8 +17,9 @@ export class Swings {
 
   /** `answerAt`: when the first swing should land, if the sword is quick enough. */
   begin(table: readonly Stroke[], answerAt: number): void {
-    this.stroke = table[this.next % table.length]!;
-    this.next = this.next % table.length + 1;
+    this.index = this.next % table.length;
+    this.stroke = table[this.index]!;
+    this.next = this.index + 1;
     this.time = Math.min(0, contactAt(this.stroke) - answerAt);
     this.cued = false;
   }

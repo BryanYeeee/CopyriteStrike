@@ -46,11 +46,10 @@ export class HeavyMove implements AbilityModule {
     if (!ready) {
       haste.drop(ctx);
       cleave.drop(ctx);
-      snare.drop(ctx);
     }
     haste.update(ctx, night, dt);
     cleave.update(ctx, demon, button.held, this.attackRate, dt * this.attackRate);
-    snare.update(ctx, duo, grass, button.held, this.attackRate, dt * this.attackRate);
+    snare.update(ctx, duo, grass, button.held, ready, this.attackRate, dt * this.attackRate);
     const pair = duo.jLeads ? null : ctx.module<Arsenal>('fnj.arsenal')!.pair.id;
     const canSnare = pair === 'grass', canHaste = pair === 'night', canCleave = pair === 'demon';
     if (button.pressed && ready && !this.busy && ctx.gate.allows('heavy')) {

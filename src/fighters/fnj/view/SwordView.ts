@@ -45,7 +45,10 @@ function grassBracelet() {
 
 /** Cut the silhouettes in the blade's XY plane. Increasing depths put the
  * details on both faces, so they read during the backswing too. */
-function buildSword(name: Sword['name']) {
+/** The grass sword is two halves of blade, then its leaves and grip. */
+const GRASS_BLADE = 2;
+
+function buildSword(name: Sword['name'], only?: 'blade' | 'hilt') {
   const parts: ExtrudeGeometry[] = [];
   let guardOffset = 0;
   function plate(color: number, depth: number, outline: Point[], hole?: Point[]) {
@@ -126,14 +129,21 @@ function buildSword(name: Sword['name']) {
       plate(0xf71935, 0.14, octagon(0, 0.18, 0.023, 0.086));
       break;
   }
-  const geometry = mergeGeometries(parts);
+  const geometry = mergeGeometries(only === 'blade' ? parts.slice(0, GRASS_BLADE) : only ? parts.slice(GRASS_BLADE) : parts);
   for (const part of parts) part.dispose();
   return geometry;
 }
 
+/** The grass sword's blade alone, for the whip. */
+export const bladeOf = (): BufferGeometry => buildSword('Green', 'blade');
+
 /** One draw call on the existing wrist, with the same axis as the slash ribbon. */
 export class SwordView extends Mesh<BufferGeometry, MeshStandardMaterial> {
   readonly bracelet = grassBracelet();
+
+  /** The grass sword without its blade, while that is out as the whip. */
+  private hilt: BufferGeometry | null = null;
+  private whole: BufferGeometry | null = null;
 
   constructor() {
     super(buildSword(SWORDS[0].name), new MeshStandardMaterial({ vertexColors: true, roughness: 0.48 }));
@@ -146,13 +156,28 @@ export class SwordView extends Mesh<BufferGeometry, MeshStandardMaterial> {
   equip(sword: Sword): void {
     const name = sword.name + ' sword';
     if (this.name === name) return;
+    this.bare(false);
     this.name = name;
     this.bracelet.visible = sword.name !== 'Green'; // grass coils up while it is stowed
     this.geometry.dispose();
     this.geometry = buildSword(sword.name);
   }
 
+  /** Shows the hilt alone. Only the grass sword's blade comes off. */
+  bare(on: boolean): void {
+    if (on === !!this.whole || (on && this.name !== 'Green sword')) return;
+    if (on) {
+      this.whole = this.geometry;
+      this.geometry = this.hilt ??= buildSword('Green', 'hilt');
+    } else {
+      this.geometry = this.whole!;
+      this.whole = null;
+    }
+  }
+
   dispose(): void {
+    this.bare(false);
+    this.hilt?.dispose();
     this.bracelet.removeFromParent();
     this.bracelet.geometry.dispose();
     this.bracelet.material.dispose();

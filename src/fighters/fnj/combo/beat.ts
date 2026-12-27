@@ -74,7 +74,7 @@ export class Beat {
     answer.big = big;
   }
 
-  /** `dt` is already scaled by the attack speed; `comboGap` is in the same time. */
+  /** `dt` is already scaled by the attack speed; `comboGap` is in the same time (Infinity: wait). */
   advance(dt: number, comboGap: number): void {
     this.contact = false;
     if (this.stroke) {

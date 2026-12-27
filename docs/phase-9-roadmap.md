@@ -150,6 +150,8 @@
 
 *Progress:* the orbit (`combo/Orbit`), the flail (`combo/bigs/Flail`), `BallView` and the grass → night set-up are in, and the loop is tested all the way round. *Deviations:* LMB while F holds a snare has J pelt whoever is pinned with the ball, without dragging them; strokes lunge up to `chaseLunge` at the mark at any time, not only after a big attack, or a demon swing from 80 % would end the combo. *Tuning:* from about 40 %, repeated whip cracks launch them out of the flail's range.
 
+*Checkpoint 3 changes (the user's calls):* the grass sword, flail and snare reach five times as far; the snare never breaks while RMB is held; big attacks always come out on their beat, F pauses for them, and a closing ring and tile 2 show when to swap (`swapPause`); the whip is the sword's own blade (`view/LivingBlade`, replacing the separate tendril); every stroke and big attack has its own full-body motion (`view/moves`, `view/jMoves`), which closes the "poses" items left open in T128–T132.
+
 ⏸ **Checkpoint 3: the full loop.** This is the kit's core; spend the review here. Try:
 - The full rotation on one dummy, swapping on every big attack.
 - The same without ever swapping, one sword at a time.

@@ -78,7 +78,7 @@ export class Cleave {
     facingDirection(facingYaw, _at).multiplyScalar(2).add(position);
     const duration = t.cleaveSwing + t.cleaveRecovery;
     ctx.events.emit('ability:used', {
-      ability: 'fnj.slash', variant: 'free', x: _at.x, y: _at.y, z: _at.z, duration: duration / rate, charge: t.cleaveSwing / duration,
+      ability: 'fnj.slash', variant: 'cleave-free', x: _at.x, y: _at.y, z: _at.z, duration: duration / rate, charge: t.cleaveSwing / duration,
     });
   }
 

@@ -1,46 +1,121 @@
+// J's body: rubber. He squashes to wind up, stretches into the hit, and his fist swells on the way.
 import { MathUtils, Vector3 } from 'three';
-import { setJoint } from '../../../presentation/pose';
+import { blendPose, setJoint } from '../../../presentation/pose';
+import { legs } from '../../../presentation/poses';
 import { Actor, type Stroke } from './Actor';
+import { follow, LEGS, stance, torso, TORSO, type LegLengths } from './body';
+import { jMoveFor, type JMove } from './jMoves';
 import { GOLD_ARM, makeJ } from './look';
 
+const LEG: LegLengths = [0.28, 0.25];
+const UP = new Vector3(0, 1, 0);
 const _shoulder = new Vector3();
 const _dir = new Vector3();
+const _over = new Vector3();
 const RIGHT = { upper: 'upperArmR', fore: 'foreArmR', hand: 'handR' } as const;
 const LEFT = { upper: 'upperArmL', fore: 'foreArmL', hand: 'handL' } as const;
+const ARMS = ['upperArmL', 'foreArmL', 'upperArmR', 'foreArmR'] as const;
 
 export class JView extends Actor {
-  /** The ball his arm is holding on to, if it is out. */
-  ball: Readonly<Vector3> | null = null;
+  /** What his hand is holding on to, if anything: the ball, or the end of the bat. */
+  held: Readonly<Vector3> | null = null;
+  private move: JMove = jMoveFor(undefined);
 
   constructor() {
-    super(makeJ(), 0.05, 0xffcb39);
+    super(makeJ(), 0xffcb39);
     this.rig.root.name = 'J';
   }
 
-  protected shape({ load, weight }: Readonly<Stroke>, attacking: boolean): void {
-    if (!attacking && !load) return;
-    const { pose } = this;
+  protected choose(cue: string | undefined): void {
+    this.move = jMoveFor(cue);
+    if (cue && !cue.startsWith('jab')) this.mirrored = false; // the big ones are right-handed
+  }
+
+  protected shape({ q, weight }: Readonly<Stroke>): void {
+    const { pose, over, move, input } = this;
+    if (this.rolling) return;
+    if (this.standing) {
+      // Bouncing on the spot like a rubber ball.
+      const beat = Math.sin(input.time * 6.4), sway = Math.sin(input.time * 3.2);
+      const bend = 0.3 + 0.12 * beat;
+      stance(pose, LEG, bend, -2 * bend, bend, -2 * bend, 0.16);
+      torso(pose, -0.06, 0.12 * sway, 0.07 * sway);
+      setJoint(pose, 'upperArmL', 0.5 + 0.16 * beat, 0, -0.42);
+      setJoint(pose, 'foreArmL', 1.15);
+      setJoint(pose, 'upperArmR', 0.5 - 0.16 * beat, 0, 0.42);
+      setJoint(pose, 'foreArmR', 1.15);
+      this.squash = -0.035 * beat;
+    } else if (this.grounded) this.squash = 0.05 * Math.cos(2 * input.phase) * Math.min(1, input.speed / 8);
+    if (this.held && weight < 1) {
+      // Leaning out against the whirl.
+      _dir.subVectors(this.held, this.rig.root.position).setY(0).normalize().applyAxisAngle(UP, -this.rig.root.rotation.y);
+      setJoint(pose, 'spine', -0.24 * _dir.z, 0.35 * _dir.x, 0.24 * _dir.x);
+    }
+    if (weight <= 0) return;
     const s = this.mirrored ? -1 : 1;
+    const twist = s * follow(move.twist, q), lunge = follow(move.lunge, q), kick = follow(move.kick, q);
+    torso(over, follow(move.bend, q), twist, -0.1 * s * lunge);
     const [arm, other] = this.mirrored ? [LEFT, RIGHT] : [RIGHT, LEFT];
-    setJoint(pose, 'spine', -0.34 * weight + 0.53 * load, s * (-0.36 * weight - 0.22 * load));
-    setJoint(pose, arm.upper, -0.9 * weight - 1.1 * load, 0, s * 0.68 * weight);
-    setJoint(pose, arm.fore, 0.32 * load);
-    setJoint(pose, other.upper, -0.6 * weight + 1.85 * load, 0, s * -0.8 * weight);
+    const cocked = Actor.coil(q);
+    setJoint(over, arm.upper, -0.9 * cocked, 0, s * 0.6);
+    setJoint(over, arm.fore, 1.9 * cocked);
+    setJoint(over, other.upper, 1.1 * cocked - 0.9 * lunge, 0, -s * (0.5 + 0.5 * lunge));
+    setJoint(over, other.fore, 0.5 + 0.8 * cocked);
+    const front = 0.2 + 0.75 * lunge + 1.5 * kick, frontKnee = -0.4 - 0.4 * lunge - 0.9 * kick;
+    const back = 0.2 - 0.85 * lunge, backKnee = -0.4 + 0.15 * lunge;
+    if (!this.grounded) legs(over, 0.9, -1.4, 0.3, -1.1);
+    else if (s > 0) stance(over, LEG, front, frontKnee, back, backKnee, 0.18);
+    else stance(over, LEG, back, backKnee, front, frontKnee, 0.18);
+    blendPose(pose, over, weight, TORSO);
+    blendPose(pose, over, weight, ARMS);
+    if (this.standing || !this.grounded) blendPose(pose, over, weight, LEGS);
+    if (this.standing) pose.drop += (over.drop - pose.drop) * weight;
+    const spin = follow(move.spin, q);
+    if (spin) this.rig.tilt.setFromAxisAngle(UP, 2 * Math.PI * spin);
+    this.hop = weight * follow(move.hop, q);
+    this.step = weight * follow(move.step, q);
+    this.squash += (follow(move.squash, q) - this.squash) * weight;
   }
 
   /** Stretch the forearm to the target, and swell the fist on its own so a point-blank hit reads too. */
-  protected override finish({ up, down, load, weight }: Readonly<Stroke>): void {
-    const { rig } = this;
+  protected finish({ up, down, weight }: Readonly<Stroke>): void {
+    const { rig, move } = this;
     const [arm, other] = this.mirrored ? [LEFT, RIGHT] : [RIGHT, LEFT];
-    const reach = MathUtils.smoothstep(up, 0.28, 1) * (1 - MathUtils.smoothstep(down, 0.15, 0.94));
-    const { upper, fore, fist: resting, punch } = GOLD_ARM;
-    const size = MathUtils.lerp(resting, punch * this.heft, weight - load * 0.25);
+    const { fist: resting, punch } = GOLD_ARM;
+    const holding = !!this.held && (weight <= 0 || !!move.holds);
+    const striking = weight > 0 && !move.holds;
+    const reach = !striking ? 0 : weight * (move.overhead ? MathUtils.smoothstep(up, 0, 0.3) : MathUtils.smoothstep(up, 0.28, 1)) *
+      (1 - MathUtils.smoothstep(down, 0.2, 0.94));
+    const size = MathUtils.lerp(resting, punch * move.heft, striking ? weight * (1 - MathUtils.smoothstep(down, 0.3, 1)) : 0);
+    this.arm(arm, reach, size, move.overhead ? up : 1);
+    if (striking && move.overhead) this.arm(other, reach, size * 0.8, up);
+    else {
+      rig.swell(other.fore, 1, 1);
+      rig.swell(other.hand, 1, 1);
+    }
+    if (!holding) return;
+    rig.jointPosition(RIGHT.upper, _shoulder);
+    _dir.subVectors(this.held!, _shoulder);
+    rig.aim(RIGHT.upper, _dir, 1);
+    rig.aim(RIGHT.fore, _dir, 1);
+    rig.straighten(RIGHT.hand, 1);
+  }
+
+  /** `fall`: how far an overhead blow has come down. */
+  private arm(arm: typeof RIGHT | typeof LEFT, reach: number, size: number, fall: number): void {
+    const { rig } = this;
+    const { upper, fore, fist: resting } = GOLD_ARM;
     const fist = size / resting;
     let stretch = 1;
     if (reach > 0) {
       rig.jointPosition(arm.upper, _shoulder);
       _dir.subVectors(this.aim, _shoulder);
       const length = _dir.length() / rig.root.scale.x;
+      if (fall < 1) {
+        // Down over his head from behind.
+        _over.copy(_dir).setY(0).normalize().multiplyScalar(-0.35).add(UP);
+        _dir.normalize().lerp(_over, 1 - MathUtils.smoothstep(fall, 0.45, 1) ** 2);
+      }
       rig.aim(arm.upper, _dir, reach);
       rig.aim(arm.fore, _dir, reach);
       rig.straighten(arm.hand, reach);
@@ -49,14 +124,6 @@ export class JView extends Actor {
     const width = 1 + 1.65 * reach;
     rig.swell(arm.fore, width, stretch);
     rig.swell(arm.hand, fist / width, fist / stretch);
-    rig.swell(other.fore, 1, 1);
-    rig.swell(other.hand, 1, 1);
-    if (!this.ball || weight > 0) return;
-    rig.jointPosition(RIGHT.upper, _shoulder);
-    _dir.subVectors(this.ball, _shoulder);
-    rig.aim(RIGHT.upper, _dir, 1);
-    rig.aim(RIGHT.fore, _dir, 1);
-    rig.straighten(RIGHT.hand, 1);
   }
 
   dispose(): void { this.rig.dispose(); }

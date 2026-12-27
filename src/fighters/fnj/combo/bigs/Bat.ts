@@ -2,69 +2,71 @@
 // (§9.3). A reel flies them there, so percent and weight make no difference.
 import { Vector3 } from 'three';
 import type { Combatant, HitSpec } from '../../../../combat/types';
-import type { AbilityContext } from '../../../types';
-import type { Duo } from '../../duo/Duo';
-import type { HeavyMove } from '../../heavy/HeavyMove';
 import { reachTo, SHOULDER_HEIGHT } from '../targeting';
 import { aheadOfF } from './aheadOfF';
-import type { Setup } from './Setup';
+import type { Big, BigFrame } from './Big';
 
 const _from = new Vector3();
 const _way = new Vector3();
 const SPARK = 0xffe2a8;
 /** The follow-through, for the animation only (s). */
-const FOLLOW = 0.3;
+const FOLLOW = 0.42;
+/** Where he swings with nobody there: this far ahead of F, at about a body's middle (m). */
+const AIR = 2.2;
+const MIDDLE = 0.9;
 
-export class Bat {
+export class Bat implements Big {
+  target: Combatant | null = null;
+  private swinging = false;
   private time = 0;
-  private target: Combatant | null = null;
   private readonly hit: HitSpec = {
     damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: 0, stun: 0, sparkColor: SPARK,
   };
 
-  get active(): boolean { return !!this.target; }
+  get pending(): boolean { return this.swinging; }
+  get active(): boolean { return this.swinging; }
 
-  begin(ctx: AbilityContext, { demon: t }: HeavyMove, target: Combatant, rate: number): void {
+  begin(f: BigFrame): void {
+    this.swinging = true;
     this.time = 0;
-    this.target = target;
+    const { target } = this;
+    const t = f.heavy.demon;
+    if (target) _from.copy(target.position).y += target.height * 0.5;
+    else aheadOfF(f.ctx, f.duo, f.forward, AIR, _from).y += MIDDLE;
     const contact = t.batTwirl + t.batLift + t.batSwing;
-    ctx.events.emit('ability:used', {
-      ability: 'fnj.big', variant: 'bat', x: target.position.x, y: target.position.y + target.height * 0.5, z: target.position.z,
-      duration: (contact + FOLLOW) / rate, charge: contact / (contact + FOLLOW),
+    const duration = contact + FOLLOW;
+    f.ctx.events.emit('ability:used', {
+      ability: 'fnj.big', variant: 'bat', x: _from.x, y: _from.y, z: _from.z, duration: duration / f.rate, charge: contact / duration,
     });
   }
 
-  update(
-    ctx: AbilityContext, duo: Duo, heavy: HeavyMove, setup: Setup, forward: Readonly<Vector3>, _rate: number, dt: number,
-  ): void {
-    const { target } = this;
-    if (!target) return;
+  update(f: BigFrame): boolean {
+    if (!this.swinging) return false;
+    const { ctx, duo, heavy, setup } = f;
     const t = heavy.demon;
-    if (ctx.combat.get(target.id) !== target) {
-      this.stop(setup);
-      return;
-    }
-    this.time += dt;
-    if (this.time < t.batTwirl + t.batLift + t.batSwing - 1e-9) return;
+    this.time += f.dt;
+    if (this.time < t.batTwirl + t.batLift + t.batSwing - 1e-9) return false;
+    const { target } = this;
+    this.stop();
     _from.copy(duo.jLeads ? ctx.self.position : duo.partner.position).y += SHOULDER_HEIGHT;
-    if (target.reel || reachTo(ctx, target, _from, t.batRange) === Infinity) {
-      this.stop(setup);
-      return;
+    if (!target) return true;
+    if (ctx.combat.get(target.id) !== target || target.reel || reachTo(ctx, target, _from, t.batRange) === Infinity) {
+      setup.end();
+      return true;
     }
     // The middle of the tip zone, where the grass sword cracks.
-    aheadOfF(ctx, duo, forward, heavy.grass.reach - heavy.grass.tipZone / 2, setup.point);
+    aheadOfF(ctx, duo, f.forward, heavy.grass.reach - heavy.grass.tipZone / 2, setup.point);
     this.hit.damage = t.batDamage;
     this.hit.stun = t.batStun;
     _way.subVectors(setup.point, target.position);
     _from.copy(target.position).y += target.height / 2;
     ctx.combat.dealHit(target, this.hit, _way, ctx.self.id, 'fnj.bat', _from);
     setup.send(t.batSpeed, t.batStun);
-    this.target = null;
+    return true;
   }
 
-  stop(setup: Setup): void {
-    if (!this.active) return;
+  stop(): void {
+    this.swinging = false;
     this.target = null;
-    setup.end();
   }
 }
