@@ -10,7 +10,7 @@ Character 06. Two characters played at once: **F**, a swordsman in a white hoode
   3. Time the swap to the partner's **big attack**, which sets the enemy up for the *next* sword (§7.4).
 - **Where the effort goes.** LMB, RMB and the sword swap are the kit. Spend the polish there: timing curves, contact frames, whole-body poses, and how the two bodies answer each other. 3 and 4 are set pieces: readable and reliable.
 - Each section ends with its tuning: `key default`. Sections are fighter-scoped (`fnj.<id>`).
-- *(provisional)* marks a choice the user hasn't made. §17 lists them all.
+- *(provisional)* marks a choice the user hasn't made themself. §17 lists them all.
 
 ## 1. Input map
 
@@ -428,7 +428,7 @@ J leaves F and goes wild in the air.
 - In the grass pair with F leading, J attacks **only** with the spiky ball: the orbit and the flail, never punches (§9.1).
 - Blood Cleave is the demon sword's RMB for now (§9.3). The user plans to add something to it later, so keep `Cleave.ts` self-contained.
 
-**Provisional:**
+**Provisional** (kept as built at the sign-off, 2026-12-27; free to change later):
 1. Partner big attacks place the enemy; the same moves by hand launch them (§10).
 2. `bigEvery` is 3 for the demon sword and 5 for the others.
 3. Haste can't be recast while it runs, and has no other cooldown.

@@ -287,7 +287,9 @@
 
 ⏸ **Checkpoint 7: full kit review.**
 
-### [ ] T146 — Feel gate
+### [x] T146 — Feel gate
 **Scope:** the user plays the whole kit and tunes with F1. Bake the exported JSON as CLAUDE.md describes. Settle or keep each §17 item.
 
 **Done when:** the user signs off F&J.
+
+*Signed off by the user (2026-12-27) with the current defaults; nothing to bake. §17's provisional choices stay as built.* **Phase 9 is complete.**
