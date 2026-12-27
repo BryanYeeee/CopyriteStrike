@@ -103,7 +103,7 @@ export class Hammer implements Big {
     if (target) _at.copy(target.position);
     ctx.events.emit('ability:used', { ability: 'fnj.crack', x: _at.x, y: _at.y, z: _at.z, radius: t.hammerPlace });
     hit.damage = this.byHand ? f.heavy.flurry.grabDamage : t.hammerDamage;
-    hit.stun = t.hammerStun;
+    hit.stun = this.byHand ? f.heavy.flurry.grabStun : t.hammerStun;
     if (this.byHand) this.splash(ctx, f.heavy.flurry.grabSplash, target);
     if (!target) return;
     _at.y += target.height;

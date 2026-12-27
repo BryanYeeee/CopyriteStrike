@@ -92,6 +92,19 @@ describe('F’s big attacks', () => {
     expect(tags).toContain('HASTE');
   });
 
+  it('hastes again only once the last haste has run out, swinging on meanwhile', () => {
+    const { sim, moves, run } = setup(1, [0, 0, 60]);
+    const at: [string, number][] = [];
+    sim.events.on('ability:used', (e) => { if (e.ability === 'fnj.haste') at.push([e.variant!, sim.motor.simTime]); });
+    sim.hold('ability.primary');
+    run(8);
+    const casts = at.filter(([v]) => v === 'cast'), ends = at.filter(([v]) => v === 'end');
+    expect(casts).toHaveLength(2);
+    expect(casts[1]![1]).toBeGreaterThan(ends[0]![1]);
+    expect(casts[1]![1] - ends[0]![1]).toBeLessThan(1);
+    expect(moves.filter((m) => m.startsWith('fnj.slash:night')).length).toBeGreaterThan(20);
+  });
+
   it('land before 1 hands the lead back, and F fights on', () => {
     for (const [sword, cue] of [[0, 'fnj.slash:snare'], [1, 'fnj.haste:cast'], [2, 'fnj.slash:cleave']] as const) {
       const { sim, until, step, tap, run, moves } = setup(sword, [0, 0, -3.5]);
@@ -200,6 +213,37 @@ describe('RMB by hand', () => {
       expect(status('secondary').active).toBe(false);
       expect(dummy.reel).toBeNull();
     }
+  });
+});
+
+describe('hammer into demon blood', () => {
+  for (const [percent, wait] of [[0, 0], [150, 0.35]] as const) {
+    it(`has F cut whoever was hammered while they are stunned, at ${percent} %, 2 pressed ${wait} s after`, () => {
+      const s = setup(1, [0, 0, -9], percent);
+      s.tap('secondary');
+      s.until('hit fnj.hammer');
+      s.run(wait);
+      expect(s.dummy.hitstun).toBeGreaterThan(0.6); // F's own answer doesn't break it
+      s.tap('d2');
+      const from = s.moves.length;
+      let stun = 0;
+      for (let i = 0; i < 90 && !s.moves.slice(from).includes('hit fnj.slash'); i++) { stun = s.dummy.hitstun; s.step(); }
+      expect(s.hits.at(-1)).toMatchObject({ ability: 'fnj.slash', damage: 11 });
+      expect(stun).toBeGreaterThan(0);
+      expect(s.moves.some((m) => m.startsWith('fnj.punch'))).toBe(false); // without LMB
+      s.run(1.2);
+      expect(s.hits.filter((h) => h.damage === 11)).toHaveLength(1); // one swing
+    });
+  }
+
+  it('is over once the moment has passed', () => {
+    const s = setup(1, [0, 0, -9]);
+    s.tap('secondary');
+    s.run(2);
+    s.tap('d2');
+    const count = s.hits.length;
+    s.run(1);
+    expect(s.hits).toHaveLength(count);
   });
 });
 

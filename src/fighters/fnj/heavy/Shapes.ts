@@ -1,4 +1,4 @@
-// J's RMB: his active shape, aimed by hand (§10). The bat's victim can be snared out of the air.
+// J's RMB: his active shape, aimed by hand (§10). 2 right after a blow sends F after whoever it hit.
 import type { Combatant } from '../../../combat/types';
 import { yawFromDirection } from '../../../movement/states/common';
 import { Vector3 } from 'three';
@@ -8,6 +8,7 @@ import type { BigFrame } from '../combo/bigs/Big';
 import { Hammer } from '../combo/bigs/Hammer';
 import { Setup } from '../combo/bigs/Setup';
 import { pick, SHOULDER_HEIGHT } from '../combo/targeting';
+import type { Combo } from '../combo/Combo';
 import type { Duo } from '../duo/Duo';
 import { BallSpin } from './BallSpin';
 import { HandBat } from './HandBat';
@@ -23,8 +24,9 @@ export class Shapes {
   private frame: BigFrame | null = null;
   /** Whoever the last blow hit. */
   struck: Combatant | null = null;
-  /** The bat's victim, and how long F may still go after them. */
+  /** The last victim of the bat or hammer, the sword F goes after them with, and how long he may. */
   chased: Combatant | null = null;
+  private chaser: PairId = 'grass';
   private chaseLeft = 0;
 
   get busy(): boolean { return this.ball.busy || this.hammer.pending || this.bat.busy; }
@@ -63,14 +65,22 @@ export class Shapes {
     }
     if (this.hammer.update(f)) {
       this.struck = grabbed;
+      this.chase(grabbed, 'demon', heavy);
+      if (grabbed) ctx.module<Combo>('fnj.combo')!.hammered(grabbed, heavy.flurry.grabStun);
       answers = f.rate > 1 ? 2 : 1; // hasted, F gets two in
     }
     if (this.bat.update(f, held)) {
-      this.struck = this.chased = this.bat.struck;
-      this.chaseLeft = heavy.flurry.chaseTime;
+      this.struck = this.bat.struck;
+      this.chase(this.struck, 'grass', heavy);
     }
     if (!this.busy) ctx.gate.end('heavy');
     return answers;
+  }
+
+  private chase(target: Combatant | null, pair: PairId, heavy: HeavyMove): void {
+    this.chased = target;
+    this.chaser = pair;
+    this.chaseLeft = heavy.flurry.chaseTime;
   }
 
   private aim(ctx: AbilityContext): number {
@@ -78,9 +88,9 @@ export class Shapes {
     return yawFromDirection(this.forward.x, this.forward.z);
   }
 
-  /** F goes after the bat's victim: J's follow-through gives way. */
-  follow(ctx: AbilityContext): Combatant | null {
-    const { chased } = this;
+  /** `pair` has just been drawn: whoever F goes after with it. J's follow-through gives way. */
+  follow(ctx: AbilityContext, pair: PairId): Combatant | null {
+    const chased = pair === this.chaser ? this.chased : null;
     this.chased = null;
     if (!this.bat.busy) return chased;
     this.bat.stop();

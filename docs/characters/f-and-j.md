@@ -299,15 +299,17 @@ F keeps the sword he last held and stands 45° to J's left. The same beat engine
 | Pair | F's big attack | Sets up J's RMB |
 |---|---|---|
 | `grass` | yanks the enemy to 1.6 m in front of J | the spinning ball, point-blank |
-| `night` | casts haste (it speeds both) | F double-strikes while J grabs and hammers |
+| `night` | casts haste (it speeds both); while it still runs he skips it and keeps swinging | F double-strikes while J grabs and hammers |
 | `demon` | a quick cleave whose crack runs out to the enemy and pops them straight up in front of J, about 2 m, to fall into the swing | the bat, like a pitched ball |
 
 **RMB: J's big attack, by hand.** Aimed with the crosshair. Played by hand these **launch**, where the partner versions place.
 - **Spiky ball:** hold to spin it round him, growing to full size and speed over 0.6 s and hitting close enemies every 0.2 s (2 %). Release to throw it along the crosshair, up to 45 m (10 %, 8+22; half for a quick flick). It flies out, then springs back.
-- **Grab and hammer:** he grabs the enemy under the crosshair (range `grabRange`, a little aim help), pulls them in front of both of them and hammers: 9 %, stun 0.85 s. A miss still slams the ground in front of him.
+- **Grab and hammer:** he grabs the enemy under the crosshair (range `grabRange`, a little aim help), pulls them in front of both of them and hammers: 9 %, stun 1.2 s. A miss still slams the ground in front of him.
 - **Baseball bat:** hold to keep twirling the bat, up to 1.2 s for ×1.4 power. Release for the leg kick and a **level swing all the way round him**, never an overhead slam: 13 %, 12+34, 32°, reach 3.4 m. The follow-through wraps round his body, and he shades his eyes to watch it go.
 
 **Bat into grass.** Launching an enemy with the bat opens `chaseTime`. Pressing 2 in it (bat → ball, so F takes the grass sword) makes F **snare that enemy out of the air** by himself, at up to `chaseRange`, and **pull them in front of J**. With RMB held he slams them to the floor instead and pins them for as long as it is held; 1 takes F over without letting go. Nobody let go keeps the speed they were caught at.
+
+**Hammer into demon.** The same after a hammer aimed by hand: pressing 2 (hammer → bat, so F takes the demon sword) within `chaseTime` has F cut that enemy with one full demon swing by himself, no LMB needed. Until then F's own answer only hurts them, so the stun holds.
 
 F answers a ball or hammer aimed by hand with one swing, two when hasted, and fights on beside J while LMB is held. With **LMB and RMB both held** (the spinning ball, the twirling bat) every third thing he does is his big attack (`bigEveryHeld`), so he yanks people into the ball.
 

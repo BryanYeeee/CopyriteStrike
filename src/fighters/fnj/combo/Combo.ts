@@ -60,6 +60,15 @@ export class Combo implements AbilityModule {
     });
   }
 
+  /** J has hammered someone by hand: until the stun ends, only 2's follow-up may move them. */
+  hammered(target: Combatant, stun: number): void {
+    this.bigs.setup.begin(target, 'night');
+    this.bigs.setup.place(stun);
+  }
+
+  /** The follow-up is on its way, and lands in full. */
+  freed(): void { this.bigs.setup.end(); }
+
   get attacking(): boolean { return this.state.active; }
 
   /**
@@ -132,13 +141,16 @@ export class Combo implements AbilityModule {
     return pairId === 'grass' ? t.bigEveryGrass : pairId === 'night' ? t.bigEveryNight : t.bigEveryDemon;
   }
 
+  /** F doesn't cast haste again while it runs: he keeps swinging, and it waits. */
+  private get bigReady(): boolean { return this.strikes.pairId !== 'night' || !this.heavy.hasted; }
+
   private begin(ctx: AbilityContext, duo: Duo): void {
     const { beat, strikes, tuning: t } = this;
     const { pairId } = strikes;
     this.buffered = false;
     const byJ = this.jLed = duo.jLeads;
     const gap = !byJ && pairId === 'demon' ? this.heavy.demon.punchGap : 0;
-    beat.begin(byJ ? J_STROKES : F_STROKES[pairId], t.partnerDelay, this.bigEvery(byJ), !byJ, gap, byJ || this.heldFor >= t.holdTime);
+    beat.begin(byJ ? J_STROKES : F_STROKES[pairId], t.partnerDelay, this.bigEvery(byJ), !byJ, gap, byJ ? this.bigReady : this.heldFor >= t.holdTime);
     // He goes after whoever he is already fighting, so one launch doesn't end the combo.
     this.footwork.begin(strikes.mark || this.bigs.setup.struck ? t.chaseLunge : t.lunge);
     this.engage(ctx);
@@ -169,24 +181,25 @@ export class Combo implements AbilityModule {
       this.bigs.begin(this.frame!, strikes.pairId, this.findBig(strikes.pairId, true), true);
       return;
     }
-    if (this.state.active && this.jLed && beat.stroke) {
-      if (swings.toLand(table) > beat.toBig) return; // too slow a sword to fit one in before it
-      const first = beat.count === 1;
-      if (first) swings.restart();
-      swings.begin(table, first ? contactAt(beat.stroke) + this.tuning.partnerDelay * lengthOf(beat.stroke) : 0);
-      return;
-    }
     // J aims by hand: F answers it, and fights on beside him while LMB is held.
     if (heavy.answers) {
       this.owed = heavy.answers;
       heavy.answers = 0;
       if (heavy.struck) strikes.follow(heavy.struck, this.tuning);
     }
+    if (this.state.active && this.jLed && beat.stroke) {
+      this.owed = 0; // he is swinging anyway
+      if (swings.toLand(table) > beat.toBig) return; // too slow a sword to fit one in before it
+      const first = beat.count === 1;
+      if (first) swings.restart();
+      swings.begin(table, first ? contactAt(beat.stroke) + this.tuning.partnerDelay * lengthOf(beat.stroke) : 0);
+      return;
+    }
     if (!this.owed && !(wanted && heavy.byHand)) return;
     this.jLed = true;
     this.engage(ctx);
     // J keeps his ball or bat going with both buttons held, and F serves him.
-    if (heavy.byHand && ++this.solo > this.tuning.bigEveryHeld) {
+    if (heavy.byHand && this.bigReady && ++this.solo > this.tuning.bigEveryHeld) {
       this.solo = 0;
       this.due = true;
       return;

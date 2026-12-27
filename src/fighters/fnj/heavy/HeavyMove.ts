@@ -61,6 +61,8 @@ export class HeavyMove implements AbilityModule {
   /** Whoever F has on the floor: J may still attack. */
   get pinned(): Combatant | null { return this.snare.pinned; }
 
+  get hasted(): boolean { return this.haste.left > 0; }
+
   /** Multiplies the beat, whoever leads and whatever the sword. */
   get attackRate(): number { return this.haste.left > 0 ? this.night.hasteRate : 1; }
 
@@ -89,9 +91,13 @@ export class HeavyMove implements AbilityModule {
     const pair = ctx.module<Arsenal>('fnj.arsenal')!.pair.id;
     if (pair !== this.pair) {
       this.pair = pair;
-      // Bat into grass: F has the whip, and someone is still in the air.
-      const chased = shapes.chased && pair === 'grass' && jLeads && !snare.busy ? shapes.follow(ctx) : null;
-      if (chased) snare.snatch(ctx, duo, this.grass, this.flurry, chased, rate);
+      // Bat into grass: F whips them out of the air. Hammer into demon: he cuts them where they lie.
+      const chased = jLeads && !snare.busy ? shapes.follow(ctx, pair) : null;
+      if (chased && pair === 'grass') snare.snatch(ctx, duo, this.grass, this.flurry, chased, rate);
+      else if (chased) {
+        this.answers = 1;
+        combo?.freed();
+      }
     }
     if (button.pressed) this.queued = true;
     if (!jLeads || !combo?.serving) {
