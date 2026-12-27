@@ -1,13 +1,18 @@
 import { Vector3 } from 'three';
 import { expect, it } from 'vitest';
-import { fanAt, laneYaw, REST, sideOf, slot } from './formation';
+import { spidass } from '../../spidass/definition';
+import { F_HEIGHT, fanAt, laneYaw, REST, sideOf, slot } from './formation';
 
 const { spacing, lane } = REST;
 
+it('makes F as tall as Spidass', () => {
+  expect(F_HEIGHT).toBe(spidass.body.standingHeight);
+});
+
 it('puts J to the right and a little behind F, and F to the left of J', () => {
   const j = slot(new Vector3(), 0, sideOf(false), spacing, lane, new Vector3());
-  expect(j.x).toBeCloseTo(2.4, 2);
-  expect(j.z).toBeCloseTo(0.99, 2);
+  expect(j.x).toBeCloseTo(1.57, 2);
+  expect(j.z).toBeCloseTo(0.65, 2);
   const f = slot(new Vector3(), 0, sideOf(true), spacing, lane, new Vector3());
   expect(f.x).toBeCloseTo(-j.x);
   expect(f.z).toBeCloseTo(j.z);

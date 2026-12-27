@@ -107,7 +107,7 @@ Folders appear with their first files. Keep files to about 300 lines. Pure math 
 ### 4.1 Slots and lanes
 - The **leader** is the motor: its capsule, facing and velocity. The **partner** is a point with a yaw, owned by `PartnerBody`. It has no capsule and can't be hit.
 - The leader faces forward. The partner's **lane** points `laneAngle` (45°) outward: J's lane is 45° to F's **right**; F's lane is 45° to J's **left**. Together they cover a wide front, so holding LMB feels like an area attack.
-- **The slot is symmetric, so a swap moves nobody.** With spacing `D` and lane angle `θ`, the partner stands `D·cos(θ/2)` to the side and `D·sin(θ/2)` behind the leader. At the defaults that is 2.4 m across and 0.99 m back. (The user asked for a much bigger pair, wider apart: F is 3.14 m tall, 75 % of the big dummy, and J 1.99 m. `F_HEIGHT` in `formation.ts` sizes both, the camera pulls back by `cameraScale` 1.35, and LMB reaches grew ×1.4 with them: night 4.2 m, punches 6.3 m.) Seen from J, F is at the mirror image of the same offset. Derive both from `D` and `θ`; never tune them separately.
+- **The slot is symmetric, so a swap moves nobody.** With spacing `D` and lane angle `θ`, the partner stands `D·cos(θ/2)` to the side and `D·sin(θ/2)` behind the leader. At the defaults that is 1.57 m across and 0.65 m back. (The user asked for F to be exactly Spidass's height, 2.05 m; J is 1.3 m. `F_HEIGHT` in `formation.ts` sizes both.) Seen from J, F is at the mirror image of the same offset. Derive both from `D` and `θ`; never tune them separately.
 
 ```
         F's front            J's lane (45° right)
@@ -128,7 +128,7 @@ Rotating looks wrong today for two reasons. Fix both:
 1. **Camera.** The follow camera orbits a point `camera.shoulderOffset` (0.9 m) to the right of the leader, which is almost exactly where the partner stands. So you orbit the wrong character. F&J return `cameraShift()` with `centred: true`: the pivot is on the leader. Leading as J also lowers it by `jLift`, because he is short.
 2. **Bodies.** The partner is glued to the leader's yaw. §4.2's own-pace catch-up replaces that.
 
-`fnj.formation`: spacing 2.6 m · laneAngle 45° · fanTime 0.18 s · catchUp 20 m/s · leash 8 m · jLift −0.75 m
+`fnj.formation`: spacing 1.7 m · laneAngle 45° · fanTime 0.18 s · catchUp 20 m/s · leash 8 m · jLift −0.75 m
 
 ## 5. 1: swap
 - On the press the other one becomes the leader **where they stand**. The motor teleports to the partner's feet with its velocity kept, takes the new body size and the partner's lane yaw, and the old leader becomes the partner on its own spot. No walking, no trade of places.
