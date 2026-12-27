@@ -60,7 +60,7 @@ type Uniforms = ReturnType<typeof lightingUniforms>;
 
 // Only the static set is included. Capture the actual arena and daylight dome
 // as a floating-point HDR cube, then filter it for diffuse and GGX specular IBL.
-export function prepareLighting(renderer: T.WebGLRenderer, map: T.Scene, u: Uniforms) {
+export function prepareLighting(renderer: T.WebGLRenderer, map: T.Scene, u: Uniforms, giant: T.Object3D) {
   const oldTarget = renderer.getRenderTarget();
   const light = new T.OrthographicCamera(-305, 305, 305, -305, 1, 850);
   light.position.copy(sun).multiplyScalar(420);
@@ -91,7 +91,13 @@ export function prepareLighting(renderer: T.WebGLRenderer, map: T.Scene, u: Unif
   const cube = new T.WebGLCubeRenderTarget(256, { type: T.HalfFloatType });
   const probe = new T.CubeCamera(0.3, 1500, cube);
   probe.position.set(0, 12, 0);
-  probe.update(renderer, map);
+  // Keep the giant's cast shadow, but let the probe below it see the sky.
+  giant.visible = false;
+  try {
+    probe.update(renderer, map);
+  } finally {
+    giant.visible = true;
+  }
   const filter = new T.PMREMGenerator(renderer);
   const hdr = filter.fromCubemap(cube.texture);
   u.radiance.value = hdr.texture;

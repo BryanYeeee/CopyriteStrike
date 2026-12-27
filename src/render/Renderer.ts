@@ -10,6 +10,7 @@ export class Renderer {
   /** Set by the performance governor (T16). */
   renderScale = 1;
   private pixelRatio = 0;
+  private selectionReady = false;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -35,6 +36,14 @@ export class Renderer {
   ): void {
     this.webgl.toneMappingExposure = this.settings.exposure;
     if (this.targetPixelRatio() !== this.pixelRatio) this.resize();
+    // Rehearse the screen → blurred arena → lit fighter transition before
+    // presenting the startup frame. The lighting bake alone leaves Three on
+    // the cubemap shader variants, so Tab would still compile arena shaders.
+    if (!this.selectionReady) {
+      this.webgl.render(scene, this.camera);
+      this.selectionReady = true;
+      if (!backdropOffset) this.select.render(this.webgl, scene, this.camera, new THREE.Vector3());
+    }
     if (backdropOffset) this.select.render(this.webgl, scene, this.camera, backdropOffset);
     else if (pass) pass(this.webgl, scene, this.camera);
     else this.webgl.render(scene, this.camera);

@@ -185,7 +185,7 @@
 }
 @media (max-aspect-ratio: 1/1) {
   .character-wheel[open] { align-items: flex-end; }
-  .cw-shell { width: 88vw; font-size: 2.3vw; margin: 0 auto 5vh; }
+  .cw-shell { width: 88vw; font-size: min(2.3vw, 1.35vh); margin: 0 auto 5vh; }
   .cw-list { grid-template-columns: 1fr 1fr; }
   .cw-fighter { transform-origin: center; }
   .cw-fighter.is-selected { scale: 1.02; }

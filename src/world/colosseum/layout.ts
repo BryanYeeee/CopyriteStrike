@@ -14,6 +14,7 @@ export const GATE = RZ * Math.cos(ARC / 2);
 export const TUNNEL = 38;
 export const WIDTH = 13;
 export const SPAWN: Vec3 = [0, 0, GATE + 19];
+export const TOWER = { x: 72, z: 5, r: 11 };
 // Leave a clear run down the middle. The moving target circles west of its spawn.
 export const ARENA_TARGETS = {
   trainingDummy: { position: [-3, 0, GATE - 10], yawDeg: 180 },

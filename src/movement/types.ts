@@ -111,6 +111,8 @@ export interface MotorSnapshot {
 }
 
 export interface MotorApi {
+  /** World point carried by this movement state or ability into the snapshot. */
+  attachPoint: Vector3 | null;
   /** The active movement values: the base set or a temporary profile. Read it at use time. */
   readonly tuning: MovementTuningSet;
   /** The body's current dimensions. */

@@ -3,6 +3,8 @@ import * as T from 'three';
 import type { PhysicsWorld } from '../../physics/PhysicsWorld';
 import type { AnchorRegistry } from '../AnchorRegistry';
 import { buildArchitecture } from './architecture';
+import { createEyeTower } from './eyeTower';
+import { createGiant } from './giant';
 import { installArena } from './layout';
 import { prepareLighting } from './lighting';
 import { materials } from './materials';
@@ -22,10 +24,15 @@ export function createColosseum(
   buildArchitecture(scene, surfaces);
   spectators(scene, surfaces.crowd);
   const { uniforms } = surfaces;
-  prepareLighting(renderer, scene, uniforms);
+  const giant = createGiant(physics, uniforms.night);
+  const tower = createEyeTower(physics, uniforms.clock);
+  scene.add(giant.body, tower.shaft);
+  prepareLighting(renderer, scene, uniforms, giant.body);
+  scene.add(giant.fragments, tower.eye);
   return {
-    update(night: boolean, dt: number) {
+    update(night: boolean, dt: number, player: T.Vector3) {
       uniforms.clock.value += dt;
+      tower.look(player);
       uniforms.night.value = night;
       uniforms.peopleCount.value = 0;
     },

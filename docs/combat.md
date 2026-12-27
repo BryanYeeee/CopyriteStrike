@@ -53,6 +53,8 @@ An ability fills a preallocated `HitSpec` from its live tuning at hit time. It n
 
 A `'bounce'` launch that meets the floor falling at `bounceMinSpeed` or more rebounds at `max(fall · bounceKeep, bounceMinUp)`, keeping its horizontal speed. It applies to the next contact only; a fighter who recovers from hitstun first loses it.
 
+**Curse** (`applyEffect` kind `'curse'`, F&J's night sword): the magnitude is a stack count. Each interval it deals `stacks · curseDamage` %, and every hit on the target launches `1 + stacks · curseKnockback` times faster, whoever deals it, except a `fixedLaunch`. The source caps the stacks. The victim's card shows `CURSED`.
+
 ## 4. Knockback (`knockback.ts`, pure, tested)
 ```
 P       = target.percent after this hit's damage is added (capped at 999)
@@ -169,6 +171,8 @@ Events: `architecture.md` §6.
 | bounceKeep | × | 0.8 | 0–1.2 |
 | bounceMinSpeed | m/s | 5 | 0–40 |
 | bounceMinUp | m/s | 13 | 0–40 |
+| curseDamage | % per stack | 0.25 | 0–3 |
+| curseKnockback | × per stack | 0.06 | 0–0.5 |
 | aimRange | m | 150 | 20–400 |
 | dummyWeight | — | 100 | 50–200 |
 | dummyGravity | m/s² | 30 | 5–80 |
@@ -199,3 +203,13 @@ The moves and their values are in `characters/m-man.md`.
 - Aimed hits set `launchAngle` from the hit direction's pitch, so a downward punch or spike sends them down.
 - Music Man's pulses use a near-zero `fixedLaunch` plus stun, which stops a target where it is.
 - A training enemy can be heavier through its own weight override (the big dummy, weight 180). F8 spawns or clears the enemies, which start cleared.
+
+## F&J interactions
+
+The moves and their values are in `characters/f-and-j.md`.
+
+- **Two strikers, one combatant:** both bodies hit as the player's combatant, each with its own origin and arc. Only the leader has a capsule and can be hit.
+- **Set-ups:** a big attack deals its hit, then a `Reel` puts the target on an exact spot, stunned, so it works at any percent. Until the stun ends the same pair's strokes only use `damagePercent`; the next pair's first stroke hits normally.
+- **Curse** (§3) comes from the night sword and works for hits by anyone.
+- A pinned or carried target drops from rest when it is let go, never with its old speed.
+- Reels aren't synchronised in shared lobbies.

@@ -33,6 +33,7 @@ interface Slot {
   label: string | null;
   degrees: number;
   active: boolean;
+  urgent: boolean;
 }
 
 export class AbilityTray {
@@ -86,7 +87,7 @@ export class AbilityTray {
       this.element.append(element);
       return {
         source, element, square, name, sweep, icon, shapes, timer, ring, hold, tint: '', sub, subShapes: '', charge,
-        timerStart: 0, timerShown: '', label: null, degrees: 0, active: false,
+        timerStart: 0, timerShown: '', label: null, degrees: 0, active: false, urgent: false,
       };
     });
     this.element.append(...edgeDecor(decor));
@@ -136,6 +137,11 @@ export class AbilityTray {
       slot.subShapes = sub;
       slot.sub.innerHTML = iconSvg(sub);
       slot.sub.hidden = !sub;
+    }
+    const urgent = !!status.urgent;
+    if (urgent !== slot.urgent) {
+      slot.urgent = urgent;
+      slot.element.classList.toggle('gh-urgent', urgent);
     }
     const { progress } = status;
     if (slot.charge.hidden !== (progress === undefined)) slot.charge.hidden = progress === undefined;
