@@ -18,6 +18,8 @@ export class BlueShow {
   private readonly burst = new Puffs(0x2477f6, 0.95, 30, 0.5, 1);
   private stage: 'off' | 'on' | 'home' = 'off';
   private entered = false;
+  /** How big he is. */
+  private size = 2.3;
 
   constructor(private readonly j: JView, private readonly comic: ComicFx) {
     this.root.add(this.body.root, this.arms.root, this.burst.mesh);
@@ -31,9 +33,9 @@ export class BlueShow {
     const { x, y, z } = e;
     if (x == null || y == null || z == null) return;
     if (e.ability === 'fnj.wild') {
-      this.body.wild.start(e.variant, e.duration ?? 0.12, x, y, z);
-      // The last of the round throws whoever it hits.
-      if (e.variant === 'spin' && e.radius) this.comic.pow(_at.set(x, y, z), 1.7, 0.16);
+      this.body.strike(e.variant, e.duration ?? 0.18, x, y, z);
+      // A star on every hit; the last of the round, which throws them, gets a big one.
+      if (e.radius) this.comic.pow(_at.set(x, y, z), e.variant === 'spin' ? 5 : 2.6, e.variant === 'spin' ? 0.26 : 0.17);
       return;
     }
     if (e.ability === 'fnj.arms') {
@@ -49,7 +51,8 @@ export class BlueShow {
         this.stage = 'on';
         this.entered = true;
         this.body.root.visible = this.arms.root.visible = true;
-        this.burst.burst(x, y + MIDDLE, z, 2.4);
+        this.size = e.radius ?? this.size;
+        this.burst.burst(x, y + MIDDLE, z, 2.4 * this.size);
         return;
       case 'home':
         this.stage = 'home';
@@ -70,11 +73,11 @@ export class BlueShow {
   update(snap: Readonly<MotorSnapshot>, dt: number): void {
     this.burst.update(dt);
     if (!this.active) return;
-    if (this.entered) this.body.begin(snap.facingYaw);
+    if (this.entered) this.body.begin(snap.facingYaw, this.size);
     this.entered = false;
     this.body.dart = this.stage === 'home' ? Math.min(1, this.body.dart + dt / 0.12) : 0;
     this.body.update(dt, _at.copy(snap.position).setY(snap.position.y + MIDDLE), snap.velocity, snap.facingYaw);
-    this.arms.update(dt, this.body.middle, snap.position);
+    this.arms.update(dt, this.body.middle, snap.position, this.size);
   }
 
   dispose(): void {

@@ -92,7 +92,7 @@ export class BlueForm {
     this.state.homing = false;
     this.guard.start(duo.partner);
     ctx.motor.requestState(BLUE_FLIGHT);
-    this.announce('enter');
+    this.announce('enter', t.size);
   }
 
   private turnHome(): void {
@@ -139,9 +139,9 @@ export class BlueForm {
   /** Launched: whoever he holds goes free. */
   private readonly dropped = (): void => { this.arms.drop(this.ctx, this.tuning); };
 
-  private announce(variant: string): void {
+  private announce(variant: string, radius?: number): void {
     const { x, y, z } = this.ctx.self.position;
-    this.ctx.events.emit('ability:used', { ability: 'fnj.blue', variant, x, y, z });
+    this.ctx.events.emit('ability:used', { ability: 'fnj.blue', variant, x, y, z, radius });
   }
 
   /** The motor's own reset restores the body and the state. */

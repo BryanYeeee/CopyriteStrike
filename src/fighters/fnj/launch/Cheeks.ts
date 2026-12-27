@@ -1,23 +1,22 @@
-// J's rear when he launches F: two long, round, golden lobes that rise out of his back and close
-// over F's legs (the user's reference). Render only.
+// J's rear when he launches F: two long lobes that he uses like a pair of hands. They reach out of
+// his backside, swell to round ends, and grip F between them (the user's reference). Render only.
 import { Group, MathUtils, Vector3 } from 'three';
 import { SIZE } from '../duo/formation';
 import { Tendril } from '../view/Tendril';
 
 const GOLD = 0xffb514;
-/** Where they start and at their fattest (m). */
-const ROOT = 0.4 * SIZE;
-const FAT = 0.56 * SIZE;
-/** Either side of F's legs, and past the middle of the grip (m). */
-const APART = 0.45 * SIZE;
-const PAST = 0.5 * SIZE;
+/** As shares of how big he is. */
+const FAT = 0.235 * SIZE;
+const APART = 0.175 * SIZE;
+const PAST = 0.1 * SIZE;
 const _side = new Vector3();
+const _out = new Vector3();
 const UP = new Vector3(0, 1, 0);
 
-/** Slim at the root, swelling to a round end. */
+/** Broad where it leaves him, and fuller still at the round end. */
 const plump = (t: number): number => {
-  const body = MathUtils.lerp(ROOT / FAT, 1, MathUtils.smoothstep(t, 0, 0.72));
-  const end = Math.max(0, (t - 0.72) / 0.28);
+  const body = MathUtils.lerp(0.8, 1, MathUtils.smoothstep(t, 0.1, 0.68));
+  const end = Math.max(0, (t - 0.68) / 0.32);
   return body * Math.sqrt(Math.max(0, 1 - end * end));
 };
 
@@ -27,24 +26,25 @@ export class Cheeks {
 
   constructor() { for (const { mesh } of this.lobes) this.root.add(mesh); }
 
-  /**
-   * From J's hips to the grip, along `dir`. `size` 0 hides them; `squash` 1 is wound right down;
-   * below 0 they stretch out after F.
-   */
-  update(hips: Readonly<Vector3>, grip: Readonly<Vector3>, dir: Readonly<Vector3>, yaw: number, size: number, squash: number): void {
-    _side.set(Math.cos(yaw), 0, -Math.sin(yaw));
+  /** From J's `hips` to the `grip`, where they point along `way`. `big`: his size; `out` 0 hides them. */
+  update(hips: Readonly<Vector3>, grip: Readonly<Vector3>, way: Readonly<Vector3>, big: number, out: number): void {
+    _out.subVectors(grip, hips).setY(0);
+    if (_out.lengthSq() < 1e-6) _out.set(0, 0, -1);
+    _out.normalize();
+    _side.crossVectors(_out, UP);
+    const long = grip.distanceTo(hips);
     for (let i = 0; i < 2; i++) {
-      const { curve, mesh } = this.lobes[i]!;
-      mesh.visible = size > 0.02;
+      const lobe = this.lobes[i]!, { curve, mesh } = lobe;
+      mesh.visible = out > 0.02;
       if (!mesh.visible) continue;
       const s = i ? 1 : -1;
-      const long = PAST * (1 - 1.3 * squash);
-      curve.v3.copy(grip).addScaledVector(dir, long).addScaledVector(_side, s * APART * (1 + 0.25 * Math.max(0, squash)));
-      curve.v0.copy(hips).addScaledVector(_side, s * 0.17 * SIZE);
-      curve.v3.lerpVectors(curve.v0, curve.v3, size);
-      curve.v1.copy(curve.v0).addScaledVector(UP, 0.85 * SIZE * size * (1 - 0.4 * Math.max(0, squash)));
-      curve.v2.copy(curve.v3).addScaledVector(dir, -0.8 * SIZE * size * (1 - 0.75 * Math.max(0, squash)));
-      this.lobes[i]!.fatten(FAT * size * (1 + 0.28 * Math.max(0, squash) + 0.12 * Math.min(0, squash)), plump);
+      curve.v0.copy(hips).addScaledVector(_side, s * APART * big);
+      curve.v3.copy(grip).addScaledVector(way, PAST * big).addScaledVector(_side, s * APART * big);
+      curve.v3.lerpVectors(curve.v0, curve.v3, out);
+      // Straight out of his back, then along F.
+      curve.v1.copy(curve.v0).addScaledVector(_out, 0.45 * long * out).addScaledVector(_side, s * 0.05 * big);
+      curve.v2.copy(curve.v3).addScaledVector(way, -0.35 * long * out).addScaledVector(_side, s * 0.05 * big);
+      lobe.fatten(FAT * big * out, plump);
     }
   }
 

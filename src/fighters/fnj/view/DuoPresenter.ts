@@ -271,14 +271,14 @@ export class DuoPresenter implements CharacterPresenter {
       partnerYaw = yawFromDirection(_dir.x, _dir.z);
     }
     launch.yaw = yaw;
-    launch.update(dt, this.jLeads ? feet : snap.position, this.jLeads ? snap.position : feet);
+    launch.update(dt, this.jLeads ? feet : snap.position, this.jLeads ? snap.position : feet, snap.velocity);
     if (launch.active) {
       leadYaw = partnerYaw = yaw;
-      // He turns his back on whoever he is about to shoot F at.
-      if (launch.loaded) leadYaw += Math.PI;
+      // F points straight out from J's rear, so J faces the other way.
+      if (launch.loaded) leadYaw = (partnerYaw = yawFromDirection(this.f.way.x, this.f.way.z)) + Math.PI;
     }
     if (blue.active) partnerYaw = this.f.yaw;
-    const turn = fresh ? 1 : 1 - Math.exp(-TURN_SHARPNESS * dt);
+    const turn = fresh || launch.swinging ? 1 : 1 - Math.exp(-TURN_SHARPNESS * dt);
     leadYaw = this.bodyYaw(lead, leadYaw, turn);
     partnerYaw = this.bodyYaw(partner, partnerYaw, turn);
     this.initialized = true;

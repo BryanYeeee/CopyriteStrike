@@ -361,10 +361,10 @@ F wears J as a huge muscle suit. **Fast but heavy**, a rampaging giant.
 ## 13. 3 (J): launch F
 The riskiest move: build it in the order of the roadmap's two tasks. **One object owns the flight.** `launchPath.ts` (pure) holds the origin, direction, phase and distance flown, and both bodies are *read from it*: F at `s`, J at `s − followGap`. Neither is simulated separately, so they can't drift apart and swapping leaders mid-flight is safe.
 
-1. **Load** (`loadTime`, on the ground; 3 held in the air waits for the floor): J turns his back, goes face down on his hands with his legs in the air, and grows ×`growth`; his rear swells into two long, round cheeks (the user's reference) that close over F's legs. F stands loaded like an arrow, sword straight up over his head in both hands.
-2. **Aim:** the crosshair aims and F's whole body tilts to point along it. J shuffles slowly, and the view lifts by `aimLift` to see over him. 3 again or RMB lets F down (no cooldown); so does `aimTime` running out.
-3. **Launch** (LMB): J's rear squashes (`squashTime`), then fires. LMB pressed while loading goes off as soon as he is ready. F flies dead straight, **body and sword one line**, head first, spinning slowly with a coloured streak from the active sword. Enemies on the way are hit once each and don't stop him.
-4. **Follow:** J shrinks back to normal in 0.15 s, jumps, and flies directly behind him on the same line. The motor (the leader) runs `fnj.launch`, a displacement state that moves to its place on the path.
+1. **Load** (`loadTime`, on the ground; 3 held in the air waits for the floor): J shoots up to ×`growth`, a giant about 8 m tall, and stands **side-on**, upright and still, hands on his hips, looking at the target. His rear reaches out like a pair of hands, two long, round cheeks (the user's reference), takes F by the legs and hoists him out to J's left. F is one line with his sword.
+2. **Aim:** the crosshair aims, from high over J's right shoulder (`aimPull`, `aimLift`, `aimSide`), so shots go down at far targets. J holds still (no bobbing) and shuffles slowly. 3 again or RMB lets F down (no cooldown); so does `aimTime` running out.
+3. **Launch** (LMB): J winds up and **slings F round with his hips** (`swingTime`, `launch/swing.ts`), letting go ahead of him and higher up, about 7 m over the floor. LMB pressed while loading goes off as soon as he is ready. F flies dead straight, **body and sword one line**, head first, spinning slowly with a coloured streak from the active sword. Enemies on the way are hit once each and don't stop him.
+4. **Follow:** J shrinks back to normal in 0.15 s, springs up after him (`catchUp`), and flies directly behind him on the same line. The motor (the leader) runs `fnj.launch`, a displacement state that moves to its place on the path.
 5. **It ends** one of two ways:
    - *His sword's tip hits the world:* an impact slam, and he is stuck there quivering like an arrow for `stickTime`. J arrives behind him and they walk back into formation from there.
    - *`flyTime` passes, or he starts to fall after an upward shot:* the path turns ballistic, with `coast` of his speed. As soon as he falls, J becomes a **parasol**: a round, scalloped golden canopy with his face on it, his arms the straps, holding F by the back. They drift down slowly with WASD steering until they land, or Ctrl lets go early; either way J folds back down to F's side. The face looks back at the camera, where the player sees it.
@@ -376,24 +376,24 @@ The riskiest move: build it in the order of the roadmap's two tasks. **One objec
 - If the leader's capsule can't reach its place for 0.2 s, end the flight and re-form where the leader is.
 - A launch by an enemy, a respawn, a fighter switch or falling out of the world ends every phase cleanly: sizes, poses, parasol and formation all restored. Test each one from each phase.
 
-`fnj.launch`: loadTime 0.45 s · growth 1.8 (only the look: J's capsule stays) · aimTime 5 s · aimSpeed 3 m/s · aimLift 1.3 m · squashTime 0.1 s · flySpeed 46 m/s · flyTime 0.9 s · followGap 2.6 m · pierceDamage 12 · impactDamage 16 · impactRadius 3.5 m · stickTime 0.35 s · coast 0.35 · fallSpeed 4.5 m/s · driftSpeed 8 m/s · cooldown 8 s
+`fnj.launch`: loadTime 0.45 s · growth 6 (J's capsule stays small) · aimTime 5 s · aimSpeed 3 m/s · aimPull 1.8 · aimLift 2 m · aimSide 1.6 m · swingTime 0.28 s · flySpeed 46 m/s · flyTime 1.2 s · catchUp 1.8 · followGap 2.6 m · pierceDamage 12 · impactDamage 16 · impactRadius 3.5 m · stickTime 0.35 s · coast 0.35 · fallSpeed 4.5 m/s · driftSpeed 8 m/s · cooldown 8 s
 
 ## 14. 4 (J): Blue Form
 J leaves F and goes wild in the air.
 
-**Look** (from the user's reference): start from the existing blue rig and its face. In flight he is **horizontal**, head first: a long, glossy, tapering body that bends in a lazy S, ending in a **pointed tail**, with small pale **spikes down his spine**, a pair of dark **bat wings** beating at the shoulders, and thin limbs tucked and dangling, one arm often reaching ahead. A huge toothy grin, added to the rig's face. The capsule stays small (`flyHeight`), because the length is only visual.
+**Look** (from the user's reference, then their notes: bigger, blockier, steadier): start from the existing blue rig and its face, `size` times as big. In flight he is **horizontal**, head first: a chain of tapering **blocks** (never a smooth tube) ending in an arrowhead tail, pale four-sided **spikes** down his spine, straight-edged, boned **bat wings** that beat in two halves, thin limbs trailing, one arm reaching ahead. A huge toothy grin, added to the rig's face. The capsule stays far smaller than he looks (`flyHeight`).
 
 **F on his own:** he stays exactly where he was (if airborne, he drops to the ground first), in a guard stance, and fights by himself: whenever an enemy is in reach of his active sword he turns to the nearest and runs his LMB strokes. No big attacks. He can't be hurt.
 
 **J's controls**
-- **WASD fly** (camera-relative), **Space up, Ctrl down, Shift faster.** The motion is **erratic**: quick response, and on top of it a presentation-only wriggle, corkscrews and sudden darts. The sim path stays clean and steerable.
+- **WASD fly** (camera-relative), **Space up, Ctrl down, Shift faster.** Quick response. He is drawn exactly on his path: one slow wave down his body and a bank into turns, with no wriggle, darts or corkscrews (the user read those as jitter).
 - **RMB hold: five arms.** Up to five arms burst out of his body, each grabbing the nearest visible enemy within `armRange` by itself, and pull them in to points around him. They are carried along while it is held, up to `armHold` from the first catch; then they are dropped, from rest. Free arms keep reaching while it is held; catching nobody costs no cooldown.
-- **LMB hold: flurry.** A wild hit every `flurryTick` from a fixed list of eight limbs and angles (fists, wing slap, tail whip, bite, headbutt, foot), striking everything within `flurryRadius`, the grabbed ones included. Every eighth hit launches whoever isn't held.
+- **LMB hold: flurry.** A big hit every `flurryTick` from a fixed list of eight limbs and angles (fists, tail whip, bite, wing slap, foot, headbutt, whirl), striking everything within `flurryRadius`, the grabbed ones included. Each one throws his whole body into it, swells the limb, cuts a big crescent through the air and puts a comic star on whoever it hits. With nobody near they fan out where the camera sees them. Every eighth hit launches whoever isn't held, and he rests `finishRest` so they fly clear.
 - 1, 2 and 3 are off.
 
 **End:** the time runs out, or 4 again. He drops anyone he holds and **streaks straight back to F** (`returnSpeed`), then folds back into gold J in his slot beside him, still leading. If something blocks the way for 1.5 s he teleports there.
 
-`fnj.blue`: flySpeed 17 m/s · fastSpeed 25 m/s · response 8 1/s · flyHeight 1.3 m · blueTime 14 s · armCount 5 · armRange 16 m · pullSpeed 30 m/s · armHold 3 s · armCooldown 3 s · flurryTick 0.12 s · flurryRadius 3.4 m · flurryDamage 1.8 · eighth hit: base 11 m/s, growth 22 m/s, angle 40° · cameraScale 1.5 · returnSpeed 42 m/s · cooldown 14 s
+`fnj.blue`: size 2.3 · flySpeed 17 m/s · fastSpeed 25 m/s · response 8 1/s · flyHeight 2.4 m · blueTime 14 s · armCount 5 · armRange 16 m · pullSpeed 30 m/s · armHold 3 s · armCooldown 3 s · flurryTick 0.18 s · flurryRadius 6 m · flurryDamage 2.7 · eighth hit: base 16 m/s, growth 22 m/s, angle 40°, finishRest 0.45 s · cameraScale 2.1 · returnSpeed 42 m/s · cooldown 14 s
 
 ## 15. Action rules (`actionRules.ts`)
 | Entry | Blocks | Runs |

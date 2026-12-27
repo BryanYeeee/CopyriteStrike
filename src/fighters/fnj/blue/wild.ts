@@ -3,7 +3,7 @@ import { MathUtils, Vector3 } from 'three';
 import { LIMBS, type Limb } from './limbs';
 
 /** How many ticks a strike's drawing lasts. */
-const LASTS = 2.2;
+const LASTS = 1.9;
 /** The hit is this far through it. */
 const HIT = 0.22;
 
@@ -11,15 +11,16 @@ export class Wild {
   private readonly running = [0, 1].map(() => ({ limb: 'fistR' as Limb, age: Infinity, length: 1, aim: new Vector3() }));
   private next = 0;
 
-  start(variant: string | undefined, duration: number, x: number, y: number, z: number): void {
+  start(variant: string | undefined, duration: number, x: number, y: number, z: number): Limb | null {
     const limb = LIMBS.find((l) => l === variant);
-    if (!limb) return;
+    if (!limb) return null;
     const s = this.running[this.next]!;
     this.next = 1 - this.next;
     s.limb = limb;
     s.age = 0;
     s.length = Math.max(0.05, duration * LASTS);
     s.aim.set(x, y, z);
+    return limb;
   }
 
   stop(): void { for (const s of this.running) s.age = Infinity; }
@@ -47,6 +48,10 @@ export class Wild {
     return this.running[0]!.aim;
   }
 
-  /** Someone is being torn into. */
-  get busy(): boolean { return this.running.some((s) => s.age < s.length); }
+  /** The one that shows most. */
+  get strongest(): Limb | null {
+    const a = this.running[0]!, b = this.running[1]!;
+    const x = this.weight(a.limb), y = this.weight(b.limb);
+    return x <= 0 && y <= 0 ? null : x >= y ? a.limb : b.limb;
+  }
 }

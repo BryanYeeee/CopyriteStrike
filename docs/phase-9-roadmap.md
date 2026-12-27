@@ -250,7 +250,9 @@
 
 **Done when:** RMB reels in up to five enemies at once and LMB tears into all of them in mid-air.
 
-*Deviation:* the arms keep reaching while RMB is held, `armHold` counts from the first catch, and catching nobody costs no cooldown. Everyone let go drops from rest. The camera pulls back (`cameraScale` 1.5) so his whole body and all five catches fit.
+*Deviation:* the arms keep reaching while RMB is held, `armHold` counts from the first catch, and catching nobody costs no cooldown. Everyone let go drops from rest. The camera pulls back (`cameraScale`) so his whole body and all five catches fit.
+
+*Checkpoint 6 changes (the user):* J is a giant who stands side-on and slings F out of his rear from high up; blue J is ×2.3, built of blocks, drawn steadily on his path, and every flurry hit has a crescent and a star.
 
 ⏸ **Checkpoint 6: launch and Blue Form.** Try:
 - Launch F at the floor, a wall, the horizon and straight up. Swap during each.

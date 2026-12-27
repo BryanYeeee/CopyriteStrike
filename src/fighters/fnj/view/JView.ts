@@ -1,5 +1,6 @@
 // J's body: rubber. He squashes to wind up, stretches into the hit, and his fist swells on the way.
 import { MathUtils, Vector3 } from 'three';
+import { angleDelta } from '../../../core/math';
 import { blendPose, setJoint } from '../../../presentation/pose';
 import { legs } from '../../../presentation/poses';
 import { Actor, type Stroke } from './Actor';
@@ -9,9 +10,6 @@ import { jMoveFor, type JMove } from './jMoves';
 import { GOLD_ARM, makeJ } from './look';
 
 const LEG: LegLengths = [0.28, 0.25];
-/** Loaded, he is tipped this far forward (rad) and this much lower (m, model size). */
-const HEAD_DOWN = 1.95;
-const LOW = 0.44;
 const UP = new Vector3(0, 1, 0);
 const X = new Vector3(1, 0, 0);
 const _shoulder = new Vector3();
@@ -26,9 +24,11 @@ export class JView extends Actor {
   held: Readonly<Vector3> | null = null;
   /** Which way the bat in both his hands points. */
   bat: Readonly<Vector3> | null = null;
-  /** On his hands with someone in the grip of his rear, 0..1, and how far that rear is squashed. */
+  /** A giant with someone in the grip of his rear, 0..1; slinging them, -1 wound up to 1 let go. */
   cannon = 0;
-  recoil = 0;
+  fling = 0;
+  /** Which way he looks meanwhile (yaw). */
+  look = 0;
   /** How big he is now. */
   set grown(size: number) { this.growth = size; }
   /** Diving after F, 0..1, and which way. */
@@ -117,7 +117,7 @@ export class JView extends Actor {
   protected finish({ up, down, weight }: Readonly<Stroke>): void {
     const { rig, move } = this;
     if (this.cannon > 0) {
-      this.handstand();
+      this.akimbo();
       return;
     }
     if (this.dive > 0) {
@@ -164,20 +164,24 @@ export class JView extends Actor {
     rig.straighten(RIGHT.hand, 1);
   }
 
-  /** Face down on his hands, his rear in the air; then flat out after F. */
+  /** Standing tall and still, side-on, his eyes on the target; then flat out after F. */
   private launch(): void {
-    const { pose, over, cannon, dive, recoil } = this;
+    const { pose, over, cannon, dive, fling } = this;
     this.keen = true;
     if (cannon > 0) {
-      torso(over, 0.05 * Math.sin(this.input.time * 31), 0, 0);
-      setJoint(over, 'neck', 0.3);
-      setJoint(over, 'head', 0.55);
-      setJoint(over, 'footL', -0.5);
-      setJoint(over, 'footR', -0.5);
+      // His hips lead and his shoulders follow.
+      torso(over, 0.12 * Math.max(0, -fling) - 0.3 * Math.max(0, fling), -0.35 * fling, 0);
+      const turn = MathUtils.clamp(angleDelta(this.yaw, this.look), -1.25, 1.25);
+      setJoint(over, 'neck', 0, 0.4 * turn);
+      setJoint(over, 'head', 0, 0.6 * turn);
       blendPose(pose, over, cannon, TORSO);
-      blendPose(pose, over, cannon, LEGS);
-      this.rig.tilt.setFromAxisAngle(X, -HEAD_DOWN * cannon);
-      pose.drop += (LOW + 0.1 * recoil - pose.drop) * cannon;
+      this.squash *= 1 - cannon;
+      if (this.standing || fling) {
+        const dip = 0.12 + 0.35 * Math.max(0, -fling);
+        stance(over, LEG, dip, -2 * dip, dip, -2 * dip, 0.24);
+        blendPose(pose, over, cannon, LEGS);
+        pose.drop += (over.drop - pose.drop) * cannon;
+      }
       return;
     }
     const kick = 0.5 * Math.sin(this.input.time * 26);
@@ -189,30 +193,19 @@ export class JView extends Actor {
     this.rig.tilt.setFromAxisAngle(X, dive * (Math.asin(MathUtils.clamp(this.way.y, -1, 1)) - Math.PI / 2));
   }
 
-  /** Hands flat on the floor, walking him about; legs kicking in the air. */
-  private handstand(): void {
-    const { rig, cannon, input, recoil } = this;
-    const { x, y, z } = rig.root.position;
-    const front = rig.root.rotation.y, size = rig.root.scale.x;
-    const pace = Math.min(1, input.speed / 2), step = input.phase * 1.6;
-    for (const [arm, s, thigh, shin] of [[RIGHT, 1, 'thighR', 'shinR'], [LEFT, -1, 'thighL', 'shinL']] as const) {
-      const walk = s * Math.sin(step) * pace, lift = Math.max(0, s * Math.cos(step)) * pace;
-      rig.jointPosition(arm.upper, _shoulder);
-      _dir.set(x + size * (Math.cos(front) * s * 0.62 - Math.sin(front) * (0.45 + 0.2 * walk)), y + size * (0.16 + 0.2 * lift),
-        z + size * (-Math.sin(front) * s * 0.62 - Math.cos(front) * (0.45 + 0.2 * walk))).sub(_shoulder);
-      const long = _dir.length() / size;
+  /** Hands on his hips, as if there were nothing to it; thrown wide by the swing. */
+  private akimbo(): void {
+    const { rig, cannon, fling } = this;
+    const front = rig.root.rotation.y, loose = Math.abs(fling);
+    for (const [arm, s] of [[RIGHT, 1], [LEFT, -1]] as const) {
+      const right = s * Math.cos(front), ahead = s * -Math.sin(front);
+      _dir.set(right, -1.7 + 1.95 * loose, ahead);
       rig.aim(arm.upper, _dir, cannon);
+      // Back in to the hip.
+      _dir.set(right * (2 * loose - 1), -1.3 + 1.95 * loose, ahead * (2 * loose - 1));
       rig.aim(arm.fore, _dir, cannon);
-      rig.straighten(arm.hand, cannon);
-      const stretch = Math.max(0.4, (long - GOLD_ARM.upper) / GOLD_ARM.fore);
-      rig.swell(arm.fore, 1, MathUtils.lerp(1, stretch, cannon));
-      rig.swell(arm.hand, 1, MathUtils.lerp(1, 1 / stretch, cannon));
-      const kick = Math.sin(input.time * 9 + s) * 0.3 - 0.5 * recoil;
-      _dir.set(-Math.sin(front) * (0.55 + kick) + Math.cos(front) * s * 0.35, 1, -Math.cos(front) * (0.55 + kick) - Math.sin(front) * s * 0.35);
-      rig.aim(thigh, _dir, cannon);
-      _dir.x -= Math.sin(front) * 0.5;
-      _dir.z -= Math.cos(front) * 0.5;
-      rig.aim(shin, _dir, cannon);
+      rig.swell(arm.fore, 1, 1);
+      rig.swell(arm.hand, 1, 1);
     }
   }
 

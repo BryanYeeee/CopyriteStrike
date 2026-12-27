@@ -57,7 +57,7 @@ it('flies where he is steered, up and down too, faster with Shift, while F stays
   tap('d4');
   run(1 / 60);
   expect(sim.motor.stateId).toBe(BLUE_FLIGHT);
-  expect(sim.fighter.cameraScale()).toBe(1.5);
+  expect(sim.fighter.cameraScale()).toBe(2.1);
   sim.hold('jump'); run(0.6); sim.release('jump');
   expect(sim.fighter.position.y).toBeGreaterThan(6);
   sim.hold('move.forward'); run(0.8);

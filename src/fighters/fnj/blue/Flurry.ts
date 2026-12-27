@@ -2,11 +2,12 @@
 // him, held or not. The eighth launches whoever isn't held.
 import { Vector3 } from 'three';
 import type { Combatant, HitSpec } from '../../../combat/types';
+import { yawFromDirection } from '../../../movement/states/common';
 import type { AbilityContext, AbilityStatus } from '../../types';
 import { bodyPoint, reachTo } from '../combo/targeting';
 import { FIST } from '../icons';
 import type { Arms } from './Arms';
-import { LIMBS } from './limbs';
+import { LIMBS, SPREAD } from './limbs';
 import { MIDDLE } from './spots';
 import type { BlueTuning } from './tuning';
 
@@ -32,7 +33,7 @@ export class Flurry {
       return;
     }
     if (this.wait > 1e-9) return;
-    this.wait = t.flurryTick;
+    this.wait = this.index === LIMBS.length - 1 ? t.finishRest : t.flurryTick;
     this.strike(ctx, t, arms);
     this.index = (this.index + 1) % LIMBS.length;
   }
@@ -48,7 +49,11 @@ export class Flurry {
     // Shown going round them, not always at the same one.
     const shown = found.length ? found[index % found.length]! : null;
     if (shown) bodyPoint(shown, _eye.y, _at);
-    else _at.copy(_eye).addScaledVector(ctx.intents.cameraForward, t.flurryRadius);
+    else {
+      const [side, up] = SPREAD[index]!, { x, z } = ctx.intents.cameraForward;
+      const yaw = yawFromDirection(x, z) + side, flat = t.flurryRadius * Math.cos(up);
+      _at.copy(_eye).add(_way.set(-Math.sin(yaw) * flat, t.flurryRadius * Math.sin(up), -Math.cos(yaw) * flat));
+    }
     ctx.events.emit('ability:used', {
       ability: 'fnj.wild', variant: LIMBS[index], x: _at.x, y: _at.y, z: _at.z, duration: t.flurryTick, radius: found.length,
     });

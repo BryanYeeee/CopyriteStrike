@@ -1,10 +1,10 @@
-// Launching F as the two of them show it (§13): J bent double with F on his rear, the shot, the
-// chase, and F quivering in whatever he hit. Render only.
+// Launching F as the two of them show it (§13): a giant J standing side-on with F in the grip of his
+// rear, the swing, the chase, and F quivering in whatever he hit. Render only.
 import { Group, MathUtils, Vector3 } from 'three';
 import { damp } from '../../../core/math';
 import type { GameEvents } from '../../../core/events';
 import { SIZE } from '../duo/formation';
-import { REAR } from './LaunchF';
+import { LOADED, outward } from './swing';
 import { Puffs } from '../suit/Puffs';
 import type { ComicFx } from '../view/ComicFx';
 import type { FView } from '../view/FView';
@@ -30,12 +30,12 @@ export class LaunchShow {
   private readonly streaks = new Streaks();
   private readonly parasol = new Parasol();
   private readonly smoke = new Puffs(0xf4ead6, 0.8, 14, 0.5, 0.5);
-  private phase: 'off' | 'load' | 'squash' | 'fly' | 'stuck' | 'drift' | 'fold' = 'off';
+  private phase: 'off' | 'load' | 'swing' | 'fly' | 'stuck' | 'drift' | 'fold' = 'off';
   private time = 0;
-  private loadTime = 1;
+  private length = 1;
   private size = 1;
   /** How big J gets. */
-  private growth = 1.8;
+  private growth = 6;
   private readonly dir = new Vector3(0, 0, -1);
 
   constructor(private readonly f: FView, private readonly j: JView, private readonly comic: ComicFx) {
@@ -51,7 +51,9 @@ export class LaunchShow {
   get moving(): boolean { return !this.active || this.flying || this.hanging; }
   /** Fast enough that the ticks would show. */
   get flying(): boolean { return this.phase === 'fly'; }
-  get loaded(): boolean { return this.phase === 'load' || this.phase === 'squash'; }
+  get loaded(): boolean { return this.phase === 'load' || this.phase === 'swing'; }
+  /** Going round: both bodies turn with it at once. */
+  get swinging(): boolean { return this.phase === 'swing'; }
 
   set color(hex: number) { this.streaks.color = hex; }
 
@@ -61,16 +63,16 @@ export class LaunchShow {
     switch (e.variant) {
       case 'load':
         this.phase = 'load';
-        this.loadTime = e.duration || 0.01;
+        this.length = e.duration || 0.01;
         this.growth = e.radius ?? this.growth;
         return;
-      case 'squash':
-        this.phase = 'squash';
+      case 'swing':
+        this.phase = 'swing';
+        this.length = e.duration || 0.01;
         return;
       case 'fire': {
         this.phase = 'fly';
-        const { x, y, z } = this.j.rig.root.position;
-        this.smoke.burst(x, y + 1, z, 2.2);
+        this.smoke.burst(e.x, e.y, e.z, 4);
         this.streaks.start();
         return;
       }
@@ -97,43 +99,43 @@ export class LaunchShow {
   stop(): void {
     this.phase = 'off';
     this.f.arrow = this.f.quiver = this.f.roll = 0;
-    this.j.dive = this.j.recoil = 0;
+    this.j.dive = this.j.fling = 0;
   }
 
-  /** Before the bodies are posed, once their feet are placed. */
-  update(dt: number, fFeet: Readonly<Vector3>, jFeet: Readonly<Vector3>): void {
+  /** Before the bodies are posed, once their feet are placed. `velocity`: the leader's. */
+  update(dt: number, fFeet: Readonly<Vector3>, jFeet: Readonly<Vector3>, velocity: Readonly<Vector3>): void {
     const { f, j, dir } = this;
     this.time += dt;
     const { phase, time } = this;
     this.smoke.update(dt);
-    const load = phase === 'load' ? MathUtils.clamp(time / this.loadTime, 0, 1) : 1;
-    // He swells past his size and settles, then snaps back once F has gone.
-    const swell = load + 0.25 * Math.sin(Math.PI * load);
+    const load = phase === 'load' ? MathUtils.clamp(time / this.length, 0, 1) : 1;
+    // He shoots up past his size and settles, then snaps back once F has gone.
+    const swell = MathUtils.smoothstep(load, 0, 0.8) + 0.12 * Math.sin(Math.PI * load);
     this.size = this.loaded ? 1 + (this.growth - 1) * swell : damp(this.size, 1, 3 / SHRINK, dt);
     j.grown = this.size;
-    j.cannon = this.loaded ? MathUtils.smoothstep(load, 0, 0.6) : Math.max(0, j.cannon - dt / SHRINK);
+    j.cannon = this.loaded ? MathUtils.smoothstep(load, 0, 0.5) : Math.max(0, j.cannon - dt / SHRINK);
     if (!this.active) {
       this.streaks.update(dt, null, dir, 0);
       return;
     }
     _f.copy(fFeet).y += MIDDLE_F;
     if (this.loaded) {
-      // From J's rear, the way he will go.
-      _j.copy(jFeet).y += REAR.up;
-      _j.x -= Math.sin(this.yaw) * REAR.out;
-      _j.z -= Math.cos(this.yaw) * REAR.out;
-      this.rear.copy(_j);
-      _f.sub(_j);
-      if (_f.lengthSq() > 0.05) dir.copy(_f).normalize();
+      // Held straight out from J, wherever he is on the way round.
+      _j.subVectors(_f, jFeet).setY(0);
+      if (_j.lengthSq() > 0.01) outward(_j.normalize().x, _j.z, dir);
+      this.grip.copy(_f).addScaledVector(dir, -LOADED);
       f.arrow = MathUtils.smoothstep(load, 0.35, 1);
-      j.recoil = phase === 'squash' ? Math.min(1, j.recoil + dt / 0.07) : 0;
+      const q = phase === 'swing' ? Math.min(1, time / this.length) : 0;
+      j.fling = q < 0.38 ? -MathUtils.smoothstep(q, 0, 0.38) : MathUtils.lerp(-1, 1, ((q - 0.38) / 0.62) ** 2);
+      j.look = this.yaw;
       f.way.copy(dir);
       return;
     }
     j.cannon = 0;
-    j.recoil = 0;
+    j.fling = 0;
     _j.copy(jFeet).y += MIDDLE_J;
-    if (phase === 'fly' && _j.distanceToSquared(_f) > 1) dir.subVectors(_f, _j).normalize();
+    // J starts far below him, so only their speed says which way they go.
+    if (phase === 'fly' && velocity.lengthSq() > 25) dir.copy(velocity).normalize();
     f.way.copy(dir);
     j.way.copy(dir);
     f.arrow = 1;
@@ -144,25 +146,23 @@ export class LaunchShow {
     this.streaks.update(dt, phase === 'fly' ? _f : null, dir, f.roll);
   }
 
-  /** Once both are posed: the rear grows out of J's hips, squashes, and snaps out after F as it shrinks. */
+  /** Once both are posed: the rear reaches out of J's hips to F, and snaps back as he shrinks. */
   finish(dt: number): void {
     const { j, dir, time, phase } = this;
     const shot = phase === 'fly' ? time / SHRINK : 1;
-    const size = this.loaded ? j.cannon * (this.size / this.growth) : phase === 'fly' && shot < 1 ? 1 - shot * shot : 0;
-    if (this.loaded) this.grip.copy(this.rear);
+    const out = this.loaded ? j.cannon : phase === 'fly' && shot < 1 ? 1 - shot * shot : 0;
     const { parasol } = this;
     parasol.open = MathUtils.clamp(parasol.open + (phase === 'drift' ? dt / OPEN_TIME : -dt / FOLD_TIME), 0, 1);
     j.rig.root.visible = !parasol.shown;
     parasol.update(dt, _j.copy(j.feet).setY(j.feet.y + MIDDLE_J), this.f.rig.socket('back', _f), this.yaw);
     j.rig.jointPosition('hips', _j);
-    this.cheeks.update(_j, this.grip, dir, this.yaw, size, this.loaded ? j.recoil : -1.2);
+    this.cheeks.update(_j, this.grip, dir, this.size, out);
   }
 
-  /** Where the rear grips, now and as F left. */
-  private readonly rear = new Vector3();
+  /** Where the rear holds F, or let him go. */
   private readonly grip = new Vector3();
 
-  /** The leader's: which way J's rear points. */
+  /** The leader's: which way they are looking. */
   yaw = 0;
 
   dispose(): void {

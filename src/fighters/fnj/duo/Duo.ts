@@ -7,6 +7,7 @@ import type { Combo } from '../combo/Combo';
 import type { Forms } from '../forms/Forms';
 import type { HeavyMove } from '../heavy/HeavyMove';
 import { SWAP } from '../icons';
+import type { LaunchTuning } from '../launch/tuning';
 import type { Special } from '../special/Special';
 import { formationSection, swapSection, type FormationTuning, type SwapTuning } from '../tuning';
 import { LAUNCH } from '../launch/LaunchState';
@@ -37,7 +38,7 @@ export class Duo implements AbilityModule {
   /** J is off in Blue Form: the form has its own camera distance. */
   private leaderAway = false;
   /** The launch looks over J's head (m). */
-  private lift = 0;
+  private giant: Readonly<LaunchTuning> | null = null;
   private turning = 0;
   private refused = 0;
   private readonly drop = (): void => { this.queued = false; };
@@ -61,7 +62,7 @@ export class Duo implements AbilityModule {
     this.merged = !!forms?.merged;
     this.leaderAway = !!forms?.blue.busy;
     const launch = ctx.module<Special>('fnj.special')?.launch;
-    this.lift = launch?.lift ?? 0;
+    this.giant = launch?.view ?? null;
     if (forms?.busy || launch?.loading) this.queued = false;
     else if (button.pressed) {
       this.queued = true;
@@ -143,17 +144,23 @@ export class Duo implements AbilityModule {
   statusTag(): string | null { return this.merged ? null : this.jLeads ? 'J LEADS' : 'F LEADS'; }
   hudForm(): string | null { return this.jLeads ? 'j' : null; }
 
-  cameraScale(): number | null { return this.merged || this.leaderAway ? null : this.formation.cameraScale; }
+  cameraScale(): number | null {
+    return this.merged || this.leaderAway ? null : this.giant?.aimPull ?? this.formation.cameraScale;
+  }
 
   /** Turn about the one you control, not the empty space beside them. */
   cameraShift(): Readonly<{ shoulder: number; up: number; centred: boolean }> {
-    this.shift.up = this.lift + (this.jLeads ? this.formation.jLift : 0);
+    // Over a giant's shoulder, past whatever he holds.
+    this.shift.centred = !this.giant;
+    this.shift.shoulder = this.giant?.aimSide ?? 0;
+    this.shift.up = (this.giant?.aimLift ?? 0) + (this.jLeads ? this.formation.jLift : 0);
     return this.shift;
   }
 
   reset(): void {
     this.jLeads = this.queued = this.merged = this.leaderAway = this.state.active = false;
-    this.turning = this.refused = this.lift = 0;
+    this.turning = this.refused = 0;
+    this.giant = null;
     this.partner.reset();
     this.state.label = 'Be J';
   }

@@ -74,7 +74,7 @@ export class Drift {
     } else if (this.phase === 'coast' || this.loose) v.y -= gravity * dt;
     else v.set(0, 0, 0);
     _left.copy(v).multiplyScalar(dt);
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 3; i++) {
       const length = _left.length();
       if (length < 1e-6) return;
       _dir.copy(_left).divideScalar(length);
@@ -82,7 +82,13 @@ export class Drift {
         f.add(_left);
         return;
       }
-      const gone = Math.max(0, _hit.distance - SKIN);
+      const into = -_dir.dot(_hit.normal);
+      // Rubbing along it would hold him there for good.
+      if (into < 0.01) {
+        f.addScaledVector(_hit.normal, SKIN);
+        continue;
+      }
+      const gone = Math.max(0, _hit.distance - SKIN / into);
       f.addScaledVector(_dir, gone);
       _left.multiplyScalar(1 - Math.min(1, gone / length));
       _left.addScaledVector(_hit.normal, -Math.min(0, _left.dot(_hit.normal)));

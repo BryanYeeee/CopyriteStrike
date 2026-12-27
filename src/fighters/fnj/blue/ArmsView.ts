@@ -7,8 +7,8 @@ import { Tendril } from '../view/Tendril';
 import { ARMS, pulled, spotOf } from './spots';
 
 const COBALT = 0x114bc9, AZURE = 0x2477f6;
-/** A groping hand is about this far out (m). */
-const GROPE = 2.1 * SIZE;
+/** A groping hand is about this far out, times how big he is. */
+const GROPE = 1.5 * SIZE;
 const GROW = 0.09;
 const UP = new Vector3(0, 1, 0);
 const BACK = new Vector3(0, 0, 1);
@@ -18,7 +18,7 @@ const _side = new Vector3();
 
 function hand(): Group {
   const group = new Group();
-  const palm = new MeshStandardMaterial({ color: COBALT, roughness: 0.3 }), tips = new MeshStandardMaterial({ color: AZURE, roughness: 0.3 });
+  const palm = new MeshStandardMaterial({ color: COBALT, roughness: 0.62 }), tips = new MeshStandardMaterial({ color: AZURE, roughness: 0.62 });
   group.add(new Mesh(new BoxGeometry(0.42, 0.42, 0.16), palm));
   // Four fingers and a thumb, curled round.
   for (let i = 0; i < 5; i++) {
@@ -34,7 +34,7 @@ function hand(): Group {
 export class ArmsView {
   readonly root = new Group();
   private readonly arms = Array.from({ length: ARMS }, () => ({
-    tube: new Tendril(COBALT, 8), hand: hand(), from: new Vector3(), tip: new Vector3(),
+    tube: new Tendril(COBALT, 4), hand: hand(), from: new Vector3(), tip: new Vector3(),
     held: false, time: 0, pull: 1, radius: 0.5, out: 0,
   }));
   private time = 0;
@@ -43,7 +43,8 @@ export class ArmsView {
 
   constructor() {
     for (const { tube, hand: h } of this.arms) {
-      tube.mesh.material.roughness = 0.3;
+      // Four flat sides, like the rest of him.
+      tube.mesh.material.flatShading = true;
       h.visible = false;
       this.root.add(tube.mesh, h);
     }
@@ -69,8 +70,8 @@ export class ArmsView {
     for (const arm of this.arms) arm.held = false;
   }
 
-  /** `body`: his middle as drawn; `feet`: where the sim has him. */
-  update(dt: number, body: Readonly<Vector3>, feet: Readonly<Vector3>): void {
+  /** `body`: his middle as drawn; `feet`: where the sim has him; `size`: how big he is. */
+  update(dt: number, body: Readonly<Vector3>, feet: Readonly<Vector3>, size: number): void {
     this.time += dt;
     for (let i = 0; i < ARMS; i++) {
       const arm = this.arms[i]!, { tube, hand: h, tip } = arm;
@@ -78,7 +79,7 @@ export class ArmsView {
       arm.out = MathUtils.clamp(arm.out + (this.open ? dt : -dt) / GROW, 0, 1);
       tube.mesh.visible = h.visible = arm.out > 0;
       if (!arm.out) continue;
-      spotOf(i, feet, _spot);
+      spotOf(i, feet, size, _spot);
       if (arm.held) {
         // The hand gets there at once, and brings them back.
         arm.time += dt;
@@ -86,10 +87,10 @@ export class ArmsView {
         _way.subVectors(tip, body).normalize();
         tip.addScaledVector(_way, -arm.radius * 0.75);
       } else {
-        const a = this.time * 7 + i * 1.9;
+        const a = this.time * 3.2 + i * 1.9;
         _way.subVectors(_spot, body).normalize().addScaledVector(UP, 0.5 * Math.sin(a)).normalize();
         _side.crossVectors(_way, UP).normalize();
-        _spot.copy(body).addScaledVector(_way, GROPE * (0.85 + 0.25 * Math.sin(a * 1.3))).addScaledVector(_side, 0.5 * Math.cos(a));
+        _spot.copy(body).addScaledVector(_way, GROPE * size * (0.85 + 0.25 * Math.sin(a * 1.3))).addScaledVector(_side, 0.3 * size * Math.cos(a));
         if (!was) tip.copy(body);
         tip.set(damp(tip.x, _spot.x, 28, dt), damp(tip.y, _spot.y, 28, dt), damp(tip.z, _spot.z, 28, dt));
         _way.subVectors(tip, body);
@@ -101,15 +102,15 @@ export class ArmsView {
       _side.crossVectors(_way, UP);
       if (_side.lengthSq() < 1e-4) _side.set(1, 0, 0);
       _side.normalize();
-      const bow = 0.18 * Math.min(far, 5) * Math.sin(this.time * 9 + i * 2.3);
+      const bow = 0.18 * Math.min(far, 5) * Math.sin(this.time * 4 + i * 2.3);
       curve.v0.copy(body);
       curve.v3.copy(body).addScaledVector(_way, far);
-      curve.v1.copy(body).addScaledVector(_way, far * 0.35).addScaledVector(_side, bow).addScaledVector(UP, 0.25 * SIZE);
+      curve.v1.copy(body).addScaledVector(_way, far * 0.35).addScaledVector(_side, bow).addScaledVector(UP, 0.2 * size);
       curve.v2.copy(body).addScaledVector(_way, far * 0.7).addScaledVector(_side, -bow);
-      tube.update(0.12 * SIZE, 0.085 * SIZE);
+      tube.update(0.13 * size, 0.09 * size);
       h.position.copy(curve.v3);
       h.quaternion.setFromUnitVectors(BACK, _side.copy(_way).negate());
-      h.scale.setScalar(SIZE * (arm.held ? 1.35 : 1.05 + 0.15 * Math.sin(this.time * 11 + i)));
+      h.scale.setScalar(0.75 * size * (arm.held ? 1.25 : 1));
     }
   }
 

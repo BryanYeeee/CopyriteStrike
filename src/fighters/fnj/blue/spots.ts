@@ -4,15 +4,16 @@ import { SIZE } from '../duo/formation';
 
 export const ARMS = 5;
 /** J's middle above his feet (m). */
-export const MIDDLE = 0.65;
-const RING = 2.2 * SIZE;
-/** Every other one hangs a little higher (m). */
-const STAGGER = 0.45;
+export const MIDDLE = 1.2;
+/** Times how big he is. */
+const RING = 1.6 * SIZE;
+/** Every other one hangs a little higher. */
+const STAGGER = 0.3;
 
-/** The middle of whoever arm `i` holds, once pulled in. `feet`: J's. */
-export function spotOf(i: number, feet: Readonly<Vector3>, out: Vector3): Vector3 {
+/** The middle of whoever arm `i` holds, once pulled in. `feet`: J's, `size`: how big he is. */
+export function spotOf(i: number, feet: Readonly<Vector3>, size: number, out: Vector3): Vector3 {
   const angle = 2 * Math.PI * i / ARMS;
-  return out.set(feet.x + RING * Math.sin(angle), feet.y + MIDDLE + (i % 2 ? STAGGER : -STAGGER), feet.z - RING * Math.cos(angle));
+  return out.set(feet.x + size * RING * Math.sin(angle), feet.y + MIDDLE + size * (i % 2 ? STAGGER : -STAGGER), feet.z - size * RING * Math.cos(angle));
 }
 
 /** On the way there from where they were caught. `share`: of the time it takes. */

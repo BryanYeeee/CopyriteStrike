@@ -9,7 +9,7 @@ import { ARMS as MOST, MIDDLE, pulled, spotOf } from './spots';
 import type { BlueTuning } from './tuning';
 
 /** Left this far behind (m) by something in the way, they slip out. */
-const SLIP = 4;
+const SLIP = 5;
 const _eye = new Vector3();
 const _spot = new Vector3();
 const _to = new Vector3();
@@ -55,7 +55,7 @@ export class Arms {
     else {
       if (!this.out) this.show(ctx, 'out');
       this.out = true;
-      this.carry(ctx, dt);
+      this.carry(ctx, t.size, dt);
       this.reach(ctx, t);
       this.carried = this.count ? this.carried + dt : 0;
       if (this.carried >= t.armHold - 1e-9) {
@@ -67,7 +67,7 @@ export class Arms {
     this.state.cooldown = this.cooldown.share;
   }
 
-  private carry(ctx: AbilityContext, dt: number): void {
+  private carry(ctx: AbilityContext, size: number, dt: number): void {
     for (let i = 0; i < MOST; i++) {
       const arm = this.arms[i]!, { target, reel } = arm;
       if (!target) continue;
@@ -78,7 +78,7 @@ export class Arms {
         continue;
       }
       arm.time += dt;
-      this.hang(ctx, arm, i);
+      this.hang(ctx, arm, i, size);
     }
   }
 
@@ -105,7 +105,7 @@ export class Arms {
     let index = 0, nearest = Infinity;
     for (let i = 0; i < MOST; i++) {
       if (this.arms[i]!.target) continue;
-      const far = spotOf(i, ctx.self.position, _spot).distanceTo(_to);
+      const far = spotOf(i, ctx.self.position, t.size, _spot).distanceTo(_to);
       if (far >= nearest) continue;
       nearest = far;
       index = i;
@@ -116,7 +116,7 @@ export class Arms {
     arm.pull = Math.max(1e-3, nearest / t.pullSpeed);
     arm.from.copy(_to);
     arm.reel.follow = arm.reel.pinned = true;
-    this.hang(ctx, arm, index);
+    this.hang(ctx, arm, index, t.size);
     c.tether = null;
     c.reel = arm.reel;
     ctx.events.emit('ability:used', {
@@ -124,9 +124,9 @@ export class Arms {
     });
   }
 
-  private hang(ctx: AbilityContext, arm: Arm, i: number): void {
+  private hang(ctx: AbilityContext, arm: Arm, i: number, size: number): void {
     const { point } = arm.reel;
-    pulled(arm.from, spotOf(i, ctx.self.position, _spot), arm.time / arm.pull, point);
+    pulled(arm.from, spotOf(i, ctx.self.position, size, _spot), arm.time / arm.pull, point);
     point.y -= arm.target!.height / 2;
   }
 

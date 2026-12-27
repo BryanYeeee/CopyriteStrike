@@ -8,6 +8,7 @@ import { fnj as definition } from '../definition';
 import type { Duo } from '../duo/Duo';
 import { F_BODY, J_BODY } from '../duo/formation';
 import type { Special } from '../special/Special';
+import { TIP } from './LaunchF';
 import { LAUNCH } from './LaunchState';
 
 beforeAll(async () => { await RAPIER.init(); });
@@ -41,7 +42,7 @@ function setup(solids: Solid[] = []) {
     tap('d3');
     run(0.6);
     tap('primary');
-    for (let i = 0; i < 20 && launch.phase !== 'fly'; i++) run(1 / 60);
+    for (let i = 0; i < 30 && launch.phase !== 'fly'; i++) run(1 / 60);
     expect(launch.phase).toBe('fly');
   };
   sim.place(0, 0, 0);
@@ -68,12 +69,14 @@ function restored({ sim, duo, launch, run, tap }: Rig) {
 }
 
 describe('loading', () => {
-  it('stands F on J’s rear, pointing where he will go, and shuffles', () => {
+  it('holds F up high at a giant J’s side, and shuffles', () => {
     const { sim, launch, feet, run, tap } = setup();
     tap('d3');
     run(0.5);
     expect(launch.phase).toBe('aim');
-    expect(feet().f.y).toBeGreaterThan(0.2);
+    expect(feet().f.y).toBeGreaterThan(3);
+    expect(feet().f.x - feet().j.x).toBeLessThan(-3); // his left
+    expect(sim.fighter.cameraScale()).toBeCloseTo(1.8);
     sim.hold('move.right', 'sprintDodge', 'jump');
     run(0.8);
     expect(sim.speed()).toBeCloseTo(3, 1);
@@ -115,7 +118,7 @@ describe('loading', () => {
     tap('secondary');
     run(0.2);
     tap('d3'); tap('primary');
-    run(0.7);
+    run(0.85);
     expect(launch.phase).toBe('fly');
   });
 });
@@ -131,7 +134,7 @@ describe('flight', () => {
     run(0.3, () => {
       if (launch.phase !== 'fly') return;
       expect(launch.f.clone().sub(from).cross(dir).length()).toBeLessThan(1e-3);
-      if (launch.path.length < 2.7) return;
+      if (launch.path.length < 12) return; // J has sprung up behind him by then
       expect(launch.f.distanceTo(launch.j)).toBeCloseTo(2.6, 2);
     });
     expect(launch.path.length).toBeGreaterThan(12);
@@ -146,7 +149,7 @@ describe('flight', () => {
     expect(launch.f.z).toBeGreaterThan(-19.5 + F_BODY.radius);
     expect(feet().j.z - feet().f.z).toBeCloseTo(1.5, 0);
     run(0.6);
-    expect(cues).toEqual(['load', 'squash', 'fire', 'impact', 'land']);
+    expect(cues).toEqual(['load', 'swing', 'fire', 'impact', 'land']);
     restored(rig);
   });
 
@@ -164,11 +167,24 @@ describe('flight', () => {
     restored(rig);
   });
 
+  it('shoots down from high up at something far away', () => {
+    const { sim, launch, run, fire } = setup();
+    fire(-0.05); // the test's eye is low: this is far off along the floor
+    const from = launch.f.clone(), aim = sim.fighter.aim.point.clone();
+    expect(from.y).toBeGreaterThan(6);
+    expect(launch.dir.y).toBeLessThan(-0.1);
+    for (let i = 0; i < 80 && launch.phase === 'fly'; i++) run(1 / 60);
+    expect(launch.phase).toBe('stuck');
+    expect(from.distanceTo(aim)).toBeGreaterThan(25);
+    expect(launch.f.clone().addScaledVector(launch.dir, TIP).distanceTo(aim)).toBeLessThan(1); // his sword's tip
+  });
+
   it('goes off with a wall right in front, and with one behind', () => {
     for (const z of [-1.2, 1.2]) {
       const rig = setup([box([0, 5, z], [20, 10, 1])]);
       rig.sim.look.pitch = 0.05;
-      rig.tap('d3'); rig.run(0.6); rig.tap('primary'); rig.run(3);
+      rig.tap('d3'); rig.run(0.6); rig.tap('primary');
+      for (let i = 0; i < 1200 && (i < 60 || rig.launch.busy); i++) rig.run(1 / 60);
       expect(rig.cues.some((c) => c === 'land' || c === 'end')).toBe(true);
       if (z < 0) expect(Math.min(rig.feet().f.z, rig.feet().j.z)).toBeGreaterThan(-0.75);
       restored(rig);
@@ -177,12 +193,16 @@ describe('flight', () => {
 
   it('hits everyone on the way once, and everyone near the impact', () => {
     const { enemy, fire, run, hits, launch } = setup([box([0, 10, -24], [30, 20, 1])]);
-    // J stands 1.57 m to the right of the middle.
-    enemy('a', 1.6, 0, -8);
-    enemy('b', 2.1, 0, -12);
-    enemy('beside', 5.6, 0, -10);
-    enemy('near', 4.4, 0, -22.5);
-    fire(0.02);
+    fire(-0.02);
+    // Hung along the line he takes, which starts high up.
+    const on = (id: string, s: number, side = 0) => {
+      const { x, y, z } = launch.f.clone().addScaledVector(launch.dir, s);
+      enemy(id, x + side, y - 1, z);
+    };
+    on('a', 8);
+    on('b', 13);
+    on('beside', 10, 4);
+    on('near', 21, 2.4);
     run(0.8);
     expect(launch.phase).not.toBe('fly');
     expect(['a', 'b', 'near'].map((id) => hits.filter((h) => h.target === id).length)).toEqual([1, 1, 1]);
@@ -304,12 +324,12 @@ describe('the parasol', () => {
     rig.fire(1.2);
     rig.run(3);
     restored(rig);
-    const wall = setup([box([0, 50, -48], [60, 100, 1])]);
+    const wall = setup([box([0, 50, -62], [90, 100, 1])]);
     wall.sim.hold('move.forward');
     float(wall, 0.35);
     for (let i = 0; i < 1500 && wall.launch.busy; i++) wall.run(1 / 60);
     wall.sim.release('move.forward');
-    expect(wall.launch.f.z).toBeGreaterThan(-47.5);
+    expect(wall.launch.f.z).toBeGreaterThan(-61.5);
     restored(wall);
   });
 });
@@ -318,7 +338,7 @@ describe('every phase ends cleanly', () => {
   const to: Record<string, (rig: Rig) => void> = {
     load: (r) => { r.tap('d3'); r.run(0.2); },
     aim: (r) => { r.tap('d3'); r.run(0.8); },
-    squash: (r) => { r.tap('d3'); r.run(0.6); r.tap('primary'); },
+    swing: (r) => { r.tap('d3'); r.run(0.6); r.tap('primary'); },
     fly: (r) => { r.fire(0.3); r.run(0.1); },
     drift: (r) => { float(r); r.run(0.4); },
     fold: (r) => { float(r); r.run(0.4); r.sim.hold('slide'); r.run(0.05); r.sim.release('slide'); },

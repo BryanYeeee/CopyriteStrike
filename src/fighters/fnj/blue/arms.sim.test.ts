@@ -49,7 +49,7 @@ describe('the arms', () => {
     sim.hold('move.forward', 'jump');
     run(1);
     expect(sim.fighter.position.length()).toBeGreaterThan(10);
-    for (const d of dummies.filter((c) => c.reel)) expect(d.position.distanceTo(sim.fighter.position)).toBeLessThan(4);
+    for (const d of dummies.filter((c) => c.reel)) expect(d.position.distanceTo(sim.fighter.position)).toBeLessThan(5);
   });
 
   const ends: Record<string, (rig: ReturnType<typeof setup>) => void> = {
@@ -98,17 +98,18 @@ describe('the arms', () => {
 
 describe('the flurry', () => {
   it('hits everyone round him every tick, and the eighth launches them', () => {
-    const { sim, run, hits, dummies } = setup([[2, 2, 0], [-2, 2, 0], [12, 0, 0]]);
+    const { sim, run, hits, dummies } = setup([[2, 2, 0], [-2, 2, 0], [16, 0, 0]]);
     sim.hold('ability.primary');
-    run(7 * 0.12 + 0.02); // seven or eight hits
+    run(6 * 0.18 + 0.02); // seven hits
     const on = (id: string) => hits.filter((h) => h.target === id);
     expect(on('d2')).toHaveLength(0);
-    run(0.2);
+    run(0.25);
     const a = on('d0');
     expect(a.length).toBeGreaterThanOrEqual(6);
     expect(Math.max(...a.map((h) => h.launchSpeed))).toBeGreaterThan(8);
-    run(0.3);
-    expect(dummies[0]!.position.distanceTo(sim.fighter.position)).toBeGreaterThan(3.5);
+    run(0.6);
+    // The next round doesn't catch them on the way out.
+    expect(dummies[0]!.position.distanceTo(sim.fighter.position)).toBeGreaterThan(7);
   });
 
   it('tears into whoever the arms hold without shaking them loose', () => {
@@ -119,7 +120,7 @@ describe('the flurry', () => {
     run(2);
     expect(held()).toBe(5);
     for (const d of dummies) {
-      expect(hits.filter((h) => h.target === d.id).length).toBeGreaterThan(14);
+      expect(hits.filter((h) => h.target === d.id).length).toBeGreaterThan(9);
       expect(d.percent).toBeGreaterThan(25);
     }
   });

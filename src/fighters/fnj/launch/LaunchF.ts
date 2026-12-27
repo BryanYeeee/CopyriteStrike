@@ -1,5 +1,5 @@
 // 3 as J: he loads F like an arrow, fires him where the crosshair points, and flies after him (§13).
-// off → load → aim → squash → fly → stuck → off, or fly → coast → drift → fold → off.
+// off → load → aim → swing → fly → stuck → off, or fly → coast → drift → fold → off.
 import { MathUtils, Vector3 } from 'three';
 import type { ButtonState } from '../../../input/actions';
 import { yawFromDirection } from '../../../movement/states/common';
@@ -15,12 +15,10 @@ import { Drift } from './Drift';
 import { LaunchHits } from './LaunchHits';
 import { LaunchPath } from './launchPath';
 import { LAUNCH, LaunchState } from './LaunchState';
+import { swingAt } from './swing';
 import { launchSection, type LaunchTuning } from './tuning';
 
-/** J's rear once he has grown: above his feet, and toward the target (m). The view matches it. */
-export const REAR = { up: 1.4 * SIZE, out: 0.8 * SIZE };
-/** F's middle past J's rear, sunk in to the knees, and his sword's tip past his middle (m). */
-const LOADED = 0.7 * SIZE;
+/** F's sword's tip past his middle (m). */
 export const TIP = 1.6 * SIZE;
 /** The tip's own width: thin, so he lands on the crosshair even at a shallow angle (m). */
 const POINT = 0.2;
@@ -40,9 +38,11 @@ const RECENT = 0.5;
 const DOWN = new Vector3(0, -1, 0);
 const _to = new Vector3();
 const _feet = new Vector3();
+const _from = new Vector3();
+const _way = new Vector3();
 const _hit = createHit();
 
-export type LaunchPhase = 'off' | 'load' | 'aim' | 'squash' | 'fly' | 'stuck' | 'coast' | 'drift' | 'fold';
+export type LaunchPhase = 'off' | 'load' | 'aim' | 'swing' | 'fly' | 'stuck' | 'coast' | 'drift' | 'fold';
 
 export class LaunchF {
   phase: LaunchPhase = 'off';
@@ -78,10 +78,10 @@ export class LaunchF {
   }
 
   get busy(): boolean { return this.phase !== 'off'; }
-  /** J has F on his rear. */
-  get loading(): boolean { return this.phase === 'load' || this.phase === 'aim' || this.phase === 'squash'; }
-  /** How far the view rises to see over a grown J (m). */
-  get lift(): number { return this.loading ? this.tuning.aimLift : 0; }
+  /** J has F in his grip. */
+  get loading(): boolean { return this.phase === 'load' || this.phase === 'aim' || this.phase === 'swing'; }
+  /** Where the view belongs while J is a giant. */
+  get view(): Readonly<LaunchTuning> | null { return this.loading ? this.tuning : null; }
   /** Both are on the path: 1 may swap them. */
   get flying(): boolean { return this.busy && !this.loading; }
 
@@ -119,7 +119,7 @@ export class LaunchF {
     const fire = buttons.raw('primary').pressed, down = buttons.raw('secondary').pressed || button.pressed;
     buttons.claim('primary');
     buttons.claim('secondary');
-    // No jumping, sliding or rolling with someone on his rear.
+    // No jumping, sliding or rolling with someone in his grip.
     intents.consumeSprintPress();
     intents.consume('jump', RECENT);
     intents.consume('slide', RECENT);
@@ -133,36 +133,34 @@ export class LaunchF {
     }
     if (this.phase === 'aim') {
       if (this.armed) {
-        this.phase = 'squash';
+        this.phase = 'swing';
         this.time = 0;
-        this.announce(ctx, 'squash', t.squashTime);
+        this.announce(ctx, 'swing', t.swingTime);
       } else if (down || this.time >= t.aimTime) this.letDown(ctx);
       else return;
     }
-    if (this.phase === 'squash' && this.time >= t.squashTime - 1e-9) this.fire(ctx);
+    if (this.phase === 'swing' && this.time >= t.swingTime - 1e-9) this.fire(ctx);
   }
 
-  /** F points from J's rear at whatever is under the crosshair. */
+  /** Held out to J's side, then slung round; where he lets go, F points at what is under the crosshair. */
   private aim(ctx: AbilityContext): void {
     const { dir, f, j } = this;
     const look = ctx.intents.cameraForward;
-    j.copy(ctx.self.position).y += HALF_J;
-    const flat = Math.hypot(look.x, look.z) || 1;
-    const x = ctx.self.position.x + look.x / flat * REAR.out, z = ctx.self.position.z + look.z / flat * REAR.out;
-    const y = ctx.self.position.y + REAR.up;
-    dir.copy(ctx.aim.point).sub(_to.set(x, y, z));
+    const { growth, loadTime, swingTime } = this.tuning;
+    const { position } = ctx.self;
+    this.yaw = yawFromDirection(look.x, look.z);
+    j.copy(position).y += HALF_J;
+    swingAt(position, this.yaw, growth, 1, _from, _way);
+    dir.copy(ctx.aim.point).sub(_from);
     if (dir.length() < NEAR || dir.x * look.x + dir.z * look.z <= 0) dir.copy(look);
     dir.normalize();
     if (Math.asin(dir.y) < STEEPEST) {
       const across = Math.cos(STEEPEST) / (Math.hypot(dir.x, dir.z) || 1);
       dir.set(dir.x * across, Math.sin(STEEPEST), dir.z * across);
     }
-    f.set(x, y, z).addScaledVector(dir, LOADED);
-    if (this.phase === 'load') {
-      const on = MathUtils.smoothstep(this.time, 0, this.tuning.loadTime);
-      f.lerpVectors(this.fromF, f, on);
-    }
-    this.yaw = yawFromDirection(look.x, look.z);
+    swingAt(position, this.yaw, growth, this.phase === 'swing' ? Math.min(1, this.time / swingTime) : 0, f, _way);
+    // Taken hold of first, then hoisted up.
+    if (this.phase === 'load') f.lerpVectors(this.fromF, f, MathUtils.smoothstep(this.time, 0.3 * loadTime, loadTime));
     ctx.motor.face(this.yaw);
   }
 
@@ -172,8 +170,9 @@ export class LaunchF {
     _to.subVectors(f, j);
     const out = _to.length();
     if (ctx.physics.castSphere(j, J_BODY.radius, _to.divideScalar(out), out, SOLIDS, _hit)) f.copy(j).addScaledVector(_to, _hit.distance);
-    path.start(f, j, t.followGap);
-    this.trail = -t.followGap;
+    const gap = Math.max(t.followGap, f.distanceTo(j));
+    path.start(f, j, gap);
+    this.trail = -gap;
     this.phase = 'fly';
     this.time = this.blocked = 0;
     this.hits.begin();
@@ -199,8 +198,10 @@ export class LaunchF {
       return;
     }
     const step = t.flySpeed * dt;
+    // From the ground up to right behind him.
+    const chase = this.trail + step * t.catchUp;
     if (this.phase === 'stuck') {
-      this.trail = Math.min(path.length - STOP, this.trail + step);
+      this.trail = Math.min(path.length - STOP, chase);
       if (this.time >= t.stickTime - 1e-9 && this.trail >= path.length - STOP - 1e-6) this.finish(ctx, 'land');
       return;
     }
@@ -214,7 +215,7 @@ export class LaunchF {
     _to.copy(path.head).addScaledVector(dir, moved);
     this.hits.pierce(ctx, t, path.head, _to, dir);
     path.advance(_to);
-    this.trail += step;
+    this.trail = Math.min(chase, path.length - t.followGap);
     this.f.copy(path.head);
     if (struck) {
       this.phase = 'stuck';
