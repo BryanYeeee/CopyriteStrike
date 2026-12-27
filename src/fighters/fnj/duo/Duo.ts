@@ -133,6 +133,9 @@ export class Duo implements AbilityModule {
     ctx.events.emit('ability:used', { ability: 'fnj.lead', variant: this.jLeads ? 'j' : 'f', duration });
   }
 
+  /** The formation's own numbers, for whoever puts them back in it. */
+  get slots(): Readonly<FormationTuning> { return this.formation; }
+
   status(): AbilityStatus { return this.state; }
   statusTag(): string | null { return this.merged ? null : this.jLeads ? 'J LEADS' : 'F LEADS'; }
   hudForm(): string | null { return this.jLeads ? 'j' : null; }

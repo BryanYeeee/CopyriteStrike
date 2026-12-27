@@ -55,7 +55,7 @@ type Rig = ReturnType<typeof setup>;
 /** Everything is as it was: bodies, speeds, formation, gate. */
 function restored({ sim, duo, launch, run, tap }: Rig) {
   expect(launch.phase).toBe('off');
-  run(2.5);
+  run(sim.fighter.position.y > 3 ? 6 : 2.5);
   const { motor } = sim;
   expect(motor.stateId).toBe('ground');
   expect(motor.tuning).toBe(motor.baseTuning);
@@ -189,6 +189,27 @@ describe('flight', () => {
     expect(hits.some((h) => h.target === 'beside')).toBe(false);
   });
 
+  it('swaps who you are without moving either of them, and turns nothing', () => {
+    const { sim, fire, run, tap, feet, duo, launch, cues } = setup();
+    let turns = 0;
+    sim.events.on('camera:lookTurn', () => turns++);
+    fire(0.6);
+    run(0.15);
+    const before = { f: launch.f.clone(), j: launch.j.clone() }, step = 46 / 60;
+    tap('d1');
+    expect(duo.jLeads).toBe(false);
+    expect(launch.f.distanceTo(before.f)).toBeCloseTo(step, 1);
+    expect(launch.j.distanceTo(before.j)).toBeCloseTo(step, 1);
+    expect(feet().f.distanceTo(launch.f)).toBeCloseTo(F_BODY.standingHeight / 2, 1);
+    expect(feet().j.distanceTo(launch.j)).toBeCloseTo(J_BODY.standingHeight / 2, 1);
+    expect(sim.motor.body.standingHeight).toBeCloseTo(F_BODY.standingHeight);
+    tap('d1');
+    expect(duo.jLeads).toBe(true);
+    expect(launch.f.distanceTo(launch.j)).toBeCloseTo(2.6, 1);
+    expect(turns).toBe(0);
+    expect(cues.at(-1)).toBe('fire');
+  });
+
   it('shares nothing with the other moves: only 1 works', () => {
     const { sim, fire, run, tap, launch, duo, hits } = setup();
     fire(0.5);
@@ -204,12 +225,103 @@ describe('flight', () => {
   });
 });
 
+/** Fires up and runs to the drift. */
+function float(rig: Rig, pitch = 0.9): void {
+  rig.fire(pitch);
+  for (let i = 0; i < 300 && rig.launch.phase !== 'drift'; i++) rig.run(1 / 60);
+  expect(rig.launch.phase).toBe('drift');
+}
+
+describe('the parasol', () => {
+  it.each([0.15, 0.6, 1.2])('opens at the top of a shot %f up, sinks gently and steers, and they land side by side', (pitch) => {
+    const rig = setup();
+    const { sim, launch, run, cues } = rig;
+    float(rig, pitch);
+    run(0.6);
+    expect(launch.j.y - launch.f.y).toBeCloseTo(2.05, 1);
+    expect(sim.motor.velocity.y).toBeCloseTo(-4.5, 0);
+    const x = launch.f.x;
+    sim.hold('move.right');
+    run(1);
+    expect(launch.f.x - x).toBeGreaterThan(4);
+    sim.release('move.right');
+    for (let i = 0; i < 1500 && launch.busy; i++) run(1 / 60);
+    expect(cues.slice(-3)).toEqual(['open', 'fold', 'end']);
+    expect(sim.fighter.position.y).toBeLessThan(0.6);
+    restored(rig);
+  });
+
+  it('is let go of with Ctrl, and they fall together', () => {
+    const rig = setup();
+    float(rig, 0.6);
+    rig.run(0.5);
+    const { y } = rig.launch.f;
+    rig.sim.hold('slide'); rig.run(0.1); rig.sim.release('slide');
+    rig.run(0.3);
+    expect(rig.launch.phase).toBe('off');
+    expect(rig.sim.motor.stateId).toBe('air');
+    rig.run(0.5);
+    expect(y - rig.sim.fighter.position.y).toBeGreaterThan(8);
+    rig.run(2);
+    restored(rig);
+  });
+
+  it('swaps who you are where they hang', () => {
+    const rig = setup();
+    float(rig);
+    rig.run(0.5);
+    for (const jLeads of [false, true]) {
+      const f = rig.launch.f.clone(), j = rig.launch.j.clone();
+      rig.tap('d1');
+      expect(rig.duo.jLeads).toBe(jLeads);
+      expect(rig.launch.f.distanceTo(f)).toBeLessThan(0.1);
+      expect(rig.launch.j.distanceTo(j)).toBeLessThan(0.1);
+      rig.run(0.2);
+      expect(rig.launch.phase).toBe('drift');
+    }
+  });
+
+  it('leaves F his sword, if you are F', () => {
+    const rig = setup();
+    float(rig, 0.9);
+    const { x, y, z } = rig.launch.f;
+    rig.enemy('up', x, y - 4, z - 3);
+    rig.sim.hold('ability.primary');
+    const slashes: string[] = [];
+    rig.sim.events.on('ability:used', (e) => { if (e.ability === 'fnj.slash' || e.ability === 'fnj.punch') slashes.push(e.ability); });
+    rig.run(0.6);
+    expect(slashes).toHaveLength(0);
+    rig.tap('d1');
+    rig.run(1.2);
+    expect(slashes.length).toBeGreaterThan(1);
+    expect(slashes).not.toContain('fnj.punch');
+    expect(rig.launch.phase).toBe('drift');
+  });
+
+  it('opens at once under a ceiling, and against a wall slides down it', () => {
+    const rig = setup([box([0, 25, 0], [60, 1, 60])]);
+    // The tip strikes the ceiling: that is an impact, as anywhere.
+    rig.fire(1.2);
+    rig.run(3);
+    restored(rig);
+    const wall = setup([box([0, 50, -48], [60, 100, 1])]);
+    wall.sim.hold('move.forward');
+    float(wall, 0.35);
+    for (let i = 0; i < 1500 && wall.launch.busy; i++) wall.run(1 / 60);
+    wall.sim.release('move.forward');
+    expect(wall.launch.f.z).toBeGreaterThan(-47.5);
+    restored(wall);
+  });
+});
+
 describe('every phase ends cleanly', () => {
   const to: Record<string, (rig: Rig) => void> = {
     load: (r) => { r.tap('d3'); r.run(0.2); },
     aim: (r) => { r.tap('d3'); r.run(0.8); },
     squash: (r) => { r.tap('d3'); r.run(0.6); r.tap('primary'); },
     fly: (r) => { r.fire(0.3); r.run(0.1); },
+    drift: (r) => { float(r); r.run(0.4); },
+    fold: (r) => { float(r); r.run(0.4); r.sim.hold('slide'); r.run(0.05); r.sim.release('slide'); },
     stuck: (r) => { r.fire(-0.25); for (let i = 0; i < 40 && r.launch.phase !== 'stuck'; i++) r.run(1 / 60); },
   };
   for (const [phase, reach] of Object.entries(to)) {
@@ -234,7 +346,7 @@ describe('every phase ends cleanly', () => {
     if (phase !== 'stuck') it(`${phase}: fell out of the world`, () => {
       const rig = setup();
       reach(rig);
-      rig.launch.path.head.y = -40; // in flight, the path itself goes down there
+      rig.launch.path.head.y = rig.launch.f.y = -40; // in flight, the path itself goes down there
       rig.sim.fighter.motor.teleport(new Vector3(0, -40, 0));
       rig.run(0.1);
       restored(rig);

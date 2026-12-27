@@ -1,5 +1,5 @@
 // 3 as J: he loads F like an arrow, fires him where the crosshair points, and flies after him (§13).
-// off → load → aim → squash → fly → stuck → off.
+// off → load → aim → squash → fly → stuck → off, or fly → coast → drift → fold → off.
 import { MathUtils, Vector3 } from 'three';
 import type { ButtonState } from '../../../input/actions';
 import { yawFromDirection } from '../../../movement/states/common';
@@ -11,6 +11,7 @@ import { Cooldown } from '../../Cooldown';
 import type { AbilityContext } from '../../types';
 import type { Duo } from '../duo/Duo';
 import { F_BODY, J_BODY, SIZE } from '../duo/formation';
+import { Drift } from './Drift';
 import { LaunchHits } from './LaunchHits';
 import { LaunchPath } from './launchPath';
 import { LAUNCH, LaunchState } from './LaunchState';
@@ -34,12 +35,14 @@ const NEAR = 1.5;
 /** The leader is this far (m) from their place for this long (s): the way is blocked. */
 const SHORT = 0.5;
 const SHORT_TIME = 0.2;
+/** A press this fresh counts (s). */
+const RECENT = 0.5;
 const DOWN = new Vector3(0, -1, 0);
 const _to = new Vector3();
 const _feet = new Vector3();
 const _hit = createHit();
 
-export type LaunchPhase = 'off' | 'load' | 'aim' | 'squash' | 'fly' | 'stuck';
+export type LaunchPhase = 'off' | 'load' | 'aim' | 'squash' | 'fly' | 'stuck' | 'coast' | 'drift' | 'fold';
 
 export class LaunchF {
   phase: LaunchPhase = 'off';
@@ -51,6 +54,9 @@ export class LaunchF {
   readonly j = new Vector3();
   readonly dir = new Vector3(0, 0, -1);
   private readonly hits = new LaunchHits();
+  private readonly drift = new Drift();
+  /** Which way both face. */
+  private yaw = 0;
   private readonly fromF = new Vector3();
   private tuning!: LaunchTuning;
   private profile!: MovementTuningSet;
@@ -79,6 +85,9 @@ export class LaunchF {
   /** Both are on the path: 1 may swap them. */
   get flying(): boolean { return this.busy && !this.loading; }
 
+  /** F hangs under J: his sword works, if he leads. */
+  get drifting(): boolean { return this.phase === 'drift'; }
+
   /** `free`: nothing else stops J from starting. */
   update(ctx: AbilityContext, duo: Duo, button: Readonly<ButtonState>, free: boolean, dt: number): void {
     this.cooldown.tick(dt);
@@ -89,7 +98,7 @@ export class LaunchF {
       if (this.wanted && free && this.cooldown.ready && ctx.motor.snapshot.grounded) this.begin(ctx, duo);
       if (!this.busy) return;
     } else if (this.loading) this.load(ctx, button, dt);
-    else this.fly(ctx, dt);
+    else this.fly(ctx, duo, dt);
     if (this.busy) this.place(ctx, duo);
   }
 
@@ -112,8 +121,8 @@ export class LaunchF {
     buttons.claim('secondary');
     // No jumping, sliding or rolling with someone on his rear.
     intents.consumeSprintPress();
-    intents.consume('jump', Infinity);
-    intents.consume('slide', Infinity);
+    intents.consume('jump', RECENT);
+    intents.consume('slide', RECENT);
     if (fire) this.armed = true;
     this.time += dt;
     this.aim(ctx);
@@ -153,7 +162,8 @@ export class LaunchF {
       const on = MathUtils.smoothstep(this.time, 0, this.tuning.loadTime);
       f.lerpVectors(this.fromF, f, on);
     }
-    ctx.motor.face(yawFromDirection(look.x, look.z));
+    this.yaw = yawFromDirection(look.x, look.z);
+    ctx.motor.face(this.yaw);
   }
 
   private fire(ctx: AbilityContext): void {
@@ -174,7 +184,7 @@ export class LaunchF {
     this.announce(ctx, 'fire');
   }
 
-  private fly(ctx: AbilityContext, dt: number): void {
+  private fly(ctx: AbilityContext, duo: Duo, dt: number): void {
     const { dir, path, state, tuning: t } = this;
     this.time += dt;
     // Taken by something that skipped the gate, or stuck behind something.
@@ -184,13 +194,18 @@ export class LaunchF {
     }
     this.blocked = state.short > SHORT ? this.blocked + dt : 0;
     if (this.blocked >= SHORT_TIME) {
-      this.finish(ctx, 'end', 0);
+      state.velocity.set(0, 0, 0);
+      this.finish(ctx, 'end');
       return;
     }
     const step = t.flySpeed * dt;
     if (this.phase === 'stuck') {
       this.trail = Math.min(path.length - STOP, this.trail + step);
-      if (this.time >= t.stickTime - 1e-9 && this.trail >= path.length - STOP - 1e-6) this.finish(ctx, 'land', 0);
+      if (this.time >= t.stickTime - 1e-9 && this.trail >= path.length - STOP - 1e-6) this.finish(ctx, 'land');
+      return;
+    }
+    if (this.phase !== 'fly') {
+      this.sink(ctx, duo, dt);
       return;
     }
     // His sword's tip is what hits the world.
@@ -208,15 +223,50 @@ export class LaunchF {
       state.velocity.set(0, 0, 0);
       _to.addScaledVector(dir, _hit.distance - moved);
       this.hits.impact(ctx, t, _to, _hit.normal);
-    } else if (this.time >= t.flyTime - 1e-9) this.finish(ctx, 'end', 0.35);
+    } else if (this.time >= t.flyTime - 1e-9) {
+      this.phase = 'coast';
+      this.drift.start(state.velocity, t.coast);
+    }
+  }
+
+  /** Up to the top, under the parasol, and back to F's side. */
+  private sink(ctx: AbilityContext, duo: Duo, dt: number): void {
+    const { drift, f, j, path } = this;
+    const { intents, physics } = ctx;
+    drift.move(physics, this.tuning, ctx.movement.air.gravity, intents, f, dt);
+    this.state.velocity.copy(drift.velocity);
+    if (this.phase === 'coast') {
+      this.trail += f.distanceTo(path.head);
+      path.advance(f);
+      if (!drift.falling) return;
+      this.phase = 'drift';
+      path.at(this.trail, j);
+      drift.open(f, j);
+      intents.consume('slide', RECENT); // an old press doesn't let go
+      this.announce(ctx, 'open');
+      return;
+    }
+    const { spacing, laneAngle } = duo.slots;
+    if (this.phase === 'drift') {
+      const look = intents.cameraForward;
+      this.yaw = yawFromDirection(look.x, look.z);
+      const down = drift.landed(physics, f);
+      if (down || intents.consume('slide', RECENT)) {
+        this.phase = 'fold';
+        drift.fold(f, j, !down);
+        this.announce(ctx, 'fold');
+      }
+    } else drift.landed(physics, f);
+    drift.place(f, this.yaw, spacing, MathUtils.degToRad(laneAngle), j);
+    if (drift.folded) this.finish(ctx, 'end');
   }
 
   /** The leader goes to their place, and the partner is put in the other. */
   private place(ctx: AbilityContext, duo: Duo): void {
     const { f, j, path, state } = this;
-    const yaw = yawFromDirection(this.dir.x, this.dir.z);
+    const { yaw } = this;
     if (this.flying) {
-      path.at(this.trail, j);
+      if (this.phase !== 'drift' && this.phase !== 'fold') path.at(this.trail, j);
       this.stand(ctx, duo.jLeads ? j : f, duo.jLeads ? HALF_J : HALF_F, state.target);
       ctx.motor.face(yaw);
     }
@@ -239,10 +289,9 @@ export class LaunchF {
     this.announce(ctx, 'down');
   }
 
-  /** `keep`: the share of the speed they go on with. */
-  private finish(ctx: AbilityContext, how: string, keep: number): void {
+  /** They go on at the speed they have. */
+  private finish(ctx: AbilityContext, how: string): void {
     this.phase = 'off';
-    this.state.velocity.multiplyScalar(keep);
     this.state.release = true;
     ctx.gate.end('special');
     this.announce(ctx, how);

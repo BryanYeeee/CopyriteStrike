@@ -81,7 +81,8 @@ export function fist(side: typeof SIDES[number], blue: boolean): RigPart[] {
   return parts;
 }
 
-export function makeJ(): ProceduralRig {
+/** `faceOnly`: his eyes, muzzle and nose, to wear on something else. */
+function buildJ(faceOnly: boolean): ProceduralRig {
   const layout: SkeletonOverride = {
     hips: [null, 0, 0.61, 0], chest: ['spine', 0, 0.18, 0],
     head: ['neck', 0, 0.02, 0],
@@ -116,10 +117,14 @@ export function makeJ(): ProceduralRig {
       ...fist(side, false),
     );
   }
-  const rig = new ProceduralRig(parts, GOLD, layout);
+  const shown = faceOnly ? parts.filter((p) => p.joint === 'head' && p.at[2] < -0.1) : parts;
+  const rig = new ProceduralRig(shown, GOLD, layout);
   rig.root.scale.setScalar(J_BODY.standingHeight / MODEL_HEIGHT);
   return rig;
 }
+
+export const makeJ = (): ProceduralRig => buildJ(false);
+export const makeJFace = (): ProceduralRig => buildJ(true);
 
 function blueFace(): RigPart[] {
   const parts = [

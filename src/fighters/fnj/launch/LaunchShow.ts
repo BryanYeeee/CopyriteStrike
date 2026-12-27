@@ -10,6 +10,8 @@ import type { ComicFx } from '../view/ComicFx';
 import type { FView } from '../view/FView';
 import type { JView } from '../view/JView';
 import { Cheeks } from './Cheeks';
+import { FOLD_TIME, OPEN_TIME } from './Drift';
+import { Parasol } from './Parasol';
 import { Streaks } from './Streaks';
 
 /** J is his own size again this long after the shot (s). */
@@ -26,8 +28,9 @@ export class LaunchShow {
   readonly root = new Group();
   private readonly cheeks = new Cheeks();
   private readonly streaks = new Streaks();
+  private readonly parasol = new Parasol();
   private readonly smoke = new Puffs(0xf4ead6, 0.8, 14, 0.5, 0.5);
-  private phase: 'off' | 'load' | 'squash' | 'fly' | 'stuck' = 'off';
+  private phase: 'off' | 'load' | 'squash' | 'fly' | 'stuck' | 'drift' | 'fold' = 'off';
   private time = 0;
   private loadTime = 1;
   private size = 1;
@@ -36,12 +39,17 @@ export class LaunchShow {
   private readonly dir = new Vector3(0, 0, -1);
 
   constructor(private readonly f: FView, private readonly j: JView, private readonly comic: ComicFx) {
-    this.root.add(this.cheeks.root, this.streaks.root, this.smoke.mesh);
+    this.root.add(this.cheeks.root, this.parasol.root, this.streaks.root, this.smoke.mesh);
   }
 
   /** Both bodies are where the launch says. */
   get active(): boolean { return this.phase !== 'off'; }
+  /** F's body is the arrow, so his sword does nothing of its own. */
+  get stiff(): boolean { return this.active && !this.hanging; }
+  private get hanging(): boolean { return this.phase === 'drift' || this.phase === 'fold'; }
   /** They move with the leader's own speed. */
+  get moving(): boolean { return !this.active || this.flying || this.hanging; }
+  /** Fast enough that the ticks would show. */
   get flying(): boolean { return this.phase === 'fly'; }
   get loaded(): boolean { return this.phase === 'load' || this.phase === 'squash'; }
 
@@ -70,6 +78,15 @@ export class LaunchShow {
         this.phase = 'stuck';
         this.smoke.burst(e.x, e.y, e.z, 2.6);
         this.comic.pow(_f.set(e.x, e.y, e.z).addScaledVector(this.dir, -0.4), 3, 0.22);
+        return;
+      case 'open':
+        this.phase = 'drift';
+        this.f.arrow = this.f.roll = 0;
+        this.f.tumble();
+        this.smoke.burst(e.x, e.y + 2, e.z, 1.6);
+        return;
+      case 'fold':
+        this.phase = 'fold';
         return;
       case 'land':
         this.f.tumble();
@@ -123,15 +140,20 @@ export class LaunchShow {
     j.dive = phase === 'fly' ? Math.min(1, j.dive + dt / 0.1) : Math.max(0, j.dive - dt / 0.15);
     if (phase === 'fly') f.roll += 2 * Math.PI * SPIN * dt;
     f.quiver = phase === 'stuck' ? Math.exp(-time / QUIVER) : 0;
+    if (this.hanging) f.arrow = f.quiver = f.roll = 0;
     this.streaks.update(dt, phase === 'fly' ? _f : null, dir, f.roll);
   }
 
   /** Once both are posed: the rear grows out of J's hips, squashes, and snaps out after F as it shrinks. */
-  finish(): void {
+  finish(dt: number): void {
     const { j, dir, time, phase } = this;
     const shot = phase === 'fly' ? time / SHRINK : 1;
     const size = this.loaded ? j.cannon * (this.size / this.growth) : phase === 'fly' && shot < 1 ? 1 - shot * shot : 0;
     if (this.loaded) this.grip.copy(this.rear);
+    const { parasol } = this;
+    parasol.open = MathUtils.clamp(parasol.open + (phase === 'drift' ? dt / OPEN_TIME : -dt / FOLD_TIME), 0, 1);
+    j.rig.root.visible = !parasol.shown;
+    parasol.update(dt, _j.copy(j.feet).setY(j.feet.y + MIDDLE_J), this.f.rig.socket('back', _f), this.yaw);
     j.rig.jointPosition('hips', _j);
     this.cheeks.update(_j, this.grip, dir, this.yaw, size, this.loaded ? j.recoil : -1.2);
   }
@@ -145,6 +167,7 @@ export class LaunchShow {
 
   dispose(): void {
     this.cheeks.dispose();
+    this.parasol.dispose();
     this.streaks.dispose();
     this.smoke.dispose();
     this.root.removeFromParent();

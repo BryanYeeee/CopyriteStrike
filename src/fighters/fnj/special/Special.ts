@@ -1,7 +1,7 @@
 // 3: the Aww Yeah punch (F), or launching F (J).
 import type { ButtonState } from '../../../input/actions';
 import { Cooldown } from '../../Cooldown';
-import type { AbilityContext, AbilityModule, AbilitySlot, AbilityStatus } from '../../types';
+import type { AbilityContext, AbilityModule, AbilitySlot, AbilityStatus, HintAction } from '../../types';
 import { ATTACK_STATES } from '../actionRules';
 import type { Combo } from '../combo/Combo';
 import type { Duo } from '../duo/Duo';
@@ -21,6 +21,7 @@ export class Special implements AbilityModule {
   private readonly punch = new DoublePunch(this.hold);
   private readonly cooldown = new Cooldown();
   private tuning!: PunchTuning;
+  private jLeads = false;
   private readonly state: AbilityStatus = { label: 'Aww Yeah', icon: DOUBLE, active: false, cooldown: 0 };
   private readonly fire: AbilityStatus = { label: 'Launch', icon: LAUNCH, active: false, cooldown: 0 };
 
@@ -42,6 +43,7 @@ export class Special implements AbilityModule {
     if (button.pressed && !duo.jLeads && cooldown.ready && free && !launch.busy) punch.begin(ctx, tuning);
     if (punch.update(ctx, tuning, dt)) cooldown.start(tuning.cooldown);
     launch.update(ctx, duo, button, free, dt);
+    this.jLeads = duo.jLeads;
     const j = duo.jLeads || launch.busy;
     state.active = punch.busy || launch.busy;
     state.cooldown = (j ? launch.cooldown : cooldown).share;
@@ -51,12 +53,17 @@ export class Special implements AbilityModule {
 
   status(): AbilityStatus { return this.state; }
 
-  /** Loading, LMB fires and RMB lets him down. In flight only 1 does anything. */
+  /** Loading, LMB fires and RMB lets him down. In flight only 1 does anything, and F's sword under the parasol. */
   slotStatus(slot: AbilitySlot): Readonly<AbilityStatus> | null {
     const { launch } = this;
     if (!launch.busy || slot === 'd3' || (slot === 'd1' && launch.flying)) return null;
+    if (slot === 'primary' && launch.drifting && !this.jLeads) return null;
     if (!launch.loading) return OFF;
     return slot === 'primary' ? this.fire : slot === 'secondary' ? this.state : OFF;
+  }
+
+  hint(action: HintAction): string | null {
+    return action === 'slide' && this.launch.drifting ? 'Let go' : null;
   }
 
   reset(): void {

@@ -9,8 +9,10 @@ import { ATTACK_STATES } from '../actionRules';
 import type { Arsenal } from '../arsenal/Arsenal';
 import type { Duo } from '../duo/Duo';
 import type { HeavyMove } from '../heavy/HeavyMove';
+import type { Special } from '../special/Special';
 import { FIST, SLASH } from '../icons';
 import { comboSection, type ComboTuning } from '../tuning';
+import { Alone } from './Alone';
 import { ANSWER_WINDUP, Beat } from './beat';
 import type { BigFrame } from './bigs/Big';
 import { Bigs } from './bigs/Bigs';
@@ -30,6 +32,7 @@ export class Combo implements AbilityModule {
   private rate = 1;
   private readonly beat = new Beat();
   private readonly swings = new Swings();
+  private readonly alone = new Alone();
   private tuning!: ComboTuning;
   /** Owns the swords' values. */
   private heavy!: HeavyMove;
@@ -104,6 +107,11 @@ export class Combo implements AbilityModule {
       bigs.answer();
       this.due = false;
     }
+    // J is busy being a parasol: F's sword alone, where you look.
+    if (ctx.module<Special>('fnj.special')?.launch.drifting && !duo.jLeads) {
+      strikes.forward.copy(ctx.intents.cameraForward).setY(0).normalize();
+      this.alone.update(strikes, t, strikes.pairId, button.held || button.pressed, true, this.rate, dt);
+    } else this.alone.stop();
     this.heldFor = button.held ? this.heldFor + dt : 0;
     if (heavy.byHand && !this.wasByHand) bigs.setup.end(); // J's own move is what it was for
     this.wasByHand = heavy.byHand;

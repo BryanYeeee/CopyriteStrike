@@ -222,13 +222,15 @@
 
 *Deviation:* J's growth is only drawn (his capsule stays small, so loading never needs room), F stops when his sword's tip hits rather than his body, and loading starts on the ground.
 
-### [ ] T140 — Launch F: the parasol and swapping in flight
+### [x] T140 — Launch F: the parasol and swapping in flight
 **Read:** §13 (second ending, "Swapping").
 **Scope:** the ballistic arc, the parasol form and the drift, Ctrl to let go, swapping leaders in flight and while drifting, F's strokes under the parasol.
 
 **Tests:** §18 "Launch F" (swap changes neither position); an upward shot always ends drifting; landing re-forms; LMB does nothing while diving.
 
 **Done when:** firing F at the sky ends in a gentle drift under J's canopy, and 1 switches view at any moment without a jolt.
+
+*Deviation:* 2 stays off under the parasol too, and a sky shot keeps only 35 % of its speed at the end of `flyTime`, or they would drift for half a minute.
 
 ### [ ] T141 — Blue Form: flight, and F alone
 **Read:** §14 (Look, F on his own, fly, End).

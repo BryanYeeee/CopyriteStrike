@@ -239,7 +239,7 @@ export class DuoPresenter implements CharacterPresenter {
     if (fresh) feet.copy(target);
     else {
       // The slot moves in sim ticks. Carry the partner along with the leader between them.
-      if (!launch.active || launch.flying) feet.addScaledVector(snap.velocity, dt);
+      if (launch.moving) feet.addScaledVector(snap.velocity, dt);
       feet.lerp(target, 1 - Math.exp(-(launch.flying ? FLY_SHARPNESS : FOLLOW_SHARPNESS) * dt));
     }
     if (!snap.grounded && !launch.active) feet.y = snap.position.y;
@@ -285,8 +285,8 @@ export class DuoPresenter implements CharacterPresenter {
     this.j.bat = this.bat.mesh.visible ? this.bat.way : null;
     lead.update(snap, dt, this.anim, leadYaw, speed);
     partner.update(snap, dt, this.anim, partnerYaw, stride);
-    launch.finish();
-    this.whip.update(dt, this.f, this.grass && !this.f.posing && !launch.active);
+    launch.finish(dt);
+    this.whip.update(dt, this.f, this.grass && !this.f.posing && !launch.stiff);
     this.hero.update(dt);
     this.f.blade.bare(this.whip.out);
     this.cue.update(dt, this.f.feet);
