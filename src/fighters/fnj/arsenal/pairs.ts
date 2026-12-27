@@ -1,10 +1,13 @@
 // Sword and shape always change together (docs/characters/f-and-j.md §1).
+import { SWORDS } from './swords';
 import { BALL, BAT, CLEAVER, HAMMER, SABRE, WHIP } from '../icons';
 
+const [, GREEN, RED, PURPLE] = SWORDS;
+
 export const PAIRS = [
-  { id: 'grass', sword: 'Briar whip', shape: 'Spiky ball', tint: '#8fe08a', spark: 0x7fdc6e, swordIcon: WHIP, shapeIcon: BALL },
-  { id: 'night', sword: 'Dusk sabre', shape: 'Hammer', tint: '#a9a4ff', spark: 0x8d86ff, swordIcon: SABRE, shapeIcon: HAMMER },
-  { id: 'demon', sword: 'Cinder cleaver', shape: 'Bat', tint: '#ff8250', spark: 0xff5a26, swordIcon: CLEAVER, shapeIcon: BAT },
+  { id: 'grass', sword: 'Grass sword', shape: 'Spiky ball', model: GREEN, tint: GREEN.tint, spark: GREEN.spark, swordIcon: WHIP, shapeIcon: BALL },
+  { id: 'night', sword: 'Night sword', shape: 'Hammer', model: PURPLE, tint: PURPLE.tint, spark: PURPLE.spark, swordIcon: SABRE, shapeIcon: HAMMER },
+  { id: 'demon', sword: 'Demon sword', shape: 'Bat', model: RED, tint: RED.tint, spark: RED.spark, swordIcon: CLEAVER, shapeIcon: BAT },
 ] as const;
 
 export type Pair = typeof PAIRS[number];

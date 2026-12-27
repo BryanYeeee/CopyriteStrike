@@ -3,7 +3,7 @@ import { FNJ_RULES } from './actionRules';
 import { Arsenal } from './arsenal/Arsenal';
 import { Combo } from './combo/Combo';
 import { Duo } from './duo/Duo';
-import { F_HEIGHT } from './duo/formation';
+import { BLUE_J_BODY, F_HEIGHT } from './duo/formation';
 import { Forms } from './forms/Forms';
 import { HeavyMove } from './heavy/HeavyMove';
 import { Special } from './special/Special';
@@ -15,9 +15,9 @@ export const fnj: FighterDefinition = {
   body: { radius: 0.4, standingHeight: F_HEIGHT, lowHeight: 1, tetherOrigin: 1.5 },
   capabilities: { sprint: true, slide: true, roll: true, airRoll: true },
   ui: {
-    accent: '#ff8a4c', accent2: '#63e6be', decor: null,
-    selectionHeight: F_HEIGHT * 1.15,
-    portrait: { height: 1.56, distance: 2.85, background: '#3b3565', customPose: true },
+    accent: '#49dbff', accent2: '#ffcb39', decor: null,
+    selectionHeight: BLUE_J_BODY.standingHeight * 1.05,
+    portrait: { height: 1.54, distance: 2.48, background: '#146c90', customPose: true },
   },
   // Order matters: earlier modules claim later slots.
   abilities: {

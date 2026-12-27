@@ -1,5 +1,5 @@
-import { bodyParts, MODEL_HEIGHT, ProceduralRig, type RigPart, type SkeletonOverride } from '../../presentation/ProceduralRig';
-import { BLUE_J_BODY, F_HEIGHT, J_BODY } from './duo/formation';
+import { bodyParts, MODEL_HEIGHT, ProceduralRig, type RigPart, type SkeletonOverride } from '../../../presentation/ProceduralRig';
+import { BLUE_J_BODY, F_HEIGHT, J_BODY } from '../duo/formation';
 
 const INK = 0x221728, WHITE = 0xfffdf5, SKIN = 0xffc092;
 const BLUE = 0x13bce9, NAVY = 0x1151b8, GREEN = 0x75c82c;

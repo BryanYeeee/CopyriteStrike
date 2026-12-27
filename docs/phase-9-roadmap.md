@@ -41,7 +41,7 @@
 
 **Done when:** F&J play as before minus circling, 2 cycles three swords, and no file in the folder is over about 300 lines.
 
-*Deviation:* the pair, their swords and their later forms use original designs (spec §0) instead of the reference images. The first build's models (`look.ts`, `swords.ts`, `SwordView.ts`) stay in the folder, unused. Pointer lock wasn't tried in the in-app browser; play was checked by sim tests and still previews.
+*Deviation:* pointer lock wasn't tried in the in-app browser; play was checked by sim tests and still previews.
 
 ### [ ] T125 — Formation, the camera swap and the pivot
 **Read:** §4, §5; movement-system.md §11 (camera).

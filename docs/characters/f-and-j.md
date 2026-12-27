@@ -1,6 +1,6 @@
 # F&J
 
-Character 06. Two characters played at once: **F** (Flint), an ember-haired fencer in a long charcoal coat with a sword rack on his back, and **J** (Jorp), a stretchy, shape-shifting mint pond-newt with magenta gills. This is the target spec for phase 9 (`docs/phase-9-roadmap.md`); T145 turns it into the as-built doc.
+Character 06. Two characters played at once: **F**, a swordsman in a white hooded cap with a backpack, and **J**, a stretchy, shape-shifting dog. This is the target spec for phase 9 (`docs/phase-9-roadmap.md`); T145 turns it into the as-built doc. "Finn" and "Jake" in the user's words are F and J here and in code.
 
 - Everything lives in `fighters/fnj/` except the shared extensions in §3. The other five fighters don't change in code, tuning or feel.
 - **The fantasy.** You play both at the same time. Every attack is a pair: the one you control strikes, and the other strikes half a beat later from a different angle. Think of a two-climber platform-fighter team for the delay, and of swapping whips mid-combo for the skill.
@@ -11,23 +11,6 @@ Character 06. Two characters played at once: **F** (Flint), an ember-haired fenc
 - **Where the effort goes.** LMB, RMB and the sword swap are the kit. Spend the polish there: timing curves, contact frames, whole-body poses, and how the two bodies answer each other. 3 and 4 are set pieces: readable and reliable.
 - Each section ends with its tuning: `key default`. Sections are fighter-scoped (`fnj.<id>`). Every number is a starting point.
 - *(provisional)* marks a choice the user hasn't made. §17 lists them all.
-
-## 0. Look: an original pair
-The pair, their swords and their forms are our own designs. Where a look line further down describes something else, this table wins; timings, hits and controls are unaffected.
-
-| Thing | Design |
-|---|---|
-| F, Flint | Swept orange crest over shaved sides, teal goggles on the brow, charcoal long coat, red sash and scarf, tall leather boots, a wooden **sword rack** (it does the "backpack" job in §8) |
-| J, Jorp | Pear-shaped mint newt, cream belly, wide flat head with small wide-set eyes, three magenta gills a side (they lag like the "ears" in §6), paddle tail |
-| `grass` | **Briar whip**: jointed cane segments with ivory hooks; stowed, it coils round his forearm |
-| `night` | **Dusk sabre**: an indigo crescent with a pale edge and a moon-shaped guard (the guard glows; there is no eye) |
-| `demon` | **Cinder cleaver**: a broken basalt slab with molten seams; sparks and embers, not blood |
-| Aww Yeah arm (§11) | A bark-and-briar gauntlet: plaited cane that ends in a wooden ram's-head fist |
-| The Suit (§12) | A **river golem**: J swells round F as mint-and-slate plated armour with gill plumes; F looks out through a round porthole in the chest |
-| Parasol (§13) | J's gills fan out into a magenta lily-pad canopy |
-| Blue Form (§14) | **Wild form**: a violet manta-newt with broad fin wings, a lantern lure and a ribbon tail |
-
-Models: `view/figures.ts`, `view/swordModels.ts`. HUD colours: F ember `#ff8a4c`, J mint `#63e6be`.
 
 ## 1. Input map
 
@@ -44,13 +27,13 @@ Models: `view/figures.ts`, `view/swordModels.ts`. HUD colours: F ember `#ff8a4c`
 
 **Pairs.** Sword and shape always change together, whoever leads:
 
-| Pair | F's sword (model in `view/swordModels.ts`) | J's shape |
+| Pair | F's sword (model in `swords.ts`) | J's shape |
 |---|---|---|
-| `grass` | Briar whip | spiky ball |
-| `night` | Dusk sabre | grab and hammer |
-| `demon` | Cinder cleaver | baseball bat |
+| `grass` | Grass sword (`Green`) | spiky ball |
+| `night` | Night sword (`Purple`, the one with the eye) | grab and hammer |
+| `demon` | Demon blood sword (`Red`) | baseball bat |
 
-The first build's gold sword leaves the rotation. Every life starts on `grass` with F leading.
+The gold sword (`Gold`) keeps its model but leaves the rotation. Every life starts on `grass` with F leading.
 
 ```ts
 abilities: {   // order matters: earlier modules claim later slots

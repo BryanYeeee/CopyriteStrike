@@ -1,7 +1,7 @@
 import { MathUtils, Vector3 } from 'three';
 import { setJoint } from '../../../presentation/pose';
 import { Actor, type Stroke } from './Actor';
-import { J_ARM, makeJ } from './figures';
+import { GOLD_ARM, makeJ } from './look';
 
 const _shoulder = new Vector3();
 const _dir = new Vector3();
@@ -25,7 +25,7 @@ export class JView extends Actor {
   protected override finish({ up, down, load, weight }: Readonly<Stroke>): void {
     const { rig } = this;
     const reach = MathUtils.smoothstep(up, 0.28, 1) * (1 - MathUtils.smoothstep(down, 0.15, 0.94));
-    const { upper, fore, fist: resting, punch } = J_ARM;
+    const { upper, fore, fist: resting, punch } = GOLD_ARM;
     const size = MathUtils.lerp(resting, punch, weight - load * 0.25);
     const fist = size / resting;
     let stretch = 1;

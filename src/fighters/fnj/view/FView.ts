@@ -1,6 +1,7 @@
 import { addJoint, setJoint } from '../../../presentation/pose';
+import { PAIRS } from '../arsenal/pairs';
 import { Actor, type Stroke } from './Actor';
-import { makeF } from './figures';
+import { makeF } from './look';
 import { swordArm } from './poses';
 import { SwordView } from './SwordView';
 
@@ -10,8 +11,9 @@ export class FView extends Actor {
   constructor() {
     super(makeF(), 0.085);
     this.rig.root.name = 'F';
+    this.blade.equip(PAIRS[0].model);
     this.rig.mount('handR', this.blade);
-    this.rig.mount('foreArmR', this.blade.coil);
+    this.rig.mount('foreArmR', this.blade.bracelet);
   }
 
   protected shape({ load, swing, weight }: Readonly<Stroke>, _attacking: boolean, rolling: boolean): void {

@@ -46,8 +46,8 @@ it('cycles the three pairs on 2 whoever leads, wraps, and resets to the first', 
   });
   function equipped(index: number, j: boolean) {
     const pair = PAIRS[index]!;
-    expect(view.root.getObjectByName('F')!.getObjectByName(pair.sword)).toBeDefined();
-    expect(view.root.getObjectByName('Briar coil')?.visible).toBe(index !== 0);
+    expect(view.root.getObjectByName('F')!.getObjectByName(pair.model.name + ' sword')).toBeDefined();
+    expect(view.root.getObjectByName('Grass bracelet')?.visible).toBe(index === 0);
     expect(sim.fighter.abilityStatus('d2')?.label).toBe(j ? pair.shape : pair.sword);
   }
   expect(PAIRS.map((p) => p.id)).toEqual(['grass', 'night', 'demon']);
@@ -89,7 +89,8 @@ it('holds every sword upright in the palm, swings it forward and returns to guar
   const { sim, tap, present } = setup();
   const { view, draw } = present();
   function bladeY() {
-    const blade = view.root.getObjectByName(sim.fighter.abilityStatus('d2')!.label)!;
+    const { model } = PAIRS.find((p) => p.sword === sim.fighter.abilityStatus('d2')!.label)!;
+    const blade = view.root.getObjectByName(model.name + ' sword')!;
     const grip = blade.getWorldPosition(new Vector3());
     expect(grip.distanceTo(view.getSocket('handR', new Vector3()))).toBeLessThan(0.01);
     return new Vector3(0, 1, 0).transformDirection(blade.matrixWorld).y;

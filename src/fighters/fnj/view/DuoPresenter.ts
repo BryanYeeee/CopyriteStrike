@@ -12,13 +12,13 @@ import { findPair, PAIRS } from '../arsenal/pairs';
 import { follow } from '../duo/formation';
 import { FView } from './FView';
 import { JView } from './JView';
-import { BLADE_LENGTH } from './swordModels';
 
 const _dir = new Vector3();
 const _offset = new Vector3();
 const _side = new Vector3();
 const _destination = new Vector3();
-const SELECT_SPACING = 0.5;
+const SELECT_SPACING = 0.48;
+const BLADE_LENGTH = 1.47;
 
 export class DuoPresenter implements CharacterPresenter {
   readonly root = new Group();
@@ -46,7 +46,7 @@ export class DuoPresenter implements CharacterPresenter {
       case 'fnj.pair': {
         const pair = findPair(e.variant);
         if (!pair) return;
-        this.f.blade.equip(pair);
+        this.f.blade.equip(pair.model);
         this.trail.setColor(pair.spark);
         return;
       }
