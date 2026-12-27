@@ -9,6 +9,8 @@ import { Cooldown } from '../../Cooldown';
 import type { AbilityContext } from '../../types';
 import { HOLD } from '../duo/HoldState';
 import type { Special } from '../special/Special';
+import { ELBOW } from './ElbowState';
+import { SuitMoves } from './SuitMoves';
 import { suitSection, type SuitTuning } from './tuning';
 
 /** Share of the transformation at which J has swallowed him and the body grows. */
@@ -16,6 +18,8 @@ export const GROW_AT = 0.56;
 /** Something may have moved in since: it tries this much longer, then gives up (s). */
 const GROW_RETRY = 0.5;
 const NO_ROOM_TIME = 0.6;
+/** Out of time, he finishes what he is doing, up to this long (s). */
+const GRACE = 2.5;
 const ENTER_STATES: readonly string[] = ['ground', 'slide'];
 
 export class Suit {
@@ -25,6 +29,8 @@ export class Suit {
   timeLeft = 0;
   tuning!: SuitTuning;
   readonly cooldown = new Cooldown();
+  readonly moves = new SuitMoves();
+  private offJump!: () => void;
   private profile!: MovementTuningSet;
   private time = 0;
   private refused = 0;
@@ -37,8 +43,8 @@ export class Suit {
     const t = this.tuning = ctx.tuning.register(suitSection, { owner: ctx.def.id });
     this.profile = overlayTuning(ctx.movement, {
       ground: {
-        runSpeed: () => t.runSpeed,
-        sprintSpeed: () => t.sprintSpeed,
+        runSpeed: () => t.runSpeed * this.moves.pace,
+        sprintSpeed: () => t.sprintSpeed * this.moves.pace,
         groundAccel: () => t.accel,
         sprintAccel: () => t.accel,
         groundTurnGrip: () => t.turnGrip,
@@ -46,6 +52,7 @@ export class Suit {
       air: { gravity: () => t.gravity, jumpVelocity: () => t.jumpVelocity, maxAirJumps: () => 0 },
       roll: { maxAirRolls: () => 0 },
     });
+    this.offJump = this.moves.init(ctx, t);
   }
 
   get noRoom(): boolean { return this.refused > 0; }
@@ -104,6 +111,7 @@ export class Suit {
     this.phase = 'on';
     this.timeLeft = this.tuning.suitTime;
     this.stride = 0;
+    this.moves.reset();
     this.release();
   }
 
@@ -117,10 +125,12 @@ export class Suit {
     if (ctx.motor.tuning !== this.profile) ctx.motor.useTuning(this.profile);
     ctx.intents.consumeSprintPress(); // no rolls
     this.timeLeft -= dt;
-    if (button.pressed || this.timeLeft <= 0) {
+    const over = this.timeLeft <= 0;
+    if (button.pressed || (over && (!this.moves.busy(ctx) || this.timeLeft < -GRACE))) {
       this.pop(ctx);
       return;
     }
+    this.moves.update(ctx, this.tuning, over, dt);
     this.footfalls(ctx, dt);
   }
 
@@ -142,6 +152,9 @@ export class Suit {
   private pop(ctx: AbilityContext): void {
     this.phase = 'off';
     this.grown = false;
+    this.moves.reset();
+    ctx.motor.attachPoint = null;
+    if (ctx.motor.snapshot.stateId === ELBOW) ctx.motor.requestState('air');
     ctx.motor.resizeBody(null);
     ctx.motor.useTuning(null, { refill: true });
     ctx.gate.end('forms');
@@ -158,6 +171,7 @@ export class Suit {
   }
 
   private readonly dropped = (): void => {
+    if (this.phase === 'on') this.moves.stop(this.ctx);
     if (this.phase !== 'entering') return;
     if (this.grown) this.begin();
     else this.abandon();
@@ -173,5 +187,8 @@ export class Suit {
     this.phase = 'off';
     this.grown = false;
     this.refused = 0;
+    this.moves.reset();
   }
+
+  dispose(): void { this.offJump(); }
 }

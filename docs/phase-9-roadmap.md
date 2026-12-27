@@ -200,7 +200,7 @@
 
 **Done when:** F dives into J's mouth, the Suit swells up and flexes with bouncing muscles, sprints like a freight train, and pops back into the two of them.
 
-### [ ] T138 — The Suit: attacks
+### [x] T138 — The Suit: attacks
 **Read:** §12 (Attacks).
 **Scope:** the alternating punches, the both-buttons thunderclap, the held-jump elbow drop.
 

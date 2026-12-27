@@ -59,3 +59,58 @@ export function airborne(pose: Pose, fall: number): void {
     setJoint(pose, `foreArm${side}`, MathUtils.lerp(1.6, 0.6, fall));
   }
 }
+
+/** A haymaker. `q`: 0 start, 1 contact, 2 end; `s` 1 is the right hand. The arm itself is aimed later. */
+export function haymaker(pose: Pose, q: number, s: number, standing: boolean): void {
+  const cocked = MathUtils.smoothstep(q, 0, 0.4) * (1 - MathUtils.smoothstep(q, 0.5, 0.95));
+  const out = MathUtils.smoothstep(q, 0.5, 1) * (1 - MathUtils.smoothstep(q, 1.45, 2));
+  torso(pose, 0.12 * cocked - 0.3 * out, s * (1.05 * out - 0.95 * cocked), -0.1 * s * out);
+  const [arm, other] = s > 0 ? ['R', 'L'] as const : ['L', 'R'] as const;
+  setJoint(pose, `upperArm${arm}`, -0.7 * cocked, 0, s * (0.5 + 0.55 * cocked));
+  setJoint(pose, `foreArm${arm}`, 2.1 * cocked + 0.3);
+  setJoint(pose, `upperArm${other}`, 0.95 * cocked - 0.7 * out, 0, -s * (0.45 + 0.3 * out));
+  setJoint(pose, `foreArm${other}`, 1.7);
+  if (!standing) return;
+  const front = 0.2 + 0.6 * out, back = 0.2 - 0.7 * out;
+  const knee = -0.4 - 0.35 * out;
+  if (s > 0) stance(pose, SUIT_LEGS, front, knee, back, -0.35, 0.22);
+  else stance(pose, SUIT_LEGS, back, -0.35, front, knee, 0.22);
+}
+
+/** Arms thrown wide and shaking, then both palms together out in front. */
+export function thunder(pose: Pose, q: number, tremble: number, standing: boolean): void {
+  const wide = MathUtils.smoothstep(q, 0, 0.45) * (1 - MathUtils.smoothstep(q, 0.52, 0.98));
+  const shut = MathUtils.smoothstep(q, 0.55, 1) * (1 - MathUtils.smoothstep(q, 1.6, 2));
+  torso(pose, 0.38 * wide - 0.38 * shut + 0.02 * tremble, 0, 0.02 * tremble);
+  for (const [side, s] of [['L', -1], ['R', 1]] as const) {
+    setJoint(pose, `upperArm${side}`, 1.5 * shut - 0.25 * wide, s * 0.55 * shut, s * (1.5 * wide + 0.05 + 0.04 * tremble));
+    setJoint(pose, `foreArm${side}`, 0.35 * wide + 0.25 * shut + 0.05 * tremble, 0, s * 0.35 * wide);
+  }
+  if (standing) stance(pose, SUIT_LEGS, 0.5 + 0.3 * shut, -0.75, 0.3 - 0.75 * shut, -0.6, 0.34);
+}
+
+/** The elbow drop, by the state's phase. */
+export function elbow(pose: Pose, phase: string): void {
+  if (phase === 'fnj.rise') {
+    legs(pose, 1.5, -1.9, -0.1, -0.35, false, 0.1);
+    torso(pose, 0.12, -0.25, 0);
+    setJoint(pose, 'upperArmR', 2.9, 0, 0.12);
+    setJoint(pose, 'foreArmR', 0.15);
+    setJoint(pose, 'upperArmL', -0.5, 0, -0.5);
+    setJoint(pose, 'foreArmL', 1.7);
+  } else if (phase === 'fnj.hang') {
+    doubleBiceps(pose, 1);
+    legs(pose, 1.3, -1.8, 1.1, -1.8, false, 0.22);
+    torso(pose, 0.35, 0.5, 0);
+  } else {
+    // Elbow leading, the other hand clamped on that fist.
+    const down = phase === 'fnj.landed';
+    legs(pose, down ? 1.35 : 0.35, down ? -1.9 : -0.9, down ? -0.15 : -0.1, down ? -1.3 : -0.45, false, 0.24);
+    torso(pose, down ? -0.75 : -0.15, 0.7, 0);
+    setJoint(pose, 'upperArmR', 1.5, 0, 0.2);
+    setJoint(pose, 'foreArmR', 2.55);
+    setJoint(pose, 'upperArmL', down ? 0.6 : -0.6, 0, -0.8);
+    setJoint(pose, 'foreArmL', 0.9);
+    if (down) pose.drop = 0.36;
+  }
+}

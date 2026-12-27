@@ -138,6 +138,9 @@ export class DuoPresenter implements CharacterPresenter {
         return;
       case 'fnj.suit':
       case 'fnj.step':
+      case 'fnj.suitPunch':
+      case 'fnj.clap':
+      case 'fnj.elbow':
         if (e.variant === 'enter') this.stop();
         this.suit.onEvent(e);
         return;

@@ -1,6 +1,6 @@
 // 4: the Suit (F) or Blue Form (J; built from T141 on). While one is on it owns every slot.
 import type { ButtonState } from '../../../input/actions';
-import type { AbilityContext, AbilityModule, AbilitySlot, AbilityStatus } from '../../types';
+import type { AbilityContext, AbilityModule, AbilitySlot, AbilityStatus, HintAction } from '../../types';
 import type { Duo } from '../duo/Duo';
 import { SUIT } from '../icons';
 import { Suit } from '../suit/Suit';
@@ -26,14 +26,20 @@ export class Forms implements AbilityModule {
     else suit.cooldown.tick(dt);
     state.active = this.busy;
     state.cooldown = suit.cooldown.share;
-    state.timer = suit.phase === 'on' ? suit.timeLeft : undefined;
+    state.timer = suit.phase === 'on' ? Math.max(0, suit.timeLeft) : undefined;
     state.label = jLeads ? '—' : suit.noRoom ? 'No room' : 'Suit';
   }
 
   status(): AbilityStatus { return this.state; }
 
   slotStatus(slot: AbilitySlot): Readonly<AbilityStatus> | null {
-    return !this.busy || slot === 'd4' ? null : OFF;
+    if (!this.busy || slot === 'd4') return null;
+    return (this.suit.phase === 'on' && this.suit.moves.status(slot)) || OFF;
+  }
+
+  hint(action: HintAction): string | null {
+    if (this.suit.phase !== 'on') return null;
+    return action === 'jump' ? 'Hold: elbow drop' : action === 'sprintDodge' ? 'Sprint' : null;
   }
 
   hudForm(): string | null { return this.merged ? 'suit' : null; }
@@ -46,5 +52,5 @@ export class Forms implements AbilityModule {
     this.state.timer = undefined;
   }
 
-  dispose(): void {}
+  dispose(): void { this.suit.dispose(); }
 }

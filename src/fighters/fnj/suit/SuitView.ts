@@ -1,11 +1,14 @@
 // The Suit in motion: he flexes, breathes, runs and flies through the air, and his muscles keep bouncing.
-import { MathUtils } from 'three';
+import { MathUtils, Vector3 } from 'three';
 import type { MotorSnapshot } from '../../../movement/types';
 import { blendPose, clearPose, createPose, setJoint, type Pose } from '../../../presentation/pose';
 import type { AnimationTuning } from '../../../presentation/tuning';
+import { moveToward } from '../../../core/math';
 import { Actor, type Stroke } from '../view/Actor';
+import { bump } from '../view/moves';
 import { Muscles } from './Muscles';
-import { airborne, archer, doubleBiceps, skid, stride } from './suitPoses';
+import { LEGS, TORSO } from '../view/body';
+import { airborne, archer, doubleBiceps, elbow, haymaker, skid, stride, thunder } from './suitPoses';
 import { BELLY, makeSuit, PEC_L, PEC_R } from './suitLook';
 
 const STANDING = 0.6;
@@ -20,6 +23,17 @@ const DANCE_BEAT = 0.16;
 const SWOLLEN = 0.26;
 const SNAP = 0.6;
 const PLANTED = 0.7 * Math.PI;
+/** Shoulder to wrist at rest, and how far the fist reaches past it (m, model size). */
+const UPPER = 0.38;
+const FORE = 0.36;
+const FIST = 0.3;
+const X = new Vector3(1, 0, 0);
+const ARMS = ['upperArmL', 'foreArmL', 'handL', 'upperArmR', 'foreArmR', 'handR'] as const;
+/** How far he tips over for the elbow drop (rad), and how fast. */
+const TIPPED = 0.8;
+const TIP_RATE = 7;
+const _shoulder = new Vector3();
+const _dir = new Vector3();
 
 export class SuitView extends Actor {
   readonly muscles = new Muscles();
@@ -33,6 +47,8 @@ export class SuitView extends Actor {
   private flexing = Infinity;
   private flexTime = 1;
   private falling = 0;
+  private move: 'l' | 'r' | 'clap' = 'r';
+  private tipped = 0;
 
   constructor() {
     super(makeSuit(), 0xffcb39);
@@ -59,7 +75,10 @@ export class SuitView extends Actor {
     super.update(snap, dt, anim, yaw, speed);
   }
 
-  protected choose(): void {}
+  protected choose(cue: string | undefined): void {
+    this.move = cue === 'clap' ? 'clap' : cue?.startsWith('l') ? 'l' : 'r';
+    this.muscles.kick(5);
+  }
 
   protected shape(stroke: Readonly<Stroke>): void {
     const { pose, input, muscles, snap } = this;
@@ -69,7 +88,14 @@ export class SuitView extends Actor {
     this.falling = snap.grounded ? 0 : snap.velocity.y;
     clearPose(pose);
     this.keen = false;
-    if (snap.pose === 'slide') skid(pose);
+    const dropping = snap.stateId === 'fnj.elbow';
+    const falling = dropping && snap.pose !== 'fnj.rise';
+    this.tipped = moveToward(this.tipped, falling ? (snap.pose === 'fnj.landed' ? 0.55 : 1) : 0, TIP_RATE * dt);
+    if (this.tipped) this.rig.tilt.setFromAxisAngle(X, -TIPPED * this.tipped);
+    if (dropping) {
+      elbow(pose, snap.pose);
+      this.keen = snap.pose !== 'fnj.rise';
+    } else if (snap.pose === 'slide') skid(pose);
     else if (!snap.grounded) airborne(pose, MathUtils.smoothstep(-snap.velocity.y, -6, 8));
     else if (input.speed < STANDING) this.pump(dt);
     else this.run(dt);
@@ -82,8 +108,18 @@ export class SuitView extends Actor {
     this.squash += 0.03 * MathUtils.clamp(muscles.at[2]!, -1.5, 1.5);
   }
 
-  /** Lays an attack over the rest. */
-  protected strike(_stroke: Readonly<Stroke>): void {}
+  /** Lays an attack over the rest. He keeps running under it. */
+  private strike({ q, weight }: Readonly<Stroke>): void {
+    if (weight <= 0) return;
+    const { over, pose, move, standing } = this;
+    if (move === 'clap') thunder(over, q, Math.sin(this.input.time * 71), standing);
+    else haymaker(over, q, move === 'r' ? 1 : -1, standing);
+    if (standing) blendPose(pose, over, weight, LEGS);
+    if (standing) pose.drop += (over.drop - pose.drop) * weight;
+    blendPose(pose, over, weight, TORSO);
+    blendPose(pose, over, weight, ARMS);
+    if (move !== 'clap') this.step = weight * 0.5 * bump(q, 0.5, 1, 1.9);
+  }
 
   private pump(dt: number): void {
     const breath = Math.sin(this.input.time * 2.2);
@@ -118,9 +154,63 @@ export class SuitView extends Actor {
     for (const beat of [SWOLLEN, 0.42, SNAP + 0.03, 0.8]) if (before < beat && p >= beat) this.muscles.kick(11);
   }
 
-  protected finish(): void {
+  /** The punching arm is J's: it stretches as far as it has to, and the fist swells on the way. */
+  private punch(q: number, weight: number): void {
+    const { rig } = this;
+    for (const [side, hand] of [['L', 'l'], ['R', 'r']] as const) {
+      const out = this.move === hand ? weight * bump(q, 0.5, 1, 1.75) : 0;
+      let stretch = 1;
+      if (out > 0) {
+        rig.jointPosition(`upperArm${side}`, _shoulder);
+        _dir.subVectors(this.aim, _shoulder);
+        const length = _dir.length() / rig.root.scale.x;
+        rig.aim(`upperArm${side}`, _dir, out);
+        rig.aim(`foreArm${side}`, _dir, out);
+        rig.straighten(`hand${side}`, out);
+        stretch = 1 + out * MathUtils.clamp((length - UPPER - FIST) / FORE - 1, 0, 6);
+      }
+      rig.swell(`foreArm${side}`, 1, stretch);
+      const fist = 1 + 0.75 * out;
+      rig.swell(`hand${side}`, fist, fist / stretch);
+    }
+  }
+
+  /** The point of his right elbow goes first, the fist folded back up beside his head. */
+  private spear(): void {
+    const { rig, snap } = this;
+    if (snap.pose !== 'fnj.drop' && snap.pose !== 'fnj.landed') return;
+    const yaw = rig.root.rotation.y, ahead = snap.pose === 'fnj.landed' ? 0.35 : 0.8;
+    _dir.set(-Math.sin(yaw) * ahead, -1, -Math.cos(yaw) * ahead);
+    rig.aim('upperArmR', _dir, 1);
+    _dir.set(-Math.sin(yaw) * 0.45, 1, -Math.cos(yaw) * 0.45);
+    rig.aim('foreArmR', _dir, 1);
+    rig.straighten('handR', 1);
+  }
+
+  /** Both palms meet in front of his chest. */
+  private clasp(q: number, weight: number): void {
+    const { rig } = this;
+    const shut = weight * bump(q, 0.6, 1, 1.9);
+    if (shut <= 0) return;
+    const { x: size } = rig.root.scale, yaw = rig.root.rotation.y;
+    for (const [side, s] of [['L', -1], ['R', 1]] as const) {
+      rig.jointPosition('chest', _dir).y += 0.12 * size;
+      _dir.x += (Math.cos(yaw) * s * 0.17 - Math.sin(yaw) * 0.72) * size;
+      _dir.z += (-Math.sin(yaw) * s * 0.17 - Math.cos(yaw) * 0.72) * size;
+      rig.jointPosition(`upperArm${side}`, _shoulder);
+      _dir.sub(_shoulder);
+      rig.aim(`upperArm${side}`, _dir, shut);
+      rig.aim(`foreArm${side}`, _dir, shut);
+      rig.straighten(`hand${side}`, shut);
+    }
+  }
+
+  protected finish({ q, weight }: Readonly<Stroke>): void {
     const { at } = this.muscles;
     const { rig } = this;
+    this.spear();
+    this.punch(q, this.move === 'clap' ? 0 : weight);
+    if (this.move === 'clap') this.clasp(q, weight);
     rig.swell(PEC_L, 1 + 0.16 * at[0]!);
     rig.swell(PEC_R, 1 + 0.16 * at[1]!);
     rig.swell('upperArmL', 1 + 0.07 * at[0]!);
