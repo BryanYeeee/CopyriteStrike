@@ -80,7 +80,7 @@ describe('the beat', () => {
 
   it('cuts only a recovery, and a cancel drops the answer too', () => {
     const beat = new Beat();
-    beat.begin(J_STROKES, 0.5, 5, false);
+    beat.begin(J_STROKES, 0.5, 5, true);
     beat.advance(DT, 0.8);
     beat.cutRecovery();
     expect(beat.pending).toBe(true);

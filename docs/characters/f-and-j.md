@@ -293,7 +293,7 @@ F keeps the sword he last held and stands 45° to J's left. The same beat engine
 | 4 | long-leg roundhouse | 0.14 / 0.09 / 0.18 | 4 | poke |
 | 5 | double-fist hammer from above | 0.18 / 0.10 / 0.26 | 6 | 7+20, 35° |
 
-**F's answers** are single strokes of his active sword, from §9's tables in order, at the partner delay. While hasted he gets two per beat. Every `bigEvery` beats he uses his RMB as his big attack:
+**F's answers** are strokes of his active sword, from §9's tables in order, **at that sword's own speed** (the user's call), not J's: the first lands at the partner delay if the sword is quick enough, then he swings back to back while J's flurry runs. Haste speeds both. Taking F back mid-swing waits for that swing to finish. Every `bigEvery` beats he uses his RMB as his big attack:
 
 | Pair | F's big attack | Sets up J's RMB |
 |---|---|---|

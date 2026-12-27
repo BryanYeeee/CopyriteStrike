@@ -1,4 +1,5 @@
-// One beat: the leader's stroke, and the partner's answer half a beat later (§7.1).
+// One beat: the leader's stroke, and J's answer half a beat later (§7.1). F's answers are in
+// `swings.ts`, because a sword keeps its own pace.
 // Pure sim time. A faster attack speed scales the `dt` passed in, so the two still alternate.
 import { contactAt, lengthOf, type Stroke } from './strokes';
 
@@ -11,11 +12,7 @@ export interface Answer {
   live: boolean;
   /** Time to contact. */
   left: number;
-  /** Who answers holds through a swap: true for J. */
-  byJ: boolean;
   big: boolean;
-  /** The stroke it answers, to pick from F's table. */
-  index: number;
   /** Set for the one step in which it happens. */
   cue: boolean;
   contact: boolean;
@@ -31,7 +28,7 @@ export class Beat {
   /** Set for the one step in which the leader's stroke lands. */
   contact = false;
   readonly answers: readonly Answer[] = Array.from({ length: SLOTS }, () => ({
-    live: false, left: 0, byJ: false, big: false, index: 0, cue: false, contact: false, cued: false,
+    live: false, left: 0, big: false, cue: false, contact: false, cued: false,
   }));
   private time = 0;
   private next = 0;
@@ -51,30 +48,29 @@ export class Beat {
   }
 
   /** `gap` above 0 splits an ordinary answer into two, that far apart round the usual moment. */
-  begin(table: readonly Stroke[], delay: number, bigEvery: number, answerByJ: boolean, gap = 0): void {
+  begin(table: readonly Stroke[], delay: number, bigEvery: number, answered: boolean, gap = 0): void {
     this.index = this.next % table.length;
     this.next = this.index + 1;
     const s = this.stroke = table[this.index]!;
     this.time = this.idle = 0;
     this.count++;
+    if (!answered) return;
     const big = bigEvery > 0 && this.count % bigEvery === 0;
     const at = contactAt(s) + delay * lengthOf(s);
     if (big || gap <= 0) {
-      this.answer(at, answerByJ, big);
+      this.answer(at, big);
       return;
     }
-    this.answer(at - gap / 2, answerByJ, false);
-    this.answer(at + gap / 2, answerByJ, false);
+    this.answer(at - gap / 2, false);
+    this.answer(at + gap / 2, false);
   }
 
-  private answer(left: number, byJ: boolean, big: boolean): void {
+  private answer(left: number, big: boolean): void {
     const answer = this.answers.find((a) => !a.live);
     if (!answer) return;
     answer.live = true;
     answer.cued = answer.cue = answer.contact = false;
     answer.left = left;
-    answer.byJ = byJ;
-    answer.index = this.index;
     answer.big = big;
   }
 

@@ -16,10 +16,11 @@ import { SIZE } from '../duo/formation';
 import type { HeavyMove } from '../heavy/HeavyMove';
 import { FIST, SLASH } from '../icons';
 import { comboSection, type ComboTuning, type DemonTuning, type NightTuning } from '../tuning';
-import { ANSWER_WINDUP, Beat, type Answer } from './beat';
+import { ANSWER_WINDUP, Beat } from './beat';
 import { Hammer } from './bigs/Hammer';
 import { Setup } from './bigs/Setup';
 import { contactAt, F_STROKES, J_STROKES, lengthOf, POKE, type Stroke } from './strokes';
+import { Swings } from './swings';
 import { bodyPoint, reachTo, SHOULDER_HEIGHT, sweep } from './targeting';
 
 const _origin = new Vector3();
@@ -39,6 +40,7 @@ export class Combo implements AbilityModule {
   /** Attack speed: haste raises it, and the partner's answers with it. */
   private rate = 1;
   private readonly beat = new Beat();
+  private readonly swings = new Swings();
   private tuning!: ComboTuning;
   private night!: NightTuning;
   private demon!: DemonTuning;
@@ -89,16 +91,21 @@ export class Combo implements AbilityModule {
       if (this.setup.placed) beat.cut();
       else beat.cutRecovery();
       beat.restart();
+      this.swings.restart();
     }
     const canAttack = ATTACK_STATES.includes(ctx.motor.snapshot.stateId) && ctx.gate.allows('combo');
     if (!canAttack) {
       this.buffered = false;
       this.cancel(ctx);
     } else if (button.pressed) this.buffered = true;
-    if (canAttack && !beat.stroke && !arsenal.swapping && !heavy.busy && (button.held || this.buffered)) this.begin(ctx, duo);
+    // Taking F back mid-swing, that swing finishes first: a swap can't hurry a sword.
+    const free = !beat.stroke && (duo.jLeads || !this.swings.busy) && !arsenal.swapping && !heavy.busy;
+    if (canAttack && free && (button.held || this.buffered)) this.begin(ctx, duo);
+    if (state.active && this.jLed && beat.stroke && !this.swings.busy && !arsenal.swapping) this.swing();
     // The stroke's last tick counts too, or the facing would drop a tick between strokes.
     const swinging = !!beat.stroke;
     beat.advance(dt * this.rate, t.comboGap * this.rate);
+    this.swings.advance(dt * this.rate);
     if (state.active) this.advance(ctx, duo, swinging, dt);
 
     state.label = duo.jLeads ? 'Punch' : 'Slash';
@@ -130,6 +137,15 @@ export class Combo implements AbilityModule {
     this.show(ctx, duo, this.jLed, contactAt(s) / this.rate, lengthOf(s) / this.rate, true);
   }
 
+  /** F joins J's combo half a beat in, then swings back to back for as long as it runs. */
+  private swing(): void {
+    const { beat } = this;
+    const first = beat.count === 1;
+    if (first) this.swings.restart();
+    const s = beat.stroke!;
+    this.swings.begin(F_STROKES[this.pairId], first ? contactAt(s) + this.tuning.partnerDelay * lengthOf(s) : 0);
+  }
+
   private advance(ctx: AbilityContext, duo: Duo, swinging: boolean, dt: number): void {
     const { beat, state } = this;
     const yaw = this.track(ctx, dt);
@@ -141,12 +157,16 @@ export class Combo implements AbilityModule {
     if (beat.contact) this.land(ctx, duo, this.jLed, this.leadStroke(), true);
     for (const a of beat.answers) {
       // J's hands are full, or about to be.
-      if (a.cue && a.byJ && (this.hammer.active || (a.big && this.startBig(ctx, duo)))) a.live = a.cue = a.contact = false;
-      if (a.cue) this.show(ctx, duo, a.byJ, ANSWER_WINDUP / this.rate, (ANSWER_WINDUP + ANSWER_RECOVERY) / this.rate, false);
-      if (a.contact) this.land(ctx, duo, a.byJ, this.answerStroke(a), false);
+      if (a.cue && (this.hammer.active || (a.big && this.startBig(ctx, duo)))) a.live = a.cue = a.contact = false;
+      if (a.cue) this.show(ctx, duo, true, ANSWER_WINDUP / this.rate, (ANSWER_WINDUP + ANSWER_RECOVERY) / this.rate, false);
+      if (a.contact) this.land(ctx, duo, true, null, false);
     }
+    const { swings } = this;
+    if (swings.cue) this.show(ctx, duo, false, contactAt(swings.stroke!) / this.rate, lengthOf(swings.stroke!) / this.rate, false);
+    if (swings.contact) this.land(ctx, duo, false, swings.stroke, false);
+    swings.settle();
     this.hammer.update(ctx, duo, this.night, this.setup, this.forward, this.rate, dt * this.rate);
-    if (beat.busy || this.hammer.active) return;
+    if (beat.busy || swings.busy || this.hammer.active) return;
     state.active = false;
     ctx.gate.end('combo');
   }
@@ -163,13 +183,6 @@ export class Combo implements AbilityModule {
   private leadStroke(): Stroke {
     const table = this.jLed ? J_STROKES : F_STROKES[this.pairId];
     return table[this.beat.index % table.length]!;
-  }
-
-  /** F answers with his own sword's strokes, in order; J's punches use the tuned values. */
-  private answerStroke(a: Readonly<Answer>): Stroke | null {
-    if (a.byJ) return null;
-    const table = F_STROKES[this.pairId];
-    return table[a.index % table.length]!;
   }
 
   /** Strikes follow the camera round, so holding LMB never locks the facing. */
@@ -256,7 +269,7 @@ export class Combo implements AbilityModule {
     });
   }
 
-  /** Everyone in the arc is struck, from the striker's own spot. */
+  /** Everyone in the arc is struck, from the striker's own spot. No stroke: J's tuned punch. */
   private land(ctx: AbilityContext, duo: Duo, byJ: boolean, s: Stroke | null, leading: boolean): void {
     const { hit, tuning: t } = this;
     const reach = this.reachOf(byJ);
@@ -289,6 +302,7 @@ export class Combo implements AbilityModule {
   private cancel(ctx: AbilityContext): void {
     if (!this.state.active) return;
     this.beat.cancel();
+    this.swings.restart();
     this.hammer.stop(this.setup);
     this.state.active = false;
     ctx.gate.end('combo');
@@ -299,6 +313,7 @@ export class Combo implements AbilityModule {
 
   reset(): void {
     this.beat.cancel();
+    this.swings.restart();
     this.hammer.stop(this.setup);
     this.setup.end();
     this.mark = null;
