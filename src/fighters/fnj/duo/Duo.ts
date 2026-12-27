@@ -2,10 +2,11 @@
 import { MathUtils, Vector3 } from 'three';
 import type { ButtonState } from '../../../input/actions';
 import { yawFromDirection } from '../../../movement/states/common';
-import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
+import type { AbilityContext, AbilityModule, AbilityStatus, LiveHudTheme } from '../../types';
 import type { Combo } from '../combo/Combo';
 import type { Forms } from '../forms/Forms';
 import type { HeavyMove } from '../heavy/HeavyMove';
+import { THEMES } from '../hud';
 import { SWAP } from '../icons';
 import type { LaunchTuning } from '../launch/tuning';
 import type { Special } from '../special/Special';
@@ -141,8 +142,9 @@ export class Duo implements AbilityModule {
   get slots(): Readonly<FormationTuning> { return this.formation; }
 
   status(): AbilityStatus { return this.state; }
-  statusTag(): string | null { return this.merged ? null : this.jLeads ? 'J LEADS' : 'F LEADS'; }
-  hudForm(): string | null { return this.jLeads ? 'j' : null; }
+  /** Blue Form has its own. */
+  hudForm(): string | null { return this.jLeads && !this.leaderAway ? 'j' : null; }
+  hudTheme(): LiveHudTheme { return THEMES[this.merged ? 'suit' : this.leaderAway ? 'blue' : this.jLeads ? 'j' : 'f']; }
 
   cameraScale(): number | null {
     return this.merged || this.leaderAway ? null : this.giant?.aimPull ?? this.formation.cameraScale;

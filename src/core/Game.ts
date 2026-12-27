@@ -315,7 +315,8 @@ export class Game {
       });
       return roster;
     };
-    const createGameHud = (): GameHud => new GameHud(ui, {
+    const createGameHud = (clockStart = 0): GameHud => new GameHud(ui, {
+      clockStart,
       events,
       tuning: tuning.combat,
       ui: tuning.ui,
@@ -348,8 +349,12 @@ export class Game {
       },
     });
     let gameHud = createGameHud();
-    /** The HUD form being shown; a change rebuilds the HUD, as a fighter switch does. */
-    let shownForm = fighter.form();
+    /** The HUD form being shown; a change rebuilds the HUD, as a fighter switch does. One with no look of its own doesn't. */
+    const formShown = (): string | null => {
+      const form = fighter.form();
+      return form && def.forms?.[form] ? form : null;
+    };
+    let shownForm = formShown();
     const telemetry = new Telemetry();
     telemetry.listen(events);
     let overlay!: PlayOverlay;
@@ -488,7 +493,7 @@ export class Game {
       fighter.percent = previousFighter.percent;
       fighter.motor.reset(switchSpawn.position, switchSpawn.yaw);
       combat.add(fighter);
-      shownForm = fighter.form();
+      shownForm = formShown();
       presenter = def.createPresenter({ def, events, tuning: fighter.motor.baseTuning, store });
       renderer.select.subject.add(presenter.root);
       for (const visual of fighter.visuals) scene.add(visual);
@@ -573,10 +578,11 @@ export class Game {
         drawMotorDebug(debugDraw, fighter, snap);
         debugDraw.flush();
         hud.update(frameDt, loop.stats);
-        if (fighter.form() !== shownForm) {
-          shownForm = fighter.form();
+        if (formShown() !== shownForm) {
+          shownForm = formShown();
+          const { clockStart } = gameHud;
           gameHud.dispose();
-          gameHud = createGameHud();
+          gameHud = createGameHud(clockStart);
           gameHud.setPanelOpen(panelOpen);
           rebuildDebugHud();
         }

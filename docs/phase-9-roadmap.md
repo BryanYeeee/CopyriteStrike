@@ -259,13 +259,15 @@
 - Get hit while loading and while drifting (F1 → Combat → "Hit player").
 - Blue Form with F8 enemies: arms, flurry, fly far away, let it run out.
 
-### [ ] T143 — HUD
+### [x] T143 — HUD
 **Read:** §16; gui.md (tray, tags, hints, forms).
 **Scope:** the theme and forms, every label by leader, pair and form, the beat bar and set-up flash, timers, tags, hints and icons.
 
 **Tests:** labels per context; DOM writes only on change.
 
 **Done when:** the tray always says what LMB, RMB and 1–4 will do right now, and the flash tells you when to swap.
+
+*Deviations:* the leader's accent is the live theme, not a form, so 1 never rebuilds the HUD; the flash is on tile 2, the button it asks for, and also marks J's own bat and hammer follow-ups; the clock no longer jumps when a form rebuilds the HUD (George's too).
 
 ### [ ] T144 — Look and animation polish
 **Read:** §6–§14 (look lines); visual-direction.md (performance budget).

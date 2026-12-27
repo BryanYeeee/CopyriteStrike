@@ -112,7 +112,7 @@ it('gives 4 to whoever leads: the Suit or Blue Form', () => {
   expect(sim.fighter.abilityStatus('d4')).toMatchObject({ label: 'Suit', active: false, cooldown: 0 });
   tap('Digit1');
   sim.run(0.5);
-  expect(sim.fighter.abilityStatus('d4')).toMatchObject({ label: 'Blue Form', active: false, cooldown: 0 });
+  expect(sim.fighter.abilityStatus('d4')).toMatchObject({ label: 'Blue', active: false, cooldown: 0 });
 });
 
 it('holds every sword upright in the palm, swings it forward and returns to guard', () => {

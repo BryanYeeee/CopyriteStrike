@@ -6,6 +6,7 @@ import type { Duo } from '../duo/Duo';
 import type { Forms } from '../forms/Forms';
 import type { HeavyMove } from '../heavy/HeavyMove';
 import type { Special } from '../special/Special';
+import { CHASES } from '../hud';
 import { arsenalSection, type ArsenalTuning } from '../tuning';
 import { PAIRS, type Pair } from './pairs';
 
@@ -48,11 +49,14 @@ export class Arsenal implements AbilityModule {
     }
     this.state.active = this.swapping;
     this.label(!!ctx.module<Duo>('fnj.duo')?.jLeads);
-    if (!ctx.module<Combo>('fnj.combo')?.swapCue) return;
+    // F has set someone up for the next sword, or J has just hit someone F can go after with it.
+    const chase = ctx.module<HeavyMove>('fnj.heavy')?.chase;
+    this.state.urgent = !!(chase || ctx.module<Combo>('fnj.combo')?.swapCue);
+    if (!this.state.urgent) return;
     // The tile lights up in the next sword's colour.
     const next = PAIRS[(this.index + 1) % PAIRS.length]!;
     this.state.active = true;
-    this.state.label = 'Swap!';
+    this.state.label = chase ? CHASES[next.id] : 'Swap!';
     this.state.tint = next.tint;
   }
 
@@ -73,7 +77,7 @@ export class Arsenal implements AbilityModule {
 
   reset(): void {
     this.index = this.left = 0;
-    this.queued = this.state.active = false;
+    this.queued = this.state.active = this.state.urgent = false;
     this.label(false);
   }
 

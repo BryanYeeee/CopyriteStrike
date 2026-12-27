@@ -408,10 +408,11 @@ J leaves F and goes wild in the air.
 - Being launched cancels everything, drops anyone held and breaks a loaded launch. The Suit and Blue Form themselves last through it.
 
 ## 16. HUD (`hud.ts`, `icons.ts`)
-- **Theme:** F's blue and J's gold; the accent swaps with the leader through `hudForm()` (`null`, `'j'`, `'suit'`, `'blue'`).
-- **LMB** shows the active move and, as its progress bar, the **beat count toward the big attack**. The tile flashes during the set-up window; that is the cue to press 2.
-- **RMB** names the move: Snare / Haste / Cleave, or Ball / Hammer / Bat. Haste shows its timer.
-- **1** "Be J" or "Be F". **2** shows the active pair, with the next one as `sub`. **3** "Aww Yeah" or "Launch F" (then "Fire!" on LMB). **4** "Suit" or "Blue".
+- **Theme:** F's blue and J's gold. The accent follows the leader through `hudTheme()`, which rebuilds nothing, because 1 is pressed mid-combo. `hudForm()` is `null`, `'j'`, `'suit'` or `'blue'`; the last two have their own colours and portrait.
+- **LMB** names the swing (F: Whip / Slash / Hack; J: Punch), and its progress bar is the **beat count toward the big attack**. While J aims his shape by hand it names F's swing, since LMB is F's then; while F has someone pinned it reads Pummel, since it is J's.
+- **RMB** names the move: Snare / Haste / Cleave, or Ball / Hammer / Bat. Held, it says what letting go does: Release, Throw, Swing. Haste drains its bar.
+- **1** "Be J" or "Be F". **2** the active pair, with the next one as `sub`. **3** "Aww Yeah" or "Launch F" (then LMB "Fire!" and RMB or 3 "Cancel"). **4** "Suit" or "Blue", then "Split up" or "Go home" with the time left.
+- **2 flashes** (`AbilityStatus.urgent`) in the next weapon's colour when it is time to press it: "Swap!" in the set-up window, "Catch!" after J's bat hits and "Cut!" after his hammer does.
 - In the Suit: LMB "Left", RMB "Right", both "Clap" with its charge; Space hints "Hold: elbow drop". In Blue Form: LMB "Flurry", RMB "Arms".
 - Slots that can't act read "—". **Tags:** HASTE, SUIT, BLUE, LAUNCH.
 

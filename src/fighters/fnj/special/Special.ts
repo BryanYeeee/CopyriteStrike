@@ -23,7 +23,7 @@ export class Special implements AbilityModule {
   private tuning!: PunchTuning;
   private jLeads = false;
   private readonly state: AbilityStatus = { label: 'Aww Yeah', icon: DOUBLE, active: false, cooldown: 0 };
-  private readonly fire: AbilityStatus = { label: 'Launch', icon: LAUNCH, active: false, cooldown: 0 };
+  private readonly fire: AbilityStatus = { label: 'Fire!', icon: LAUNCH, active: false, cooldown: 0 };
 
   init(ctx: AbilityContext): void {
     this.tuning = ctx.tuning.register(punchSection, { owner: ctx.def.id });
@@ -48,7 +48,7 @@ export class Special implements AbilityModule {
     state.active = punch.busy || launch.busy;
     state.cooldown = (j ? launch.cooldown : cooldown).share;
     state.icon = j ? LAUNCH : DOUBLE;
-    state.label = !j ? 'Aww Yeah' : launch.loading ? 'Let down' : 'Launch F';
+    state.label = !j ? 'Aww Yeah' : launch.loading ? 'Cancel' : launch.busy ? '—' : 'Launch F';
   }
 
   status(): AbilityStatus { return this.state; }
@@ -65,6 +65,8 @@ export class Special implements AbilityModule {
   hint(action: HintAction): string | null {
     return action === 'slide' && this.launch.drifting ? 'Let go' : null;
   }
+
+  statusTag(): string | null { return this.launch.busy ? 'LAUNCH' : null; }
 
   reset(): void {
     this.punch.reset();

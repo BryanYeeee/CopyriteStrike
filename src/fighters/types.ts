@@ -54,6 +54,8 @@ export interface AbilityStatus {
   progress?: number;
   /** A small second icon in the tray slot: what comes next. */
   sub?: string;
+  /** Now is the moment to press it: the tile flashes. */
+  urgent?: boolean;
 }
 
 export interface TuningOverrides {

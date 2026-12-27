@@ -7,6 +7,7 @@ import type { Arsenal } from '../arsenal/Arsenal';
 import type { PairId } from '../arsenal/pairs';
 import type { Combo } from '../combo/Combo';
 import type { Duo } from '../duo/Duo';
+import { HEAVIES } from '../hud';
 import { BALL, BAT, CLEAVER, HAMMER, SABRE, WHIP } from '../icons';
 import {
   demonSection, flurrySection, grassSection, nightSection,
@@ -17,8 +18,8 @@ import { Haste } from './Haste';
 import { Shapes } from './Shapes';
 import { Snare } from './Snare';
 
-const F_FACE = { grass: ['Snare', WHIP], night: ['Haste', SABRE], demon: ['Cleave', CLEAVER] } as const;
-const J_FACE = { grass: ['Ball', BALL], night: ['Hammer', HAMMER], demon: ['Bat', BAT] } as const;
+const F_ICONS = { grass: WHIP, night: SABRE, demon: CLEAVER } as const;
+const J_ICONS = { grass: BALL, night: HAMMER, demon: BAT } as const;
 
 export class HeavyMove implements AbilityModule {
   readonly id = 'fnj.heavy';
@@ -33,6 +34,7 @@ export class HeavyMove implements AbilityModule {
   private pair: PairId = 'grass';
   /** RMB pressed while F was setting someone up. */
   private queued = false;
+  private jLeads = false;
   private readonly haste = new Haste();
   private readonly cleave = new Cleave();
   private readonly snare = new Snare();
@@ -60,6 +62,9 @@ export class HeavyMove implements AbilityModule {
 
   /** Whoever F has on the floor: J may still attack. */
   get pinned(): Combatant | null { return this.snare.pinned; }
+
+  /** J has just hit someone, and 2 sends F after them. */
+  get chase(): boolean { return this.jLeads && this.shapes.chasing; }
 
   get hasted(): boolean { return this.haste.left > 0; }
 
@@ -104,7 +109,10 @@ export class HeavyMove implements AbilityModule {
       if (this.queued && ready && !this.busy && ctx.gate.allows('heavy')) this.begin(ctx, duo, rate);
       this.queued = false;
     }
-    [state.label, state.icon] = (jLeads ? J_FACE : F_FACE)[pair];
+    this.jLeads = jLeads;
+    const held = snare.pinned || cleave.power || shapes.power;
+    state.label = HEAVIES[jLeads ? 'j' : 'f'][pair][held ? 1 : 0];
+    state.icon = (jLeads ? J_ICONS : F_ICONS)[pair];
     state.active = this.busy || (pair === 'night' && !jLeads && haste.left > 0);
     state.progress = pair === 'night' && haste.left > 0 ? Math.min(1, haste.left / this.night.hasteTime)
       : cleave.power || shapes.power || undefined;

@@ -88,6 +88,9 @@ export class Shapes {
     return yawFromDirection(this.forward.x, this.forward.z);
   }
 
+  /** 2 sends F after someone right now. */
+  get chasing(): boolean { return this.chased !== null; }
+
   /** `pair` has just been drawn: whoever F goes after with it. J's follow-through gives way. */
   follow(ctx: AbilityContext, pair: PairId): Combatant | null {
     const chased = pair === this.chaser ? this.chased : null;

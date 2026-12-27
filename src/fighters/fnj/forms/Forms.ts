@@ -37,7 +37,7 @@ export class Forms implements AbilityModule {
     state.cooldown = form.cooldown.share;
     state.timer = form.phase === 'on' ? Math.max(0, form.timeLeft) : undefined;
     state.icon = jLeads ? WILD : SUIT;
-    state.label = form.noRoom ? 'No room' : jLeads ? 'Blue Form' : 'Suit';
+    state.label = form.noRoom ? 'No room' : jLeads ? (blue.phase === 'on' ? 'Go home' : 'Blue') : suit.phase === 'on' ? 'Split up' : 'Suit';
   }
 
   status(): AbilityStatus { return this.state; }
@@ -52,7 +52,7 @@ export class Forms implements AbilityModule {
     return action === 'jump' ? 'Hold: elbow drop' : action === 'sprintDodge' ? 'Sprint' : null;
   }
 
-  hudForm(): string | null { return this.merged ? 'suit' : null; }
+  hudForm(): string | null { return this.merged ? 'suit' : this.blue.busy ? 'blue' : null; }
   statusTag(): string | null { return this.merged ? 'SUIT' : this.blue.busy ? 'BLUE' : null; }
   cameraScale(): number | null { return this.merged ? this.suit.tuning.cameraScale : this.blue.busy ? this.blue.tuning.cameraScale : null; }
 

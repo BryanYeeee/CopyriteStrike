@@ -11,6 +11,7 @@ import type { Duo } from '../duo/Duo';
 import type { Forms } from '../forms/Forms';
 import type { HeavyMove } from '../heavy/HeavyMove';
 import type { Special } from '../special/Special';
+import { SWINGS } from '../hud';
 import { FIST, SLASH } from '../icons';
 import { comboSection, type ComboTuning } from '../tuning';
 import { Alone } from './Alone';
@@ -144,8 +145,10 @@ export class Combo implements AbilityModule {
     const whirls = state.active && strikes.pairId === 'grass' && !duo.jLeads && !bigs.active && !heavy.pinned;
     this.orbit.update(ctx, duo, heavy.grass, bigs.setup, whirls, dt * this.rate);
 
-    state.label = duo.jLeads ? 'Punch' : 'Slash';
-    state.icon = duo.jLeads ? FIST : SLASH;
+    // With J's hands full LMB is F's, and with F's hands full it is J's.
+    const jSwings = duo.jLeads ? !heavy.byHand : !!heavy.pinned;
+    state.label = !jSwings ? SWINGS[strikes.pairId] : duo.jLeads ? 'Punch' : 'Pummel';
+    state.icon = jSwings ? FIST : SLASH;
     const every = this.bigEvery(duo.jLeads);
     state.progress = beat.charge ? Math.min(1, beat.charge / every) : undefined;
   }

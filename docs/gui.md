@@ -389,3 +389,9 @@ Soul sight draws an actor-only mask over the arena, with enemies behind smoke fi
 - **Tray and mouse:** names follow what each button will do now (`characters/m-man.md` §14), with "—" where it can't act. 1 shows laser fuel as its bar; 4 shows its time left.
 - **Card tags:** ACCEL, CARRYING, PRIMED, LASER, MUSIC.
 - **Keyboard:** Space "Hold to fly", Shift "Dodge"; zooming or flanking, Shift and Ctrl read "Locked".
+
+## F&J HUD
+
+- **Themes:** live accents for the leader (blue for F, gold for J), and two forms, `suit` and `blue`. Names and tags: `characters/f-and-j.md` §16.
+- **Flashing tile:** any ability can set `urgent` on its status while now is the moment to press it. The tile flashes white; F&J use it on 2.
+- **Forms:** the HUD is rebuilt only for a form listed in the definition's `forms`, and the clock carries on through it.
