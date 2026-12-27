@@ -11,7 +11,7 @@ The solo Colosseum defaults to **Horde → 1,250 (mixed sizes)**. Up to 375 enem
 The **5,000 (2× size)** preset uses the same staff guards as the mixed horde. The other counts use regular 1.86 m mannequins. Pick a different count, Practice, or the three Crawlers on the fighter selection screen. Saved settings take precedence. Counts from 25,000 up are stress tests and may make the game unresponsive on slower machines.
 
 - **F8** toggles the selected enemy group. **P** resets the practice targets and enemies. **F4** also respawns the player.
-- **Esc** returns to fighter selection. **F1 → Combat** adjusts the count, pursuit speed, leap chance, punch damage and time between attacks. Changing the count restarts the horde.
+- **Esc** pauses the match. **Tab** opens the fighter wheel. **F1 → Combat** adjusts the count, pursuit speed, leap chance, punch damage and time between attacks. Changing the count restarts the horde.
 - The clock shows your zone and remaining enemies. It reads **Arena clear** after the last kill. **F2** shows the frame rate. Browser settings are saved locally.
 
 Hits and burn ticks count toward a kill after damage boosts and shields. For example, six damage per hit takes down a guard in one hit, a Legion unit in three and a giant in twenty. The usual damage popup reads **KO** on the final blow. Enemies disappear immediately and stay dead across zone changes until a reset. The 1× stress-test mannequins and practice dummies remain persistent.

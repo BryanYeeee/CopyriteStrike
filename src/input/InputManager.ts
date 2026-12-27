@@ -49,6 +49,7 @@ export class InputManager {
   private readonly touch?: TouchControls;
   private hasPlayed = false;
   private characterWheelOpen = false;
+  private menuOpen = false;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -90,6 +91,12 @@ export class InputManager {
     this.reset();
   }
 
+  setMenuOpen(open: boolean): void {
+    if (this.menuOpen === open) return;
+    this.menuOpen = open;
+    this.reset();
+  }
+
   setCharacterWheelOpen(open: boolean): void {
     if (this.characterWheelOpen === open) return;
     this.characterWheelOpen = open;
@@ -128,6 +135,7 @@ export class InputManager {
   }
 
   private onKeyDown(event: KeyboardEvent): void {
+    if (this.menuOpen) return;
     const actions = this.state.actionsFor(event.code);
     if (!actions) return;
     const immediateEvent = actions.map((a) => IMMEDIATE_EVENTS[a]).find((e) => e !== undefined);
@@ -164,12 +172,12 @@ export class InputManager {
     window.addEventListener('keydown', (e) => this.onKeyDown(e));
     // Releases are always processed, or keys would stick when focus moves.
     window.addEventListener('keyup', (e) => {
-      if (this.state.actionsFor(e.code) && !isTextEntry(e.target)) e.preventDefault();
+      if (!this.menuOpen && this.state.actionsFor(e.code) && !isTextEntry(e.target)) e.preventDefault();
       this.state.release(e.code);
     });
 
     window.addEventListener('mousedown', (e) => {
-      if (this.touch) return;
+      if (this.touch || this.menuOpen) return;
       if (e.button === 1 || e.button > 2) e.preventDefault(); // autoscroll, back/forward
       if (this.characterWheelOpen) return;
       if (this.locked) this.state.press(`Mouse${e.button}`);

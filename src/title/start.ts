@@ -33,10 +33,11 @@ export function showTitle(parent: HTMLElement): Promise<void> {
   const controlsList = touchDevice() ? [
     ['Move', 'Joystick'], ['Aim', 'Drag the arena'], ['Primary', 'LMB'],
     ['Secondary', 'RMB'], ['Slide', 'Crouch'], ['Abilities', '1–4'],
-    ['Change fighter', 'Menu'],
+    ['Pause', 'Menu'],
   ] : rows.map(([label, ...actions]) => [
     label, [...new Set(actions.flatMap(action => DEFAULT_BINDINGS[action].map(keyLabel)))].join('  '),
   ]);
+  if (!touchDevice()) controlsList.push(['Pause', 'Esc']);
   for (const [label, binding] of controlsList) {
     const term = document.createElement('dt');
     const keys = document.createElement('dd');

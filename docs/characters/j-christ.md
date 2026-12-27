@@ -363,7 +363,7 @@ J Christ is the second fighter, so a few things move into shared code (`architec
 | `blastDamage` | `combat/blast.ts` (moved from `spidass/webBomb/`) | The flask splash uses the same falloff. Only Spidass's import path changes. |
 | `ProjectileKind.look?: 'sheet' \| 'hidden'` and `tint?: number` | `combat/Projectiles.ts`, `vfx/ProjectileView.ts` | Pages are flat spinning sheets. The flask projectile is hidden, because the flask prop itself flies (§5). |
 | `AbilityStatus.icon?`, `tint?`, `timer?`, `hold?`; `Fighter.jumpPips()` | `fighters/types.ts`, `ui/` | Dynamic HUD indicators (`gui.md` §18). |
-| A Fighter picker in the F1 panel | `debug/panel/` | A choice of registry ids that saves the selection and switches fighters in place. The character-select screen is also available at startup and on Esc. |
+| A Fighter picker in the F1 panel | `debug/panel/` | A choice of registry ids that saves the selection and switches fighters in place. Select a fighter at startup or use Tab during play. |
 
 ## 16. Action rules
 **Who blocks what.** It's split by kind:

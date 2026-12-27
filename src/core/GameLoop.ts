@@ -1,6 +1,8 @@
 import { MAX_FRAME_DT, MAX_STEPS, SIM_DT } from './constants';
 
 export interface LoopCallbacks {
+  /** Keep the last frame on screen while a solo match is suspended. */
+  suspended?(): boolean;
   /** Once per processed frame, before any tick. */
   beginFrame?(frameDt: number): void;
   fixedUpdate(dt: number): void;
@@ -66,6 +68,7 @@ export class GameLoop {
 
     const elapsed = this.lastTime === null ? 0 : (now - this.lastTime) / 1000;
     this.lastTime = now;
+    if (this.callbacks.suspended?.()) return;
     const frameDt = Math.min(Math.max(elapsed, 0), MAX_FRAME_DT);
 
     this.callbacks.beginFrame?.(frameDt);

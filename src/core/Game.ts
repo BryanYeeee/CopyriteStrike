@@ -527,7 +527,12 @@ export class Game {
       return true;
     };
 
-    overlay = new PlayOverlay(ui, input, storage, characterChoices, def.id, pickFighter, arena ? 'the Colosseum' : undefined);
+    const exitMatch = () => {
+      events.emit('debug:respawn');
+      if (!remotes?.hasPlayers) events.emit('training:resetDummy');
+    };
+    overlay = new PlayOverlay(ui, input, storage, characterChoices, def.id, pickFighter, exitMatch,
+      arena ? 'the Colosseum' : undefined);
     if (arena) overlay.addArenaModes(store, tuning.combat);
     characterWheel = new CharacterWheel(
       ui, input, events, characterChoices, def.id, pickFighter,
@@ -536,6 +541,7 @@ export class Game {
     rebuildDebugHud();
 
     loop = new GameLoop(tuning.debug, {
+      suspended: () => overlay.suspended && !remotes?.hasPlayers,
       beginFrame: (frameDt) => {
         input.beginFrame();
         camera.applyLook(input.mouseDelta.x, input.mouseDelta.y, frameDt);

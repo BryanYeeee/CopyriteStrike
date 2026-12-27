@@ -24,14 +24,28 @@ export async function lockPointer(element: HTMLElement, raw: boolean): Promise<v
 
 interface KeyboardLock {
   lock(codes?: string[]): Promise<void>;
+  unlock(): void;
 }
 
-/** Fullscreen plus Keyboard Lock (Chromium), so Ctrl+W reaches the game. */
-export async function enterFullscreen(codes: string[]): Promise<void> {
+function keyboard(): KeyboardLock | undefined {
+  return (navigator as Navigator & { keyboard?: KeyboardLock }).keyboard;
+}
+
+export function releaseKeyboardLock(): void {
+  keyboard()?.unlock();
+}
+
+/** Keep the menu available if fullscreen is refused. Keyboard capture is optional. */
+export async function enterFullscreen(codes: string[]): Promise<boolean> {
   try {
-    await document.documentElement.requestFullscreen();
-    await (navigator as Navigator & { keyboard?: KeyboardLock }).keyboard?.lock(codes);
-  } catch (error) {
-    console.warn('Fullscreen or keyboard lock was refused', error);
+    if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+  } catch {
+    return false;
   }
+  try {
+    await keyboard()?.lock(codes);
+  } catch (error) {
+    console.warn('Keyboard lock was refused', error);
+  }
+  return true;
 }

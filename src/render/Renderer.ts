@@ -24,7 +24,8 @@ export class Renderer {
     this.webgl.outputColorSpace = THREE.SRGBColorSpace;
     this.webgl.toneMapping = THREE.ACESFilmicToneMapping;
     this.webgl.shadowMap.enabled = false;
-    window.addEventListener('resize', () => this.resize());
+    // Resize on the next draw so leaving fullscreen doesn't clear the paused frame.
+    window.addEventListener('resize', () => { this.pixelRatio = 0; });
     this.resize();
   }
 

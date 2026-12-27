@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { MAX_STEPS, SIM_DT } from './constants';
 import { GameLoop } from './GameLoop';
 
-function setup() {
+function setup(suspended?: () => boolean) {
   const settings = { timeScale: 1, fpsCap: 'off' };
   const log = { ticks: 0, renders: 0, alpha: 0 };
   const loop = new GameLoop(settings, {
+    suspended,
     fixedUpdate: () => log.ticks++,
     render: (alpha) => {
       log.renders++;
@@ -54,6 +55,29 @@ describe('GameLoop', () => {
     loop.frame(1100);
     loop.frame(1200);
     expect(log.ticks).toBe(1);
+  });
+
+  it('freezes the match under the menu without catching up or overriding debug pause', () => {
+    let menu = false;
+    const { loop, log } = setup(() => menu);
+    loop.frame(25);
+    const alpha = log.alpha;
+    menu = true;
+    loop.frame(100);
+    loop.frame(5000);
+    expect(log.ticks).toBe(1);
+    expect(log.alpha).toBe(alpha);
+    menu = false;
+    loop.frame(5017);
+    expect(log.ticks).toBe(2);
+    expect(loop.stats.dropped).toBe(0);
+    loop.togglePause();
+    menu = true;
+    loop.frame(5200);
+    menu = false;
+    loop.frame(5300);
+    expect(loop.paused).toBe(true);
+    expect(log.ticks).toBe(2);
   });
 
   it('scales sim time', () => {
