@@ -36,7 +36,7 @@ export class Snare {
   private pressed = 0;
   private wait = 0;
   private missed = false;
-  /** F's own doing, after J's bat: how far he reaches, and how long he holds on. */
+  /** F's own doing, after J's bat: how far he reaches. */
   private solo: FlurryTuning | null = null;
   private readonly feet = new Vector3();
   private target: Combatant | null = null;
@@ -45,7 +45,10 @@ export class Snare {
   /** The yank has been shown: it waits for the hit's freeze to end. */
   private pulled = false;
   private readonly from = new Vector3();
-  private readonly reel: Reel = { point: new Vector3(), speed: 0, popUp: 0, stun: 0, timeLeft: Infinity };
+  private readonly reel: Reel = {
+    point: new Vector3(), speed: 0, popUp: 0, stun: 0, timeLeft: Infinity,
+    velocity: new Vector3(), // held still: letting go gives nobody back the speed they were caught at
+  };
   private readonly hit: HitSpec = {
     damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: 0, stun: 0, sparkColor: SPARK,
   };
@@ -62,7 +65,7 @@ export class Snare {
     this.lash(ctx, t, pick(ctx, this.eye(), t.snareRange, t.snareAssist), rate);
   }
 
-  /** F alone snares someone J has batted away, out of the air (§10). */
+  /** F alone catches someone J has batted away, and pulls them in, or pins them if RMB is held (§10). */
   snatch(ctx: AbilityContext, duo: Duo, t: GrassTuning, solo: FlurryTuning, target: Combatant, rate: number): void {
     this.feet.copy(feetOf(ctx, duo, false));
     if (ctx.combat.get(target.id) !== target || reachTo(ctx, target, this.eye(), solo.chaseRange) === Infinity) return;
@@ -114,7 +117,7 @@ export class Snare {
     }
     if (this.phase === 'yank') {
       // Watching them go by would swing J round, and the spot with him.
-      this.byJ(duo, t, reel.point);
+      this.byJ(ctx, duo, t, reel.point);
       if (!this.pulled && target.position.distanceToSquared(this.held) > 1e-6) {
         this.pulled = true;
         this.show(ctx, 'yank', reel.point, target, reel.point.distanceTo(target.position) / t.yankSpeed);
@@ -124,7 +127,7 @@ export class Snare {
     this.face(ctx, duo);
     if (this.phase === 'lift') this.lift(ctx, duo, t, target, held, rate);
     else if (this.phase === 'slam') this.slam(ctx, t, target, dt);
-    else if ((!held && !(this.solo && this.time < this.solo.chaseHold - EPS)) || (t.maxHold > 0 && this.time >= t.maxHold - EPS)) this.recover(ctx, t.snareRecovery);
+    else if (!held || (t.maxHold > 0 && this.time >= t.maxHold - EPS)) this.recover(ctx, t.snareRecovery);
   }
 
   private wrap(ctx: AbilityContext, t: GrassTuning, rate: number): void {
@@ -156,6 +159,11 @@ export class Snare {
     const share = t.snareLiftTime > 0 ? Math.min(1, this.time / t.snareLiftTime) : 1;
     this.reel.point.y = this.from.y + t.snareLift * share;
     if (share < 1) return;
+    // By himself he waits this long, so there is time to take hold of RMB.
+    if (!held && this.solo) {
+      this.yank(ctx, duo, t, target);
+      return;
+    }
     if (this.floor === null) {
       this.recover(ctx, t.snareRecovery); // nothing to slam them into
       return;
@@ -180,7 +188,7 @@ export class Snare {
   private yank(ctx: AbilityContext, duo: Duo, t: GrassTuning, target: Combatant): void {
     const { reel, hit } = this;
     this.enter('yank');
-    this.byJ(duo, t, reel.point);
+    this.byJ(ctx, duo, t, reel.point);
     const distance = reel.point.distanceTo(target.position);
     target.reel = null;
     hit.damage = t.yankDamage;
@@ -196,8 +204,8 @@ export class Snare {
   }
 
   /** In front of J, where his ball is. */
-  private byJ(duo: Duo, t: GrassTuning, out: Vector3): void {
-    facingDirection(duo.partner.yaw, out).multiplyScalar(t.yankPlace).add(duo.partner.position);
+  private byJ(ctx: AbilityContext, duo: Duo, t: GrassTuning, out: Vector3): void {
+    facingDirection(duo.jLeads ? ctx.self.facingYaw : duo.partner.yaw, out).multiplyScalar(t.yankPlace).add(feetOf(ctx, duo, true));
   }
 
   private under(ctx: AbilityContext, c: Combatant): number | null {

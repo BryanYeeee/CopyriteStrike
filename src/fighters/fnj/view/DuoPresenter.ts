@@ -35,7 +35,8 @@ const SNAP_DISTANCE = 6;
 /** Moving this much faster or slower than the leader, the partner looks where it runs (m/s). */
 const SCAMPER = 2.5;
 
-const J_CUE = 0xffcb39;
+/** How long they stay on guard after a strike (s). */
+const ON_GUARD = 0.6;
 
 const ahead = ({ yaw, rig: { root: { position: p } } }: JView): [number, number, number] =>
   [p.x - 3 * Math.sin(yaw), p.y + SIZE, p.z - 3 * Math.cos(yaw)];
@@ -51,14 +52,14 @@ export class DuoPresenter implements CharacterPresenter {
   private readonly cue = new SwapCue();
   private readonly bat = new BatView();
   private readonly ball = new BallView();
-  /** The ring is J's: RMB, not 2. */
-  private cueJ = false;
   private grass = true;
   private readonly anim: AnimationTuning;
   private readonly unsubscribe: () => void;
   private jLeads = false;
   private readonly partnerFeet = new Vector3();
   private readonly lastFeet = new Vector3();
+  /** Left of their guard: it lasts through the pause after a big attack (s). */
+  private fighting = 0;
   private fan = 1;
   private initialized = false;
 
@@ -126,12 +127,6 @@ export class DuoPresenter implements CharacterPresenter {
         if (e.duration && e.x != null && e.y != null && e.z != null && !this.j.attacking) this.j.start(e.duration, 0.5, e.x, e.y, e.z, 'watch');
         return;
       case 'fnj.cue': {
-        this.cueJ = e.variant === 'heavy';
-        if (this.cueJ) {
-          this.cue.start(J_CUE, e.duration ?? 0);
-          this.j.takeLead();
-          return;
-        }
         const next = PAIRS[(PAIRS.findIndex((p) => p.id === e.variant) + 1) % PAIRS.length]!;
         this.cue.start(next.spark, e.duration ?? 0);
         this.f.takeLead(next.spark);
@@ -203,7 +198,8 @@ export class DuoPresenter implements CharacterPresenter {
     _dir.subVectors(feet, this.lastFeet).setY(0);
     const stride = dt > 0 ? _dir.length() / dt : 0;
     this.lastFeet.copy(feet);
-    const attacking = this.f.attacking || this.j.attacking;
+    this.fighting = this.f.attacking || this.j.attacking ? ON_GUARD : Math.max(0, this.fighting - dt);
+    const attacking = this.fighting > 0;
     this.fan = moveToward(this.fan, attacking ? 1 : fanAt(speed), dt / FAN_TIME);
     let leadYaw = yaw;
     let partnerYaw = laneYaw(yaw, side, REST.lane, this.fan);
@@ -233,7 +229,7 @@ export class DuoPresenter implements CharacterPresenter {
     partner.update(snap, dt, this.anim, partnerYaw, stride);
     this.whip.update(dt, this.f, this.grass);
     this.f.blade.bare(this.whip.out);
-    this.cue.update(dt, (this.cueJ ? this.j : this.f).feet);
+    this.cue.update(dt, this.f.feet);
     this.trail.update(dt, this.f.sweeping && !this.whip.out, this.f.blade, BLADE_LENGTH);
     this.aura.update(dt, this.f.rig.root, this.f.blade);
     this.cracks.update(dt);

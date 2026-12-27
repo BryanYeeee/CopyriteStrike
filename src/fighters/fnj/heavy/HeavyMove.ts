@@ -100,13 +100,8 @@ export class HeavyMove implements AbilityModule {
     }
     [state.label, state.icon] = (jLeads ? J_FACE : F_FACE)[pair];
     state.active = this.busy || (pair === 'night' && !jLeads && haste.left > 0);
-    state.tint = undefined;
     state.progress = pair === 'night' && haste.left > 0 ? Math.min(1, haste.left / this.night.hasteTime)
       : cleave.power || shapes.power || undefined;
-    if (combo?.cue !== 'heavy') return;
-    state.label = 'Now!';
-    state.active = true;
-    state.tint = '#ffcb39';
   }
 
   private begin(ctx: AbilityContext, duo: Duo, rate: number): void {

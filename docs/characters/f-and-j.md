@@ -171,7 +171,7 @@ Never the shared `sprint` pose (arms swept back) for these two. In `fnj/poses.ts
 A beat is one leader stroke. `combo/beat.ts` (pure) runs it in sim time; `Combo.ts` applies it.
 1. **The leader's stroke:** windup → strike → contact → recovery, from the active table.
 2. **The partner answers** half a beat later: its contact lands at `partnerDelay` × the beat's length after the leader's. At 0.5 the two alternate evenly at any attack speed. Hit, hit, hit, hit.
-3. **Every `bigEvery` beats** the partner's answer is its **big attack** (§7.4) instead.
+3. **Every `bigEvery` beats** the partner's answer is its **big attack** (§7.4) instead. With F leading it needs LMB **held** (`holdTime` 0.2 s): taps only ever get F's sword and J's ordinary answer, and the big attack waits, ready, for the next held beat.
 
 - Tap for one beat; hold to loop. One press is buffered. The leader turns to the camera when a stroke starts.
 - Movement isn't stopped. Strokes add a small lunge, and in the air they scale gravity down a little.
@@ -294,24 +294,24 @@ F keeps the sword he last held and stands 45° to J's left. The same beat engine
 | 4 | long-leg roundhouse | 0.14 / 0.09 / 0.18 | 4 | poke |
 | 5 | double-fist hammer from above | 0.18 / 0.10 / 0.26 | 6 | 7+20, 35° |
 
-**F's answers** are strokes of his active sword, from §9's tables in order, **at that sword's own speed** (the user's call), not J's: the first lands at the partner delay if the sword is quick enough, then he swings back to back while J's flurry runs. Haste speeds both. Taking F back mid-swing waits for that swing to finish. Every `bigEveryJ` beats (4) he uses his RMB as his big attack. J holds off until it lands and for `swapPause` after; a ring closes round J and the RMB tile lights up. RMB pressed early waits for it:
+**F's answers** are strokes of his active sword, from §9's tables in order, **at that sword's own speed** (the user's call), not J's: the first lands at the partner delay if the sword is quick enough, then he swings back to back while J's flurry runs. Haste speeds both. Taking F back mid-swing waits for that swing to finish. Every `bigEveryJ` beats (4) he uses his RMB as his big attack. J holds off until it lands and for `swapPause` after (`popPause` for the demon pop). There is no ring or prompt as J (the user's call). F cuts his own recovery for it, and doesn't start a swing too slow to fit in first. RMB pressed early waits for it:
 
 | Pair | F's big attack | Sets up J's RMB |
 |---|---|---|
 | `grass` | yanks the enemy to 1.6 m in front of J | the spinning ball, point-blank |
 | `night` | casts haste (it speeds both) | F double-strikes while J grabs and hammers |
-| `demon` | a quick cleave whose crack runs out to the enemy and pops them up in front of J | the bat, like a pitched ball |
+| `demon` | a quick cleave whose crack runs out to the enemy and pops them straight up in front of J, about 2 m, to fall into the swing | the bat, like a pitched ball |
 
 **RMB: J's big attack, by hand.** Aimed with the crosshair. Played by hand these **launch**, where the partner versions place.
 - **Spiky ball:** hold to spin it round him, growing to full size and speed over 0.6 s and hitting close enemies every 0.2 s (2 %). Release to throw it along the crosshair, up to 45 m (10 %, 8+22; half for a quick flick). It flies out, then springs back.
 - **Grab and hammer:** he grabs the enemy under the crosshair (range `grabRange`, a little aim help), pulls them in front of both of them and hammers: 9 %, stun 0.85 s. A miss still slams the ground in front of him.
 - **Baseball bat:** hold to keep twirling the bat, up to 1.2 s for ×1.4 power. Release for the leg kick and a **level swing all the way round him**, never an overhead slam: 13 %, 12+34, 32°, reach 3.4 m. The follow-through wraps round his body, and he shades his eyes to watch it go.
 
-**Bat into grass.** Launching an enemy with the bat opens `chaseTime`. Pressing 2 in it (bat → ball, so F takes the grass sword) makes F **snare that enemy out of the air** by himself, at up to `chaseRange`, and slam them to the floor. They stay pinned `chaseHold`, or for as long as RMB is held. 1 takes F over without letting go.
+**Bat into grass.** Launching an enemy with the bat opens `chaseTime`. Pressing 2 in it (bat → ball, so F takes the grass sword) makes F **snare that enemy out of the air** by himself, at up to `chaseRange`, and **pull them in front of J**. With RMB held he slams them to the floor instead and pins them for as long as it is held; 1 takes F over without letting go. Nobody let go keeps the speed they were caught at.
 
-F answers a ball or hammer aimed by hand with one swing, two when hasted, and fights on beside J while LMB is held.
+F answers a ball or hammer aimed by hand with one swing, two when hasted, and fights on beside J while LMB is held. With **LMB and RMB both held** (the spinning ball, the twirling bat) every third thing he does is his big attack (`bigEveryHeld`), so he yanks people into the ball.
 
-`flurry` section: grabRange 10 m · throwRange 45 m · batReach 3.4 m · popRange 30 m · chaseTime 1.2 s · chaseRange 60 m · chaseHold 0.8 s
+`flurry` section: grabRange 16 m · throwRange 45 m · batReach 3.4 m · popRange 30 m · chaseTime 1.2 s · chaseRange 60 m · popWind 0.14 s · popPause 0.45 s
 
 ## 11. 3 (F): Aww Yeah punch
 A super-hero double punch, side by side: F's **right** fist and J's **left**, both straight ahead. The partner turns in from its lane, so the two are parallel.

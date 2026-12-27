@@ -45,7 +45,7 @@ export class Arsenal implements AbilityModule {
     }
     this.state.active = this.swapping;
     this.label(!!ctx.module<Duo>('fnj.duo')?.jLeads);
-    if (ctx.module<Combo>('fnj.combo')?.cue !== 'pair') return;
+    if (!ctx.module<Combo>('fnj.combo')?.swapCue) return;
     // The tile lights up in the next sword's colour.
     const next = PAIRS[(this.index + 1) % PAIRS.length]!;
     this.state.active = true;

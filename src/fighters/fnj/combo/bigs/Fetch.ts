@@ -16,6 +16,7 @@ const AIR = 3;
 const LONGEST = 0.15;
 /** The most marks a crack leaves. */
 const MARKS = 8;
+const BURST = 2.4;
 
 export class Fetch implements Big {
   target: Combatant | null = null;
@@ -96,16 +97,22 @@ export class Fetch implements Big {
   }
 
   /** In front of J even while he moves. */
-  private spot(f: BigFrame, out: Vector3): void {
+  private spot(f: BigFrame, out: Vector3): Vector3 {
     const { grass, flurry } = f.heavy;
     aheadOfJ(f.ctx, f.duo, f.forward, this.pops ? flurry.popPlace : grass.yankPlace, out);
     if (this.pops) out.y += flurry.popHeight;
+    return out;
   }
 
   private pull(f: BigFrame): void {
     const { target } = this;
     const { setup } = f;
     if (!setup.sending || !target) {
+      // The ground bursts under them as they go up.
+      if (this.pops && f.ctx.motor.snapshot.grounded) {
+        this.spot(f, _at).y -= f.heavy.flurry.popHeight;
+        f.ctx.events.emit('ability:used', { ability: 'fnj.crack', variant: 'blood', x: _at.x, y: _at.y, z: _at.z, radius: BURST });
+      }
       this.end(f);
       return;
     }

@@ -50,6 +50,27 @@ describe('the combo', () => {
     expect(hits.filter((h) => h.ability === 'fnj.slash')).toHaveLength(2);
   });
 
+  it('brings J’s big attack only to a held LMB: taps get his fists', () => {
+    for (const sword of [1, 2]) {
+      const { sim, enemy, tap } = setup();
+      const moves: string[] = [];
+      sim.events.on('ability:used', (e) => moves.push(e.ability));
+      enemy('a', 0, -1.4);
+      for (let i = 0; i < sword; i++) { tap('d2'); sim.run(0.3); }
+      for (let i = 0; i < 40; i++) {
+        sim.hold('ability.primary');
+        sim.run(0.1);
+        sim.release('ability.primary');
+        sim.run(0.1);
+      }
+      expect(moves).not.toContain('fnj.big');
+      expect(moves.filter((m) => m === 'fnj.punch').length).toBeGreaterThan(5);
+      sim.hold('ability.primary');
+      sim.run(2.2);
+      expect(moves).toContain('fnj.big');
+    }
+  });
+
   it('gives a new sword its full run-up, but keeps the count through a leader swap', () => {
     const { sim, enemy, tap } = setup();
     enemy('a', 0, -1.4);

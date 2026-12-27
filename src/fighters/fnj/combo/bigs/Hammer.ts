@@ -28,6 +28,7 @@ export class Hammer implements Big {
   private readonly from = new Vector3();
   private readonly reel: Reel = {
     point: new Vector3(), speed: 0, popUp: 0, stun: 0, timeLeft: Infinity, follow: true, pinned: true,
+    velocity: new Vector3(), // nobody keeps the speed they were caught at
   };
   private readonly hit: HitSpec = {
     damage: 0, baseKnockback: 0, knockbackGrowth: 0, launchAngle: 0, stun: 0, landing: 'stick', sparkColor: SPARK,

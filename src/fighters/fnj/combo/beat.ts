@@ -25,6 +25,9 @@ export class Beat {
   index = 0;
   /** Beats since the run-up began. */
   count = 0;
+  /** Beats since the last big attack. */
+  charge = 0;
+  private spent = false;
   /** Set for the one step in which the leader's stroke lands. */
   contact = false;
   readonly answers: readonly Answer[] = Array.from({ length: SLOTS }, () => ({
@@ -47,15 +50,24 @@ export class Beat {
     return !!this.stroke || this.answers.some((a) => a.live);
   }
 
-  /** Every `bigEvery`th beat asks for a big attack; the others only if they are `answered`.
+  /** Time until a big attack begins. Infinity: none is coming. */
+  get toBig(): number {
+    let soonest = Infinity;
+    for (const a of this.answers) if (a.live && a.big) soonest = Math.min(soonest, a.left - ANSWER_WINDUP);
+    return soonest;
+  }
+
+  /** Every `bigEvery`th beat asks for a big attack, or the first after it that `wants` one; the
+   * others are only answered if `answered`.
    * `gap` above 0 splits an ordinary answer into two, that far apart round the usual moment. */
-  begin(table: readonly Stroke[], delay: number, bigEvery: number, answered: boolean, gap = 0): void {
+  begin(table: readonly Stroke[], delay: number, bigEvery: number, answered: boolean, gap = 0, wants = true): void {
     this.index = this.next % table.length;
     this.next = this.index + 1;
     const s = this.stroke = table[this.index]!;
     this.time = this.idle = 0;
     this.count++;
-    const big = bigEvery > 0 && this.count % bigEvery === 0;
+    this.charge = this.spent ? 1 : this.charge + 1;
+    const big = this.spent = wants && bigEvery > 0 && this.charge >= bigEvery;
     if (!answered && !big) return;
     const at = contactAt(s) + delay * lengthOf(s);
     if (big || gap <= 0) {
@@ -109,7 +121,8 @@ export class Beat {
 
   /** The next stroke is the table's first, with the full run-up to a big attack. */
   restart(): void {
-    this.count = this.next = 0;
+    this.count = this.charge = this.next = 0;
+    this.spent = false;
     this.idle = 0;
   }
 

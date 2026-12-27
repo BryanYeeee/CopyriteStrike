@@ -3,6 +3,7 @@
 import { BufferAttribute, Color, CylinderGeometry, MathUtils, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SwordTrail } from '../../../presentation/SwordTrail';
+import { SHOULDER_HEIGHT } from '../combo/targeting';
 
 const UP = new Vector3(0, 1, 0);
 const _flat = new Vector3();
@@ -105,7 +106,9 @@ export class BatView {
     const { twirl, swing } = this;
     const t = this.time / this.contact;
     const after = Math.max(0, (this.time - this.contact) / (this.duration - this.contact));
-    _flat.subVectors(this.target, feet).setY(0);
+    _flat.subVectors(this.target, feet);
+    const above = _flat.y - SHOULDER_HEIGHT;
+    const tilt = MathUtils.clamp(Math.atan2(above, _flat.setY(0).length()), 0, 0.8);
     this.length = MathUtils.clamp(_flat.length(), SHORTEST, LONGEST);
     _flat.normalize();
     const wound = MathUtils.smoothstep(t, twirl, swing);
@@ -121,6 +124,7 @@ export class BatView {
       this.angle = PAST * (1 - (1 - Math.min(1, after / 0.8)) ** 2.4);
       this.lift = 0.3 * after;
     }
+    this.lift += tilt * Math.max(0, Math.cos(this.angle)); // the whole arc leans up at them
     if (after > 0.75) this.grown = Math.min(this.grown, (1 - after) / 0.25);
   }
 

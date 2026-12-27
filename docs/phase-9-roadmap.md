@@ -165,7 +165,7 @@
 
 **Done when:** J is as complete to play as F: hold LMB for the flurry, and use RMB on whatever F sets up.
 
-*Deviations:* F's big attacks come every 4 of J's beats whatever the sword (`bigEveryJ`), and J pauses for them with the same ring as in F's lead, but round J and on the RMB tile, since RMB is what they set up. RMB pressed early waits for them. F's demon pop is a crack in the ground reaching 30 m, because his demon swings knock high-percent enemies out of any short range. The ball's throw reaches 45 m, to match the flail. Checked by sim tests and frame strips; pointer lock doesn't engage in the in-app browser.
+*Deviations:* F's big attacks come every 4 of J's beats whatever the sword (`bigEveryJ`), and J pauses for them for RMB, which is what they set up. RMB pressed early waits for them. F's demon pop is a crack in the ground reaching 30 m, because his demon swings knock high-percent enemies out of any short range. The ball's throw reaches 45 m, to match the flail. Checked by sim tests and frame strips; pointer lock doesn't engage in the in-app browser.
 
 ### [x] T135 — Bat into grass
 **Read:** §10 ("Bat into grass").
@@ -181,6 +181,8 @@
 - Every pair as J: LMB, RMB, tap and hold.
 - Swap leaders in the middle of combos and big attacks.
 - Bat, 2, snare, then keep going as F with 1.
+
+*Checkpoint 4 changes (the user's calls):* as F, J's big attack needs LMB held; as J, no "Now!" and no ring; F's demon pop starts sooner, goes higher and leaves a longer moment for the bat, which tilts up to meet them; F keeps using his big attacks while LMB and RMB are both held; the hammer grabs from 16 m; bat into grass pulls them in, and pins only while RMB is held; a snared enemy no longer gets the bat's speed back when let go.
 
 ### [ ] T136 — Aww Yeah punch
 **Read:** §11.

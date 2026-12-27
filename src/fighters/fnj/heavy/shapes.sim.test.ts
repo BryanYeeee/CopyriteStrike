@@ -40,7 +40,7 @@ function setup(sword: number, at: [number, number, number] = [0, 0, -3], percent
   run(0.3);
   sim.combat.add(dummy);
   dummy.percent = percent;
-  sim.events.on('combat:hit', (e) => { if (e.ability !== 'curse') hits.push({ ability: e.ability, damage: e.damage }); });
+  sim.events.on('combat:hit', (e) => { if (e.ability !== 'curse') hits.push({ ability: e.ability, damage: e.damage }); moves.push(`hit ${e.ability}`); });
   sim.events.on('ability:used', (e) => moves.push(e.ability + (e.variant ? ':' + e.variant : '')));
   const status = (slot: 'secondary' | 'd2') => sim.fighter.abilityStatus(slot)!;
   const gap = () => Math.hypot(dummy.position.x - sim.fighter.position.x, dummy.position.z - sim.fighter.position.z);
@@ -61,20 +61,20 @@ describe('F’s big attacks', () => {
     it(`put them where J’s RMB wants them, at ${percent} %`, () => {
       const ball = setup(0, [0, 0, -3.5], percent);
       ball.sim.hold('ability.primary');
-      ball.until('fnj.cue:heavy');
-      ball.step();
-      expect(ball.status('secondary')).toMatchObject({ label: 'Now!', active: true });
-      expect(ball.status('d2').label).toBe('Spiky ball');
+      ball.until('hit fnj.yank');
+      expect(ball.moves.some((m) => m.startsWith('fnj.cue'))).toBe(false); // no ring, no prompt
+      expect(ball.status('secondary').label).toBe('Ball');
       ball.run(0.25);
       expect(ball.gap()).toBeCloseTo(1.6, 0);
       expect(ball.dummy.hitstun).toBeGreaterThan(0);
 
       const bat = setup(2, [0, 0, -3.5], percent);
       bat.sim.hold('ability.primary');
-      bat.until('fnj.cue:heavy');
-      bat.run(0.25);
+      bat.until('fnj.crack:blood');
+      let top = 0;
+      bat.run(0.45, () => { top = Math.max(top, bat.dummy.position.y); });
       expect(bat.gap()).toBeLessThan(3.4);
-      expect(bat.dummy.position.y).toBeGreaterThan(0.4);
+      expect(top).toBeGreaterThan(1.5);
       bat.sim.release('ability.primary');
       bat.tap('secondary');
       bat.run(0.5);
@@ -85,7 +85,7 @@ describe('F’s big attacks', () => {
   it('is haste with the night sword, and comes with nobody there', () => {
     const { sim, until, run } = setup(1, [0, 0, 60]);
     sim.hold('ability.primary');
-    until('fnj.cue:heavy');
+    until('fnj.haste:on');
     run(0.05);
     const tags: string[] = [];
     sim.fighter.statusTags(tags);
@@ -101,7 +101,7 @@ describe('F’s big attacks', () => {
       tap('d1');
       expect(sim.fighter.form()).toBe('j');
       run(0.6);
-      expect(moves).toContain('fnj.cue:heavy');
+      expect(moves).toContain(['hit fnj.yank', 'fnj.haste:on', 'fnj.crack:blood'][sword]);
       expect(sim.fighter.form()).toBeNull();
       const before = moves.length;
       run(1);
@@ -126,6 +126,19 @@ describe('F’s big attacks', () => {
 });
 
 describe('RMB by hand', () => {
+  it('has F bring them to the spinning ball while LMB is held too', () => {
+    const { sim, run, moves, gap, hits } = setup(0, [0, 0, -12]);
+    sim.hold('ability.secondary');
+    run(0.2);
+    sim.hold('ability.primary');
+    let nearest = Infinity;
+    run(2.5, () => { nearest = Math.min(nearest, gap()); });
+    expect(moves).toContain('fnj.snare:yank');
+    expect(moves).not.toContain('fnj.ball'); // still spinning
+    expect(nearest).toBeLessThan(2);
+    expect(hits.map((h) => h.ability)).toContain('fnj.spin');
+  });
+
   it('spins the ball wider while held, throws it far, and always gets it back', () => {
     const { sim, dummy, hits, run, status } = setup(0, [0, 0, -2.4]);
     sim.hold('ability.secondary');
@@ -149,7 +162,7 @@ describe('RMB by hand', () => {
   });
 
   it('grabs from afar and hammers, or slams the ground', () => {
-    const { tap, run, hits, dummy } = setup(1, [0, 0, -9], 150);
+    const { tap, run, hits, dummy } = setup(1, [0, 0, -14], 150);
     tap('secondary');
     run(0.55);
     expect(hits[0]).toMatchObject({ ability: 'fnj.hammer', damage: 9 });
@@ -199,27 +212,30 @@ describe('bat into grass', () => {
     return s;
   };
 
-  it('snatches them out of the air, slams them and holds them a while', () => {
-    const { dummy, tap, run, hits, sim, status } = batted();
+  it('snatches them out of the air and pulls them in front of J', () => {
+    const { dummy, tap, run, hits, sim, status, gap } = batted();
     run(0.35);
     expect(dummy.position.y).toBeGreaterThan(1);
+    expect(gap()).toBeGreaterThan(5);
     tap('d2');
-    run(0.8);
-    expect(hits.at(-1)!.ability).toBe('fnj.snare');
-    expect(dummy.position.y).toBeLessThan(0.1);
-    expect(dummy.reel).not.toBeNull();
-    expect(sim.fighter.form()).toBe('j');
-    run(1);
+    run(0.75);
+    expect(hits.at(-1)!.ability).toBe('fnj.yank');
+    expect(gap()).toBeCloseTo(1.6, 0);
     expect(dummy.reel).toBeNull();
+    expect(sim.fighter.form()).toBe('j');
+    run(0.3);
     expect(status('secondary').active).toBe(false);
   });
 
-  it('keeps them down for as long as RMB is held, through a swap to F', () => {
-    const { dummy, tap, run, sim } = batted();
+  it('slams and pins them instead while RMB is held, through a swap to F', () => {
+    const { dummy, tap, run, sim, hits } = batted();
     run(0.3);
     tap('d2');
+    run(0.1); // no need to press both at once
     sim.hold('ability.secondary');
     run(3);
+    expect(hits.at(-1)!.ability).toBe('fnj.snare');
+    expect(dummy.position.y).toBeLessThan(0.1);
     expect(dummy.reel).not.toBeNull();
     tap('d1');
     run(1);
@@ -228,6 +244,23 @@ describe('bat into grass', () => {
     sim.release('ability.secondary');
     run(0.1);
     expect(dummy.reel).toBeNull();
+  });
+
+  it('leaves none of the bat’s speed, or the hits they took pinned, for when they are let go', () => {
+    const { dummy, tap, run, sim } = batted(150);
+    run(0.3);
+    tap('d2');
+    sim.hold('ability.secondary');
+    run(0.8);
+    sim.hold('ability.primary');
+    run(2);
+    sim.release('ability.primary');
+    run(0.6);
+    const at = dummy.position.clone();
+    sim.release('ability.secondary');
+    run(0.5);
+    expect(dummy.reel).toBeNull();
+    expect(dummy.position.distanceTo(at)).toBeLessThan(0.1);
   });
 
   it('only works inside the window and the range', () => {

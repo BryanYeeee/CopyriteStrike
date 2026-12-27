@@ -15,6 +15,14 @@ export class Swings {
 
   get busy(): boolean { return !!this.stroke; }
 
+  /** How long the next swing takes to land. */
+  toLand(table: readonly Stroke[]): number { return contactAt(table[this.next % table.length]!); }
+
+  /** Drops what is left of a swing that has already landed. */
+  cutRecovery(): void {
+    if (this.stroke && this.time >= contactAt(this.stroke) - EPS) this.stroke = null;
+  }
+
   /** `answerAt`: when the first swing should land, if the sword is quick enough. */
   begin(table: readonly Stroke[], answerAt: number): void {
     this.index = this.next % table.length;

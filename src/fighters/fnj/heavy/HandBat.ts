@@ -11,6 +11,8 @@ const _hits: Combatant[] = [];
 /** The follow-through, for the animation only (s). */
 const FOLLOW = 0.42;
 const WATCH = 0.9;
+/** Roughly how fast they fall (m/s²): it only tilts the bat. */
+const FALL = 30;
 
 export class HandBat {
   private phase: 'off' | 'twirl' | 'swing' | 'follow' = 'off';
@@ -43,8 +45,8 @@ export class HandBat {
       if (held || this.time < t.batMin - 1e-9) return false;
       this.phase = 'swing';
       this.time = 0;
-      _at.copy(f.ctx.self.position).addScaledVector(f.forward, t.batReach).y += SHOULDER_HEIGHT;
       const contact = batLift + batSwing, duration = contact + FOLLOW;
+      this.meet(f, contact);
       f.ctx.events.emit('ability:used', {
         ability: 'fnj.big', variant: 'swing', x: _at.x, y: _at.y, z: _at.z, duration: duration / f.rate, charge: contact / duration,
       });
@@ -65,6 +67,20 @@ export class HandBat {
     this.time = 0;
     this.connect(f);
     return true;
+  }
+
+  /** `_at`: where the bat should pass, tilted up to meet someone in the air. */
+  private meet(f: BigFrame, contact: number): void {
+    const { ctx } = f;
+    const { batReach, batArc } = f.heavy.flurry;
+    _hand.copy(ctx.self.position).y += SHOULDER_HEIGHT;
+    const c = sweep(ctx, _hand, f.forward as Vector3, batReach + 1, batArc, _hits)[0];
+    _hits.length = 0;
+    _at.copy(_hand).addScaledVector(f.forward, batReach);
+    if (!c) return;
+    const time = contact / f.rate;
+    const feet = c.position.y + (c.grounded ? 0 : c.velocity.y * time - FALL / 2 * time * time);
+    if (feet > ctx.self.position.y) _at.y += feet - ctx.self.position.y;
   }
 
   private connect(f: BigFrame): void {

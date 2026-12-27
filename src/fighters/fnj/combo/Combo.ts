@@ -45,6 +45,11 @@ export class Combo implements AbilityModule {
   private due = false;
   /** Swings F still owes J's hand-aimed attack. */
   private owed = 0;
+  /** Swings of his own beside J's hand-aimed attack, since his last big one. */
+  private solo = 0;
+  private wasByHand = false;
+  /** How long LMB has been down (s). */
+  private heldFor = 0;
   private buffered = false;
   private readonly state: AbilityStatus = { label: 'Slash', icon: SLASH, active: false, cooldown: 0 };
 
@@ -66,8 +71,8 @@ export class Combo implements AbilityModule {
   /** F is setting someone up for J: an early RMB waits for them. */
   get serving(): boolean { return this.bigs.byF && this.bigs.pending; }
 
-  /** The moment to press 2, or RMB as J. */
-  get cue(): 'pair' | 'heavy' | null { return !this.bigs.cue ? null : this.bigs.byF ? 'heavy' : 'pair'; }
+  /** The moment to press 2. */
+  get swapCue(): boolean { return this.bigs.cue && !this.bigs.byF; }
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
     const { beat, bigs, state, strikes, swings, tuning: t } = this;
@@ -90,7 +95,10 @@ export class Combo implements AbilityModule {
       bigs.answer();
       this.due = false;
     }
-    if (heavy.byHand) bigs.setup.end(); // J's own move is what it was for
+    this.heldFor = button.held ? this.heldFor + dt : 0;
+    if (heavy.byHand && !this.wasByHand) bigs.setup.end(); // J's own move is what it was for
+    this.wasByHand = heavy.byHand;
+    if (!heavy.byHand) this.solo = 0;
     const canAttack = ATTACK_STATES.includes(ctx.motor.snapshot.stateId) && ctx.gate.allows('combo');
     if (!canAttack) {
       this.buffered = false;
@@ -101,6 +109,7 @@ export class Combo implements AbilityModule {
     // A big attack has the stage to itself, and a moment after.
     const free = !beat.stroke && !bigs.pending && !bigs.cue && (duo.jLeads || !swings.busy) && !arsenal.swapping && !heavy.busy;
     if (canAttack && free && (button.held || this.buffered)) this.begin(ctx, duo);
+    if (this.due) swings.cutRecovery(); // his big attack is worth more
     if (canAttack && !swings.busy && !arsenal.swapping && !bigs.active) this.swing(ctx, heavy, duo.jLeads && button.held);
     if (canAttack && heavy.pinned && button.held && !bigs.active) this.pelt(ctx, heavy.pinned);
     // The stroke's last tick counts too, or the facing would drop a tick between strokes.
@@ -114,7 +123,7 @@ export class Combo implements AbilityModule {
     state.label = duo.jLeads ? 'Punch' : 'Slash';
     state.icon = duo.jLeads ? FIST : SLASH;
     const every = this.bigEvery(duo.jLeads);
-    state.progress = beat.count ? ((beat.count - 1) % every + 1) / every : undefined;
+    state.progress = beat.charge ? Math.min(1, beat.charge / every) : undefined;
   }
 
   private bigEvery(jLeads: boolean): number {
@@ -129,7 +138,7 @@ export class Combo implements AbilityModule {
     this.buffered = false;
     const byJ = this.jLed = duo.jLeads;
     const gap = !byJ && pairId === 'demon' ? this.heavy.demon.punchGap : 0;
-    beat.begin(byJ ? J_STROKES : F_STROKES[pairId], t.partnerDelay, this.bigEvery(byJ), !byJ, gap);
+    beat.begin(byJ ? J_STROKES : F_STROKES[pairId], t.partnerDelay, this.bigEvery(byJ), !byJ, gap, byJ || this.heldFor >= t.holdTime);
     // He goes after whoever he is already fighting, so one launch doesn't end the combo.
     this.footwork.begin(strikes.mark || this.bigs.setup.struck ? t.chaseLunge : t.lunge);
     this.engage(ctx);
@@ -161,6 +170,7 @@ export class Combo implements AbilityModule {
       return;
     }
     if (this.state.active && this.jLed && beat.stroke) {
+      if (swings.toLand(table) > beat.toBig) return; // too slow a sword to fit one in before it
       const first = beat.count === 1;
       if (first) swings.restart();
       swings.begin(table, first ? contactAt(beat.stroke) + this.tuning.partnerDelay * lengthOf(beat.stroke) : 0);
@@ -173,9 +183,15 @@ export class Combo implements AbilityModule {
       if (heavy.struck) strikes.follow(heavy.struck, this.tuning);
     }
     if (!this.owed && !(wanted && heavy.byHand)) return;
-    this.owed = Math.max(0, this.owed - 1);
     this.jLed = true;
     this.engage(ctx);
+    // J keeps his ball or bat going with both buttons held, and F serves him.
+    if (heavy.byHand && ++this.solo > this.tuning.bigEveryHeld) {
+      this.solo = 0;
+      this.due = true;
+      return;
+    }
+    this.owed = Math.max(0, this.owed - 1);
     swings.begin(table, 0);
   }
 
@@ -207,7 +223,7 @@ export class Combo implements AbilityModule {
     swings.settle();
     const { seeking } = bigs;
     if (seeking) bigs.offer(this.findBig(seeking, bigs.byF));
-    bigs.update(this.frame!, t.swapPause, dt);
+    bigs.update(this.frame!, bigs.byF && pairId === 'demon' ? this.heavy.flurry.popPause : t.swapPause, dt);
     // Held, the next stroke follows at once: ending here would drop the facing and the ball for a tick.
     if (held || this.due || this.owed || beat.busy || swings.busy || bigs.active || bigs.cue) return;
     state.active = false;
@@ -266,8 +282,8 @@ export class Combo implements AbilityModule {
     this.orbit.reset();
     this.strikes.mark = null;
     this.strikes.pairId = 'grass';
-    this.owed = 0;
-    this.buffered = false;
+    this.owed = this.solo = this.heldFor = 0;
+    this.wasByHand = this.buffered = false;
     this.state.progress = undefined;
   }
 

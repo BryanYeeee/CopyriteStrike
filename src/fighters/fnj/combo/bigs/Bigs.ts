@@ -1,10 +1,10 @@
-// The partner's big attacks, one per sword, the set-up they leave, and the pause that says "now"
-// (§7.4, §10): 2 after J's, RMB after F's.
+// The partner's big attacks, one per sword, the set-up they leave, and the pause after
+// (§7.4, §10): for 2 after J's, for RMB after F's.
 import { Vector3 } from 'three';
 import type { Combatant } from '../../../../combat/types';
 import type { PairId } from '../../arsenal/pairs';
 import type { HeavyMove } from '../../heavy/HeavyMove';
-import { aheadOfF, aheadOfJ } from './aheadOfF';
+import { aheadOfF } from './aheadOfF';
 import { Bat } from './Bat';
 import type { Big, BigFrame } from './Big';
 import { Cast } from './Cast';
@@ -74,8 +74,9 @@ export class Bigs {
     this.window = Math.max(0, this.window - seconds);
     if (!this.big.update(f) || !this.flail.drags) return;
     this.window = pause;
-    (this.byF ? aheadOfJ : aheadOfF)(f.ctx, f.duo, f.forward, 0, _spot);
-    f.ctx.events.emit('ability:used', { ability: 'fnj.cue', variant: this.byF ? 'heavy' : this.pair, x: _spot.x, y: _spot.y, z: _spot.z, duration: pause });
+    if (this.byF) return; // J needs no telling (the user's call)
+    aheadOfF(f.ctx, f.duo, f.forward, 0, _spot);
+    f.ctx.events.emit('ability:used', { ability: 'fnj.cue', variant: this.pair, x: _spot.x, y: _spot.y, z: _spot.z, duration: pause });
   }
 
   /** The swap has been made, or the moment is over. */
