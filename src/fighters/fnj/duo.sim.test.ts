@@ -10,7 +10,6 @@ import { jchrist } from '../jchrist/definition';
 import { findFighter } from '../registry';
 import { PAIRS } from './arsenal/pairs';
 import { fnj } from './definition';
-import { follow } from './duo/formation';
 
 beforeAll(async () => { await RAPIER.init(); });
 
@@ -28,8 +27,7 @@ function setup(distance = 1.2, wall = false, teamId = 'enemy') {
     sim.input.release(code);
     sim.step();
   }
-  const partner = () => sim.motor.snapshot.attachPoint?.clone()
-    ?? follow(sim.fighter.position, sim.fighter.facingYaw, new Vector3());
+  const partner = () => sim.motor.snapshot.attachPoint!.clone();
   const present = () => {
     const view = fnj.createPresenter({ def: fnj, store: sim.store, events: sim.events, tuning: sim.motor.baseTuning });
     return { view, draw: () => view.update(sim.motor.interpolate(1), SIM_DT) };
@@ -135,7 +133,7 @@ for (const j of [false, true]) {
     if (j) { tap('Digit1'); sim.run(0.5); }
     expect(sim.fighter.height).toBeCloseTo(j ? 1.24 : 2);
     expect(sim.fighter.abilityStatus('primary')?.label).toBe(j ? 'Punch' : 'Slash');
-    const slot = partner();
+    let slot = partner();
     const pair = j ? ['fnj.punch', 'fnj.slash'] : ['fnj.slash', 'fnj.punch'];
     tap('KeyQ');
     expect(hits).toHaveLength(0);
@@ -144,6 +142,7 @@ for (const j of [false, true]) {
     sim.run(0.5);
     expect(hits).toEqual(pair);
     expect(dummy.percent).toBe(11);
+    slot = partner(); // facing the camera now
     for (let i = 0; i < 4; i++) {
       tap('KeyQ');
       sim.run(0.8, () => expect(partner().distanceTo(slot)).toBeLessThan(0.01));
@@ -173,30 +172,6 @@ it('gives the elastic punch extra reach, cancels on launch and restores F on res
   sim.fighter.respawn();
   expect(sim.fighter.height).toBe(2);
   expect(sim.fighter.form()).toBeNull();
-  expect(sim.motor.snapshot.attachPoint).toBeNull();
-});
-
-it('renders both partners through a switch, a strike and a reset', () => {
-  const { sim, tap, present } = setup();
-  const { view, draw } = present();
-  draw();
-  const hand = new Vector3();
-  const f = view.getSocket('chest', hand).y;
-  tap('Digit1');
-  sim.run(0.21, draw);
-  const midway = view.getSocket('chest', hand).clone();
-  expect(Math.hypot(midway.x, midway.z)).toBeGreaterThan(0.45);
-  sim.run(0.32, draw);
-  expect(Math.abs(view.getSocket('chest', hand).x)).toBeLessThan(0.1);
-  expect(view.getSocket('chest', hand).y).toBeLessThan(f);
-  tap('KeyQ');
-  sim.run(0.13, draw);
-  expect(view.getSocket('handR', hand).z).toBeLessThan(-0.5);
-  sim.fighter.respawn();
-  sim.run(0.4, draw);
-  expect(view.getSocket('chest', hand).y).toBeCloseTo(f, 1);
-  view.dispose();
-  fnj.createPortraitSubject(2).dispose();
 });
 
 it('grows J’s fist during the windup, before the arm extends, and relaxes on interruption', () => {
@@ -216,23 +191,6 @@ it('grows J’s fist during the windup, before the arm extends, and relaxes on i
   sim.run(0.1, draw);
   expect(hand.scale.x).toBe(1);
   view.dispose();
-});
-
-it('winds up immediately, releases after the opener and queues switching until both hit', () => {
-  const { sim, tap, hits } = setup();
-  const moves: string[] = [];
-  sim.events.on('ability:used', e => moves.push(e.ability));
-  tap('KeyQ');
-  sim.run(0.2);
-  tap('Digit1');
-  expect(moves).toEqual(['fnj.slash', 'fnj.windup']);
-  expect(hits).toEqual(['fnj.slash']);
-  sim.run(0.14);
-  expect(moves).toEqual(['fnj.slash', 'fnj.windup', 'fnj.punch']);
-  expect(sim.fighter.form()).toBeNull();
-  sim.run(0.16);
-  expect(hits).toHaveLength(2);
-  expect(sim.fighter.form()).toBe('j');
 });
 
 it('faces together at sprint speed and in the air, and frames both around the Tab pivot', () => {

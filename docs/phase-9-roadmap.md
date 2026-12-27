@@ -43,7 +43,7 @@
 
 *Deviation:* pointer lock wasn't tried in the in-app browser; play was checked by sim tests and still previews.
 
-### [ ] T125 — Formation, the camera swap and the pivot
+### [x] T125 — Formation, the camera swap and the pivot
 **Read:** §4, §5; movement-system.md §11 (camera).
 **Scope:**
 - `duo/formation.ts` (pure: the symmetric slot, lane yaws, the running blend) and `PartnerBody` (own-pace catch-up, leash, `constrain`, `attachPoint` every tick).
@@ -54,6 +54,8 @@
 **Tests:** §18 "Formation" and "Swap".
 
 **Done when:** turning on the spot pivots on the one you control; the other stands angled 45° out; pressing 1 swings the camera 45° onto the other one and neither of them moves a step.
+
+*Deviation:* beside a wall, a swap may shift the bigger body up to 0.12 m to fit. Pointer lock would not engage in the in-app browser, so movement was checked by sim tests and the swap through the live HUD and camera.
 
 ### [ ] T126 — The jolly run, faces and J's hand launch
 **Read:** §6; visual-direction.md §9, §10.

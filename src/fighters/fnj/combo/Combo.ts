@@ -26,10 +26,11 @@ export class Combo implements AbilityModule {
   private tuning!: ComboTuning;
   private offReset!: () => void;
   private readonly forward = new Vector3();
-  private queued = false;
   private target: Combatant | null = null;
   private mark = 0;
   private elapsed = 0;
+  /** Who led when this one began: the roles hold even if the player swaps in the middle. */
+  private jLed = false;
   // Hold timings through the swing so a panel edit cannot skip or repeat a hit.
   private windup = 0;
   private delay = 0;
@@ -44,9 +45,11 @@ export class Combo implements AbilityModule {
     });
   }
 
-  /** A contact is still to come, so a swap has to wait. */
-  get striking(): boolean {
-    return this.state.active && this.elapsed < this.delay + this.windup;
+  get attacking(): boolean { return this.state.active; }
+
+  /** The leader hasn't hit yet, so a swap has to wait. */
+  get contactPending(): boolean {
+    return this.state.active && this.elapsed < this.windup;
   }
 
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
@@ -61,11 +64,9 @@ export class Combo implements AbilityModule {
     state.icon = duo.jLeads ? FIST : SLASH;
 
     const canAttack = ATTACK_STATES.includes(motor.snapshot.stateId) && ctx.gate.allows('combo');
-    if (!canAttack) this.queued = false;
-    else if (duo.swapping && button.pressed) this.queued = true;
     if (!canAttack && state.active) this.cancel(ctx);
-    if (!state.active && !duo.swapping && canAttack && (button.pressed || button.held || this.queued)) {
-      this.queued = false;
+    if (!state.active && canAttack && (button.pressed || button.held)) {
+      this.jLed = duo.jLeads;
       this.elapsed = 0;
       this.windup = t.windup;
       this.delay = t.delay;
@@ -80,13 +81,13 @@ export class Combo implements AbilityModule {
 
   private advance(ctx: AbilityContext, duo: Duo, dt: number): void {
     const { windup, delay, recovery, state } = this;
-    ctx.motor.face(yawFromDirection(this.forward.x, this.forward.z));
+    if (duo.jLeads === this.jLed) ctx.motor.face(yawFromDirection(this.forward.x, this.forward.z));
     const before = this.elapsed;
     this.elapsed += dt;
     if (before === 0) {
       this.strike(ctx, duo, false, false);
       ctx.events.emit('ability:used', {
-        ability: 'fnj.windup', variant: duo.jLeads ? 'slash' : 'punch', duration: delay,
+        ability: 'fnj.windup', variant: this.jLed ? 'slash' : 'punch', duration: delay,
       });
     }
     if (before < delay && this.elapsed >= delay) this.strike(ctx, duo, true, false);
@@ -101,10 +102,10 @@ export class Combo implements AbilityModule {
   }
 
   private strike(ctx: AbilityContext, duo: Duo, assist: boolean, contact: boolean): void {
-    const punch = assist !== duo.jLeads;
+    const punch = assist !== this.jLed;
     const t = this.tuning;
     const reach = punch ? t.fistReach : t.swordReach;
-    _origin.copy(assist ? duo.partner : ctx.self.position).y += punch ? SHOULDER_HEIGHT : SWORD_HEIGHT;
+    _origin.copy(punch === duo.jLeads ? ctx.self.position : duo.partner.position).y += punch ? SHOULDER_HEIGHT : SWORD_HEIGHT;
     const best = this.pick(ctx, reach, punch ? 0.72 : 0.35, assist);
     if (best) {
       _point.copy(best.position).y += Math.min(best.height * 0.6, _origin.y - best.position.y + 0.35);
@@ -169,7 +170,7 @@ export class Combo implements AbilityModule {
 
   reset(): void {
     this.forget();
-    this.state.active = this.queued = false;
+    this.state.active = false;
     this.state.cooldown = 0;
     this.state.progress = undefined;
   }

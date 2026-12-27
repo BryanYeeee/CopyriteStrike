@@ -8,7 +8,7 @@ const _dir = new Vector3();
 
 export class JView extends Actor {
   constructor() {
-    super(makeJ(), 0.05);
+    super(makeJ(), 0.05, 0xffcb39);
     this.rig.root.name = 'J';
   }
 

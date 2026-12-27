@@ -1,6 +1,6 @@
 // Places both bodies and hands them their events. The poses live in FView and JView.
 import { Group, Vector3 } from 'three';
-import { angleDelta } from '../../../core/math';
+import { angleDelta, moveToward } from '../../../core/math';
 import type { GameEvents } from '../../../core/events';
 import type { MotorSnapshot } from '../../../movement/types';
 import { yawFromDirection } from '../../../movement/states/common';
@@ -9,16 +9,22 @@ import { SwordTrail } from '../../../presentation/SwordTrail';
 import { animationSection, type AnimationTuning } from '../../../presentation/tuning';
 import type { CharacterPresenter, PresenterContext } from '../../types';
 import { findPair, PAIRS } from '../arsenal/pairs';
-import { follow } from '../duo/formation';
+import { fanAt, laneYaw, REST, sideOf, slot } from '../duo/formation';
 import { FView } from './FView';
 import { JView } from './JView';
 
 const _dir = new Vector3();
-const _offset = new Vector3();
 const _side = new Vector3();
 const _destination = new Vector3();
 const SELECT_SPACING = 0.48;
 const BLADE_LENGTH = 1.47;
+const FOLLOW_SHARPNESS = 40;
+const TURN_SHARPNESS = 26;
+const FAN_TIME = 0.18;
+/** Beyond this the partner was moved, not run (m). */
+const SNAP_DISTANCE = 6;
+/** Moving this much faster or slower than the leader, the partner looks where it runs (m/s). */
+const SCAMPER = 2.5;
 
 export class DuoPresenter implements CharacterPresenter {
   readonly root = new Group();
@@ -28,10 +34,9 @@ export class DuoPresenter implements CharacterPresenter {
   private readonly anim: AnimationTuning;
   private readonly unsubscribe: () => void;
   private jLeads = false;
-  private walk = 1;
-  private walkDuration = 0;
   private readonly partnerFeet = new Vector3();
-  private rejoining = false;
+  private readonly lastFeet = new Vector3();
+  private fan = 1;
   private initialized = false;
 
   constructor(ctx: PresenterContext) {
@@ -55,10 +60,11 @@ export class DuoPresenter implements CharacterPresenter {
         return;
       case 'fnj.lead':
         this.setRemoteForm(e.variant ?? null);
-        this.walkDuration = e.duration ?? 0;
-        this.walk = this.walkDuration > 0 ? 0 : 1;
-        if (!this.walkDuration) this.initialized = false;
-        this.stop();
+        if (e.duration) (this.jLeads ? this.j : this.f).takeLead();
+        else {
+          this.initialized = false;
+          this.stop();
+        }
         return;
       case 'fnj.cancel':
         this.stop();
@@ -75,52 +81,67 @@ export class DuoPresenter implements CharacterPresenter {
     this.j.stop();
   }
 
-  setRemoteForm(form: string | null): void { this.jLeads = form === 'j'; }
+  setRemoteForm(form: string | null): void {
+    const j = form === 'j';
+    if (j === this.jLeads) return;
+    // Nobody moves: the old leader is the partner from where they stand.
+    this.partnerFeet.copy((this.jLeads ? this.j : this.f).rig.root.position);
+    this.lastFeet.copy(this.partnerFeet);
+    this.jLeads = j;
+  }
 
   update(snap: MotorSnapshot, dt: number, selectionBlend = 0): void {
     const lead = this.jLeads ? this.j : this.f;
     const partner = this.jLeads ? this.f : this.j;
-    const a = lead.rig.root.position, b = partner.rig.root.position;
+    const a = lead.rig.root, b = partner.rig.root;
+    const side = sideOf(this.jLeads);
     const yaw = snap.facingYaw;
-    // Ease in and out of a slot that cover or a slope has moved.
-    const target = snap.attachPoint ?? follow(snap.position, yaw, _destination);
     const feet = this.partnerFeet;
-    const easing = this.initialized && (snap.attachPoint || this.rejoining) && feet.distanceTo(target) < 12;
-    feet.lerp(target, easing ? 1 - Math.exp(-32 * dt) : 1);
-    this.rejoining = !!easing && feet.distanceToSquared(target) > 1e-4;
-    this.initialized = true;
-    a.copy(snap.position);
-    b.copy(feet);
-    let leadYaw = yaw, partnerYaw = yaw, step = 0;
-
-    if (this.walk < 1) {
-      // Opposite semicircles between the two moving slots. The new leader
-      // starts at the old follow position, so neither model pops on switch.
-      this.walk = Math.min(1, this.walk + dt / this.walkDuration);
-      const angle = Math.PI * this.walk;
-      const sin = Math.sin(angle), cos = Math.cos(angle);
-      _offset.subVectors(b, a);
-      _side.set(-_offset.z, 0, _offset.x);
-      a.addScaledVector(_offset, (1 + cos) / 2).addScaledVector(_side, sin / 2);
-      b.addScaledVector(_offset, -(1 + cos) / 2).addScaledVector(_side, -sin / 2);
-      _dir.copy(_offset).multiplyScalar(-sin).addScaledVector(_side, cos);
-      const turn = Math.min(1, this.walk * 6, (1 - this.walk) * 6);
-      leadYaw += turn * angleDelta(leadYaw, yawFromDirection(_dir.x, _dir.z));
-      partnerYaw += turn * angleDelta(partnerYaw, yawFromDirection(-_dir.x, -_dir.z));
-      step = turn * Math.min(10, Math.PI * _offset.length() / this.walkDuration);
+    const target = snap.attachPoint ?? slot(snap.position, yaw, side, REST.spacing, REST.lane, _destination);
+    const fresh = !this.initialized || feet.distanceTo(target) > SNAP_DISTANCE;
+    if (fresh) feet.copy(target);
+    else {
+      // The slot moves in sim ticks. Carry the partner along with the leader between them.
+      feet.addScaledVector(snap.velocity, dt).lerp(target, 1 - Math.exp(-FOLLOW_SHARPNESS * dt));
     }
+    if (!snap.grounded) feet.y = snap.position.y;
+    if (fresh) this.lastFeet.copy(feet);
+    const speed = Math.hypot(snap.velocity.x, snap.velocity.z);
+    _dir.subVectors(feet, this.lastFeet).setY(0);
+    const stride = dt > 0 ? _dir.length() / dt : 0;
+    this.lastFeet.copy(feet);
+    const attacking = this.f.attacking || this.j.attacking;
+    this.fan = moveToward(this.fan, attacking ? 1 : fanAt(speed), dt / FAN_TIME);
+    let leadYaw = yaw;
+    let partnerYaw = laneYaw(yaw, side, REST.lane, this.fan);
+    // Scampering round after a turn, it looks where it runs.
+    if (snap.grounded && !attacking && stride > SCAMPER && Math.abs(stride - speed) > SCAMPER) {
+      partnerYaw = yawFromDirection(_dir.x, _dir.z);
+    }
+    const turn = fresh ? 1 : 1 - Math.exp(-TURN_SHARPNESS * dt);
+    leadYaw = this.bodyYaw(lead, leadYaw, turn);
+    partnerYaw = this.bodyYaw(partner, partnerYaw, turn);
+    this.initialized = true;
+    a.position.copy(snap.position);
+    b.position.copy(feet);
 
     if (selectionBlend > 0) {
       // Move the roots equally around the camera pivot.
       _side.set(Math.cos(yaw), 0, -Math.sin(yaw));
-      a.lerp(_destination.copy(snap.position).addScaledVector(_side, -SELECT_SPACING), selectionBlend);
-      b.lerp(_destination.copy(snap.position).addScaledVector(_side, SELECT_SPACING), selectionBlend);
+      a.position.lerp(_destination.copy(snap.position).addScaledVector(_side, -side * SELECT_SPACING), selectionBlend);
+      b.position.lerp(_destination.copy(snap.position).addScaledVector(_side, side * SELECT_SPACING), selectionBlend);
       leadYaw += selectionBlend * angleDelta(leadYaw, yaw);
       partnerYaw += selectionBlend * angleDelta(partnerYaw, yaw);
     }
-    lead.update(snap, dt, this.anim, leadYaw, step);
-    partner.update(snap, dt, this.anim, partnerYaw, step);
+    lead.update(snap, dt, this.anim, leadYaw, speed);
+    partner.update(snap, dt, this.anim, partnerYaw, stride);
     this.trail.update(dt, this.f.sweeping, this.f.blade, BLADE_LENGTH);
+  }
+
+  /** Each body turns on its own, so a swap never spins one of them. */
+  private bodyYaw(body: FView | JView, wanted: number, share: number): number {
+    body.yaw += angleDelta(body.yaw, wanted) * share;
+    return body.yaw;
   }
 
   getSocket(name: Socket, out: Vector3): Vector3 {

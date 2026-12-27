@@ -1,9 +1,22 @@
 import { defineSection, num, type SectionValues } from '../../config/params';
 
+export const formationSection = defineSection({
+  id: 'formation', label: 'Formation', scope: 'fighter', order: 49, collapsed: true,
+  params: {
+    spacing: num('Spacing', 1.2, 0.8, 2.5, 0.05, 'm'),
+    laneAngle: num('Lane angle', 45, 0, 90, 1, '°'),
+    fanTime: num('Angle opens or closes in', 0.18, 0, 0.6, 0.01, 's'),
+    catchUp: num('Partner catch-up speed', 20, 5, 40, 0.5, 'm/s'),
+    leash: num('Snap back beyond', 8, 3, 20, 0.5, 'm'),
+    jLift: num('View height as J', -0.75, -1.2, 0.5, 0.05, 'm'),
+  },
+});
+export type FormationTuning = SectionValues<typeof formationSection>;
+
 export const swapSection = defineSection({
   id: 'swap', label: 'Swap (1)', scope: 'fighter', order: 50, collapsed: true,
   params: {
-    swapTime: num('Walk to switch', 0.46, 0.2, 0.9, 0.02, 's', { applies: 'next-action' }),
+    turnTime: num('Camera turn', 0.22, 0, 0.8, 0.01, 's'),
   },
 });
 export type SwapTuning = SectionValues<typeof swapSection>;

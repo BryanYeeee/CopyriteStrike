@@ -1,62 +1,126 @@
 // Who leads, and where the partner stands. Runs before every other module.
-import { Vector3 } from 'three';
+import { MathUtils, Vector3 } from 'three';
 import type { ButtonState } from '../../../input/actions';
+import { yawFromDirection } from '../../../movement/states/common';
 import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
 import type { Combo } from '../combo/Combo';
 import { SWAP } from '../icons';
-import { swapSection, type SwapTuning } from '../tuning';
-import { constrain, follow, J_BODY } from './formation';
+import { formationSection, swapSection, type FormationTuning, type SwapTuning } from '../tuning';
+import { J_BODY, laneYaw, sideOf } from './formation';
+import { PartnerBody } from './PartnerBody';
+
+const SWAP_STATES = ['ground', 'air', 'slide'];
+const ROLLS = ['roll', 'airRoll'];
+const REFUSED_TIME = 0.6;
+/** How far toward the old leader a bigger body may shift to clear a wall (m). */
+const NUDGE = 0.12;
+const _from = new Vector3();
+const _to = new Vector3();
 
 export class Duo implements AbilityModule {
   readonly id = 'fnj.duo';
   jLeads = false;
-  /** The partner's feet. */
-  readonly partner = new Vector3();
-  private tuning!: SwapTuning;
+  readonly partner = new PartnerBody();
+  private formation!: FormationTuning;
+  private swap!: SwapTuning;
   private offReset!: () => void;
   private queued = false;
-  private walkLeft = 0;
+  private turning = 0;
+  private refused = 0;
+  private readonly drop = (): void => { this.queued = false; };
+  private readonly shift = { shoulder: 0, up: 0, centred: true };
   private readonly state: AbilityStatus = { label: 'Be J', icon: SWAP, active: false, cooldown: 0 };
 
   init(ctx: AbilityContext): void {
-    this.tuning = ctx.tuning.register(swapSection, { owner: ctx.def.id });
+    this.formation = ctx.tuning.register(formationSection, { owner: ctx.def.id });
+    this.swap = ctx.tuning.register(swapSection, { owner: ctx.def.id });
     this.offReset = ctx.events.on('combat:reset', ({ target }) => {
-      if (target === ctx.self.id) this.announce(ctx);
+      if (target === ctx.self.id) this.announce(ctx, 0);
     });
   }
 
-  get swapping(): boolean { return this.walkLeft > 0; }
-
   fixedUpdate(ctx: AbilityContext, button: Readonly<ButtonState>, dt: number): void {
     const { motor, self } = ctx;
-    this.walkLeft = Math.max(0, this.walkLeft - dt);
-    if (!this.walkLeft && button.pressed) this.queued = true;
-    // Let both partners finish contact before trading places.
-    if (this.queued && !ctx.module<Combo>('fnj.combo')?.striking) {
-      this.queued = false;
-      if (motor.resizeBody(this.jLeads ? ctx.def.body : J_BODY)) {
-        this.jLeads = !this.jLeads;
-        this.walkLeft = this.tuning.swapTime;
-        this.state.label = this.jLeads ? 'Be F' : 'Be J';
-        this.announce(ctx);
-      }
+    const combo = ctx.module<Combo>('fnj.combo');
+    this.turning = Math.max(0, this.turning - dt);
+    this.refused = Math.max(0, this.refused - dt);
+    if (button.pressed) {
+      this.queued = true;
+      // Being launched drops the press.
+      ctx.gate.begin('swap', this.drop);
     }
-    this.state.active = this.swapping;
-    follow(self.position, self.facingYaw, this.partner);
-    motor.attachPoint = constrain(ctx, this.partner) ? this.partner : null;
+    const { stateId } = motor.snapshot;
+    // A roll is waited out.
+    if (!SWAP_STATES.includes(stateId) && !ROLLS.includes(stateId)) this.queued = false;
+    let yaw = self.facingYaw;
+    if (this.queued && ctx.gate.allows('swap') && !combo?.contactPending) {
+      this.queued = false;
+      yaw = this.trade(ctx, yaw);
+    }
+    if (!this.queued) ctx.gate.end('swap');
+    const body = this.jLeads ? ctx.def.body : J_BODY;
+    this.partner.update(ctx, yaw, sideOf(this.jLeads), body.radius, !!combo?.attacking, this.formation, dt);
+    motor.attachPoint = this.partner.position;
+    this.state.active = this.turning > 0;
+    this.state.label = this.refused ? 'No room' : this.jLeads ? 'Be F' : 'Be J';
   }
 
-  private announce(ctx: AbilityContext): void {
-    ctx.events.emit('ability:used', { ability: 'fnj.lead', variant: this.jLeads ? 'j' : 'f', duration: this.walkLeft });
+  /** The motor moves into the partner's body, where it stands. Returns the leader's yaw. */
+  private trade(ctx: AbilityContext, yaw: number): number {
+    const { motor, self, intents } = ctx;
+    const side = sideOf(this.jLeads);
+    const lane = MathUtils.degToRad(this.formation.laneAngle);
+    const dims = this.jLeads ? ctx.def.body : J_BODY;
+    _from.copy(self.position);
+    // A capsule on a slope touches it uphill of its feet, so it rests a little higher.
+    _to.copy(this.partner.position);
+    _to.y += dims.radius * (1 / Math.max(0.5, this.partner.groundY) - 1);
+    motor.teleport(_to, true);
+    let fits = motor.resizeBody(dims);
+    if (!fits) {
+      const gap = Math.hypot(_from.x - _to.x, _from.z - _to.z);
+      if (gap > 0) _to.lerp(_from, Math.min(1, NUDGE / gap));
+      motor.teleport(_to, true);
+      fits = motor.resizeBody(dims);
+    }
+    if (!fits) {
+      motor.teleport(_from, true);
+      this.refused = REFUSED_TIME;
+      return yaw;
+    }
+    this.jLeads = !this.jLeads;
+    this.partner.place(_from, yaw);
+    const next = laneYaw(yaw, side, lane);
+    motor.face(next);
+    const look = intents.cameraForward;
+    ctx.events.emit('camera:lookTurn', {
+      yaw: laneYaw(yawFromDirection(look.x, look.z), side, lane),
+      pitch: Math.asin(MathUtils.clamp(look.y, -1, 1)), delay: 0, time: this.swap.turnTime,
+    });
+    this.turning = this.swap.turnTime;
+    this.announce(ctx, this.swap.turnTime);
+    return next;
+  }
+
+  /** `duration` 0 is a reset, not a swap. */
+  private announce(ctx: AbilityContext, duration: number): void {
+    ctx.events.emit('ability:used', { ability: 'fnj.lead', variant: this.jLeads ? 'j' : 'f', duration });
   }
 
   status(): AbilityStatus { return this.state; }
   statusTag(): string { return this.jLeads ? 'J LEADS' : 'F LEADS'; }
   hudForm(): string | null { return this.jLeads ? 'j' : null; }
 
+  /** Turn about the one you control, not the empty space beside them. */
+  cameraShift(): Readonly<{ shoulder: number; up: number; centred: boolean }> {
+    this.shift.up = this.jLeads ? this.formation.jLift : 0;
+    return this.shift;
+  }
+
   reset(): void {
     this.jLeads = this.queued = this.state.active = false;
-    this.walkLeft = 0;
+    this.turning = this.refused = 0;
+    this.partner.reset();
     this.state.label = 'Be J';
   }
 

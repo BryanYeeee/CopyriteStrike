@@ -9,7 +9,7 @@ export class FView extends Actor {
   readonly blade = new SwordView();
 
   constructor() {
-    super(makeF(), 0.085);
+    super(makeF(), 0.085, 0x49dbff);
     this.rig.root.name = 'F';
     this.blade.equip(PAIRS[0].model);
     this.rig.mount('handR', this.blade);

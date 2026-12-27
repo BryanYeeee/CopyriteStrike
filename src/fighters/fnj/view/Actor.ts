@@ -1,15 +1,20 @@
 // What F's and J's bodies share: the stride, and one strike's timeline.
-import { MathUtils, Vector3 } from 'three';
+import { MathUtils, SkinnedMesh, Vector3, type MeshStandardMaterial } from 'three';
 import { angleDelta } from '../../../core/math';
 import type { MotorSnapshot } from '../../../movement/types';
 import { yawFromDirection } from '../../../movement/states/common';
-import { clearPose, createPose } from '../../../presentation/pose';
+import { addJoint, clearPose, createPose } from '../../../presentation/pose';
 import { legs, POSES, type PoseFn } from '../../../presentation/poses';
 import type { ProceduralRig } from '../../../presentation/ProceduralRig';
 import type { AnimationTuning } from '../../../presentation/tuning';
 
 const _dir = new Vector3();
 const X = new Vector3(1, 0, 0);
+/** Slower than this, the partner is standing (m/s). */
+const STEP_SPEED = 0.6;
+const CUE_TIME = 0.3;
+const CUE_NOD = 0.3;
+const CUE_GLOW = 0.55;
 
 /** Where a strike is, sampled once per frame. */
 export interface Stroke {
@@ -26,6 +31,8 @@ export interface Stroke {
 export abstract class Actor {
   readonly aim = new Vector3();
   sweeping = false;
+  /** Where the body faces before a strike turns it. */
+  yaw = 0;
   protected readonly pose = createPose();
   private readonly input = { phase: 0, speed: 0, time: 0 };
   private readonly stroke: Stroke = { up: 0, down: 1, load: 0, weight: 0, swing: 0 };
@@ -34,9 +41,26 @@ export abstract class Actor {
   private windup = 0;
   private recovery = 0;
   private time = Infinity;
+  private cue = 0;
+  private readonly skins: MeshStandardMaterial[] = [];
 
   /** `crouch`: how far the cocked pose sinks (m). */
-  constructor(readonly rig: ProceduralRig, private readonly crouch: number) {}
+  constructor(readonly rig: ProceduralRig, private readonly crouch: number, color: number) {
+    rig.root.traverse((o) => {
+      if (!(o instanceof SkinnedMesh)) return;
+      const material = o.material as MeshStandardMaterial;
+      material.emissive.setHex(color);
+      material.emissiveIntensity = 0;
+      this.skins.push(material);
+    });
+  }
+
+  get attacking(): boolean {
+    return this.preparing > 0 || this.time < this.windup + this.recovery;
+  }
+
+  /** A nod and a flash: you are this one now. */
+  takeLead(): void { this.cue = CUE_TIME; }
 
   prepare(duration: number): void {
     this.time = 0;
@@ -53,18 +77,20 @@ export abstract class Actor {
   }
 
   stop(): void {
+    this.cue = 0;
     this.preparing = 0;
     this.time = Infinity;
   }
 
-  update(snap: MotorSnapshot, dt: number, anim: AnimationTuning, yaw: number, stepSpeed: number): void {
+  /** `speed`: how fast this body really covers ground. */
+  update(snap: MotorSnapshot, dt: number, anim: AnimationTuning, yaw: number, speed: number): void {
     const { input, pose, rig, stroke } = this;
-    const running = snap.grounded && stepSpeed > 0.1;
-    input.speed = Math.max(stepSpeed, Math.hypot(snap.velocity.x, snap.velocity.z));
+    const scampering = snap.pose === 'idle' && speed > STEP_SPEED;
+    input.speed = speed;
     input.phase += 2 * Math.PI * input.speed * dt / (anim.strideLength * rig.root.scale.x);
     input.time += dt;
     clearPose(pose);
-    const gait = running ? 'run' : snap.pose;
+    const gait = scampering ? 'run' : snap.pose;
     ((POSES as Record<string, PoseFn | undefined>)[gait] ?? POSES.idle)(pose, input);
     const roll = snap.pose === 'roll' || snap.pose === 'airRoll';
     rig.spin.setFromAxisAngle(X, roll ? -2 * Math.PI * snap.stateProgress : 0);
@@ -77,6 +103,10 @@ export abstract class Actor {
     }
     rig.root.rotation.y = yaw;
     this.shape(stroke, attacking, roll);
+    this.cue = Math.max(0, this.cue - dt);
+    const cue = Math.sin(Math.PI * this.cue / CUE_TIME);
+    if (this.cue) addJoint(pose, 'head', -CUE_NOD * cue);
+    for (const skin of this.skins) skin.emissiveIntensity = CUE_GLOW * cue;
     if (stroke.load && gait === 'idle') {
       const bend = 0.46 * stroke.load;
       legs(pose, bend, -2 * bend, bend, -2 * bend, true, 0.1);
