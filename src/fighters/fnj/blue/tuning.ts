@@ -14,7 +14,7 @@ export const blueSection = defineSection({
     armRange: num('Arms reach', 16, 2, 60, 0.5, 'm'),
     pullSpeed: num('Arms pull at', 30, 5, 120, 1, 'm/s'),
     armHold: num('Arms hold for', 3, 0.2, 30, 0.1, 's', { hint: 'From the first catch' }),
-    armCooldown: num('Arms cooldown', 3, 0, 60, 0.5, 's'),
+    armCooldown: num('Arms cooldown', 0, 0, 60, 0.5, 's'),
     flurryTick: num('Flurry: a hit every', 0.18, 0.03, 1, 0.01, 's'),
     flurryRadius: num('Flurry radius', 6, 1, 12, 0.1, 'm'),
     flurryDamage: num('Flurry damage', 2.7, 0, 20, 0.1, '%'),

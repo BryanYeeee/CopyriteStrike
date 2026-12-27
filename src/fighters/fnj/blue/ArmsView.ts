@@ -3,10 +3,10 @@
 import { BoxGeometry, Group, MathUtils, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { damp } from '../../../core/math';
 import { SIZE } from '../duo/formation';
+import { AZURE, COBALT } from '../view/look';
 import { Tendril } from '../view/Tendril';
 import { ARMS, pulled, spotOf } from './spots';
 
-const COBALT = 0x114bc9, AZURE = 0x2477f6;
 /** A groping hand is about this far out, times how big he is. */
 const GROPE = 1.5 * SIZE;
 const GROW = 0.09;

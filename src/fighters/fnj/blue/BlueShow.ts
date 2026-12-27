@@ -15,7 +15,7 @@ export class BlueShow {
   readonly root = new Group();
   readonly body = new BlueView();
   private readonly arms = new ArmsView();
-  private readonly burst = new Puffs(0x2477f6, 0.95, 30, 0.5, 1);
+  private readonly burst = new Puffs(0x58a9ea, 0.95, 30, 0.5, 1);
   private stage: 'off' | 'on' | 'home' = 'off';
   private entered = false;
   /** How big he is. */

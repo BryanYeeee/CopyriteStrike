@@ -1,5 +1,5 @@
 // 3 as J: he loads F like an arrow, fires him where the crosshair points, and flies after him (§13).
-// off → load → aim → swing → fly → stuck → off, or fly → coast → drift → fold → off.
+// off → load → aim → swing → fly → stuck → off; aimed up, fly → coast → drift → fold → off.
 import { MathUtils, Vector3 } from 'three';
 import type { ButtonState } from '../../../input/actions';
 import { yawFromDirection } from '../../../movement/states/common';
@@ -15,7 +15,7 @@ import { Drift } from './Drift';
 import { LaunchHits } from './LaunchHits';
 import { LaunchPath } from './launchPath';
 import { LAUNCH, LaunchState } from './LaunchState';
-import { swingAt } from './swing';
+import { carry, swingAt } from './swing';
 import { launchSection, type LaunchTuning } from './tuning';
 
 /** F's sword's tip past his middle (m). */
@@ -35,6 +35,9 @@ const SHORT = 0.5;
 const SHORT_TIME = 0.2;
 /** A press this fresh counts (s). */
 const RECENT = 0.5;
+/** Going down at least this steeply (of 1), he is on his way to a floor, unless it takes this long (s). */
+const DOWNWARD = -0.03;
+const LONGEST = 4;
 const DOWN = new Vector3(0, -1, 0);
 const _to = new Vector3();
 const _feet = new Vector3();
@@ -66,6 +69,8 @@ export class LaunchF {
   /** How far along the path J is. */
   private trail = 0;
   private blocked = 0;
+  /** Aimed up on purpose: it ends under the parasol. */
+  private skyward = false;
 
   init(ctx: AbilityContext): void {
     const t = this.tuning = ctx.tuning.register(launchSection, { owner: ctx.def.id });
@@ -160,7 +165,7 @@ export class LaunchF {
     }
     swingAt(position, this.yaw, growth, this.phase === 'swing' ? Math.min(1, this.time / swingTime) : 0, f, _way);
     // Taken hold of first, then hoisted up.
-    if (this.phase === 'load') f.lerpVectors(this.fromF, f, MathUtils.smoothstep(this.time, 0.3 * loadTime, loadTime));
+    if (this.phase === 'load') carry(position, this.fromF, f, MathUtils.smoothstep(this.time, 0.2 * loadTime, loadTime));
     ctx.motor.face(this.yaw);
   }
 
@@ -179,6 +184,7 @@ export class LaunchF {
     ctx.motor.useTuning(null);
     ctx.motor.requestState(LAUNCH);
     this.cooldown.start(t.cooldown);
+    this.skyward = dir.y > Math.sin(MathUtils.degToRad(t.parasolAngle));
     this.state.velocity.copy(dir).multiplyScalar(t.flySpeed);
     this.announce(ctx, 'fire');
   }
@@ -224,9 +230,16 @@ export class LaunchF {
       state.velocity.set(0, 0, 0);
       _to.addScaledVector(dir, _hit.distance - moved);
       this.hits.impact(ctx, t, _to, _hit.normal);
-    } else if (this.time >= t.flyTime - 1e-9) {
+    } else if (this.time < t.flyTime - 1e-9) return;
+    else if (this.skyward) {
       this.phase = 'coast';
       this.drift.start(state.velocity, t.coast);
+    } else if (dir.y > DOWNWARD || this.time > LONGEST || this.path.bent) {
+      // Nothing ahead: he noses over, still an arrow, until he hits the floor.
+      this.path.bent = true;
+      state.velocity.y -= ctx.movement.air.gravity * dt;
+      dir.copy(state.velocity).normalize();
+      state.velocity.copy(dir).multiplyScalar(t.flySpeed);
     }
   }
 

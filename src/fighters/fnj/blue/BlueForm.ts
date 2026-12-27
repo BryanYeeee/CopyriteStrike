@@ -136,8 +136,11 @@ export class BlueForm {
     return slot === 'primary' ? this.flurry.state : slot === 'secondary' ? this.arms.state : null;
   }
 
-  /** Launched: whoever he holds goes free. */
-  private readonly dropped = (): void => { this.arms.drop(this.ctx, this.tuning); };
+  /** Launched: whoever he holds goes free, and it takes a new press to grab again. */
+  private readonly dropped = (): void => {
+    this.ctx.buttons.claim('secondary');
+    this.arms.drop(this.ctx, this.tuning);
+  };
 
   private announce(variant: string, radius?: number): void {
     const { x, y, z } = this.ctx.self.position;

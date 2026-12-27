@@ -75,7 +75,7 @@ describe('loading', () => {
     run(0.5);
     expect(launch.phase).toBe('aim');
     expect(feet().f.y).toBeGreaterThan(3);
-    expect(feet().f.x - feet().j.x).toBeLessThan(-3); // his left
+    expect(feet().f.x - feet().j.x).toBeGreaterThan(3); // his right: the middle of the view
     expect(sim.fighter.cameraScale()).toBeCloseTo(1.8);
     sim.hold('move.right', 'sprintDodge', 'jump');
     run(0.8);
@@ -179,6 +179,19 @@ describe('flight', () => {
     expect(launch.f.clone().addScaledVector(launch.dir, TIP).distanceTo(aim)).toBeLessThan(1); // his sword's tip
   });
 
+  it.each([-0.02, 0.1, 0.22])('aimed %f up, flies on as an arrow until he hits the floor: no parasol', (pitch) => {
+    const rig = setup();
+    rig.fire(pitch);
+    const { launch } = rig, from = launch.f.clone();
+    for (let i = 0; i < 400 && launch.phase === 'fly'; i++) rig.run(1 / 60);
+    expect(launch.phase).toBe('stuck');
+    expect(launch.f.y).toBeLessThan(2);
+    expect(launch.f.distanceTo(from)).toBeGreaterThan(65);
+    rig.run(0.6);
+    expect(rig.cues).toEqual(['load', 'swing', 'fire', 'impact', 'land']);
+    restored(rig);
+  });
+
   it('goes off with a wall right in front, and with one behind', () => {
     for (const z of [-1.2, 1.2]) {
       const rig = setup([box([0, 5, z], [20, 10, 1])]);
@@ -253,7 +266,7 @@ function float(rig: Rig, pitch = 0.9): void {
 }
 
 describe('the parasol', () => {
-  it.each([0.15, 0.6, 1.2])('opens at the top of a shot %f up, sinks gently and steers, and they land side by side', (pitch) => {
+  it.each([0.3, 0.6, 1.2])('opens at the top of a shot %f up, sinks gently and steers, and they land side by side', (pitch) => {
     const rig = setup();
     const { sim, launch, run, cues } = rig;
     float(rig, pitch);

@@ -170,7 +170,7 @@ export class JView extends Actor {
     this.keen = true;
     if (cannon > 0) {
       // His hips lead and his shoulders follow.
-      torso(over, 0.12 * Math.max(0, -fling) - 0.3 * Math.max(0, fling), -0.35 * fling, 0);
+      torso(over, 0.12 * Math.max(0, -fling) - 0.3 * Math.max(0, fling), 0.35 * fling, 0);
       const turn = MathUtils.clamp(angleDelta(this.yaw, this.look), -1.25, 1.25);
       setJoint(over, 'neck', 0, 0.4 * turn);
       setJoint(over, 'head', 0, 0.6 * turn);

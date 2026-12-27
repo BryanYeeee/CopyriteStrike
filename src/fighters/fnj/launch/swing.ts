@@ -1,11 +1,13 @@
 // How a giant J holds F out to his side and slings him round (docs/characters/f-and-j.md §13). Pure.
-// Angles run from dead ahead toward J's left; everything scales with how big he is.
+// Angles run from dead ahead toward J's left, so these are on his right, where the camera looks past
+// him: F is in the middle of the view. Everything scales with how big he is.
 import { MathUtils, type Vector3 } from 'three';
+import { angleDelta } from '../../../core/math';
 import { SIZE } from '../duo/formation';
 
-const HELD = { angle: 1.7, up: 0.72 * SIZE };
-const WOUND = { angle: 2.7, up: 0.5 * SIZE };
-const THROWN = { angle: 0.3, up: 1.08 * SIZE };
+const HELD = { angle: -1.7, up: 0.72 * SIZE };
+const WOUND = { angle: -2.7, up: 0.5 * SIZE };
+const THROWN = { angle: -0.3, up: 1.08 * SIZE };
 /** From J's middle line to the grip. */
 const OUT = 0.6 * SIZE;
 /** This much of the swing winds up. */
@@ -29,4 +31,13 @@ export function swingAt(feet: Readonly<Vector3>, yaw: number, size: number, q: n
 /** Which way F points when he is held out toward (x, z), a flat direction. */
 export function outward(x: number, z: number, out: Vector3): Vector3 {
   return out.set(x, TILT, z).normalize();
+}
+
+/** Round J's middle line from one place to another, never through him. */
+export function carry(feet: Readonly<Vector3>, from: Readonly<Vector3>, to: Vector3, share: number): void {
+  const ax = from.x - feet.x, az = from.z - feet.z, bx = to.x - feet.x, bz = to.z - feet.z;
+  const start = Math.atan2(-ax, -az);
+  const angle = start + angleDelta(start, Math.atan2(-bx, -bz)) * share;
+  const out = MathUtils.lerp(Math.hypot(ax, az), Math.hypot(bx, bz), share);
+  to.set(feet.x - Math.sin(angle) * out, MathUtils.lerp(from.y, to.y, share), feet.z - Math.cos(angle) * out);
 }

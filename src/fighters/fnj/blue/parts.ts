@@ -1,5 +1,6 @@
 // Blue J's wings and grin, added to his own rig (§14). Render only.
-import { BoxGeometry, BufferGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Shape, ShapeGeometry } from 'three';
+import { BoxGeometry, BufferGeometry, DoubleSide, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, Shape, ShapeGeometry } from 'three';
+import { COBALT } from '../view/look';
 
 const BONE = 0.09;
 
@@ -16,8 +17,8 @@ export class Wing {
   readonly outer = new Group();
 
   constructor(private readonly side: 1 | -1) {
-    const skin = new MeshStandardMaterial({ color: 0x0b2a78, roughness: 0.7, side: DoubleSide, flatShading: true });
-    const bone = new MeshStandardMaterial({ color: 0x2477f6, roughness: 0.6, flatShading: true });
+    const skin = new MeshStandardMaterial({ color: 0x7fbdee, roughness: 0.7, side: DoubleSide, flatShading: true });
+    const bone = new MeshStandardMaterial({ color: COBALT, roughness: 0.6, flatShading: true });
     const wrist = 1.15;
     this.inner.add(new Mesh(panel([[0, 0.3], [wrist, 0.7], [wrist, -0.75], [0.72, -0.4], [0, -0.62]], side), skin), this.outer);
     this.outer.position.set(side * wrist, 0, 0);
@@ -40,12 +41,43 @@ export class Wing {
   dispose(): void { clear(this.inner); }
 }
 
-/** A grin from ear to ear. */
+/** Five long cream petals fanned out from his muzzle, each in a black rim that is thickest outside. */
+export function eyes(): Group {
+  const group = new Group();
+  const black = new MeshStandardMaterial({ color: 0x0a0d18, roughness: 0.6, flatShading: true });
+  const cream = new MeshStandardMaterial({ color: 0xfff6cd, roughness: 0.4, emissive: 0xfff6cd, emissiveIntensity: 0.18, flatShading: true });
+  for (let i = -2; i <= 2; i++) {
+    const petal = new Group(), long = i ? 0.42 : 0.48;
+    const rim = new Mesh(leaf(0.104, long + 0.05, 0.05), black), white = new Mesh(leaf(0.068, long - 0.025, 0.05), cream);
+    white.position.set(0, 0.02, -0.022);
+    petal.add(rim, white);
+    petal.position.set(0, 0.12, -0.335);
+    petal.rotation.z = i * 0.7;
+    // Out from the muzzle, and wrapped back round his head.
+    rim.position.y = 0.09;
+    white.position.y += 0.09;
+    petal.rotation.order = 'ZXY';
+    petal.rotation.x = 0.14;
+    group.add(petal);
+  }
+  return group;
+}
+
+/** Narrow at the bottom, fullest near the top; `wide` is half its width. */
+function leaf(wide: number, long: number, thick: number): BufferGeometry {
+  const half = [[0.3, 0], [0.78, 0.35], [1, 0.66], [0.8, 0.88], [0.34, 1]] as const;
+  const shape = new Shape();
+  half.forEach(([x, y], i) => (i ? shape.lineTo(x * wide, y * long) : shape.moveTo(x * wide, 0)));
+  for (const [x, y] of [...half].reverse()) shape.lineTo(-x * wide, y * long);
+  return new ExtrudeGeometry(shape, { depth: thick, bevelEnabled: false }).translate(0, 0, -thick);
+}
+
+/** A mouthful of teeth from ear to ear, for the bite. */
 export function grin(): Group {
   const group = new Group();
   const dark = new Mesh(new BoxGeometry(0.56, 0.17, 0.06), new MeshStandardMaterial({ color: 0x03112d, roughness: 0.5 }));
   const white = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, emissive: 0xffffff, emissiveIntensity: 0.15 });
-  const tooth = new BoxGeometry(0.07, 0.055, 0.03);
+  const tooth = new BoxGeometry(0.058, 0.055, 0.03);
   group.add(dark);
   for (const row of [1, -1]) {
     for (let i = 0; i < 7; i++) {

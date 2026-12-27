@@ -73,8 +73,21 @@ describe('the arms', () => {
     expect(rig.held()).toBe(0);
   });
 
-  it('cool down once they have caught someone, and not before', () => {
-    const { sim, run, held, dummies } = setup([[0, 0, -40]]);
+  it('let go and grab again at once, for whoever is nearest now', () => {
+    const { sim, run, held, dummies } = setup([[6, 0, 0], [-6, 0, 0], [0, 0, 14]]);
+    dummies[2]!.position.set(0, 0, 30);
+    sim.hold('ability.secondary'); run(0.5);
+    expect(held()).toBe(2);
+    dummies[2]!.position.set(0, 1, 7);
+    sim.release('ability.secondary'); run(1 / 60);
+    expect(held()).toBe(0);
+    sim.hold('ability.secondary'); run(1 / 30);
+    expect(held()).toBe(3);
+  });
+
+  it('can be given a cooldown, which only a catch starts', () => {
+    const { sim, run, held, dummies, blue } = setup([[0, 0, -40]]);
+    blue.tuning.armCooldown = 3;
     const status = () => sim.fighter.abilityStatus('secondary')!;
     sim.hold('ability.secondary'); run(1); sim.release('ability.secondary'); run(0.05);
     expect(status()).toMatchObject({ label: 'Arms', cooldown: 0 });

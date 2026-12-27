@@ -9,6 +9,8 @@ const KEPT = 64;
 export class LaunchPath {
   /** F's middle. */
   readonly head = new Vector3();
+  /** He no longer goes dead straight. */
+  bent = false;
   /** How far he has flown. */
   length = 0;
   private readonly origin = new Vector3();
@@ -25,6 +27,7 @@ export class LaunchPath {
     this.behind.copy(behind);
     this.gap = gap;
     this.length = this.count = 0;
+    this.bent = false;
     this.keep();
   }
 

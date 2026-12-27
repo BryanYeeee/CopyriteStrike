@@ -252,7 +252,7 @@
 
 *Deviation:* the arms keep reaching while RMB is held, `armHold` counts from the first catch, and catching nobody costs no cooldown. Everyone let go drops from rest. The camera pulls back (`cameraScale`) so his whole body and all five catches fit.
 
-*Checkpoint 6 changes (the user):* J is a giant who stands side-on and slings F out of his rear from high up; blue J is ×2.3, built of blocks, drawn steadily on his path, and every flurry hit has a crescent and a star.
+*Checkpoint 6 changes (the user):* J is a giant who stands side-on and slings F out of his rear from high up; blue J is ×2.3, built of blocks, drawn steadily on his path, and every flurry hit has a crescent and a star. Then: the arms have no cooldown, F is held in the middle of the view, only a shot aimed up ends under the parasol, blue J follows their second picture, and each flurry hit is a part of him grown huge.
 
 ⏸ **Checkpoint 6: launch and Blue Form.** Try:
 - Launch F at the floor, a wall, the horizon and straight up. Swap during each.
