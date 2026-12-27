@@ -3,6 +3,11 @@ import {
   ShaderMaterial, Sphere, Vector3, type PerspectiveCamera,
 } from 'three';
 import { detail, PUNCH, WINDUP } from './ArenaHorde';
+import { hordeGroups } from '../tuning';
+import { guardMesh } from './guardMesh';
+import { guardVertexShader } from './guardShader';
+import { StaffPose } from './staff';
+import { GiantView } from './GiantView';
 import type { Mannequin } from './Mannequin';
 import { mannequinMesh } from './mannequinMesh';
 
@@ -62,8 +67,16 @@ const fragmentShader = `
   }
 `;
 
-function batch(lod: number, capacity: number) {
-  const g = mannequinMesh(lod);
+// Staff silhouettes remain visible long after the grip, mask and sash details disappear.
+function guardDetail(d2: number): number {
+  return d2 < 10 ** 2 ? 0 : d2 < 18 ** 2 ? 1 : d2 < 38 ** 2 ? 2 : d2 < 72 ** 2 ? 3 : 4;
+}
+
+function batch(lod: number, capacity: number, hood?: boolean) {
+  const guard = hood !== undefined;
+  const g = guard ? guardMesh(lod, hood) : mannequinMesh(lod);
+  const staff = guard ? new InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(DynamicDrawUsage) : null;
+  if (staff) g.setAttribute('staff', staff);
   const pose = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(DynamicDrawUsage);
   const motion = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(DynamicDrawUsage);
   const sizeFactor = new InstancedBufferAttribute(new Float32Array(capacity), 1).setUsage(DynamicDrawUsage);
@@ -72,18 +85,21 @@ function batch(lod: number, capacity: number) {
   g.setAttribute('motion', motion);
   g.instanceCount = 0;
   const material = new ShaderMaterial({
-    vertexShader, fragmentShader, defines: lod >= 3 ? { DISTANT: 1 } : {},
+    vertexShader: guard ? guardVertexShader : vertexShader, fragmentShader, vertexColors: guard, defines: lod >= 3 ? { DISTANT: 1 } : {},
     uniforms: { night: { value: 0 } },
   });
   const mesh = new Mesh(g, material);
   mesh.frustumCulled = false;
-  return { mesh, g, material, pose, motion, sizeFactor };
+  mesh.renderOrder = lod;
+  return { mesh, g, material, pose, motion, sizeFactor, staff, attributes: staff ? [pose, motion, sizeFactor, staff] : [pose, motion, sizeFactor] };
 }
 
 /** One animated instanced draw per visible detail tier. No Object3D per actor. */
 export class HordeView {
   readonly root = new Group();
   private readonly batches: ReturnType<typeof batch>[] = [];
+  private giants?: GiantView;
+  private readonly guardPose = new StaffPose();
   private readonly clip = new Matrix4();
   private readonly frustum = new Frustum();
   private readonly sphere = new Sphere(new Vector3(), 1.24);
@@ -96,6 +112,8 @@ export class HordeView {
   }
 
   resize(count: number): void {
+    this.giants?.dispose();
+    this.giants = undefined;
     for (const b of this.batches) {
       b.g.dispose();
       b.material.dispose();
@@ -108,6 +126,22 @@ export class HordeView {
       this.batches.push(b);
       this.root.add(b.mesh);
     }
+    const groups = hordeGroups(count);
+    const guards = groups.find(g => g.scale === 2);
+    if (guards) {
+      for (const hood of [false, true]) {
+        for (let lod = 0; lod < 5; lod++) {
+          const b = batch(lod, Math.ceil(guards.count / 2), hood);
+          this.batches.push(b);
+          this.root.add(b.mesh);
+        }
+      }
+    }
+    const giants = groups.find(g => g.scale === 10);
+    if (giants) {
+      this.giants = new GiantView(giants.count);
+      this.root.add(this.giants.root);
+    }
   }
 
   update(members: readonly Mannequin[], camera: PerspectiveCamera, player: Vector3, alpha: number, night: boolean): void {
@@ -119,10 +153,11 @@ export class HordeView {
     this.sight.normalize();
     const horizontalSq = Math.max(0.001, this.sight.x ** 2 + this.sight.z ** 2);
     for (const b of this.batches) b.g.instanceCount = 0;
+    this.giants?.begin(night);
     for (const m of members) {
       const pos = this.sphere.center.lerpVectors(m.previous, m.position, alpha);
       pos.y += m.height / 2;
-      this.sphere.radius = 1.24 * m.scale;
+      this.sphere.radius = (m.guard ? 1.85 : m.phase === 'sweep' ? 1.5 : 1.24) * m.scale;
       if (!this.frustum.intersectsSphere(this.sphere)) continue;
       const delta = this.delta.subVectors(pos, camera.position);
       const d2 = delta.lengthSq(), along = delta.dot(this.sight);
@@ -134,22 +169,36 @@ export class HordeView {
         if (depth < length && depth > -m.radius && lateralSq < (m.radius + 0.58) ** 2
           && camera.position.y + depth * this.sight.y < pos.y + m.height / 2 + 0.35) continue;
       }
-      const b = this.batches[detail(d2 / (m.scale ** 2))];
+      if (m.giant && this.giants) {
+        pos.y -= m.height / 2;
+        this.giants.add(m, pos);
+        continue;
+      }
+      const b = m.guard
+        ? this.batches[5 + (m.index % 2) * 5 + guardDetail(d2)]
+        : this.batches[detail(d2 / (m.scale ** 2))];
       const slot = b.g.instanceCount++;
       b.sizeFactor.setX(slot, m.scale);
       const v = m.velocity;
-      const punch = m.phase === 'windup' ? -(1 - m.remaining / WINDUP)
+      let punch = m.phase === 'windup' ? -(1 - m.remaining / WINDUP)
         : m.phase === 'punch' ? m.remaining / PUNCH : 0;
+      if (b.staff) {
+        const pose = this.guardPose;
+        pose.sample(m);
+        b.staff.setXYZW(slot, pose.y, pose.z, pose.pitch, pose.crouch);
+        punch = pose.warning;
+      }
       const gait = Math.sin(m.stride) * Math.min(1, Math.sqrt(v.x * v.x + v.z * v.z) * 0.29);
       b.pose.setXYZW(slot, pos.x, pos.y - m.height / 2, pos.z, m.facingYaw);
       b.motion.setXYZW(slot, gait, m.grounded ? 0 : Math.min(1, m.position.y), punch, m.hitstop > 0 ? 1 : 0);
     }
+    this.giants?.finish();
     for (const b of this.batches) {
       const count = b.g.instanceCount;
       b.mesh.visible = count > 0;
       if (!count) continue;
       b.material.uniforms.night.value = Number(night);
-      for (const attr of [b.pose, b.motion, b.sizeFactor]) {
+      for (const attr of b.attributes) {
         attr.clearUpdateRanges();
         attr.addUpdateRange(0, count * attr.itemSize);
         attr.needsUpdate = true;

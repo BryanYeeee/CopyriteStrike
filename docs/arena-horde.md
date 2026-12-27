@@ -1,15 +1,14 @@
 # Colosseum Horde
 
-The solo Colosseum defaults to **Horde → 3,250 (mixed sizes)**. All four sizes chase the same fighter at once.
+The solo Colosseum defaults to **Horde → 1,250 (mixed sizes)**. All three sizes chase the same fighter at once.
 
 | Scale | Enemies | Height | Collision radius |
 | --- | ---: | ---: | ---: |
-| 1× | 2,000 | 1.86 m | 0.34 m |
 | 2× | 1,000 | 3.72 m | 0.68 m |
 | 5× | 200 | 9.30 m | 1.70 m |
 | 10× | 50 | 18.60 m | 3.40 m |
 
-The previous **5,000 (2× size)** preset remains available. The other counts use regular 1.86 m mannequins. Pick a different count, Practice, or the three Crawlers on the fighter selection screen. Saved settings take precedence. Counts from 25,000 up are stress tests and may make the game unresponsive on slower machines.
+The **5,000 (2× size)** preset uses the same staff guards as the mixed horde. The other counts use regular 1.86 m mannequins. Pick a different count, Practice, or the three Crawlers on the fighter selection screen. Saved settings take precedence. Counts from 25,000 up are stress tests and may make the game unresponsive on slower machines.
 
 - **F8** toggles the selected enemy group. **P** resets the practice targets and enemies. **F4** also respawns the player.
 - **Esc** returns to fighter selection. **F1 → Combat** adjusts the count, pursuit speed, leap chance, punch damage and time between attacks. Changing the count restarts the horde.
@@ -17,11 +16,17 @@ The previous **5,000 (2× size)** preset remains available. The other counts use
 
 ## Simulation
 
+The mixed horde has 500 hooded and 500 unhooded staff guards. Each guard attack has a 50% chance of starting with a 0.4-second charge and a 0.6-second jump toward the fighter. Watch for the glowing staff and sidestep the takeoff line. The guard performs an overhead strike after landing. The other attacks start directly with the overhead strike. Both variants use the same 0.28-second windup, 0.22-second downswing and 0.36-second recovery. Only the downswing deals damage, at most once, using the punch damage setting. The staff's animated axis is checked against the player capsule and cover.
+
+The 200 enemies at 5× size retain punches, jumps, dodges and circling. The leap chance slider applies to these regular attackers. Staff guards roll separately for their charged jump.
+
+The 50 armored giants stay on foot. When a giant gets about nine metres from the fighter, it plants both boots and crouches for 0.7 seconds. Its arms light up before a 0.55-second sweep across the ground, followed by 0.65 seconds of recovery. Jump over the arm, move behind the giant or interrupt it. The sweep traces the animated palm and wrist against the fighter's capsule, checks cover, and can hit once per attack. It uses the same damage setting as a punch and pushes in the direction the arm travels. Player attacks can still launch a giant.
+
 The horde is local to the Colosseum. The urban training map and shared practice sessions keep their existing enemy handling. The mannequin is a combat capsule with percentage damage, knockback and effects. No individual Rapier body or scene graph is allocated per mannequin. Practice enemies remain in the match after hits. A red flash signals a punch windup. Punches check distance, direction and sight at impact. A group cooldown spaces out attacks. Dodges are lateral moves and jumps can close the gap.
 
 All agents integrate motion at the game's 60 Hz simulation rate. Mixed hordes spawn the largest bodies first, then smaller bodies fill the gaps. Each size has a spatial grid. Every enemy checks nearby cells in all active grids using the combined spacing of each pair. Movement follows the floor, gate openings and column bases. Static bounds are approximate, especially near corners and roofs. Attacks use physics queries for cover. Dynamic obstacles do not participate in crowd pathfinding.
 
-Each enemy's scale determines its spacing, melee range and detail distances. Multiply the 1× distances by five or ten for the largest enemies. Pursuit speed, damage and knockback settings stay the same.
+Each enemy's scale determines its spacing and steering distances. Multiply the 1× distances by five or ten for the largest enemies. The mesh triangle counts below apply to the regular mannequins. Each guard design has five instanced mesh levels, with transitions at 10, 18, 38 and 72 metres from the camera. The giants use eight instanced sets of armor parts, animated with the same joint transforms as the sweep hit test.
 
 | 2× distance | 1× distance | Mesh triangles | Steering frequency |
 | --- | --- | ---: | ---: |
@@ -31,13 +36,21 @@ Each enemy's scale determines its spacing, melee range and detail distances. Mul
 | 72–150 m | 36–75 m | 48 | 7.5 Hz |
 | 150 m and above | 75 m and above | 24 | 3.75 Hz |
 
-The renderer uses camera distance and the simulation uses player distance. The renderer interpolates positions, removes offscreen enemies and protects the view of the fighter. Each of the five mesh levels draws all sizes together using a scale per instance. The most distant level merges the arms with the torso. Damage popups reuse eight slots and flush once per frame so large area attacks do not start hundreds of animations.
+The renderer uses camera distance and the simulation uses player distance. The renderer interpolates positions, removes offscreen enemies and protects the view of the fighter. Each of the five mannequin mesh levels draws multiple sizes together using a scale per instance. The most distant level merges the arms with the torso. Damage popups reuse eight slots and flush once per frame so large area attacks do not start hundreds of animations.
 
 ## Performance checks
 
 Run `npm run check` for the simulation and geometry tests, then `npm run build` for the production bundle. To compare counts, use the same viewport and graphics settings for each fighter. Reset with F4 and P between runs. Allow four seconds to warm up, then compare frame intervals while attacking at the gate and while strafing on the sand. Include area attacks in the comparison. A short run with stationary enemies can significantly overstate the usable count.
 
 ## M2 measurements
+
+With the staff guards, the 1,250-enemy preset averaged 58.75 FPS for Spidass, 59.75 FPS for George Pig and 60 FPS each for J Christ, 4V4T4R and M-Man in the final 1080p headless Chrome sweep. Each run used four seconds of warmup and eight measured seconds of strafing and attacks. Seven of the 2,388 intervals exceeded 20 ms. Earlier builds varied, including a 52.9 FPS run for 4V4T4R before the switch to indexed guard meshes. The previous 5,000-enemy results below predate staff guards.
+
+### Before the staff guard update
+
+The **1,250 mixed** preset with 50 armored giants averaged 60 FPS for each fighter at 1920 × 1080 in headless Chrome on the Apple M2. Each run used four seconds of warmup and eight seconds of strafing and primary attacks. The 99th percentile was 16.8 ms for each fighter. None of the 2,400 measured frame intervals exceeded 20 ms. These short runs measure browser frame timing and exclude display presentation.
+
+### Earlier mixed preset with 2,000 normal-sized enemies
 
 The **3,250 mixed** preset averaged 60 FPS with each of the five fighters at 1920 × 1080 in headless Chrome on the Apple M2. Each run used the movement sequence below with a four-second warmup and ten measured seconds. A 30-second repeat with J Christ also averaged 60 FPS. Across those six runs, the 99th percentile was 16.8 ms and none of the 4,800 frame intervals exceeded 20 ms.
 

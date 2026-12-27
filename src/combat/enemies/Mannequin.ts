@@ -2,16 +2,23 @@ import { Vector3 } from 'three';
 import { bounceSpeed } from '../bounce';
 import type { CombatTuning } from '../tuning';
 import type { Combatant, Landing, Reel, Tethered } from '../types';
+import { crouchAmount, SWEEP } from './GiantRig';
 import { BASE_RADIUS, confine } from './arenaFloor';
 
-export type Motion = 'chase' | 'circle' | 'dodge' | 'jump' | 'windup' | 'punch' | 'stun';
+export type Motion = 'chase' | 'circle' | 'dodge' | 'jump' | 'windup' | 'punch' | 'charge' | 'vault' | 'staff' | 'sweep' | 'stun';
 
 export class Mannequin implements Combatant {
   readonly id: string;
   readonly teamId = 'practice-opposition';
-  readonly displayName = 'Mannequin';
+  readonly displayName: string;
+  readonly giant: boolean;
+  readonly guard: boolean;
+  attackHit = false;
   readonly radius: number;
-  readonly height: number;
+  get height(): number {
+    const drop = this.phase === 'sweep' ? crouchAmount(SWEEP - this.remaining) : 0;
+    return (1.86 - drop) * this.scale;
+  }
   readonly weight = 100;
   readonly position = new Vector3();
   readonly previous = new Vector3();
@@ -31,8 +38,10 @@ export class Mannequin implements Combatant {
   next = -1;
 
   constructor(readonly index: number, x: number, z: number, readonly scale: number) {
+    this.giant = scale === 10;
+    this.guard = scale === 2;
+    this.displayName = this.giant ? 'Armored Giant' : this.guard ? 'Staff Guard' : 'Mannequin';
     this.radius = BASE_RADIUS * scale;
-    this.height = 1.86 * scale;
     this.id = 'horde-' + index;
     this.previous.set(x, 0, z);
     this.position.copy(this.previous);
@@ -41,6 +50,7 @@ export class Mannequin implements Combatant {
   }
 
   begin(phase: Motion, seconds: number): void {
+    if (phase === 'sweep' || phase === 'staff') this.attackHit = false;
     this.phase = phase;
     this.remaining = seconds;
   }

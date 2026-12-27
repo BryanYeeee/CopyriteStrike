@@ -4,14 +4,18 @@ import { createHit, type PhysicsWorld } from '../../physics/PhysicsWorld';
 import { GATE } from '../../world/colosseum/layout';
 import { mulberry32 } from '../../world/levelKit';
 import type { CombatWorld } from '../CombatWorld';
-import { chestOf } from '../hitTests';
+import { chestOf, rayCapsule } from '../hitTests';
 import { hordeGroups, type CombatTuning } from '../tuning';
 import type { Combatant, HitSpec } from '../types';
 import { approach, BASE_RADIUS, cell, clearSpawn, STRIDE } from './arenaFloor';
+import { CHARGE, FLIGHT, RAISE, SLAM, STAFF, staffContact } from './staff';
 import { Mannequin } from './Mannequin';
+import { CROUCH, GiantRig, SWEEP, SWING } from './GiantRig';
 
 const _from = new Vector3(), _to = new Vector3(), _dir = new Vector3();
 const _wall = createHit();
+const _hand = new Vector3(), _travel = new Vector3();
+const _low = new Vector3(), _high = new Vector3();
 export const WINDUP = 0.42;
 export const PUNCH = 0.24;
 
@@ -26,6 +30,10 @@ export class ArenaHorde {
   private readonly separation = new Vector3();
   private readonly hit: HitSpec = { damage: 0, baseKnockback: 4.5, knockbackGrowth: 2, launchAngle: 20 };
   private untilAttack = 0;
+  private untilSweep = 0;
+  private jumpNext = false;
+  private readonly previousRig = new GiantRig();
+  private readonly currentRig = new GiantRig();
   private frame = 0;
   private first = 0;
 
@@ -33,6 +41,7 @@ export class ArenaHorde {
     private readonly combat: CombatWorld,
     private readonly physics: PhysicsWorld,
     private readonly tuning: CombatTuning,
+    private readonly random: () => number = Math.random,
   ) {}
 
   reset(count: number): void {
@@ -41,9 +50,11 @@ export class ArenaHorde {
     this.members.length = this.frame = this.first = 0;
     this.grids.length = 0;
     this.untilAttack = 0.65;
+    this.untilSweep = 0;
     if (!count) return;
     const groups = hordeGroups(count);
     const mixed = groups.length > 1;
+    this.jumpNext = groups.some(g => g.scale === 2) && this.random() < 0.5;
     const random = mulberry32(count);
     const point = new Vector3();
     // Scatter the largest bodies first, then fill the gaps. Single-size presets keep their spiral.
@@ -78,6 +89,7 @@ export class ArenaHorde {
   tick(dt: number, player: Combatant): void {
     if (!this.members.length) return;
     this.untilAttack -= dt;
+    this.untilSweep -= dt;
     this.frame++;
     // Build the grid before moving anyone. Use previous positions for symmetric separation.
     for (const { head, start, end } of this.grids) {
@@ -108,15 +120,31 @@ export class ArenaHorde {
       if (interrupted) {
         if (!m.reel && !m.tether && m.remaining <= 0 && m.grounded) m.begin('chase', 0);
       } else {
+        if (m.phase === 'sweep') this.sweep(m, player, dt);
+        if (m.phase === 'charge' && m.remaining <= 0) {
+          // Commit to the takeoff line. The player can sidestep or break sight.
+          const gap = Math.max(0, Math.sqrt(d2) * m.scale - 2.55);
+          m.velocity.copy(m.direction).multiplyScalar(Math.min(this.tuning.enemySpeed, gap / FLIGHT));
+          m.velocity.y = this.tuning.dummyGravity * (FLIGHT + dt) / 2;
+          m.grounded = false;
+          m.begin('vault', FLIGHT);
+        }
+        if (m.phase === 'vault' && m.grounded) m.begin('staff', STAFF);
+        if (m.phase === 'staff' && !m.attackHit && staffContact(m, player, dt, _hand) && this.visible(m, player)) {
+          m.attackHit = true;
+          this.hit.damage = this.tuning.enemyPunchDamage;
+          this.combat.dealHit(player, this.hit, m.direction, m.id, 'horde.staff', _hand);
+        }
         if (m.phase === 'windup' && m.remaining <= 0) {
           this.strike(m, player);
           m.begin('punch', PUNCH);
         }
-        if (m.phase === 'jump' ? m.grounded : m.remaining <= 0) m.begin('chase', 0);
+        if (m.phase === 'jump' || m.phase === 'vault' ? m.grounded : m.remaining <= 0) m.begin('chase', 0);
         if (m.phase === 'chase' && level === 0 && m.grounded) this.choose(m, player, d2);
         // Stagger steering at 60, 30, 15, 7.5 and 3.75 Hz. Motion stays at 60 Hz.
-        if (m.phase === 'windup' || m.phase === 'punch') m.velocity.set(0, 0, 0);
-        else if (m.phase !== 'jump' && (this.frame === 1 || ((this.frame + m.index) & ((1 << level) - 1)) === 0)) {
+        if (m.phase === 'windup' || m.phase === 'punch' || m.phase === 'sweep'
+          || m.phase === 'charge' || m.phase === 'staff') m.velocity.set(0, 0, 0);
+        else if (m.phase !== 'jump' && m.phase !== 'vault' && (this.frame === 1 || ((this.frame + m.index) & ((1 << level) - 1)) === 0)) {
           this.steer(m, player, level, effects.slow);
         }
       }
@@ -133,17 +161,40 @@ export class ArenaHorde {
 
   private choose(m: Mannequin, player: Combatant, d2: number): void {
     if (m.cooldown > 0) return;
+    if (m.giant) {
+      // Give giants a chance between punches even when hundreds of smaller bodies are in range.
+      if (this.untilSweep > 0 || this.untilAttack > 0.3 || d2 < 0.71 ** 2 || d2 > 1.03 ** 2
+        || player.position.y > m.position.y + 2 || !this.visible(m, player, true)) return;
+      const dir = m.direction.subVectors(player.position, m.position).setY(0).normalize();
+      m.facingYaw = Math.atan2(-dir.x, -dir.z);
+      m.begin('sweep', SWEEP);
+      m.cooldown = SWEEP + 2;
+      this.untilSweep = SWEEP + 1.5;
+      this.untilAttack = Math.max(this.tuning.hordeAttackInterval, CROUCH + SWING);
+      return;
+    }
     const dir = m.direction.subVectors(player.position, m.position).setY(0).normalize();
     m.facingYaw = Math.atan2(-dir.x, -dir.z);
     // One reservation at a time leaves openings even at the centre of a dense crowd.
-    if (d2 < 1.65 ** 2 && this.untilAttack <= 0 && this.visible(m, player)) {
+    const range = m.guard && this.jumpNext ? 4 : 1.65;
+    if (d2 < range ** 2 && this.untilAttack <= 0 && this.visible(m, player)) {
       this.untilAttack = this.tuning.hordeAttackInterval;
-      m.begin('windup', WINDUP);
-      m.cooldown = 1.65;
+      if (m.guard) {
+        // Roll only once per staff attack. Rerolling on every approach tick biases jumps.
+        const jump = this.jumpNext;
+        this.jumpNext = this.random() < 0.5;
+        const delay = jump ? CHARGE + FLIGHT : 0;
+        m.begin(jump ? 'charge' : 'staff', jump ? CHARGE : STAFF);
+        this.untilAttack = Math.max(this.untilAttack, delay + RAISE + SLAM);
+        m.cooldown = delay + STAFF + 0.8;
+      } else {
+        m.begin('windup', WINDUP);
+        m.cooldown = 1.65;
+      }
       return;
     }
     const roll = (m.index * 73 + this.frame * 17) % 100;
-    if (d2 > 7 && roll < this.tuning.enemyLeapChance) {
+    if (!m.guard && d2 > 7 && roll < this.tuning.enemyLeapChance) {
       m.begin('jump', 0);
       m.velocity.copy(dir).multiplyScalar(Math.min(7, (Math.sqrt(d2) - 1) * m.scale / 0.56));
       m.velocity.y = this.tuning.dummyGravity * 0.28;
@@ -160,7 +211,8 @@ export class ArenaHorde {
     m.facingYaw = Math.atan2(-dir.x, -dir.z);
     const side = m.index % 2 ? 1 : -1;
     const distance = Math.sqrt(p.distanceToSquared(player.position));
-    let forward = Math.min(this.tuning.enemySpeed, (distance - 1.15 * m.scale) * 2.1);
+    const standoff = (m.giant ? 0.89 : 1.15) * m.scale;
+    let forward = Math.min(this.tuning.enemySpeed, (distance - standoff) * 2.1);
     let strafe = 0;
     if (m.phase === 'circle') { forward = (distance - 2 * m.scale) * 2; strafe = 3 * side; }
     if (m.phase === 'dodge') { forward = -2; strafe = 6 * side; }
@@ -203,9 +255,34 @@ export class ArenaHorde {
     return count;
   }
 
-  private visible(m: Mannequin, player: Combatant): boolean {
+  private sweep(m: Mannequin, player: Combatant, dt: number): void {
+    const time = SWEEP - m.remaining;
+    if (m.attackHit || time < CROUCH || time - dt > CROUCH + SWING) return;
+    this.previousRig.pose(m, m.previous, Math.max(CROUCH, time - dt));
+    this.currentRig.pose(m, m.position, Math.min(CROUCH + SWING, time));
+    _low.copy(player.position).y += player.radius;
+    _high.copy(player.position).y += player.height - player.radius;
+    // Trace the palm and wrist between simulation ticks, including the fast middle of the arc.
+    for (let i = 0; i < 2; i++) {
+      const y = i ? -0.29 : -0.40;
+      _hand.set(0, y, 0).applyMatrix4(this.previousRig.right.forearm);
+      _travel.set(0, y, 0).applyMatrix4(this.currentRig.right.forearm).sub(_hand);
+      const length = _travel.length();
+      if (!length) continue;
+      _travel.normalize();
+      const distance = rayCapsule(_hand, _travel, length, _low, _high, player.radius + 0.075 * m.scale);
+      if (distance < 0 || !this.visible(m, player, true)) continue;
+      m.attackHit = true;
+      this.hit.damage = this.tuning.enemyPunchDamage;
+      this.combat.dealHit(player, this.hit, _travel, m.id, 'horde.sweep', _hand.addScaledVector(_travel, distance));
+      break;
+    }
+  }
+
+  private visible(m: Mannequin, player: Combatant, low = false): boolean {
     chestOf(m, _from);
     chestOf(player, _to);
+    if (low) _from.y = m.position.y + 1;
     const length = _dir.subVectors(_to, _from).length();
     _dir.normalize();
     return !this.physics.raycast(_from, _dir, length, SOLIDS, _wall)

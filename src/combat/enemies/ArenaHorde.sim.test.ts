@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { type InstancedBufferGeometry, type Mesh, PerspectiveCamera, Vector3 } from 'three';
+import { type InstancedBufferGeometry, type InstancedMesh, type Mesh, PerspectiveCamera, Vector3 } from 'three';
 import { beforeAll, expect, it } from 'vitest';
 import { SIM_DT } from '../../core/constants';
 import { listFighters } from '../../fighters/registry';
@@ -8,18 +8,21 @@ import { columns, GATE, installArena, SPAWN, WIDTH } from '../../world/colosseum
 import { createCombatHit } from '../CombatWorld';
 import { ArenaHorde, detail } from './ArenaHorde';
 import { clearSpawn, confine } from './arenaFloor';
+import { CROUCH, GiantRig, SWEEP, SWING } from './GiantRig';
+import { guardMesh } from './guardMesh';
 import { HordeView } from './HordeView';
+import { RAISE, STAFF } from './staff';
 import { mannequinMesh } from './mannequinMesh';
 
 beforeAll(async () => { await RAPIER.init(); });
 
-function setup(count: number, def?: ReturnType<typeof listFighters>[number]) {
+function setup(count: number, def?: ReturnType<typeof listFighters>[number], random = () => 0.9) {
   const level = testLevel([], SPAWN);
   level.solids = [];
   const sim = createSim({ def, level });
   installArena(sim.physics, sim.anchors);
   sim.place(...SPAWN);
-  const crowd = new ArenaHorde(sim.combat, sim.physics, sim.combatTuning);
+  const crowd = new ArenaHorde(sim.combat, sim.physics, sim.combatTuning, random);
   crowd.reset(count);
   return { sim, crowd, tick: () => crowd.tick(SIM_DT, sim.fighter) };
 }
@@ -73,7 +76,7 @@ it('cancels a telegraphed hit if the target gets away', () => {
   expect(body.phase).toBe('punch');
 });
 
-it('matches the double-size combat capsule, punch reach and render tiers in the 5,000 preset', () => {
+it('matches the double-size combat capsule, staff reach and render tiers in the 5,000 preset', () => {
   const { sim, crowd, tick } = setup(5000);
   expect(crowd.members).toHaveLength(5000);
   expect(crowd.members.every(m => m.height === 3.72 && m.radius === 0.68
@@ -81,8 +84,8 @@ it('matches the double-size combat capsule, punch reach and render tiers in the 
   const body = crowd.members[0];
   body.position.copy(sim.fighter.position).z -= 3;
   body.direction.set(0, 0, 1);
-  body.begin('windup', SIM_DT);
-  tick();
+  body.begin('staff', STAFF - RAISE);
+  for (let i = 0; i < 15; i++) tick();
   expect(sim.fighter.percent).toBeGreaterThan(0);
 
   const camera = new PerspectiveCamera(70, 1, 0.1, 200);
@@ -96,19 +99,18 @@ it('matches the double-size combat capsule, punch reach and render tiers in the 
     m.previous.copy(m.position);
     view.update([m], camera, new Vector3(0, 0, -1), 1, false);
     expect(m.height).toBe(1.86 * scale);
-    const near = view.root.children[0] as Mesh<InstancedBufferGeometry>;
-    expect(near.geometry.instanceCount).toBe(scale === 2 ? 1 : 0);
-    const tier = view.root.children[scale === 2 ? 0 : 1] as Mesh<InstancedBufferGeometry>;
+    const tier = view.root.children[scale === 2 ? 5 : 1] as Mesh<InstancedBufferGeometry>;
+    expect(tier.geometry.instanceCount).toBe(1);
     expect(tier.geometry.getAttribute('sizeFactor').getX(0)).toBe(scale);
   }
   view.resize(0);
 });
 
-it('simulates all four sizes together and batches their poses at the same relative distance', () => {
-  const { crowd, sim, tick } = setup(3250);
-  expect(crowd.members).toHaveLength(3250);
-  expect(sim.combat.all).toHaveLength(3251);
-  const sample = [[1, 2000], [2, 1000], [5, 200], [10, 50]].map(([scale, count]) => {
+it('batches the mixed horde with separate armor and no normal-sized mannequins', () => {
+  const { crowd, sim, tick } = setup(1250);
+  expect(crowd.members).toHaveLength(1250);
+  expect(sim.combat.all).toHaveLength(1251);
+  const sample = [[2, 1000], [5, 200], [10, 50]].map(([scale, count]) => {
     const group = crowd.members.filter(m => m.scale === scale);
     expect(group).toHaveLength(count);
     expect(group.every(m => m.height === 1.86 * scale && m.radius === 0.34 * scale
@@ -116,8 +118,8 @@ it('simulates all four sizes together and batches their poses at the same relati
     return group[0];
   });
 
-  // A normal enemy and a giant should separate even several grid cells apart.
-  const small = sample[0], large = sample[3];
+  // A 2× enemy and a giant should separate even several grid cells apart.
+  const small = sample[0], large = sample[2];
   for (const m of [small, large]) {
     m.position.copy(sim.fighter.position).z -= 5;
     m.cooldown = 1;
@@ -137,13 +139,123 @@ it('simulates all four sizes together and batches their poses at the same relati
   }
   view.update(sample, camera, new Vector3(0, 0, -1), 1, false);
   const near = view.root.children[0] as Mesh<InstancedBufferGeometry>;
-  expect(near.geometry.instanceCount).toBe(4);
-  expect(Array.from(near.geometry.getAttribute('sizeFactor').array.slice(0, 4))).toEqual([1, 2, 5, 10]);
+  expect(near.geometry.instanceCount).toBe(1);
+  expect(near.geometry.getAttribute('sizeFactor').getX(0)).toBe(5);
+  const guards = view.root.children[5] as Mesh<InstancedBufferGeometry>;
+  expect(guards.geometry.instanceCount).toBe(1);
+  expect(guards.geometry.getAttribute('sizeFactor').getX(0)).toBe(2);
+  const armor = view.root.children[15].children as InstancedMesh[];
+  expect(armor.map(mesh => mesh.count)).toEqual([1, 1, 1, 2, 2, 2, 2, 2]);
   view.resize(0);
   crowd.reset(100);
   tick();
   expect(sim.combat.all).toHaveLength(101);
   expect(crowd.members.every(m => m.scale === 1)).toBe(true);
+});
+
+it('keeps the generic leap setting exclusive to regular attackers', () => {
+  const { crowd, sim, tick } = setup(1250);
+  sim.combatTuning.enemyLeapChance = 100;
+  const sample = [2, 5, 10].map(scale => crowd.members.find(m => m.scale === scale)!);
+  for (const m of sample) m.position.copy(sim.fighter.position).setY(0).z -= 3 * m.scale;
+  tick();
+  expect(sample[0].grounded).toBe(true);
+  expect(sample.slice(1).map(m => m.phase)).toEqual(['jump', 'chase']);
+  expect(sample[2].grounded).toBe(true);
+});
+
+it('retains the staff and the hooded variant across progressively cheaper mesh tiers', () => {
+  for (const hood of [false, true]) {
+    let previous = Infinity;
+    for (let lod = 0; lod < 5; lod++) {
+      const mesh = guardMesh(lod, hood);
+      const joints = mesh.getAttribute('joint').array;
+      expect(joints.includes(8)).toBe(true);
+      expect(joints.includes(9)).toBe(hood);
+      expect(mesh.index!.count).toBeLessThan(previous);
+      expect(mesh.getAttribute('position').count).toBeLessThan(mesh.index!.count);
+      previous = mesh.index!.count;
+      mesh.dispose();
+    }
+  }
+});
+
+it.each([0.499, 0.5])('rolls once for a charged jump, then strikes exactly once on the ground (%s)', roll => {
+  let rolls = 0;
+  const { crowd, sim, tick } = setup(1250, undefined, () => { rolls++; return roll; });
+  const guard = crowd.members.find(m => m.guard)!;
+  const leap = roll < 0.5;
+  guard.position.copy(sim.fighter.position).setY(0).z -= leap ? 7 : 2.6;
+  guard.cooldown = 0.66;
+  const hits: string[] = [], phases = new Set<string>();
+  sim.events.on('combat:hit', e => { if (e.source === guard.id) hits.push(e.ability); });
+  let maxY = 0;
+  for (let i = 0; i < 140; i++) {
+    tick();
+    phases.add(guard.phase);
+    maxY = Math.max(maxY, guard.position.y);
+    if (guard.phase === 'staff') expect(guard.grounded).toBe(true);
+    if (guard.phase === 'charge' || guard.phase === 'vault') expect(hits).toHaveLength(0);
+    if (hits.length && guard.phase === 'chase') break;
+  }
+  expect(rolls).toBe(2); // First attack plus the next reserved roll.
+  expect([...phases]).toEqual(leap ? ['chase', 'charge', 'vault', 'staff'] : ['chase', 'staff']);
+  expect(maxY > 1).toBe(leap);
+  expect(hits).toEqual(['horde.staff']);
+});
+
+it.each(['evade', 'block', 'interrupt'])('allows the player to %s a staff strike', action => {
+  const { crowd, sim, tick } = setup(1250);
+  const guard = crowd.members.find(m => m.guard)!;
+  guard.position.copy(sim.fighter.position).setY(0).z -= 2.6;
+  guard.direction.set(0, 0, 1);
+  guard.begin('staff', STAFF);
+  if (action === 'evade') sim.motor.teleport(sim.fighter.position.clone().add(new Vector3(4, 0, 0)));
+  if (action === 'block') sim.combat.addSightBlocker(() => 1);
+  if (action === 'interrupt') guard.push(new Vector3(2, 0, 0));
+  for (let i = 0; i < 35; i++) tick();
+  expect(sim.fighter.percent).toBe(0);
+});
+
+it('plants both boots and swings the armored hand across the ground', () => {
+  const { crowd } = setup(1250);
+  const giant = crowd.members.find(m => m.giant)!;
+  giant.position.set(0, 0, 0);
+  giant.facingYaw = Math.PI;
+  const rig = new GiantRig();
+  const hand = new Vector3();
+  for (let frame = 0; frame <= 30; frame++) {
+    rig.pose(giant, giant.position, CROUCH + SWING * frame / 30);
+    for (const side of [rig.left, rig.right]) {
+      expect(new Vector3(0, -0.13, 0).applyMatrix4(side.foot).y).toBeCloseTo(0);
+    }
+    hand.set(0, -0.4, 0).applyMatrix4(rig.right.forearm);
+    expect(hand.y).toBeGreaterThan(0);
+    expect(hand.y).toBeLessThan(1);
+    if (frame === 0) expect(hand.x).toBeGreaterThan(7);
+    if (frame === 30) expect(hand.x).toBeLessThan(-7);
+  }
+});
+
+it.each(['ground', 'jump', 'behind', 'cover', 'stun'])('resolves a crouching sweep once with the target: %s', scenario => {
+  const { crowd, sim, tick } = setup(1250);
+  const giant = crowd.members.find(m => m.giant)!;
+  giant.position.copy(sim.fighter.position).z -= 8.9;
+  const hits: string[] = [];
+  sim.events.on('combat:hit', hit => { if (hit.source === giant.id) hits.push(hit.ability); });
+  for (let i = 0; i < 45 && giant.phase !== 'sweep'; i++) tick();
+  expect(giant.phase).toBe('sweep');
+  for (let i = 0; i < 36; i++) tick();
+  expect(hits).toHaveLength(0);
+  expect(giant.height).toBeLessThan(10);
+  if (scenario === 'jump') sim.motor.teleport(sim.fighter.position.clone().setY(4));
+  if (scenario === 'behind') sim.motor.teleport(giant.position.clone().add(new Vector3(0, 0, -8.9)));
+  if (scenario === 'cover') sim.combat.addSightBlocker(() => 1);
+  if (scenario === 'stun') giant.push(new Vector3(1, 0, 0));
+  for (let i = 0; i < SWEEP / SIM_DT; i++) tick();
+  expect(hits).toEqual(scenario === 'ground' ? ['horde.sweep'] : []);
+  expect(giant.phase).not.toBe('sweep');
+  expect(giant.height).toBeCloseTo(18.6);
 });
 
 it('keeps the horde on the sand and out of pillar bases and tunnel walls', () => {
@@ -179,4 +291,17 @@ it('batches visible poses by camera distance, without modifying the simulation',
   expect(crowd.members[0].position.z).toBe(-4);
   view.resize(0);
   expect(view.root.children).toHaveLength(0);
+});
+
+it('giants reach the fighter and sweep in a full mixed crowd', () => {
+  const { crowd, sim, tick } = setup(1250);
+  const giants = crowd.members.filter(m => m.giant);
+  let sweeps = 0, jumps = 0;
+  sim.events.on('combat:hit', e => { if (e.ability === 'horde.sweep') sweeps++; });
+  sim.run(12, () => {
+    tick();
+    if (giants.some(m => m.phase === 'jump')) jumps++;
+  });
+  expect(sweeps).toBeGreaterThan(0);
+  expect(jumps).toBe(0);
 });

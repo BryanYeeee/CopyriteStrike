@@ -194,7 +194,7 @@ export class Game {
       return new BrawlerView(new Brawler(body, physics, combat, tuning.combat, random, arena ? closeDistance : undefined));
     });
     const swarm = new Swarm(enemies.map(view => view.enemy));
-    const horde = arena ? new ArenaHorde(combat, physics, tuning.combat) : null;
+    const horde = arena ? new ArenaHorde(combat, physics, tuning.combat, random) : null;
     const hordeView = horde ? new HordeView() : null;
     if (hordeView) scene.add(hordeView.root);
     let fighting = false; // original crawler squad
