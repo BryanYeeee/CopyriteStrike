@@ -28,7 +28,7 @@ function lookKey(effect: LobbyEffect): string | undefined {
   if (effect.type !== 'ability:used') return;
   const { ability, variant } = effect.payload;
   switch (ability) {
-    case 'fnj.sword':
+    case 'fnj.pair':
     case 'fnj.form':
     case 'jchrist.sword':
     case '4v4t4r.element':

@@ -29,7 +29,7 @@
 
 ---
 
-### [ ] T124 — Restructure and strip
+### [x] T124 — Restructure and strip
 **Read:** §1, §2, §3, §15; the whole of `fighters/fnj/`; architecture.md §4.
 **Scope:**
 - The §1 definition and module order. Split `DoubleControl` into `Duo`, `Arsenal` and `Combo` (still today's simple one-two attack), with inert modules for the other slots that only report a tray status.
@@ -40,6 +40,8 @@
 **Tests:** the rotation order and wrap from either leader; no circling after repeated hits; the first-build tests that §2 keeps still pass.
 
 **Done when:** F&J play as before minus circling, 2 cycles three swords, and no file in the folder is over about 300 lines.
+
+*Deviation:* the pair, their swords and their later forms use original designs (spec §0) instead of the reference images. The first build's models (`look.ts`, `swords.ts`, `SwordView.ts`) stay in the folder, unused. Pointer lock wasn't tried in the in-app browser; play was checked by sim tests and still previews.
 
 ### [ ] T125 — Formation, the camera swap and the pivot
 **Read:** §4, §5; movement-system.md §11 (camera).

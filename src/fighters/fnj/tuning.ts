@@ -1,13 +1,17 @@
 import { defineSection, num, type SectionValues } from '../../config/params';
 
-export const duoSection = defineSection({
-  id: 'duo', label: 'Double control', scope: 'fighter', order: 51, collapsed: true,
+export const swapSection = defineSection({
+  id: 'swap', label: 'Swap (1)', scope: 'fighter', order: 50, collapsed: true,
   params: {
     swapTime: num('Walk to switch', 0.46, 0.2, 0.9, 0.02, 's', { applies: 'next-action' }),
-    circleTime: num('Circle time', 0.48, 0.2, 1.2, 0.02, 's'),
-    flankSpeed: num('Flank run speed', 7.5, 3, 14, 0.5, 'm/s'),
-    lockTime: num('After a hit', 4, 1, 10, 0.25, 's'),
-    leash: num('Recall distance', 10, 4, 20, 0.5, 'm'),
+  },
+});
+export type SwapTuning = SectionValues<typeof swapSection>;
+
+export const comboSection = defineSection({
+  id: 'combo', label: 'Combo (LMB)', scope: 'fighter', order: 51, collapsed: true,
+  params: {
+    markTime: num('Mark lasts', 4, 1, 10, 0.25, 's'),
     windup: num('Windup', 0.15, 0.08, 0.4, 0.01, 's', { applies: 'next-action' }),
     delay: num('Partner windup', 0.32, 0.05, 0.7, 0.01, 's', { applies: 'next-action' }),
     recovery: num('Recovery', 0.22, 0.12, 0.6, 0.01, 's', { applies: 'next-action' }),
@@ -21,4 +25,4 @@ export const duoSection = defineSection({
     angle: num('Launch angle', 22, 0, 90, 1, '°'),
   },
 });
-export type DuoTuning = SectionValues<typeof duoSection>;
+export type ComboTuning = SectionValues<typeof comboSection>;
