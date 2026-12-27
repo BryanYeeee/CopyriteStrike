@@ -352,6 +352,8 @@ F wears J as a huge muscle suit. **Fast but heavy**, a rampaging giant.
 
 **Exit:** `suitTime` runs out, or 4 again. The suit pops like a balloon, F tumbles out in front and J lands in his slot. 1, 2 and 3 are off meanwhile.
 
+*Deviations:* he keeps the shared slide (on the seat of his pants, still flexing). Footfalls shake the view through a small shared event, `camera:shake`. A launch before F is swallowed calls the change off with no cooldown.
+
 `fnj.suit`: height 2.9 m · radius 0.75 m · runSpeed 10 m/s · sprintSpeed 23 m/s · jumpVelocity 17 m/s · gravity 40 m/s² · punchDamage 9 · clapMin 0.25 s · clapCharge 1.6 s · clapRadius 5 m (→ 14) · clapDamage 8 (→ 22) · clapBase 10 m/s (→ 22) · clapGrowth 20 m/s (→ 40) · leapSpeed 24 m/s · dropSpeed 44 m/s · dropRange 18 m · dropRadius 4.5 m · dropDamage 14 (→ 24 from 15 m up) · suitTime 20 s · cooldown 12 s · cameraScale 1.35
 
 ## 13. 3 (J): launch F

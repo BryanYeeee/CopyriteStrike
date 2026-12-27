@@ -61,7 +61,12 @@ export abstract class Actor {
   protected hop = 0;
   protected step = 0;
   protected squash = 0;
-  private readonly size: number;
+  /** Set by `shape`: the pose is followed closely, without easing. */
+  protected keen = false;
+  /** Of its usual size. */
+  protected growth = 1;
+  /** The rig's scale at rest. */
+  readonly size: number;
   private preparing = 0;
   private loaded = false;
   private windup = 0;
@@ -176,13 +181,14 @@ export abstract class Actor {
     if (snap.grounded) root.position.y += this.hop;
     root.position.x -= Math.sin(yaw) * this.step;
     root.position.z -= Math.cos(yaw) * this.step;
-    root.scale.set(size * (1 - 0.5 * this.squash), size * (1 + this.squash), size * (1 - 0.5 * this.squash));
+    const scale = size * this.growth;
+    root.scale.set(scale * (1 - 0.5 * this.squash), scale * (1 + this.squash), scale * (1 - 0.5 * this.squash));
 
     this.cue = Math.max(0, this.cue - dt);
     const cue = Math.sin(Math.PI * this.cue / CUE_TIME);
     if (this.cue) addJoint(pose, 'head', -CUE_NOD * cue);
     for (const skin of this.skins) skin.emissiveIntensity = CUE_GLOW * cue;
-    const share = 1 - Math.exp(-(stroke.weight > 0 ? 55 : anim.poseSharpness) * dt);
+    const share = 1 - Math.exp(-(stroke.weight > 0 || this.keen ? 55 : anim.poseSharpness) * dt);
     rig.apply(pose, share, stroke.weight > 0 ? share : 1 - Math.exp(-20 * dt));
     this.finish(stroke, dt);
     if (snap.pose === 'roll') rig.settle();

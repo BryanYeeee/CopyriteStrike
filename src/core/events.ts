@@ -30,6 +30,8 @@ export interface GameEvents {
     /** A live point to keep the crosshair on instead, raised by `lift` metres. */
     at?: Readonly<Vector3>; lift?: number;
   };
+  /** Something heavy lands: rattles the view as a hit of this damage would. */
+  'camera:shake': { damage: number };
   'ability:charging': { ability: string; active: boolean };
   'ability:attached': { ability: string; anchorId?: string; speed: number };
   'ability:released': { ability: string; anchorId?: string; speed: number };

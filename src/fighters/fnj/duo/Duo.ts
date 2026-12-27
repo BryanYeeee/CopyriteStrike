@@ -4,6 +4,7 @@ import type { ButtonState } from '../../../input/actions';
 import { yawFromDirection } from '../../../movement/states/common';
 import type { AbilityContext, AbilityModule, AbilityStatus } from '../../types';
 import type { Combo } from '../combo/Combo';
+import type { Forms } from '../forms/Forms';
 import type { HeavyMove } from '../heavy/HeavyMove';
 import { SWAP } from '../icons';
 import type { Special } from '../special/Special';
@@ -30,6 +31,8 @@ export class Duo implements AbilityModule {
   private swap!: SwapTuning;
   private offReset!: () => void;
   private queued = false;
+  /** In the Suit there is no partner, and no one to swap with. */
+  private merged = false;
   private turning = 0;
   private refused = 0;
   private readonly drop = (): void => { this.queued = false; };
@@ -49,10 +52,18 @@ export class Duo implements AbilityModule {
     const combo = ctx.module<Combo>('fnj.combo');
     this.turning = Math.max(0, this.turning - dt);
     this.refused = Math.max(0, this.refused - dt);
-    if (button.pressed) {
+    const forms = ctx.module<Forms>('fnj.forms');
+    this.merged = !!forms?.merged;
+    if (forms?.busy) this.queued = false;
+    else if (button.pressed) {
       this.queued = true;
       // Being launched drops the press.
       ctx.gate.begin('swap', this.drop);
+    }
+    if (this.merged) {
+      this.partner.reset();
+      motor.attachPoint = null;
+      return;
     }
     const { stateId } = motor.snapshot;
     // A roll is waited out.
@@ -114,10 +125,10 @@ export class Duo implements AbilityModule {
   }
 
   status(): AbilityStatus { return this.state; }
-  statusTag(): string { return this.jLeads ? 'J LEADS' : 'F LEADS'; }
+  statusTag(): string | null { return this.merged ? null : this.jLeads ? 'J LEADS' : 'F LEADS'; }
   hudForm(): string | null { return this.jLeads ? 'j' : null; }
 
-  cameraScale(): number { return this.formation.cameraScale; }
+  cameraScale(): number | null { return this.merged ? null : this.formation.cameraScale; }
 
   /** Turn about the one you control, not the empty space beside them. */
   cameraShift(): Readonly<{ shoulder: number; up: number; centred: boolean }> {
@@ -126,7 +137,7 @@ export class Duo implements AbilityModule {
   }
 
   reset(): void {
-    this.jLeads = this.queued = this.state.active = false;
+    this.jLeads = this.queued = this.merged = this.state.active = false;
     this.turning = this.refused = 0;
     this.partner.reset();
     this.state.label = 'Be J';

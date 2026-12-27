@@ -16,6 +16,8 @@ const LEG: LegLengths = [0.45, 0.43];
 const OFF_ARM = ['upperArmL', 'foreArmL'] as const;
 const BOTH_ARMS = ['upperArmL', 'foreArmL', 'upperArmR', 'foreArmR'] as const;
 const UP = new Vector3(0, 1, 0);
+const X = new Vector3(1, 0, 0);
+const TUMBLE = 0.5;
 /** Along the blade, in the hand's own space. */
 const BLADE = new Vector3(0, 0, -1);
 /** The shoulder and elbow trail the blade by these shares of its angle to the body. */
@@ -35,6 +37,8 @@ export class FView extends Actor implements Lash {
   /** The Aww Yeah punch: his right arm belongs to the grass, and the sword is in his left hand. */
   private heroic = false;
   private leftHanded = false;
+  /** Left of a somersault (s). */
+  private tumbling = 0;
   /** Which way the arm, forearm and blade point, and did when this stroke began. */
   private readonly ways = [new Vector3(), new Vector3(), new Vector3()] as const;
   private readonly olds = [new Vector3(), new Vector3(), new Vector3()] as const;
@@ -51,6 +55,9 @@ export class FView extends Actor implements Lash {
   }
 
   get floor(): number { return this.feet.y; }
+
+  /** Thrown clear: a somersault back onto his feet. */
+  tumble(): void { this.tumbling = TUMBLE; }
 
   get posing(): boolean { return this.heroic && this.stroke.weight > 0; }
 
@@ -75,6 +82,13 @@ export class FView extends Actor implements Lash {
     }
     swordArm(pose, 0, 0);
     this.turn = 0;
+    if (this.tumbling > 0) {
+      const t = 1 - this.tumbling / TUMBLE;
+      this.rig.spin.setFromAxisAngle(X, -2 * Math.PI * MathUtils.smoothstep(t, 0, 0.9));
+      legs(pose, 1.9 * (1 - t), -2.1 * (1 - t), 1.9 * (1 - t), -2.1 * (1 - t));
+      this.hop = 1.1 * Math.sin(Math.PI * t);
+      return;
+    }
     if (this.posing) {
       this.hero(q, weight);
       return;
@@ -123,6 +137,7 @@ export class FView extends Actor implements Lash {
 
   protected finish({ q, weight }: Readonly<Stroke>, dt: number): void {
     const { rig, move, ways, olds } = this;
+    this.tumbling = Math.max(0, this.tumbling - dt);
     this.brace = MathUtils.clamp(this.brace + (this.grip ? dt : -dt) / 0.12, 0, 1);
     if (this.leftHanded !== this.posing) {
       this.leftHanded = this.posing;

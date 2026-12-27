@@ -62,7 +62,7 @@ const MIDNIGHT = 0x03112d;
 export const GOLD_ARM = { upper: 0.32, fore: 0.3, fist: 1, punch: 7.3 };
 export const BLUE_ARM = { upper: 0.42, fore: 0.36, fist: 0.43, punch: 4.38 };
 
-function fist(side: typeof SIDES[number], blue: boolean): RigPart[] {
+export function fist(side: typeof SIDES[number], blue: boolean): RigPart[] {
   const hand = `hand${side}` as const;
   const s = side === 'L' ? -1 : 1;
   const fur = blue ? COBALT : GOLD;
@@ -149,7 +149,7 @@ function blueFace(): RigPart[] {
   return parts;
 }
 
-function scaleParts(parts: RigPart[], factor: number): RigPart[] {
+export function scaleParts(parts: RigPart[], factor: number): RigPart[] {
   for (const part of parts) {
     for (const axis of [0, 1, 2] as const) {
       part.at[axis] *= factor;

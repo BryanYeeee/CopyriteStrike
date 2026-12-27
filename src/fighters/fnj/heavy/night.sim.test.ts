@@ -154,7 +154,7 @@ it('thickens the smoke on an enemy with every stack', () => {
 it('draws smoke on the night blade and round a hasted F, and none otherwise', () => {
   const { sim, tap } = setup(0);
   const view = fnj.createPresenter({ def: fnj, store: sim.store, events: sim.events, tuning: sim.motor.baseTuning });
-  const aura = () => (view.root.children.at(-1) as unknown as { count: number }).count;
+  const aura = () => (view.root.children.at(-1)!.children.at(-1) as unknown as { count: number }).count;
   const draw = () => view.update(sim.motor.interpolate(1), SIM_DT);
   sim.run(0.1, draw);
   expect(aura()).toBe(0);

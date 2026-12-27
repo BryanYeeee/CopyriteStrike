@@ -192,7 +192,7 @@
 
 **Done when:** 3 gives a side-by-side hero punch that holds its pose, with a monstrous grass arm bursting out of F's shoulder.
 
-### [ ] T137 — The Suit: transformation and body
+### [x] T137 — The Suit: transformation and body
 **Read:** §12 (Look, Enter, Idle, Movement, Exit).
 **Scope:** `Forms` and `suit/`: phases, room check and retry, the profile and body, `suitLook.ts` with the springy muscles, the open mouth, the dolphin dive, the inflation, the flex, the idle double biceps, the sprinter's run, the exit.
 

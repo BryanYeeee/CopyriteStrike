@@ -228,6 +228,7 @@ export class Game {
     const blasts = new ExplosionFlash(tuning.vfx, worldEffects);
     scene.add(sparks.mesh, shots.root, splats.mesh, blasts.mesh);
     events.on('combat:hit', ({ damage }) => camera.hitShake(damage));
+    events.on('camera:shake', ({ damage }) => camera.hitShake(damage));
     events.on('camera:lookTurn', ({ yaw, pitch, delay, time, at, lift }) =>
       camera.lookTurn(yaw, pitch, delay, time, at, lift));
 

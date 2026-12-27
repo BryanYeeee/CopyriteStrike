@@ -9,6 +9,7 @@ import { HandVault } from './duo/HandVault';
 import { Forms } from './forms/Forms';
 import { HeavyMove } from './heavy/HeavyMove';
 import { Special } from './special/Special';
+import { suitPortrait } from './suit/suitPortrait';
 import { DuoPresenter } from './view/DuoPresenter';
 import { duoPortrait } from './view/portrait';
 
@@ -20,6 +21,12 @@ export const fnj: FighterDefinition = {
     accent: '#49dbff', accent2: '#ffcb39', decor: null,
     selectionHeight: BLUE_J_BODY.standingHeight * 1.05,
     portrait: { height: 1.54, distance: 2.48, background: '#146c90', customPose: true },
+  },
+  forms: {
+    suit: {
+      ui: { accent: '#ffcb39', accent2: '#ff8a3d', decor: null, portrait: { height: 1.5, distance: 3.1, background: '#8a4a0c' } },
+      createPortraitSubject: suitPortrait,
+    },
   },
   // The shared air jump is only a soft catch; HandVault does the lifting.
   tuning: { air: { airJumpVelocity: 3 } },

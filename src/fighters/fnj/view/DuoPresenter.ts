@@ -10,6 +10,7 @@ import { animationSection, type AnimationTuning } from '../../../presentation/tu
 import type { CharacterPresenter, PresenterContext } from '../../types';
 import { findPair, PAIRS } from '../arsenal/pairs';
 import { fanAt, laneYaw, REST, sideOf, SIZE, slot } from '../duo/formation';
+import { SuitShow } from '../suit/SuitShow';
 import { BallView } from './BallView';
 import { BatView } from './BatView';
 import { Cracks } from './Cracks';
@@ -58,6 +59,9 @@ export class DuoPresenter implements CharacterPresenter {
   private readonly bat = new BatView();
   private readonly ball = new BallView();
   private readonly grassArm = new GrassArm();
+  private readonly suit = new SuitShow(this.f, this.j);
+  /** What they fight with: put away in the Suit. */
+  private readonly gear = new Group();
   /** Left of the hero pose: they face the same way (s). */
   private heroic = 0;
   private grass = true;
@@ -73,7 +77,8 @@ export class DuoPresenter implements CharacterPresenter {
 
   constructor(ctx: PresenterContext) {
     this.anim = ctx.store.register(animationSection, { owner: ctx.def.id });
-    this.root.add(this.f.rig.root, this.j.rig.root, this.trail.mesh, this.cracks.mesh, this.bat.mesh, this.bat.trail.mesh, this.ball.mesh, this.ball.armMesh, ...this.whip.meshes, ...this.grassArm.meshes, this.cue.mesh, this.aura.mesh);
+    this.root.add(this.f.rig.root, this.j.rig.root, this.cracks.mesh, this.suit.root, this.gear);
+    this.gear.add(this.trail.mesh, this.bat.mesh, this.bat.trail.mesh, this.ball.mesh, this.ball.armMesh, ...this.whip.meshes, ...this.grassArm.meshes, this.cue.mesh, this.aura.mesh);
     this.trail.setColor(PAIRS[0].spark);
     this.unsubscribe = ctx.events.on('ability:used', (e) => this.onAbility(e));
   }
@@ -130,6 +135,11 @@ export class DuoPresenter implements CharacterPresenter {
         if (!e.duration || !e.charge || e.x == null || e.y == null || e.z == null) return;
         this.ball.fling(e.duration, e.charge, e.x, e.y, e.z);
         this.j.start(e.duration, e.charge, e.x, e.y, e.z, 'throw');
+        return;
+      case 'fnj.suit':
+      case 'fnj.step':
+        if (e.variant === 'enter') this.stop();
+        this.suit.onEvent(e);
         return;
       case 'fnj.hero':
         if (e.duration && e.charge && e.x != null && e.y != null && e.z != null) this.hero(e.duration, e.charge, e.x, e.y, e.z);
@@ -198,6 +208,7 @@ export class DuoPresenter implements CharacterPresenter {
   }
 
   setRemoteForm(form: string | null): void {
+    this.suit.wear(form === 'suit');
     const j = form === 'j';
     if (j === this.jLeads) return;
     // Nobody moves: the old leader is the partner from where they stand.
@@ -207,6 +218,17 @@ export class DuoPresenter implements CharacterPresenter {
   }
 
   update(snap: MotorSnapshot, dt: number, selectionBlend = 0): void {
+    this.cracks.update(dt);
+    this.suit.update(snap, dt, this.anim, this.partnerFeet);
+    this.gear.visible = !this.suit.active;
+    if (this.suit.active) return;
+    if (this.suit.popped) {
+      // Both burst out of the middle.
+      this.suit.popped = false;
+      this.partnerFeet.copy(snap.position);
+      this.lastFeet.copy(snap.position);
+      this.f.tumble();
+    }
     const lead = this.jLeads ? this.j : this.f;
     const partner = this.jLeads ? this.f : this.j;
     const a = lead.rig.root, b = partner.rig.root;
@@ -262,7 +284,6 @@ export class DuoPresenter implements CharacterPresenter {
     this.cue.update(dt, this.f.feet);
     this.trail.update(dt, this.f.sweeping && !this.whip.out && !this.f.posing, this.f.blade, BLADE_LENGTH);
     this.aura.update(dt, this.f.rig.root, this.f.blade);
-    this.cracks.update(dt);
     this.ball.update(dt, this.j.rig.root.position, this.j.rig.socket('handR', _side));
     this.j.held = this.ball.shown ? this.ball.position : null;
     this.bat.place(dt, this.j.rig.socket('handR', _side));
@@ -275,7 +296,7 @@ export class DuoPresenter implements CharacterPresenter {
   }
 
   getSocket(name: Socket, out: Vector3): Vector3 {
-    return (this.jLeads ? this.j : this.f).rig.socket(name, out);
+    return (this.suit.worn ? this.suit.body : this.jLeads ? this.j : this.f).rig.socket(name, out);
   }
 
   dispose(): void {
@@ -285,6 +306,7 @@ export class DuoPresenter implements CharacterPresenter {
     this.cracks.dispose();
     this.whip.dispose();
     this.grassArm.dispose();
+    this.suit.dispose();
     this.cue.dispose();
     this.bat.dispose();
     this.ball.dispose();
