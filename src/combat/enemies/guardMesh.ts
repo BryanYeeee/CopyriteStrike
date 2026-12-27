@@ -1,5 +1,5 @@
-import { Float32BufferAttribute, InstancedBufferGeometry } from 'three';
-import { Armor } from './Armor';
+import { type InstancedBufferGeometry } from 'three';
+import { Armor, armorMesh } from './Armor';
 import { TIP } from './staff';
 
 const iron = 0x292a2b, black = 0x141619, silver = 0x969997, bone = 0xe7dfc8;
@@ -107,22 +107,5 @@ export function guardMesh(lod: number, hood: boolean): InstancedBufferGeometry {
       pole.plate(silver, [[h,.038,.032,.04],[h-.02,.038,.031,.04]], 5);
     }
   }
-  const geometry = new InstancedBufferGeometry();
-  const pos: number[] = [], normals: number[] = [], colors: number[] = [], joints: number[] = [];
-  const indices: number[] = [];
-  for (const [joint, armor] of parts) {
-    const g = armor.geometry(false);
-    for (const index of g.index!.array) indices.push(index + joints.length);
-    pos.push(...g.getAttribute('position').array);
-    normals.push(...g.getAttribute('normal').array);
-    colors.push(...g.getAttribute('color').array);
-    for (let i = 0; i < g.getAttribute('position').count; i++) joints.push(joint);
-    g.dispose();
-  }
-  geometry.setAttribute('position', new Float32BufferAttribute(pos, 3));
-  geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
-  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
-  geometry.setAttribute('joint', new Float32BufferAttribute(joints, 1));
-  geometry.setIndex(indices);
-  return geometry;
+  return armorMesh(parts);
 }

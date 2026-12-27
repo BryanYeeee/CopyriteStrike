@@ -10,6 +10,8 @@ import { ArenaHorde, detail } from './ArenaHorde';
 import { clearSpawn, confine } from './arenaFloor';
 import { CROUCH, GiantRig, SWEEP, SWING } from './GiantRig';
 import { guardMesh } from './guardMesh';
+import { legionNames } from './legion';
+import { legionMesh } from './legionMesh';
 import { HordeView } from './HordeView';
 import { RAISE, STAFF } from './staff';
 import { mannequinMesh } from './mannequinMesh';
@@ -113,7 +115,7 @@ it('batches the mixed horde with separate armor and no normal-sized mannequins',
   const sample = [[2, 1000], [5, 200], [10, 50]].map(([scale, count]) => {
     const group = crowd.members.filter(m => m.scale === scale);
     expect(group).toHaveLength(count);
-    expect(group.every(m => m.height === 1.86 * scale && m.radius === 0.34 * scale
+    expect(group.every(m => m.height === (scale === 5 ? 8 : 1.86 * scale) && m.radius === 0.34 * scale
       && clearSpawn(m.position.x, m.position.z, 0.34 * (scale - 1)))).toBe(true);
     return group[0];
   });
@@ -139,13 +141,23 @@ it('batches the mixed horde with separate armor and no normal-sized mannequins',
   }
   view.update(sample, camera, new Vector3(0, 0, -1), 1, false);
   const near = view.root.children[0] as Mesh<InstancedBufferGeometry>;
-  expect(near.geometry.instanceCount).toBe(1);
-  expect(near.geometry.getAttribute('sizeFactor').getX(0)).toBe(5);
+  expect(near.geometry.instanceCount).toBe(0);
+  const legion = view.root.children.slice(16) as Mesh<InstancedBufferGeometry>[];
+  expect(legion[0].geometry.instanceCount).toBe(1);
+  expect(legion[0].geometry.getAttribute('sizeFactor').getX(0)).toBe(5);
   const guards = view.root.children[5] as Mesh<InstancedBufferGeometry>;
   expect(guards.geometry.instanceCount).toBe(1);
   expect(guards.geometry.getAttribute('sizeFactor').getX(0)).toBe(2);
   const armor = view.root.children[15].children as InstancedMesh[];
   expect(armor.map(mesh => mesh.count)).toEqual([1, 1, 1, 2, 2, 2, 2, 2]);
+  const units = crowd.members.filter(m => m.legion);
+  expect(legionNames.map(k => units.filter(m => m.displayName === k).length)).toEqual([100,50,50]);
+  for (const m of units) {
+    m.position.set(0, 0, -30);
+    m.previous.copy(m.position);
+  }
+  view.update(units, camera, new Vector3(0, 0, -1), 1, true);
+  expect(legion.map(mesh => mesh.geometry.instanceCount)).toEqual([0,100,0,0, 0,50,0,0, 0,50,0,0]);
   view.resize(0);
   crowd.reset(100);
   tick();
@@ -162,6 +174,28 @@ it('keeps the generic leap setting exclusive to regular attackers', () => {
   expect(sample[0].grounded).toBe(true);
   expect(sample.slice(1).map(m => m.phase)).toEqual(['jump', 'chase']);
   expect(sample[2].grounded).toBe(true);
+});
+
+it.each(legionNames)('keeps the silhouette and weapon joints across cheaper tiers for %s', kind => {
+  let previous = Infinity, vertices = Infinity;
+  for (let lod = 0; lod < 4; lod++) {
+    const mesh = legionMesh(lod, kind);
+    const joints = mesh.getAttribute('joint').array;
+    expect(joints.includes(5)).toBe(kind !== 'Azure Reaver');
+    expect(joints.includes(6)).toBe(kind !== 'Azure Reaver');
+    expect(joints.includes(7)).toBe(kind === 'Flame Warden');
+    expect(mesh.index!.count).toBeLessThan(previous);
+    const count = mesh.getAttribute('position').count;
+    expect(count).toBeLessThan(vertices);
+    if (lod >= 2) expect(count).toBeLessThan(mesh.index!.count / 3);
+    vertices = count;
+    mesh.computeBoundingBox();
+    const bounds = mesh.boundingBox!;
+    expect(bounds.max.y).toBeCloseTo(1.775, 2);
+    expect(bounds.max.x - bounds.min.x).toBeGreaterThan(1.23);
+    previous = mesh.index!.count;
+    mesh.dispose();
+  }
 });
 
 it('retains the staff and the hooded variant across progressively cheaper mesh tiers', () => {

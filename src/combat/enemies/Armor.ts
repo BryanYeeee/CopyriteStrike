@@ -1,14 +1,38 @@
-import { BufferGeometry, Color, Float32BufferAttribute } from 'three';
+import { BufferGeometry, Color, Float32BufferAttribute, InstancedBufferGeometry } from 'three';
+
+const faces = [[4,5,7,6], [1,0,2,3], [0,4,6,2], [5,1,3,7], [6,7,3,2], [0,1,5,4]];
 
 type Ring = [height: number, width: number, depth: number, z?: number, x?: number, slope?: number];
 
 /** Faceted plate profiles in each joint's local space. The core and eye lenses emit light. */
 export class Armor {
-  constructor(private readonly emission: ReadonlyMap<number, number> = new Map()) {}
+  constructor(private readonly emission: ReadonlyMap<number, number> = new Map(), private readonly compact = false) {}
   private positions: number[] = [];
   private indices: number[] = [];
   private colors: number[] = [];
   private color = new Color();
+
+  /** Keep sharp per-face normals up close. Distant boxes reuse the same eight corners. */
+  block(color: number, x: number, y: number, z: number, w: number, h: number, d: number, angle = 0): void {
+    const c = Math.cos(angle), s = Math.sin(angle);
+    this.color.setHex(color).multiplyScalar(this.emission.get(color) ?? 1);
+    const base = this.positions.length / 3;
+    const corner = (key: number) => {
+      const dx = key & 1 ? w/2 : -w/2, dy = key & 2 ? h/2 : -h/2;
+      this.positions.push(x+c*dx-s*dy, y+s*dx+c*dy, z+(key & 4 ? d/2 : -d/2));
+      this.colors.push(this.color.r, this.color.g, this.color.b);
+    };
+    if (this.compact) {
+      for (let i = 0; i < 8; i++) corner(i);
+      for (const [a,b,c,d] of faces) this.indices.push(base+a,base+b,base+c,base+a,base+c,base+d);
+    } else {
+      for (const face of faces) {
+        const i = this.positions.length / 3;
+        face.forEach(corner);
+        this.indices.push(i,i+1,i+2,i,i+2,i+3);
+      }
+    }
+  }
 
   plate(color: number, rings: Ring[], sides = 8, x = 0, front = false, y = 0): void {
     this.color.setHex(color);
@@ -49,4 +73,26 @@ export class Armor {
     result.computeVertexNormals();
     return result;
   }
+}
+
+/** Pack all joints into one indexed draw, sharing vertices within each plate. */
+export function armorMesh(parts: ReadonlyMap<number, Armor>): InstancedBufferGeometry {
+  const geometry = new InstancedBufferGeometry();
+  const pos: number[] = [], normals: number[] = [], colors: number[] = [], joints: number[] = [];
+  const indices: number[] = [];
+  for (const [joint, armor] of parts) {
+    const g = armor.geometry(false);
+    for (const index of g.index!.array) indices.push(index + joints.length);
+    pos.push(...g.getAttribute('position').array);
+    normals.push(...g.getAttribute('normal').array);
+    colors.push(...g.getAttribute('color').array);
+    for (let i = 0; i < g.getAttribute('position').count; i++) joints.push(joint);
+    g.dispose();
+  }
+  geometry.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
+  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  geometry.setAttribute('joint', new Float32BufferAttribute(joints, 1));
+  geometry.setIndex(indices);
+  return geometry;
 }

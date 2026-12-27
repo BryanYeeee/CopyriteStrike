@@ -3,6 +3,7 @@ import { bounceSpeed } from '../bounce';
 import type { CombatTuning } from '../tuning';
 import type { Combatant, Landing, Reel, Tethered } from '../types';
 import { crouchAmount, SWEEP } from './GiantRig';
+import { LEGION_HEIGHT, legionType, type Legion } from './legion';
 import { BASE_RADIUS, confine } from './arenaFloor';
 
 export type Motion = 'chase' | 'circle' | 'dodge' | 'jump' | 'windup' | 'punch' | 'charge' | 'vault' | 'staff' | 'sweep' | 'stun';
@@ -13,9 +14,11 @@ export class Mannequin implements Combatant {
   readonly displayName: string;
   readonly giant: boolean;
   readonly guard: boolean;
+  readonly legion?: Legion;
   attackHit = false;
   readonly radius: number;
   get height(): number {
+    if (this.legion) return LEGION_HEIGHT * this.scale;
     const drop = this.phase === 'sweep' ? crouchAmount(SWEEP - this.remaining) : 0;
     return (1.86 - drop) * this.scale;
   }
@@ -40,7 +43,8 @@ export class Mannequin implements Combatant {
   constructor(readonly index: number, x: number, z: number, readonly scale: number) {
     this.giant = scale === 10;
     this.guard = scale === 2;
-    this.displayName = this.giant ? 'Armored Giant' : this.guard ? 'Staff Guard' : 'Mannequin';
+    if (scale === 5) this.legion = legionType(index);
+    this.displayName = this.giant ? 'Armored Giant' : this.guard ? 'Staff Guard' : this.legion ?? 'Mannequin';
     this.radius = BASE_RADIUS * scale;
     this.id = 'horde-' + index;
     this.previous.set(x, 0, z);

@@ -5,7 +5,7 @@ The solo Colosseum defaults to **Horde → 1,250 (mixed sizes)**. All three size
 | Scale | Enemies | Height | Collision radius |
 | --- | ---: | ---: | ---: |
 | 2× | 1,000 | 3.72 m | 0.68 m |
-| 5× | 200 | 9.30 m | 1.70 m |
+| 5× | 200 | 8.00 m | 1.70 m |
 | 10× | 50 | 18.60 m | 3.40 m |
 
 The **5,000 (2× size)** preset uses the same staff guards as the mixed horde. The other counts use regular 1.86 m mannequins. Pick a different count, Practice, or the three Crawlers on the fighter selection screen. Saved settings take precedence. Counts from 25,000 up are stress tests and may make the game unresponsive on slower machines.
@@ -18,7 +18,7 @@ The **5,000 (2× size)** preset uses the same staff guards as the mixed horde. T
 
 The mixed horde has 500 hooded and 500 unhooded staff guards. Each guard attack has a 50% chance of starting with a 0.4-second charge and a 0.6-second jump toward the fighter. Watch for the glowing staff and sidestep the takeoff line. The guard performs an overhead strike after landing. The other attacks start directly with the overhead strike. Both variants use the same 0.28-second windup, 0.22-second downswing and 0.36-second recovery. Only the downswing deals damage, at most once, using the punch damage setting. The staff's animated axis is checked against the player capsule and cover.
 
-The 200 enemies at 5× size retain punches, jumps, dodges and circling. The leap chance slider applies to these regular attackers. Staff guards roll separately for their charged jump.
+The 200 Legion units at 5× size include 100 sword-wielding Legion Generals, 50 Flame Wardens with axes and 50 Azure Reavers with clawed gauntlets. Their shorter, broader build measures 8 m to the helmet. Horns, crests and shoulder spikes extend above the combat capsule. The weapons animate through the existing 0.42-second windup and 0.24-second recovery. All three use the same melee hit check and damage at impact. The fire in the Warden’s free hand is decorative. They retain jumps, dodges and circling. The leap chance slider applies to these attackers. Staff guards roll separately for their charged jump.
 
 The 50 armored giants stay on foot. When a giant gets about nine metres from the fighter, it plants both boots and crouches for 0.7 seconds. Its arms light up before a 0.55-second sweep across the ground, followed by 0.65 seconds of recovery. Jump over the arm, move behind the giant or interrupt it. The sweep traces the animated palm and wrist against the fighter's capsule, checks cover, and can hit once per attack. It uses the same damage setting as a punch and pushes in the direction the arm travels. Player attacks can still launch a giant.
 
@@ -26,7 +26,7 @@ The horde is local to the Colosseum. The urban training map and shared practice 
 
 All agents integrate motion at the game's 60 Hz simulation rate. Mixed hordes spawn the largest bodies first, then smaller bodies fill the gaps. Each size has a spatial grid. Every enemy checks nearby cells in all active grids using the combined spacing of each pair. Movement follows the floor, gate openings and column bases. Static bounds are approximate, especially near corners and roofs. Attacks use physics queries for cover. Dynamic obstacles do not participate in crowd pathfinding.
 
-Each enemy's scale determines its spacing and steering distances. Multiply the 1× distances by five or ten for the largest enemies. The mesh triangle counts below apply to the regular mannequins. Each guard design has five instanced mesh levels, with transitions at 10, 18, 38 and 72 metres from the camera. The giants use eight instanced sets of armor parts, animated with the same joint transforms as the sweep hit test.
+Each enemy's scale determines its spacing and steering distances. Multiply the 1× distances by five or ten for the largest enemies. The mesh triangle counts below apply to the regular mannequins. Each guard design has five instanced mesh levels, with transitions at 10, 18, 38 and 72 metres from the camera. Each Legion design has four instanced mesh levels with transitions at 22, 34 and 62 metres. The giants use eight instanced sets of armor parts, animated with the same joint transforms as the sweep hit test.
 
 | 2× distance | 1× distance | Mesh triangles | Steering frequency |
 | --- | --- | ---: | ---: |
@@ -36,13 +36,29 @@ Each enemy's scale determines its spacing and steering distances. Multiply the 1
 | 72–150 m | 36–75 m | 48 | 7.5 Hz |
 | 150 m and above | 75 m and above | 24 | 3.75 Hz |
 
-The renderer uses camera distance and the simulation uses player distance. The renderer interpolates positions, removes offscreen enemies and protects the view of the fighter. Each of the five mannequin mesh levels draws multiple sizes together using a scale per instance. The most distant level merges the arms with the torso. Damage popups reuse eight slots and flush once per frame so large area attacks do not start hundreds of animations.
+The renderer uses camera distance and the simulation uses player distance. The renderer interpolates positions, removes offscreen enemies and protects the view of the fighter. Each visible design and level of detail uses a shared mesh with per-instance pose data. The most distant level merges the arms with the torso. Damage popups reuse eight slots and flush once per frame so large area attacks do not start hundreds of animations.
 
 ## Performance checks
 
 Run `npm run check` for the simulation and geometry tests, then `npm run build` for the production bundle. To compare counts, use the same viewport and graphics settings for each fighter. Reset with F4 and P between runs. Allow four seconds to warm up, then compare frame intervals while attacking at the gate and while strafing on the sand. Include area attacks in the comparison. A short run with stationary enemies can significantly overstate the usable count.
 
 ## M2 measurements
+
+### With the 5× Legion
+
+The 1,250-enemy horde averaged 57.63–59.63 FPS across the five fighters in fresh tabs at 1920 × 1080 in headless Chrome on the Apple M2. The test allowed four seconds of warmup before measuring eight seconds of strafing and primary attacks. The 95th percentile was 16.8 ms for all five fighters. Of 2,336 measured frame intervals, 52 exceeded 20 ms.
+
+| Fighter | Fresh tab FPS | After selecting fighters in the same tab, FPS |
+| --- | ---: | ---: |
+| Spidass | 58.13 | 60.00 |
+| J Christ | 58.00 | 59.13 |
+| George Pig | 58.63 | 59.75 |
+| 4V4T4R | 59.63 | 40.00 |
+| M-Man | 57.63 | 60.00 |
+
+The shared-tab run used the order above. In a separate run with only 4V4T4R, the average was 60 FPS. The cause of the slower run is unconfirmed. These short browser timing measurements do not establish a stable 60 FPS.
+
+### Before the Legion update
 
 With the staff guards, the 1,250-enemy preset averaged 58.75 FPS for Spidass, 59.75 FPS for George Pig and 60 FPS each for J Christ, 4V4T4R and M-Man in the final 1080p headless Chrome sweep. Each run used four seconds of warmup and eight measured seconds of strafing and attacks. Seven of the 2,388 intervals exceeded 20 ms. Earlier builds varied, including a 52.9 FPS run for 4V4T4R before the switch to indexed guard meshes. The previous 5,000-enemy results below predate staff guards.
 

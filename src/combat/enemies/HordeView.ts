@@ -8,6 +8,9 @@ import { guardMesh } from './guardMesh';
 import { guardVertexShader } from './guardShader';
 import { StaffPose } from './staff';
 import { GiantView } from './GiantView';
+import { legionNames, type Legion } from './legion';
+import { legionMesh } from './legionMesh';
+import { legionVertexShader } from './legionShader';
 import type { Mannequin } from './Mannequin';
 import { mannequinMesh } from './mannequinMesh';
 
@@ -72,9 +75,13 @@ function guardDetail(d2: number): number {
   return d2 < 10 ** 2 ? 0 : d2 < 18 ** 2 ? 1 : d2 < 38 ** 2 ? 2 : d2 < 72 ** 2 ? 3 : 4;
 }
 
-function batch(lod: number, capacity: number, hood?: boolean) {
-  const guard = hood !== undefined;
-  const g = guard ? guardMesh(lod, hood) : mannequinMesh(lod);
+function legionDetail(d2: number): number {
+  return d2 < 22 ** 2 ? 0 : d2 < 34 ** 2 ? 1 : d2 < 62 ** 2 ? 2 : 3;
+}
+
+function batch(lod: number, capacity: number, kind: 'dummy' | 'guard' | 'hood' | Legion = 'dummy') {
+  const guard = kind === 'guard' || kind === 'hood';
+  const g = guard ? guardMesh(lod, kind === 'hood') : kind === 'dummy' ? mannequinMesh(lod) : legionMesh(lod, kind);
   const staff = guard ? new InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(DynamicDrawUsage) : null;
   if (staff) g.setAttribute('staff', staff);
   const pose = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(DynamicDrawUsage);
@@ -85,7 +92,10 @@ function batch(lod: number, capacity: number, hood?: boolean) {
   g.setAttribute('motion', motion);
   g.instanceCount = 0;
   const material = new ShaderMaterial({
-    vertexShader: guard ? guardVertexShader : vertexShader, fragmentShader, vertexColors: guard, defines: lod >= 3 ? { DISTANT: 1 } : {},
+    vertexShader: guard ? guardVertexShader : kind === 'dummy' ? vertexShader : legionVertexShader,
+    fragmentShader, vertexColors: kind !== 'dummy',
+    defines: kind === 'Flame Warden' ? { AXE: 1 } : kind === 'Azure Reaver' ? { CLAWS: 1 }
+      : kind === 'dummy' && lod >= 3 ? { DISTANT: 1 } : {},
     uniforms: { night: { value: 0 } },
   });
   const mesh = new Mesh(g, material);
@@ -98,6 +108,7 @@ function batch(lod: number, capacity: number, hood?: boolean) {
 export class HordeView {
   readonly root = new Group();
   private readonly batches: ReturnType<typeof batch>[] = [];
+  private readonly legionBatches = new Map<Legion, ReturnType<typeof batch>[]>();
   private giants?: GiantView;
   private readonly guardPose = new StaffPose();
   private readonly clip = new Matrix4();
@@ -119,6 +130,7 @@ export class HordeView {
       b.material.dispose();
     }
     this.root.clear();
+    this.legionBatches.clear();
     this.batches.length = 0;
     if (!count) return;
     for (let lod = 0; lod < 5; lod++) {
@@ -129,9 +141,9 @@ export class HordeView {
     const groups = hordeGroups(count);
     const guards = groups.find(g => g.scale === 2);
     if (guards) {
-      for (const hood of [false, true]) {
+      for (const kind of ['guard', 'hood'] as const) {
         for (let lod = 0; lod < 5; lod++) {
-          const b = batch(lod, Math.ceil(guards.count / 2), hood);
+          const b = batch(lod, Math.ceil(guards.count / 2), kind);
           this.batches.push(b);
           this.root.add(b.mesh);
         }
@@ -141,6 +153,15 @@ export class HordeView {
     if (giants) {
       this.giants = new GiantView(giants.count);
       this.root.add(this.giants.root);
+    }
+    const legion = groups.find(g => g.scale === 5);
+    if (legion) {
+      for (const kind of legionNames) {
+        const tiers = Array.from({ length: 4 }, (_, lod) => batch(lod, legion.count, kind));
+        this.legionBatches.set(kind, tiers);
+        this.batches.push(...tiers);
+        for (const b of tiers) this.root.add(b.mesh);
+      }
     }
   }
 
@@ -157,7 +178,7 @@ export class HordeView {
     for (const m of members) {
       const pos = this.sphere.center.lerpVectors(m.previous, m.position, alpha);
       pos.y += m.height / 2;
-      this.sphere.radius = (m.guard ? 1.85 : m.phase === 'sweep' ? 1.5 : 1.24) * m.scale;
+      this.sphere.radius = (m.guard ? 1.85 : m.legion ? 1.95 : m.phase === 'sweep' ? 1.5 : 1.24) * m.scale;
       if (!this.frustum.intersectsSphere(this.sphere)) continue;
       const delta = this.delta.subVectors(pos, camera.position);
       const d2 = delta.lengthSq(), along = delta.dot(this.sight);
@@ -176,6 +197,7 @@ export class HordeView {
       }
       const b = m.guard
         ? this.batches[5 + (m.index % 2) * 5 + guardDetail(d2)]
+        : m.legion ? this.legionBatches.get(m.legion)![legionDetail(d2)]
         : this.batches[detail(d2 / (m.scale ** 2))];
       const slot = b.g.instanceCount++;
       b.sizeFactor.setX(slot, m.scale);
