@@ -4,7 +4,7 @@ import { beforeAll, expect, it } from 'vitest';
 import { SIM_DT } from '../../core/constants';
 import { listFighters } from '../../fighters/registry';
 import { createSim, testLevel } from '../../movement/testHarness';
-import { columns, GATE, installArena, RX, RZ, SPAWN, WIDTH } from '../../world/colosseum/layout';
+import { columns, GATE, installArena, RX, RZ, SPAWN, TOWER, WIDTH } from '../../world/colosseum/layout';
 import { zoneAt, ZONE_ANGLE } from '../../world/colosseum/zones';
 import { createCombatHit } from '../CombatWorld';
 import { ArenaHorde, detail, SPAWN_LIMIT } from './ArenaHorde';
@@ -361,7 +361,8 @@ it('keeps the horde on the sand and out of pillar bases and tunnel walls', () =>
   const p = new Vector3(WIDTH + 2, 0, GATE + 2);
   confine(p, new Vector3(WIDTH - 1, 0, GATE + 2));
   expect(p.x).toBeLessThan(WIDTH);
-  for (const { x, z } of columns) {
+  for (const { x, z } of [...columns, TOWER]) {
+    expect(clearSpawn(x, z)).toBe(false);
     p.set(x + 0.01, 0, z);
     confine(p, p);
     expect(p.x - x).toBeGreaterThan(2);

@@ -1,8 +1,9 @@
-export type EffectKind = 'burn' | 'slow' | 'root' | 'speed' | 'regen' | 'damageBoost' | 'damageBuffer';
-type PeriodicKind = 'burn' | 'regen';
+export type EffectKind = 'burn' | 'curse' | 'slow' | 'root' | 'speed' | 'regen' | 'damageBoost' | 'damageBuffer';
+export type PeriodicKind = 'burn' | 'curse' | 'regen';
 
 export interface TimedEffect {
   kind: EffectKind;
+  /** For `curse`, how many stacks. */
   magnitude: number;
   duration: number;
   interval?: number;
@@ -15,9 +16,9 @@ interface Contribution extends TimedEffect {
 }
 
 const empty: CombatEffectsView = Object.freeze({
-  burn: 0, slow: 0, root: 0, speed: 0, regen: 0, damageBoost: 0, damageBuffer: 0,
+  burn: 0, curse: 0, slow: 0, root: 0, speed: 0, regen: 0, damageBoost: 0, damageBuffer: 0,
 });
-const periodic: readonly PeriodicKind[] = ['burn', 'regen'];
+const periodic: readonly PeriodicKind[] = ['burn', 'curse', 'regen'];
 const epsilon = 1e-8;
 
 interface ActorEffects {
@@ -44,7 +45,7 @@ export class CombatEffects {
     if (!(effect.duration > 0 && effect.magnitude > 0)) return;
     let bucket = this.actors.get(target);
     if (!bucket) {
-      bucket = { contributions: [], view: { ...empty }, next: { burn: 0, regen: 0 } };
+      bucket = { contributions: [], view: { ...empty }, next: { burn: 0, curse: 0, regen: 0 } };
       this.actors.set(target, bucket);
     }
     const previous = bucket.contributions.find((entry) => entry.kind === effect.kind && entry.source === source);
@@ -52,7 +53,7 @@ export class CombatEffects {
     if (previous && effect.kind === 'root' && previous.duration > effect.duration) return;
     if (previous) Object.assign(previous, effect);
     else bucket.contributions.push({ ...effect, source });
-    if (effect.kind === 'burn' || effect.kind === 'regen') {
+    if (effect.kind === 'burn' || effect.kind === 'curse' || effect.kind === 'regen') {
       if (bucket.next[effect.kind] <= 0) bucket.next[effect.kind] = this.interval(effect);
     }
     refresh(bucket);

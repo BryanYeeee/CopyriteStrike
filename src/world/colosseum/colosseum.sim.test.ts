@@ -1,4 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
+import { Box3, Vector3 } from 'three';
 import { beforeAll, expect, it } from 'vitest';
 import { TrainingDummy } from '../../combat/dummy/TrainingDummy';
 import { Brawler, CRAWLER_SIZE } from '../../combat/enemies/Brawler';
@@ -7,7 +8,11 @@ import { SIM_DT } from '../../core/constants';
 import { listFighters } from '../../fighters/registry';
 import { SWING_ID, type SwingState } from '../../fighters/spidass/webSwing/SwingState';
 import { createSim, testLevel } from '../../movement/testHarness';
-import { ARC, ARENA_TARGETS, BAYS, columns, GATE, installArena, OPPONENTS, RX, RZ, SPAWN } from './layout';
+import { Layer } from '../../physics/collisionGroups';
+import { createHit } from '../../physics/PhysicsWorld';
+import { createEyeTower } from './eyeTower';
+import { createGiant } from './giant';
+import { ARC, ARENA_TARGETS, BAYS, columns, GATE, installArena, OPPONENTS, RX, RZ, SPAWN, TOWER } from './layout';
 import { closeDistance } from './pursuit';
 
 beforeAll(async () => {
@@ -26,6 +31,51 @@ function setup(def?: ReturnType<typeof listFighters>[number]) {
 it('matches the 360 m square sandbox floor area without counting the spawn vaults', () => {
   expect((RX * RZ * Math.sin(ARC) * BAYS) / 2).toBeCloseTo(360 * 360);
   expect(new Set(columns.map((c) => c.height)).size).toBeGreaterThan(6);
+});
+
+it('puts a solid giant above the centre while keeping the ground lane open', () => {
+  const { physics } = setup();
+  const { body } = createGiant(physics, { value: false });
+  const bounds = new Box3().setFromObject(body);
+  expect(bounds.min.y).toBeGreaterThan(12);
+  expect(bounds.max.y - bounds.min.y).toBeGreaterThan(90);
+  const hit = createHit();
+  expect(physics.raycast(new Vector3(0, 2, 60), new Vector3(0, 0, -1), 120, Layer.WORLD, hit)).toBe(false);
+  expect(physics.raycast(new Vector3(0, 2, 0), new Vector3(0, 1, 0), 30, Layer.WORLD, hit)).toBe(true);
+  expect(hit.distance).toBeCloseTo(15);
+});
+
+it('keeps the tower clear of the giant and lines up their peaks', () => {
+  const { physics } = setup();
+  const giant = createGiant(physics, { value: false });
+  const tower = createEyeTower(physics, { value: 0 });
+  const body = new Box3().setFromObject(giant.body);
+  const shaft = new Box3().setFromObject(tower.shaft, true);
+  expect(shaft.min.x).toBeGreaterThan(body.max.x);
+  expect(Math.abs(body.max.y - shaft.max.y)).toBeLessThan(1);
+  expect(shaft.max.x - shaft.min.x).toBeLessThan(shaft.max.y / 4);
+  const start = new Vector3(TOWER.x, 2, TOWER.z + 25);
+  const hit = createHit();
+  expect(physics.raycast(start, new Vector3(0, 0, -1), 25, Layer.WORLD, hit)).toBe(true);
+  expect(hit.distance).toBeGreaterThan(12);
+  expect(hit.distance).toBeLessThan(15);
+  const direction = new Vector3();
+  closeDistance(start, new Vector3(TOWER.x, 2, TOWER.z - 25), direction);
+  expect(Math.abs(direction.x)).toBeGreaterThan(0);
+});
+
+it('aims only the fire eye at the player on the ground, behind the tower and in flight', () => {
+  const { physics } = setup();
+  const { eye, shaft, look } = createEyeTower(physics, { value: 0 });
+  const facing = shaft.quaternion.clone();
+  const centre = eye.position.clone();
+  for (const player of [new Vector3(...SPAWN), new Vector3(120, 0, 60), new Vector3(-60, 150, -80)]) {
+    look(player);
+    const aim = player.clone().setY(player.y + 1.5).sub(centre);
+    expect(eye.getWorldDirection(new Vector3()).angleTo(aim)).toBeLessThan(0.001);
+    expect(shaft.quaternion.equals(facing)).toBe(true);
+    expect(eye.position.equals(centre)).toBe(true);
+  }
 });
 
 it.each(listFighters())('lets $id leave the spawn tunnel through the arch', (def) => {

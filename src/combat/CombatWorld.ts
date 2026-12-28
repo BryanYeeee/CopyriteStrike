@@ -2,7 +2,7 @@
 import { Vector3 } from 'three';
 import type { EventBus } from '../core/EventBus';
 import type { GameEvents } from '../core/events';
-import { CombatEffects, type CombatEffectsView, type TimedEffect } from './CombatEffects';
+import { CombatEffects, type CombatEffectsView, type PeriodicKind, type TimedEffect } from './CombatEffects';
 import { angleToPoint, pointCapsuleDistance, rayCapsule } from './hitTests';
 import { hitstop, hitstun, launchSpeed, launchVelocity, MAX_PERCENT } from './knockback';
 import type { CombatTuning } from './tuning';
@@ -87,11 +87,11 @@ export class CombatWorld {
     this.effects.tick(dt, this.applyPeriodic);
   }
 
-  private readonly applyPeriodic = (id: string, kind: 'burn' | 'regen', amount: number, source: string): void => {
+  private readonly applyPeriodic = (id: string, kind: PeriodicKind, amount: number, source: string): void => {
     const target = this.get(id);
     if (!target) return;
-    if (kind === 'burn') this.damagePercent(target, amount, source, kind);
-    else this.heal(target, amount, source);
+    if (kind === 'regen') this.heal(target, amount, source);
+    else this.damagePercent(target, kind === 'curse' ? amount * this.tuning.curseDamage : amount, source, kind);
   };
 
   heal(target: Combatant, amount: number, _sourceId: string): number {
@@ -213,7 +213,9 @@ export class CombatWorld {
     Object.assign(this.adjustedHit, spec);
     this.adjustedHit.damage = damage;
     this.adjustedHit.fixedLaunch = spec.fixedLaunch;
-    const speed = launchSpeed(this.adjustedHit, target.percent, target.weight, t.knockbackScale);
+    let speed = launchSpeed(this.adjustedHit, target.percent, target.weight, t.knockbackScale);
+    // Yanks and other exact launches stay exact.
+    if (!spec.fixedLaunch) speed *= 1 + this.effects.get(target.id).curse * t.curseKnockback;
 
     // A straight-down or straight-up hit pushes away from where it landed, else where it faces.
     _center.set(dir.x, 0, dir.z);

@@ -39,6 +39,8 @@ export interface GameHudOptions {
   slots: TraySlot[];
   keys: KeyboardSource;
   mouse: MouseSource;
+  /** Where a rebuilt HUD's clock goes on from (simulation time, s). */
+  clockStart?: number;
   /** Seconds of simulation so far; the clock counts from the last opponent reset. */
   simTime(): number;
   hordeSize?(): number;
@@ -64,12 +66,13 @@ export class GameHud {
   private readonly keyboard: KeyboardView;
   private elapsed = 0;
   private themeKey = '';
-  private clockStart = 0;
+  private clockSince = 0;
   private readonly unsubscribe: (() => void)[] = [];
   private readonly onResize = (): void => this.layout();
 
   constructor(parent: HTMLElement, private readonly options: GameHudOptions) {
     const { events, tuning } = options;
+    this.clockSince = options.clockStart ?? 0;
     this.root.className = 'game-hud';
     for (const name of REGIONS) {
       const region = document.createElement('div');
@@ -127,11 +130,13 @@ export class GameHud {
       events.on('combat:reset', ({ target }) => {
         for (const card of this.cardsFor(target)) card.meter.reset(card.source.percent());
         if (!others.some((entry) => entry.id === target)) return;
-        this.clockStart = options.simTime();
+        this.clockSince = options.simTime();
         this.clock.setTime(0);
       }),
     );
   }
+
+  get clockStart(): number { return this.clockSince; }
 
   dispose(): void {
     window.removeEventListener('resize', this.onResize);
@@ -162,7 +167,7 @@ export class GameHud {
     this.crosshair.set(this.options.onTarget());
     const count = this.options.hordeSize?.() ?? 0;
     this.clock.setHorde(count, this.options.hordeZone?.());
-    this.clock.setTime(this.options.simTime() - this.clockStart);
+    this.clock.setTime(this.options.simTime() - this.clockSince);
     for (const card of this.cards) card.update();
     this.abilities.update();
     this.keyboard.update();

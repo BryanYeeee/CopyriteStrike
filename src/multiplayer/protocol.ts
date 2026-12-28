@@ -109,7 +109,7 @@ function command(value: unknown): value is PracticeCommand {
   if (!DUMMY_IDS.some((dummy) => dummy === id)) return false;
   if (value.type === 'effect') {
     const e = value.effect;
-    return record(e) && ['burn', 'slow', 'root', 'speed', 'regen', 'damageBoost', 'damageBuffer'].some((kind) => kind === e.kind) &&
+    return record(e) && ['burn', 'curse', 'slow', 'root', 'speed', 'regen', 'damageBoost', 'damageBuffer'].some((kind) => kind === e.kind) &&
       range(e.magnitude, 0, 1_000) && range(e.duration, 0, 120) &&
       (e.interval === undefined || range(e.interval, 0.01, 120));
   }

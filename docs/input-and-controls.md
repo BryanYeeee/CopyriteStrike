@@ -124,3 +124,21 @@ The full kit is in `characters/m-man.md`. LMB = LMB or Q, RMB = RMB or E. RMB ta
 | 4 (hold) | Music Man | — | — |
 
 LMB while primed behind a flanked enemy smashes. P resets the dummies; F8 spawns or clears enemies; in the Colosseum 8, 9 and 0 spawn a small, medium or big one, and 7 a Gnasher pack.
+
+## F&J
+
+The full kit is in `characters/f-and-j.md`. LMB = LMB or Q, RMB = RMB or E. Movement keys move both; the double jump is J's hand throwing F.
+
+| Key | F leads | J leads |
+|---|---|---|
+| LMB (hold) | sword combo; J's big attacks need it held | flurry |
+| RMB, grass | hold: snare and pin · tap (under 0.2 s): yank to J | hold: spin the ball · release: throw |
+| RMB, night | haste | grab and hammer |
+| RMB, demon | hold: charge · release: Blood Cleave | hold: twirl the bat · release: swing |
+| 1 | be J (the camera turns 45°) | be F |
+| 2 | next sword | next shape; right after a bat or hammer hit, F follows it up |
+| 3 | Aww Yeah punch | load F; LMB fires him, RMB or 3 cancels, 1 swaps in flight |
+| 4 | the Suit | Blue Form |
+
+- **The Suit:** LMB and RMB punch left and right (in the air: a ground punch), both held is a thunderclap, Space held is an elbow drop. 4 ends it.
+- **Blue Form:** WASD fly, Space up, Ctrl down, Shift faster. LMB flurry, hold RMB for the arms. 4 ends it.

@@ -77,7 +77,7 @@ export class NightLights {
       if (!e.particlesOnly) this.flash(e, e.lightColor ?? 0xffab60, Math.min(160, e.radius * 13), 16, 0.32);
     });
     events.on('combat:hit', e => {
-      if (e.damage > 0 && e.ability !== 'burn') this.flash(e, e.sparkColor ?? 0xffcc86, 5, 4, 0.11);
+      if (e.damage > 0 && e.ability !== 'burn' && e.ability !== 'curse') this.flash(e, e.sparkColor ?? 0xffcc86, 5, 4, 0.11);
     });
   }
 

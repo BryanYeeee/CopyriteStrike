@@ -1,5 +1,5 @@
 import type { Vector3 } from 'three';
-import { columns, GATE, RX, RZ, ARC, TUNNEL, WIDTH } from '../../world/colosseum/layout';
+import { columns, GATE, RX, RZ, ARC, TOWER, TUNNEL, WIDTH } from '../../world/colosseum/layout';
 
 export const BASE_RADIUS = 0.34;
 // Obstacles use metre cells. Each horde size uses one scaled metre per cell.
@@ -12,11 +12,19 @@ const edgeX = RX * Math.cos(ARC / 2) - 0.45;
 const edgeZ = GATE - 0.45;
 const doorWidth = WIDTH - 0.6;
 const blocks = columns.map(({ x, z, r }) => ({ x, z, half: r * 1.4 + 0.4 }));
+blocks.push({ x: TOWER.x, z: TOWER.z, half: TOWER.r + BASE_RADIUS });
 const nearby = new Uint8Array(STRIDE * STRIDE);
 blocks.forEach(({ x, z, half }, i) => {
   const span = Math.ceil(half + 9);
   for (let dx = -span; dx <= span; dx++) {
-    for (let dz = -span; dz <= span; dz++) nearby[cell(x + dx, z + dz)] = i + 1;
+    for (let dz = -span; dz <= span; dz++) {
+      const key = cell(x + dx, z + dz);
+      // The tower and nearest column share steering cells. Keep the closer edge.
+      const other = blocks[nearby[key] - 1];
+      if (other && Math.max(Math.abs(x + dx - other.x), Math.abs(z + dz - other.z)) - other.half
+        <= Math.max(Math.abs(dx), Math.abs(dz)) - half) continue;
+      nearby[key] = i + 1;
+    }
   }
 });
 

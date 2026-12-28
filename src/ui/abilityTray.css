@@ -141,6 +141,11 @@
 .gh-sub svg {
   width: 13px;
   height: 13px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.4px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .gh-charge {
   position: absolute;
@@ -161,4 +166,18 @@
 
 .gh-ability > span {
   white-space: nowrap;
+}
+
+/* Now is the moment to press it. */
+.gh-ability.gh-urgent .gh-slot {
+  animation: gh-urgent 0.16s steps(2, jump-none) infinite alternate;
+}
+
+.gh-ability.gh-urgent > span {
+  color: var(--tint, #fff);
+}
+
+@keyframes gh-urgent {
+  from { background-color: var(--ink); transform: scale(1); }
+  to { background: #fff; transform: scale(1.14); }
 }

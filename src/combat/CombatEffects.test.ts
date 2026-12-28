@@ -28,6 +28,30 @@ it('applies outgoing boost before a depleting buffer, then clamps healing', () =
   expect(target.percent).toBe(0);
 });
 
+it('ticks a curse by the stack and adds to every launch but an exact one', () => {
+  const { combat, combatTuning, fighter, target } = setup();
+  const speeds: number[] = [];
+  target.launch = (velocity) => { speeds.push(velocity.length()); };
+  const poke = { damage: 0, baseKnockback: 10, knockbackGrowth: 0, launchAngle: 30 };
+  const strike = (fixedLaunch?: number) => combat.dealHit(target, { ...poke, fixedLaunch }, new Vector3(0, 0, -1), 'anyone', 'test', target.position);
+  strike();
+  strike(12);
+  combat.applyEffect(target.id, fighter.id, { kind: 'curse', magnitude: 4, duration: 1, interval: 0.5 });
+  strike();
+  strike(12);
+  expect(speeds[2]).toBeCloseTo(speeds[0]! * (1 + 4 * combatTuning.curseKnockback));
+  expect(speeds[1]).toBeCloseTo(12);
+  expect(speeds[3]).toBeCloseTo(12);
+  combat.tickEffects(0.5);
+  expect(target.percent).toBeCloseTo(4 * combatTuning.curseDamage);
+  combat.tickEffects(0.5);
+  combat.tickEffects(1);
+  expect(target.percent).toBeCloseTo(8 * combatTuning.curseDamage);
+  expect(combat.effectsFor(target.id).curse).toBe(0);
+  strike();
+  expect(speeds[4]).toBeCloseTo(speeds[0]!);
+});
+
 it('preserves periodic cadence on refresh and clears source effects on removal', () => {
   const { combat, fighter, target } = setup();
   const burn = { kind: 'burn', magnitude: 2, duration: 2, interval: 0.5 } as const;

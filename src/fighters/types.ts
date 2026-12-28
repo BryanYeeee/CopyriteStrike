@@ -54,6 +54,8 @@ export interface AbilityStatus {
   progress?: number;
   /** A small second icon in the tray slot: what comes next. */
   sub?: string;
+  /** Now is the moment to press it: the tile flashes. */
+  urgent?: boolean;
 }
 
 export interface TuningOverrides {
@@ -75,7 +77,9 @@ export interface FighterUi {
   accent: string;
   /** Fine secondary lines. */
   accent2: string;
-  portrait: { height: number; distance: number; background?: string };
+  /** Frame a group at a constant height even when the controlled body changes. */
+  selectionHeight?: number;
+  portrait: { height: number; distance: number; background?: string; customPose?: boolean };
   /** Null: plain panels. */
   decor: HudDecor | null;
 }
@@ -142,7 +146,7 @@ export interface PresenterContext {
 
 export interface CharacterPresenter {
   readonly root: Object3D;
-  update(snap: MotorSnapshot, frameDt: number): void;
+  update(snap: MotorSnapshot, frameDt: number, selectionBlend?: number): void;
   setRemoteForm?(form: string | null): void;
   /** World position of an attachment point. */
   getSocket(name: 'handL' | 'handR' | 'chest' | 'back', out: Vector3): Vector3;

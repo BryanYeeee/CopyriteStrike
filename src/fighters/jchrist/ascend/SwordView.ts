@@ -17,7 +17,7 @@ import {
 import type { ThrownView } from './ThrownSword';
 import { SLAM_IMPACT_ID } from './slamImpact';
 import { heavyPhase, heft, type Heft } from './swordHeft';
-import { SwordTrail } from './SwordTrail';
+import { SwordTrail } from '../../../presentation/SwordTrail';
 import type { SwordTuning } from './swordTuning';
 import type { AscendTuning } from './tuning';
 

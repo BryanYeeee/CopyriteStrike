@@ -148,6 +148,7 @@ export class Game {
     const camera = new ThirdPersonCamera(renderer.camera, tuning.camera, physics, {
       runSpeed: () => fighter.motor.tuning.ground.runSpeed,
       transitionTime: () => fighter.motor.tuning.slide.slideTransitionTime,
+      selectionHeight: () => def.ui.selectionHeight,
       height: (profile) => {
         const body = fighter.motor.body;
         return profile === 'low' ? body.lowHeight : body.standingHeight;
@@ -295,13 +296,14 @@ export class Game {
       // A crowd takes hits by the dozen; the pack shakes the view once per wave of kills instead.
       if (!target.startsWith('gnasher')) camera.hitShake(damage);
     });
+    events.on('camera:shake', ({ damage }) => camera.hitShake(damage));
     events.on('camera:lookTurn', ({ yaw, pitch, delay, time, at, lift }) =>
       camera.lookTurn(yaw, pitch, delay, time, at, lift));
 
     presenter.update(fighter.motor.interpolate(1), 1); // into its idle pose, for the portrait
     const portraitById = new Map<string, string | null>();
     for (const candidate of fighters) {
-      if (candidate.id === def.id) {
+      if (candidate.id === def.id && !candidate.ui.portrait.customPose) {
         portraitById.set(
           candidate.id,
           renderPortrait(renderer.webgl, presenter.root, candidate.ui.portrait, candidate.ui.accent),
@@ -381,7 +383,8 @@ export class Game {
       });
       return roster;
     };
-    const createGameHud = (): GameHud => new GameHud(ui, {
+    const createGameHud = (clockStart = 0): GameHud => new GameHud(ui, {
+      clockStart,
       events,
       tuning: tuning.combat,
       ui: tuning.ui,
@@ -417,8 +420,12 @@ export class Game {
       },
     });
     let gameHud = createGameHud();
-    /** The HUD form being shown; a change rebuilds the HUD, as a fighter switch does. */
-    let shownForm = fighter.form();
+    /** The HUD form being shown; a change rebuilds the HUD, as a fighter switch does. One with no look of its own doesn't. */
+    const formShown = (): string | null => {
+      const form = fighter.form();
+      return form && def.forms?.[form] ? form : null;
+    };
+    let shownForm = formShown();
     const telemetry = new Telemetry();
     telemetry.listen(events);
     let overlay!: PlayOverlay;
@@ -558,7 +565,7 @@ export class Game {
       fighter.percent = previousFighter.percent;
       fighter.motor.reset(switchSpawn.position, switchSpawn.yaw);
       combat.add(fighter);
-      shownForm = fighter.form();
+      shownForm = formShown();
       presenter = def.createPresenter({ def, events, tuning: fighter.motor.baseTuning, store });
       renderer.select.subject.add(presenter.root);
       for (const visual of fighter.visuals) scene.add(visual);
@@ -625,7 +632,8 @@ export class Game {
       },
       render: (alpha, frameDt) => {
         const snap = fighter.motor.interpolate(alpha);
-        presenter.update(snap, frameDt);
+        camera.update(snap, frameDt, characterWheel.open);
+        presenter.update(snap, frameDt, camera.selectionBlend);
         lobby?.publish(def.id, fighter.form(), fighter.motor.snapshot, fighter.radius, fighter.height);
         remotes?.update(frameDt);
         if (debugDraw.on('anchors')) {
@@ -644,7 +652,6 @@ export class Game {
         shots.update(alpha, nightLights);
         splats.update(frameDt);
         blasts.update(frameDt);
-        camera.update(snap, frameDt, characterWheel.open);
         if (fighting) for (const view of enemies) view.protectCamera(renderer.camera.position, snap.position);
         if (horde && hordeView) {
           hordeView.update(horde.members, renderer.camera, snap.position, alpha, tuning.graphics.night);
@@ -658,17 +665,18 @@ export class Game {
         drawMotorDebug(debugDraw, fighter, snap);
         debugDraw.flush();
         hud.update(frameDt, loop.stats);
-        if (fighter.form() !== shownForm) {
-          shownForm = fighter.form();
+        if (formShown() !== shownForm) {
+          shownForm = formShown();
+          const { clockStart } = gameHud;
           gameHud.dispose();
-          gameHud = createGameHud();
+          gameHud = createGameHud(clockStart);
           gameHud.setPanelOpen(panelOpen);
           rebuildDebugHud();
         }
         gameHud.update(frameDt);
         graph.update(frameDt);
         if (arena) {
-          arena.update(tuning.graphics.night, frameDt, !!horde?.members.length);
+          arena.update(tuning.graphics.night, frameDt, snap.position, !!horde?.members.length);
           arena.shadow(snap.position);
           arena.shadow(dummyPresenter.root.position);
           arena.shadow(runnerPresenter.root.position);

@@ -97,6 +97,8 @@ const X_AXIS = new THREE.Vector3(1, 0, 0);
 export type RigSkin = (bones: Readonly<Record<JointName, THREE.Bone>>) => {
   geometry: THREE.BufferGeometry;
   material: THREE.Material;
+  /** Drawn round it, casting no shadow. */
+  outline?: { geometry: THREE.BufferGeometry; material: THREE.Material };
 };
 
 export class ProceduralRig {
@@ -137,8 +139,9 @@ export class ProceduralRig {
     const skeleton = new THREE.Skeleton(JOINTS.map((joint) => this.bones[joint]));
     this.sharedSkin = typeof parts === 'function';
     if (typeof parts === 'function') {
-      const { geometry, material } = parts(this.bones);
+      const { geometry, material, outline } = parts(this.bones);
       this.bindMesh(body, skeleton, geometry, material);
+      if (outline) this.bindMesh(body, skeleton, outline.geometry, outline.material, false);
       return;
     }
     for (const glow of [false, true]) {
@@ -154,9 +157,9 @@ export class ProceduralRig {
     }
   }
 
-  private bindMesh(body: THREE.Group, skeleton: THREE.Skeleton, geometry: THREE.BufferGeometry, material: THREE.Material): void {
+  private bindMesh(body: THREE.Group, skeleton: THREE.Skeleton, geometry: THREE.BufferGeometry, material: THREE.Material, shadow = true): void {
     const mesh = new THREE.SkinnedMesh(geometry, material);
-    mesh.castShadow = true;
+    mesh.castShadow = shadow;
     mesh.frustumCulled = false; // the bind-pose bounds don't follow the pose
     body.add(mesh);
     mesh.updateMatrixWorld(true);
@@ -171,8 +174,8 @@ export class ProceduralRig {
   }
 
   /** Swells a joint and all it carries, for a comic-book smear. */
-  swell(joint: JointName, scale: number): void {
-    this.bones[joint].scale.setScalar(scale);
+  swell(joint: JointName, scale: number, length = scale): void {
+    this.bones[joint].scale.set(scale, length, scale);
   }
 
   private boneOf(joint: keyof typeof SKELETON): THREE.Object3D {
@@ -206,13 +209,13 @@ export class ProceduralRig {
     if (sunk > 0 || followFloor) this.pivot.position.y += sunk / this.root.scale.y;
   }
 
-  /** Points a limb's lower end along a world direction. Call after `apply`. */
-  aim(joint: JointName, worldDir: THREE.Vector3, weight: number): void {
+  /** Points a limb's lower end (or another local axis) along a world direction. Call after `apply`. */
+  aim(joint: JointName, worldDir: THREE.Vector3, weight: number, axis: THREE.Vector3 = DOWN): void {
     const bone = this.bones[joint];
     bone.parent!.updateWorldMatrix(true, false);
     bone.parent!.getWorldQuaternion(_parent).invert();
     _dir.copy(worldDir).applyQuaternion(_parent).normalize();
-    bone.quaternion.slerp(_quat.setFromUnitVectors(DOWN, _dir), weight);
+    bone.quaternion.slerp(_quat.setFromUnitVectors(axis, _dir), weight);
   }
 
   /** Straightens a joint, after `apply`. */

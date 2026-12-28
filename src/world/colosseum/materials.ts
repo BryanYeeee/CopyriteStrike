@@ -2,7 +2,7 @@ import type { NightLights } from '../../render/NightLights';
 import * as T from 'three';
 import { brdf, lightingUniforms, surfaceMap } from './lighting';
 import { noiseField } from '../noiseField';
-import { ARENA_TARGETS, columns, GATE, OPPONENTS, RX, RZ, WIDTH } from './layout';
+import { ARENA_TARGETS, columns, GATE, OPPONENTS, RX, RZ, TOWER, WIDTH } from './layout';
 import { ZONE_ANGLE, ZONE_COUNT } from './zones';
 
 const MAX_PEOPLE = 1 + Object.keys(ARENA_TARGETS).length + OPPONENTS.length;
@@ -27,7 +27,7 @@ function groundMask() {
     ctx.lineTo(RX * Math.sin(angle), RZ * Math.cos(angle));
     ctx.stroke();
   }
-  for (const { x, z, r } of columns) {
+  for (const { x, z, r } of [...columns, TOWER]) {
     const ao = ctx.createRadialGradient(x, z, r, x, z, 3.6 * r);
     ao.addColorStop(0, '#000000df');
     ao.addColorStop(0.45, '#00000048');
