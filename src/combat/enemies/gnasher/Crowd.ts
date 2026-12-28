@@ -3,7 +3,7 @@
 import type { Vector3 } from 'three';
 import type { Gnasher } from './Gnasher';
 
-/** Ground each one takes up (m²). */
+/** Ground each one takes up at size 1 (m²). */
 const ROOM = 1.75;
 /** Distances are counted in metre-wide bands; everyone past the last is in it. */
 const BANDS = 160;
@@ -23,10 +23,10 @@ export class Crowd {
   }
 
   /** The distance (m) at which everyone nearer than this one just fits outside `front`. */
-  hold(distance: number, front: number): number {
+  hold(distance: number, front: number, size: number): number {
     const band = Math.min(BANDS - 1, Math.floor(distance));
     const part = Math.min(1, distance - band);
     const ahead = this.inside[band] + part * (this.inside[band + 1] - this.inside[band]);
-    return Math.sqrt(front * front + (ahead * ROOM) / Math.PI);
+    return Math.sqrt(front * front + (ahead * ROOM * size * size) / Math.PI);
   }
 }

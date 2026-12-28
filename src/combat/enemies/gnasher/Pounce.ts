@@ -8,8 +8,9 @@ import type { PackContext } from './PackContext';
 import { clingAt, PILE_SLOTS } from './pile';
 
 const SKID = 0.3;
-/** A pounce starts from between these distances (m), at someone no higher than this. */
-const POUNCE_NEAR = 2.2, POUNCE_FAR = 9.5, POUNCE_HEIGHT = 6;
+/** A pounce starts no nearer than this at size 1, no farther than this outside the ring, at
+ * someone no higher than this (m). */
+const POUNCE_NEAR = 2.2, POUNCE_FAR = 5, POUNCE_HEIGHT = 6;
 /** After a dodge throws them off, nobody can latch for this long (s). */
 const SLIPPERY = 0.4;
 
@@ -74,7 +75,8 @@ export class Pounce {
   private inReach(g: Gnasher): boolean {
     const { position: at } = this.pack.player;
     const d = Math.hypot(at.x - g.position.x, at.z - g.position.z);
-    return d > POUNCE_NEAR && d < POUNCE_FAR && at.y - g.position.y < POUNCE_HEIGHT;
+    const { size, ringRadius } = this.pack.tuning;
+    return d > POUNCE_NEAR * size && d < ringRadius + POUNCE_FAR && at.y - g.position.y < POUNCE_HEIGHT;
   }
 
   leap(g: Gnasher): void {
@@ -102,7 +104,7 @@ export class Pounce {
     const p = g.position, v = g.velocity, victim = this.pack.player;
     v.y -= this.pack.combatTuning.dummyGravity * dt;
     p.addScaledVector(v, dt);
-    confine(p, g.previous, 0.1);
+    confine(p, g.previous, g.pad);
     if (p.y <= 0 && v.y < 0) {
       p.y = 0;
       v.y = 0;
@@ -150,7 +152,7 @@ export class Pounce {
   cling(g: Gnasher, dt: number): void {
     const victim = this.pack.player;
     g.grounded = false;
-    g.facingYaw += angleDelta(g.facingYaw, clingAt(victim, g.slot, _goal)) * (1 - Math.exp(-20 * dt));
+    g.facingYaw += angleDelta(g.facingYaw, clingAt(victim, g.slot, this.pack.tuning.size, _goal)) * (1 - Math.exp(-20 * dt));
     g.position.lerp(_goal, 1 - Math.exp(-30 * dt));
     g.velocity.copy(victim.velocity);
     g.untilBite -= dt;

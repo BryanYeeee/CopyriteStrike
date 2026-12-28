@@ -12,7 +12,7 @@ type BurstKind = GameEvents['gnasher:burst']['kind'];
 export class PackContext {
   /** Whoever they are after; set at the start of each tick. */
   player!: Combatant;
-  private readonly burst: GameEvents['gnasher:burst'] = { kind: 'pop', x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, power: 0 };
+  private readonly burst: GameEvents['gnasher:burst'] = { kind: 'pop', x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, power: 0, size: 1 };
 
   constructor(
     readonly combat: CombatWorld,
@@ -33,6 +33,7 @@ export class PackContext {
     b.dy = dy;
     b.dz = dz;
     b.power = power;
+    b.size = this.tuning.size;
     this.events.emit('gnasher:burst', b);
   }
 }

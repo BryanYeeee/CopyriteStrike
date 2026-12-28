@@ -10,17 +10,17 @@ import { CrowdView } from './CrowdView';
 import type { Gnasher } from './Gnasher';
 import { gnasherParts, type GnasherPart } from './gnasherMesh';
 import { GNASHER_BODIES } from './GnasherPack';
-import { bodySize, GnasherRig, placeBody } from './GnasherRig';
+import { GnasherRig, placeBody } from './GnasherRig';
 import { gnasherFragment, gnasherLight } from './gnasherShader';
 import type { Souls } from './Souls';
 
 /** At most this many are fully posed, the nearest first, none farther than `NEAR` (m). */
-export const RIGS = 110;
-const NEAR = 24;
+export const RIGS = 60;
+const NEAR = 34;
 /** Distances are ranked in half-metre bands. */
 const BANDS = NEAR * 2;
-/** One closer to the camera than this would fill the screen (m). */
-const CAMERA_CLEAR = 1.7;
+/** One of size 1 closer to the camera than this would fill the screen (m). */
+const CAMERA_CLEAR = 2.2;
 /** Shadows fade out by here (m). */
 const SHADOWS = 60;
 const FLASH = 0.09;
@@ -154,10 +154,11 @@ export class GnasherView {
     visible.length = 0;
     bands.fill(0);
     for (const g of members) {
-      this.sphere.center.lerpVectors(g.previous, g.position, alpha).y += 0.7;
+      this.sphere.center.lerpVectors(g.previous, g.position, alpha).y += 0.7 * g.size;
+      this.sphere.radius = 1.7 * g.size;
       if (!this.frustum.intersectsSphere(this.sphere)) continue;
       const distance = this.sphere.center.distanceTo(camera.position);
-      if (distance < CAMERA_CLEAR) continue;
+      if (distance < CAMERA_CLEAR * g.size) continue;
       this.distances[visible.length] = distance;
       visible.push(g);
       if (distance < NEAR) bands[Math.floor(distance * 2)]++;
@@ -182,7 +183,7 @@ export class GnasherView {
       this.seen[body] = this.frame;
       rig.pose(g, _at, yaw, spin, this.clock, frameDt, fresh, this.stride[body]);
       this.stride[body] = rig.gait.phase % 1;
-      this.putRig(g, rig);
+      this.putRig(rig);
     } else this.drawFar(g, yaw, spin);
     this.lastX[body] = _at.x;
     this.lastZ[body] = _at.z;
@@ -191,13 +192,13 @@ export class GnasherView {
 
   private drawFar(g: Gnasher, yaw: number, spin: number): void {
     const { body } = g;
-    const pace = this.pace[body] = paceFor(Math.hypot(g.velocity.x, g.velocity.z), this.pace[body]);
+    const pace = this.pace[body] = paceFor(Math.hypot(g.velocity.x, g.velocity.z) / g.size, this.pace[body]);
     const mx = _at.x - this.lastX[body], mz = _at.z - this.lastZ[body];
     const moved = Math.hypot(mx, mz);
     // Backing off runs the stride backward. A big jump means it was out of view.
-    if (moved < 2) {
+    if (moved < 3) {
       const ahead = -mx * Math.sin(yaw) - mz * Math.cos(yaw) < -0.5 * moved ? -1 : 1;
-      this.stride[body] = (this.stride[body] + ahead * strides(moved, pace, bodySize(g.seed)) + 1) % 1;
+      this.stride[body] = (this.stride[body] + ahead * strides(moved, pace, g.size) + 1) % 1;
     }
     this.crowd.add(placeBody(g, _at, yaw, spin, _m), frameFor(g, pace, this.stride[body], this.clock), _fx);
   }
@@ -223,13 +224,12 @@ export class GnasherView {
     }
   }
 
-  private putRig(g: Gnasher, rig: GnasherRig): void {
+  private putRig(rig: GnasherRig): void {
     this.put('pelvis', rig.pelvis);
     this.put('chest', rig.chest);
     this.put('head', rig.head);
     this.put('jaw', rig.jaw);
     for (const joint of rig.tongue) this.put('tongue', joint);
-    if (g.phase !== 'dead') this.put('drool', rig.drool);
     for (let i = 0; i < 4; i++) {
       const { upper, lower, end } = rig.limbs[i];
       this.put(i < 2 ? 'thigh' : 'upper', upper);
@@ -247,7 +247,7 @@ export class GnasherView {
   private putShadow(g: Gnasher, distance: number): void {
     const high = _at.y;
     _q.setFromAxisAngle(UP, g.facingYaw);
-    _scale.set(0.62 + high * 0.1, 1, 0.95 + high * 0.1);
+    _scale.set(0.62 + high * 0.1, 1, 0.95 + high * 0.1).multiplyScalar(g.size);
     _to.set(_at.x, 0.025, _at.z);
     const strength = (0.72 / (1 + high * 0.35)) * Math.min(1, (SHADOWS - distance) / 12);
     this.shadows.setColorAt(this.shadows.count, _fx.setRGB(strength, 0, 0));

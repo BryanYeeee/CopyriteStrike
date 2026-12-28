@@ -86,38 +86,38 @@ export class Gore {
     });
   }
 
-  private burst({ kind, x, y, z, dx, dy, dz, power }: GameEvents['gnasher:burst']): void {
+  private burst({ kind, x, y, z, dx, dy, dz, power, size: s }: GameEvents['gnasher:burst']): void {
     switch (kind) {
       case 'emerge':
-        this.spray(x, 0.1, z, 0, 4.5, 0, 16, 3.2, SAND, 0.16, 0.6, false);
+        this.spray(x, 0.1, z, 0, 4.5, 0, 12, 3.2 * s, SAND, 0.16 * s, 0.6, false);
         break;
       case 'leap':
-        this.spray(x, 0.1, z, -dx * 0.25, 3, -dz * 0.25, 7, 2, SAND, 0.12, 0.4, false);
+        this.spray(x, 0.1, z, -dx * 0.25, 3, -dz * 0.25, 7, 2, SAND, 0.12 * s, 0.4, false);
         break;
       case 'slam':
-        this.spray(x, Math.max(0.1, y), z, dx * 0.4, 3, dz * 0.4, Math.min(12, 3 + power * 0.5), 3, SAND, 0.13, 0.45, false);
+        this.spray(x, Math.max(0.1, y), z, dx * 0.4, 3, dz * 0.4, Math.min(12, 3 + power * 0.5), 3, SAND, 0.13 * s, 0.45, false);
         break;
       case 'kill':
         // Thrown out along the blow, faster than the body.
-        this.spray(x, y + 0.8, z, dx * 0.7, dy * 0.6 + 2, dz * 0.7, 26, 5, BRIGHT, 0.15, 0.8, true);
-        this.ring(x, y + 0.7, z, 1.9, 0xffd9c0);
+        this.spray(x, y + 0.8 * s, z, dx * 0.7, dy * 0.6 + 2, dz * 0.7, 26, 5, BRIGHT, 0.15 * s, 0.8, true);
+        this.ring(x, y + 0.7 * s, z, 1.9 * s, 0xffd9c0);
         break;
       case 'pop':
-        this.spray(x, y + 0.4, z, dx * 0.3, 6, dz * 0.3, 22, 6, BLOOD, 0.18, 0.8, true);
-        this.spray(x, y + 0.4, z, dx * 0.3, 5, dz * 0.3, 6, 5, MEAT, 0.24, 0.9, true);
-        this.spray(x, y + 0.4, z, dx * 0.3, 5, dz * 0.3, 4, 5, HIDE, 0.28, 0.9, false);
-        this.stain(x, z, 0.95);
+        this.spray(x, y + 0.4 * s, z, dx * 0.3, 6, dz * 0.3, 22, 6, BLOOD, 0.18 * s, 0.8, true);
+        this.spray(x, y + 0.4 * s, z, dx * 0.3, 5, dz * 0.3, 6, 5, MEAT, 0.24 * s, 0.9, true);
+        this.spray(x, y + 0.4 * s, z, dx * 0.3, 5, dz * 0.3, 4, 5, HIDE, 0.28 * s, 0.9, false);
+        this.stain(x, z, 0.95 * s);
         break;
       case 'shed':
-        this.ring(x, y, z, 5, 0xffffff);
+        this.ring(x, y, z, 5 + s, 0xffffff);
         this.star(x, y, z, 2.2);
-        this.spray(x, y, z, 0, 3, 0, 14, 9, BRIGHT, 0.1, 0.5, true);
+        this.spray(x, y, z, 0, 3, 0, 14, 9, BRIGHT, 0.1 * s, 0.5, true);
         break;
       case 'soul':
         this.spray(x, y, z, 0, 2, 0, 4, 3, SOUL, 0.07, 0.3, false);
         break;
       case 'latch':
-        this.spray(x, y + 0.7, z, 0, 2, 0, 5, 4, BRIGHT, 0.08, 0.4, true);
+        this.spray(x, y + 0.7 * s, z, 0, 2, 0, 5, 4, BRIGHT, 0.08 * s, 0.4, true);
     }
   }
 

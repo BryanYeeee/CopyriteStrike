@@ -8,7 +8,7 @@ import type { CombatTuning } from '../../tuning';
 import type { Combatant, HitSpec } from '../../types';
 import { clearSpawn } from '../arenaFloor';
 import { Gnasher } from './Gnasher';
-import { Hunt } from './Hunt';
+import { Hunt, SPACING } from './Hunt';
 import { PackContext } from './PackContext';
 import { PackGrid } from './PackGrid';
 import { Pounce } from './Pounce';
@@ -25,7 +25,7 @@ const RISE = 0.32;
 const TAU = Math.PI * 2;
 /** Bearings this far apart never line up, so any number spread evenly. */
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
-/** Sand each one comes up through (m²). */
+/** Sand each one comes up through at size 1 (m²). */
 const PLOT = 3.6;
 
 const _goal = new Vector3(), _dir = new Vector3(), _along = new Vector3();
@@ -71,7 +71,7 @@ export class GnasherPack {
     const start = this.random() * TAU;
     for (let i = 0; i < count && this.alive < GNASHER_LIMIT && this.freeBodies.length; i++) {
       const bearing = start + i * GOLDEN + (this.random() - 0.5) * 0.3;
-      const radius = Math.sqrt(this.tuning.spawnRadius ** 2 + (i * PLOT) / Math.PI);
+      const radius = Math.sqrt(this.tuning.spawnRadius ** 2 + (i * PLOT * this.tuning.size ** 2) / Math.PI);
       if (!this.findSand(player.position, bearing, radius, _goal)) return;
       const g = new Gnasher(`gnasher-${++this.serial}`, this.freeBodies.pop()!, this.random(), this.tuning);
       g.position.copy(_goal);
@@ -109,7 +109,7 @@ export class GnasherPack {
         g.previousSpin = g.spin;
       }
       this.attack.shake(this.members, this.dodged);
-      this.grid.fill(this.members);
+      this.grid.fill(this.members, SPACING * this.tuning.size);
       this.afoot.muster(this.members);
       for (const g of this.members) this.step(g, dt);
       this.bowl();
@@ -132,7 +132,7 @@ export class GnasherPack {
       const r = radius * (0.9 + 0.2 * this.random()) + Math.max(0, i - 6);
       const a = bearing + (i ? (this.random() - 0.5) * Math.min(TAU, i * 0.4) : 0);
       out.set(from.x + Math.sin(a) * r, 0, from.z + Math.cos(a) * r);
-      if (clearSpawn(out.x, out.z, 0.2)) return true;
+      if (clearSpawn(out.x, out.z, 0.2 * this.tuning.size)) return true;
     }
     return false;
   }
@@ -204,13 +204,13 @@ export class GnasherPack {
   private bowl(): void {
     const t = this.tuning;
     for (const g of this.members) {
-      if (!g.flying || g.reel || g.hitstop > 0 || g.position.y > 1.6) continue;
+      if (!g.flying || g.reel || g.hitstop > 0 || g.position.y > 1.6 * t.size) continue;
       const speed = Math.hypot(g.velocity.x, g.velocity.z);
       if (speed < t.bowlSpeed || g.chain >= t.bowlChain) continue;
       const p = g.position;
-      for (const q of this.grid.gather(p, 1)) {
+      for (const q of this.grid.gather(p, 1.1 * t.size)) {
         if (q === g || q.flying || q.phase === 'emerge' || q.bowledBy === g.id || q.defeated) continue;
-        if (p.distanceToSquared(q.position) > 1.1 ** 2) continue;
+        if (p.distanceToSquared(q.position) > (1.1 * t.size) ** 2) continue;
         q.bowledBy = g.id;
         this.spec.damage = t.bowlDamage;
         this.spec.fixedLaunch = speed * t.bowlShare;

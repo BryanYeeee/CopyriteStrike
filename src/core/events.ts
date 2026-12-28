@@ -49,7 +49,7 @@ export interface GameEvents {
   /** Something a Gnasher did that shows: (dx, dy, dz) is which way it goes, `power` how hard (m/s). */
   'gnasher:burst': {
     kind: 'emerge' | 'leap' | 'latch' | 'slam' | 'shed' | 'kill' | 'pop' | 'soul';
-    x: number; y: number; z: number; dx: number; dy: number; dz: number; power: number;
+    x: number; y: number; z: number; dx: number; dy: number; dz: number; power: number; size: number;
   };
   /** How many died this tick. */
   'gnasher:kills': { count: number };

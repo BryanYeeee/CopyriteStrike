@@ -155,7 +155,7 @@ Colours come from `render/atmosphere.ts` `PALETTE`; add `web`, `electric` and `s
 
 **Budget for all of combat:** at most 15 extra draw calls, no new lights, no post-processing.
 
-**Camera shake on hits:** `camera.hitShakePerDamage` (0.02 m per %), capped at `camera.hitShakeMax` (0.35 m), decaying over 0.2 s.
+**Camera shake on hits:** `camera.hitShakePerDamage` (0.02 m per %), capped at `camera.hitShakeMax` (0.35 m), decaying over 0.2 s. Hits on Gnashers are left out (`gnashers.md` §5).
 
 Events: `architecture.md` §6.
 

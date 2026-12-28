@@ -143,8 +143,8 @@ it('packs a full crowd in around the player without it trampling itself', () => 
   expect(pack.alive).toBe(GNASHER_LIMIT);
   const { x, z } = sim.fighter.position;
   const far = pack.members.map((g) => Math.hypot(g.position.x - x, g.position.z - z)).sort((a, b) => a - b);
-  expect(far[10]).toBeLessThan(9);
-  expect(far[GNASHER_LIMIT * 0.95]).toBeLessThan(55);
+  expect(far[10]).toBeLessThan(tuning.ringRadius + 4);
+  expect(far[GNASHER_LIMIT * 0.95]).toBeLessThan(52 * tuning.size);
   const cells = new Map<string, number>();
   for (const g of pack.members) {
     const key = `${Math.floor(g.position.x / 4)},${Math.floor(g.position.z / 4)}`;
@@ -235,7 +235,7 @@ it('draws the pack in one batch per body part, and nothing once it is gone', () 
     view.update(pack.members, pack.souls, camera, 1, SIM_DT, false);
   });
   const meshes = view.root.children as InstancedMesh[];
-  expect(meshes).toHaveLength(15);
+  expect(meshes).toHaveLength(14);
   expect(meshes[0].count + view.crowd.mesh.count).toBeGreaterThan(20);
   for (const mesh of meshes) {
     const { array } = mesh.instanceMatrix;

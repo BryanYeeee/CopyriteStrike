@@ -162,7 +162,12 @@ export class ThirdPersonCamera {
   /** A landed hit rattles the view, more for more damage. */
   hitShake(damage: number): void {
     const c = this.tuning;
-    const size = Math.min(c.hitShakeMax, c.hitShakePerDamage * damage);
+    this.rattle(Math.min(c.hitShakeMax, c.hitShakePerDamage * damage));
+  }
+
+  /** Shakes the view by up to `size` (m), unless it is already shaking harder. */
+  rattle(size: number): void {
+    const c = this.tuning;
     const current = this.shake * (this.shakeLeft / c.hitShakeTime);
     if (size < current) return;
     this.shake = size;

@@ -19,8 +19,6 @@ export class Gnasher implements Combatant {
   readonly teamId = 'practice-opposition';
   readonly displayName = 'Gnasher';
   readonly weight = 100;
-  readonly radius = 0.45;
-  readonly height = 1.5;
   readonly position = new Vector3();
   readonly previous = new Vector3();
   readonly velocity = new Vector3();
@@ -67,6 +65,12 @@ export class Gnasher implements Combatant {
     private readonly tuning: GnasherTuning,
   ) {}
 
+  get radius(): number { return 0.45 * this.tuning.size; }
+  get height(): number { return 1.5 * this.tuning.size; }
+  /** Its scale against the model: they aren't all quite alike. */
+  get size(): number { return this.tuning.size * (0.94 + 0.14 * this.seed); }
+  /** How far it keeps from walls, past the arena's own margin (m). */
+  get pad(): number { return Math.max(0, this.radius - 0.35); }
   get defeated(): boolean { return this.percent >= this.tuning.health; }
   get flying(): boolean { return this.phase === 'stun' || this.phase === 'dead'; }
 
@@ -124,7 +128,7 @@ export class Gnasher implements Combatant {
       reelIn(this, this.reel, dt);
       this.spinRate = 0;
       this.grounded = false;
-      confine(p, this.previous, 0.1);
+      confine(p, this.previous, this.pad);
       return 0;
     }
     if (this.grounded && v.y <= 0) {
@@ -165,7 +169,7 @@ export class Gnasher implements Combatant {
   private hitWalls(): number {
     const p = this.position, v = this.velocity;
     _intended.copy(p);
-    confine(p, this.previous, 0.1);
+    confine(p, this.previous, this.pad);
     const nx = p.x - _intended.x, nz = p.z - _intended.z;
     const depth = Math.hypot(nx, nz);
     if (depth < 1e-4) return 0;

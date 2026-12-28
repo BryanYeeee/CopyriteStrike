@@ -2,19 +2,17 @@
 // by one. The strides advance by ground covered, so their feet keep pace with it. Render only.
 import { DataTexture, FloatType, Matrix4, NearestFilter, RGBAFormat, Vector3 } from 'three';
 import { Gnasher } from './Gnasher';
-import { bodySize, GnasherRig } from './GnasherRig';
+import { GnasherRig } from './GnasherRig';
 import { strideLength } from './gait';
 import type { GnasherTuning } from './tuning';
 
 /** Pelvis, chest, head, jaw, three of tongue, then upper, lower and end of each limb. */
 export const JOINTS = 19;
 export const STEPS = 24;
-/** The speeds the strides are baked at (m/s): a stalk upright, then a trot and a gallop on fours. */
-const PACES = [2.6, 8, 18] as const;
+/** The speeds the strides are baked at, for a body of size 1 (m/s): a stalk upright, then a trot and a gallop on fours. */
+const PACES = [2, 7, 12] as const;
 /** It changes to the next pace above these speeds, and back below the second (m/s). */
-const UP = [5.4, 13, Infinity], DOWN = [0, 4, 11];
-/** The size of the body they are baked from. */
-const BAKED = bodySize(0);
+const UP = [5, 9.5, Infinity], DOWN = [0, 4, 8];
 const CROUCH = PACES.length * STEPS;
 const LEAPS = [0.03, 0.09, 0.15, 0.25];
 const LEAP = CROUCH + 1;
@@ -31,7 +29,7 @@ export function paceFor(speed: number, pace: number): number {
 
 /** Strides a body of a given `size` turns over by covering `distance` at a pace. */
 export function strides(distance: number, pace: number, size: number): number {
-  return (distance * BAKED) / (size * strideLength(PACES[pace]));
+  return distance / (size * strideLength(PACES[pace]));
 }
 
 /** The baked row that shows a Gnasher as it is now. */
@@ -65,20 +63,20 @@ export function bakePoses(): { texture: DataTexture; data: Float32Array } {
       }
     });
   };
-  // A model to pose; nothing here reads its tuning.
-  const stand = (): Gnasher => new Gnasher('bake', 0, 0, {} as GnasherTuning);
+  // A model to pose; its size is all of its tuning that shows.
+  const stand = (): Gnasher => new Gnasher('bake', 0, 0, { size: 1 } as GnasherTuning);
 
   PACES.forEach((speed, pace) => {
     const g = stand(), rig = new GnasherRig();
     g.phase = 'hunt';
-    g.velocity.z = -speed;
-    const step = strideLength(speed) / STEPS;
+    g.velocity.z = -speed * g.size;
+    const step = (strideLength(speed) * g.size) / STEPS;
     at.set(0, 0, 0);
     rig.pose(g, at, 0, 0, 0.35, 0, true);
     // A few strides to settle into it, then one to keep.
     for (let i = 1; i < STEPS * 7; i++) {
       at.z -= step;
-      rig.pose(g, at, 0, 0, 0.35, step / speed, false);
+      rig.pose(g, at, 0, 0, 0.35, step / (speed * g.size), false);
       if (i >= STEPS * 6) save(rig, pace * STEPS + (i % STEPS));
     }
   });

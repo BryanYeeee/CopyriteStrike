@@ -40,7 +40,8 @@ export function crowdMesh(): BufferGeometry {
       ? [[0.04, 0.07, 0.08], [-0.12, 0.092, 0.11], [-0.5, 0.05, 0.055]]
       : [[0.04, 0.062, 0.066], [-0.12, 0.068, 0.076], [-0.46, 0.042, 0.046]], 4);
     joint(at + 1).plate(c.dark, [[0.035, 0.055, 0.062], [-0.5, 0.036, 0.04]], 4);
-    joint(at + 2).block(c.dark, 0, -0.03, 0.1, hind ? 0.12 : 0.15, 0.06, 0.34);
+    // Tapered to a point, so a flung one shows claws.
+    joint(at + 2).plate(c.dark, [[0.36, 0.01, 0.006], [0.1, hind ? 0.075 : 0.09, 0.03], [-0.06, 0.04, 0.03]], 4, 0, true, -0.03);
   }
   return armorMesh(parts);
 }

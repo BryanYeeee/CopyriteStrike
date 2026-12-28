@@ -224,9 +224,9 @@ export class Game {
     let lastFreeze = -Infinity;
     events.on('gnasher:kills', ({ count }) => {
       const t = tuning.gnashers;
-      camera.hitShake(9 + 2 * count);
       if (fighter.motor.simTime - lastFreeze < t.freezeGap) return;
       lastFreeze = fighter.motor.simTime;
+      camera.rattle(Math.min(t.shakeMax, t.killShake + t.shakePerKill * (count - 1)));
       loop.freeze(Math.min(t.freezeMax, t.killFreeze + t.freezePerKill * (count - 1)));
     });
     const spawnKeys = [
@@ -291,7 +291,10 @@ export class Game {
     const splats = new WebSplats(tuning.vfx, worldEffects, (kind) => projectiles.splats(kind));
     const blasts = new ExplosionFlash(tuning.vfx, worldEffects);
     scene.add(sparks.mesh, shots.root, splats.mesh, blasts.mesh);
-    events.on('combat:hit', ({ damage }) => camera.hitShake(damage));
+    events.on('combat:hit', ({ target, damage }) => {
+      // A crowd takes hits by the dozen; the pack shakes the view once per wave of kills instead.
+      if (!target.startsWith('gnasher')) camera.hitShake(damage);
+    });
     events.on('camera:lookTurn', ({ yaw, pitch, delay, time, at, lift }) =>
       camera.lookTurn(yaw, pitch, delay, time, at, lift));
 

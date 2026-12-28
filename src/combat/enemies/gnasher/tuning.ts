@@ -4,6 +4,7 @@ import { defineSection, int, num, type SectionValues } from '../../../config/par
 export const gnasherSection = defineSection({
   id: 'gnashers', label: 'Gnashers (7)', scope: 'common', order: 27, collapsed: true,
   params: {
+    size: num('Body size', 1.8, 0.5, 3, 0.1, '×', { hint: '1 is about as big as J Christ' }),
     packSize: int('Pack size', 320, 1, 1000),
     spawnRadius: num('Spawn radius', 15, 6, 40, 1, 'm'),
     health: num('Health', 4, 1, 40, 0.5, '%'),
@@ -11,8 +12,8 @@ export const gnasherSection = defineSection({
     speedSpread: num('Speed spread', 0.15, 0, 0.5, 0.01, '×', { hint: 'How much individuals differ' }),
     accel: num('Acceleration', 75, 10, 200, 5, 'm/s²'),
     turnRate: num('Turn rate', 640, 90, 1440, 10, 'deg/s'),
-    ringRadius: num('Encircle radius', 5, 2.5, 12, 0.25, 'm'),
-    prowlSpeed: num('Prowl speed', 2.6, 0.5, 8, 0.1, 'm/s'),
+    ringRadius: num('Encircle radius', 7, 2.5, 16, 0.25, 'm'),
+    prowlSpeed: num('Prowl speed', 3.6, 0.5, 8, 0.1, 'm/s'),
     windup: num('Pounce windup', 0.34, 0.1, 1, 0.01, 's'),
     leapInterval: num('Time between pounces', 0.17, 0.03, 2, 0.01, 's'),
     leapSpeed: num('Pounce speed', 15, 6, 30, 0.5, 'm/s'),
@@ -40,7 +41,10 @@ export const gnasherSection = defineSection({
     killFreeze: num('Kill freeze', 0.035, 0, 0.15, 0.005, 's'),
     freezePerKill: num('Freeze per extra kill', 0.012, 0, 0.05, 0.002, 's'),
     freezeMax: num('Longest freeze', 0.11, 0, 0.3, 0.01, 's'),
-    freezeGap: num('Time between freezes', 0.22, 0, 1, 0.01, 's'),
+    killShake: num('Kill shake', 0.05, 0, 0.4, 0.01, 'm'),
+    shakePerKill: num('Shake per extra kill', 0.008, 0, 0.05, 0.002, 'm'),
+    shakeMax: num('Biggest kill shake', 0.1, 0, 0.5, 0.01, 'm'),
+    freezeGap: num('Time between freezes and shakes', 0.22, 0, 1, 0.01, 's'),
   },
 });
 

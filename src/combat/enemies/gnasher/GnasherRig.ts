@@ -35,19 +35,14 @@ function bone(out: Matrix4, a: Vector3, b: Vector3, front: Vector3): void {
   out.makeBasis(_x, _y, _z).setPosition(a);
 }
 
-/** How big one is against the model, 0.94–1.08. */
-export function bodySize(seed: number): number {
-  return 0.94 + 0.14 * seed;
-}
-
 /** Where a body is as a whole: turned, tumbling about its middle, and climbing out of the sand. */
 export function placeBody(g: Gnasher, at: Vector3, yaw: number, spin: number, out: Matrix4): Matrix4 {
-  const size = bodySize(g.seed);
+  const { size } = g;
   const buried = g.phase === 'emerge' ? clamp(g.remaining / EMERGE, 0, 1) : 0;
   _yaw.setFromAxisAngle(UP, yaw + Math.PI);
   _q.setFromAxisAngle(_axis.set(g.spinX, 0, g.spinZ), spin).multiply(_yaw);
-  _v.set(0, -MIDDLE, 0).applyQuaternion(_q).add(at);
-  _v.y += MIDDLE - buried * buried * 1.5;
+  _v.set(0, -MIDDLE * size, 0).applyQuaternion(_q).add(at);
+  _v.y += (MIDDLE - buried * buried * 1.5) * size;
   // A fresh hit squashes it along the blow and springs back.
   const squash = g.sinceHit < 0.16 ? (1 - g.sinceHit / 0.16) * (g.hitstop > 0 ? 1 : Math.cos(g.sinceHit * 40)) : 0;
   return out.compose(_v, _q, _scale.set(size * (1 + 0.2 * squash), size * (1 - 0.22 * squash), size * (1 + 0.2 * squash)));
@@ -60,7 +55,6 @@ export class GnasherRig {
   readonly head = new Matrix4();
   readonly jaw = new Matrix4();
   readonly tongue = [new Matrix4(), new Matrix4(), new Matrix4()];
-  readonly drool = new Matrix4();
   /** Hind left, hind right, fore right, fore left. */
   readonly limbs = [limb(), limb(), limb(), limb()];
   readonly gait = new Gait();
@@ -80,7 +74,9 @@ export class GnasherRig {
     g: Gnasher, at: Vector3, yaw: number, spin: number, now: number, dt: number, fresh: boolean,
     stride = g.seed * 7,
   ): void {
-    const speed = Math.hypot(g.velocity.x, g.velocity.z);
+    // Everything here is at the model's scale, so a big body takes longer, slower strides.
+    const { size } = g;
+    const speed = Math.hypot(g.velocity.x, g.velocity.z) / size, x = at.x / size, z = at.z / size;
     const reset = fresh || this.owner !== g;
     const { phase } = g;
     const clinging = phase === 'cling';
@@ -90,9 +86,9 @@ export class GnasherRig {
     const snap = reset ? 1 : 0;
     this.upright = snap ? upright : damp(this.upright, upright, 9, dt);
     this.aloft = snap ? Number(airborne) : damp(this.aloft, Number(airborne), airborne ? 22 : 15, dt);
-    if (airborne && (reset || this.aloft > 0.95)) this.gait.reset(at.x, at.z, yaw, stride);
-    else if (reset) this.gait.resume(at.x, at.z, yaw, speed, this.upright, stride);
-    else if (!airborne) this.gait.advance(at.x, at.z, yaw, speed, this.upright, dt);
+    if (airborne && (reset || this.aloft > 0.95)) this.gait.reset(x, z, yaw, stride);
+    else if (reset) this.gait.resume(x, z, yaw, speed, this.upright, stride);
+    else if (!airborne) this.gait.advance(x, z, yaw, speed, this.upright, dt);
     this.owner = g;
 
     const u = this.upright, air = this.aloft;
@@ -147,17 +143,13 @@ export class GnasherRig {
         .multiply(_m.makeRotationX([0.1, 0.65, 0.5][i] * (1 - 0.5 * this.lag) + whip * 0.22 * (i + 1) * 0.6))
         .multiply(_m.makeRotationY((g.body % 2 ? 1 : -1) * (0.15 + 0.75 * this.lag) + 0.2 * whip));
     }
-    // Drool hangs straight down in the world and trails behind.
-    _v.set(0, 0.0, 0.3).applyMatrix4(this.jaw);
-    const string = 0.75 + 0.45 * Math.sin(now * 3.1 + g.seed * 40);
-    this.drool.makeRotationX(0.95 * this.lag + 0.15 * whip).scale(_scale.set(1, string, 1)).setPosition(_v);
 
     this.overreach = 0;
     for (let i = 0; i < 4; i++) this.reachFor(i, g, now, beat, writhe);
 
     // From its own space to the world.
     const { root } = this;
-    for (const part of [this.pelvis, this.chest, this.head, this.jaw, this.drool]) part.premultiply(root);
+    for (const part of [this.pelvis, this.chest, this.head, this.jaw]) part.premultiply(root);
     for (const part of this.tongue) part.premultiply(root);
     for (const { upper, lower, end } of this.limbs) {
       upper.premultiply(root);
@@ -171,7 +163,7 @@ export class GnasherRig {
     const foot = this.gait.feet[i];
     if (hind) _root.set(0.125 * side, -0.02, 0).applyMatrix4(this.pelvis);
     else _root.set(0.235 * side, CHEST - 0.1, 0).applyMatrix4(this.chest);
-    _end.set(foot.x, foot.y, foot.z).applyMatrix4(_inverse);
+    _end.set(foot.x, foot.y, foot.z).multiplyScalar(g.size).applyMatrix4(_inverse);
     _end.y += ANKLE;
     // Upright, its arms swing free with the claws out.
     if (!hind && u > 0) {

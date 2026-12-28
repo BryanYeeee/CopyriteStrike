@@ -1,4 +1,4 @@
-// Which Gnashers are near a point, by arena cell, so a big pack stays cheap. Sim only.
+// Which Gnashers are near a point, by square cell, so a big pack stays cheap. Sim only.
 import type { Vector3 } from 'three';
 import { cell, STRIDE } from '../arenaFloor';
 import type { Gnasher } from './Gnasher';
@@ -8,6 +8,8 @@ export class PackGrid {
   private readonly found: Gnasher[] = [];
   private readonly cells = new Int32Array(STRIDE * STRIDE).fill(-1);
   private members: readonly Gnasher[] = [];
+  /** How wide a cell is (m); about the usual reach, so a look round is nine of them. */
+  private width = 1;
   // Flat copies, because thousands of them each read a dozen neighbours every tick.
   private readonly x: Float32Array;
   private readonly z: Float32Array;
@@ -22,11 +24,12 @@ export class PackGrid {
   }
 
   /** Files everyone standing free by where they start the tick. */
-  fill(members: readonly Gnasher[]): void {
+  fill(members: readonly Gnasher[], width: number): void {
     this.members = members;
+    this.width = Math.max(1, width);
     for (let i = 0; i < members.length; i++) {
       const g = members[i], p = g.previous;
-      const key = this.key[i] = cell(p.x, p.z);
+      const key = this.key[i] = cell(p.x, p.z, this.width);
       if (g.phase === 'dead' || g.phase === 'cling') continue;
       this.x[i] = p.x;
       this.z[i] = p.z;
@@ -42,7 +45,7 @@ export class PackGrid {
   /** Everyone in the cells within `reach` of a point: a superset, so check the distance. */
   gather(p: Vector3, reach: number): readonly Gnasher[] {
     this.found.length = 0;
-    const first = cell(p.x - reach, p.z - reach), last = cell(p.x + reach, p.z + reach);
+    const first = cell(p.x - reach, p.z - reach, this.width), last = cell(p.x + reach, p.z + reach, this.width);
     const width = (last - first) % STRIDE;
     for (let row = first; row <= last; row += STRIDE) {
       for (let j = row; j <= row + width; j++) {
@@ -54,7 +57,7 @@ export class PackGrid {
 
   /** Adds to `wish` a push away from everyone nearer than `spacing`, harder the closer they are. */
   spread({ x, z }: Vector3, spacing: number, strength: number, wish: Vector3): void {
-    const first = cell(x - spacing, z - spacing), last = cell(x + spacing, z + spacing);
+    const first = cell(x - spacing, z - spacing, this.width), last = cell(x + spacing, z + spacing, this.width);
     const width = (last - first) % STRIDE, most = spacing * spacing;
     for (let row = first; row <= last; row += STRIDE) {
       for (let j = row; j <= row + width; j++) {

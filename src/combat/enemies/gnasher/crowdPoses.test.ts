@@ -1,6 +1,5 @@
 import { expect, it } from 'vitest';
 import { bakePoses, FRAMES, JOINTS, paceFor, STEPS, strides } from './crowdPoses';
-import { bodySize } from './GnasherRig';
 
 const { data } = bakePoses();
 /** A limb's foot or hand in a row, in the body's own space: forward is +Z. */
@@ -37,7 +36,7 @@ it('moves planted feet back exactly as fast as the body covers ground', () => {
 });
 
 it('turns big bodies over more slowly than small ones', () => {
-  expect(strides(10, 2, bodySize(1))).toBeLessThan(strides(10, 2, bodySize(0)));
+  expect(strides(10, 2, 1.8)).toBeLessThan(strides(10, 2, 1));
 });
 
 it('changes pace with speed, without flickering at the changeover', () => {
