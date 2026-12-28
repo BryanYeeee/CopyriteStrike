@@ -1,5 +1,5 @@
-// Fighting feedback over the play area: a hit marker, where bites come from, a swarmed vignette
-// and the kill streak (docs/gnashers.md §5). Writes the DOM only on events and changes.
+// Fighting feedback over the play area: a hit marker, the dodge hint and the kill streak
+// (docs/gnashers.md §5; `vfx/BiteOverlay.ts` draws the red ones). Writes the DOM only on events and changes.
 import type { EventBus } from '../core/EventBus';
 import type { GameEvents } from '../core/events';
 import './hordeFeedback.css';
@@ -9,7 +9,6 @@ const STREAK_TIME = 3.5;
 const RANKS: readonly [number, string][] = [
   [100, 'Extinction'], [60, 'Massacre'], [35, 'Slaughter'], [20, 'Rampage'], [10, 'Frenzy'], [0, 'Kills'],
 ];
-const BITES = 6;
 const MARK = `<svg viewBox="-32 -32 64 64" width="64" height="64">
   ${[45, 135, 225, 315].map((a) => `<path d="M0-24 2-12 0-9-2-12Z" transform="rotate(${a})"/>`).join('')}
 </svg>`;
@@ -17,8 +16,6 @@ const MARK = `<svg viewBox="-32 -32 64 64" width="64" height="64">
 export interface FeedbackOptions {
   events: EventBus<GameEvents>;
   localId: string;
-  /** Radians clockwise from straight ahead on screen to a combatant; null if it is gone. */
-  bearingOf(id: string): number | null;
   /** Bodies hanging on the player. */
   pile(): number;
 }
@@ -26,17 +23,13 @@ export interface FeedbackOptions {
 export class HordeFeedback {
   readonly element = document.createElement('div');
   private readonly mark = document.createElement('div');
-  private readonly swarmed = document.createElement('div');
   private readonly hint = document.createElement('div');
   private readonly streak = document.createElement('div');
   private readonly number = document.createElement('b');
   private readonly rank = document.createElement('span');
   private readonly bar = document.createElement('i');
-  private readonly bites = Array.from({ length: BITES }, () => document.createElement('div'));
   private readonly unsubscribe: (() => void)[];
-  private nextBite = 0;
   private struck: 'no' | 'hit' | 'ko' = 'no';
-  private biter: string | null = null;
   private fresh = 0;
   private kills = 0;
   private left = 0;
@@ -46,20 +39,17 @@ export class HordeFeedback {
     this.element.className = 'gh-feedback';
     this.mark.className = 'gh-hitmark';
     this.mark.innerHTML = MARK;
-    this.swarmed.className = 'gh-swarmed';
     this.hint.className = 'gh-shake-off';
     this.hint.textContent = 'Dodge to throw them off!';
     this.streak.className = 'gh-streak';
     this.number.className = 'gh-numeral';
     this.streak.append(this.number, this.rank, this.bar);
-    for (const bite of this.bites) bite.className = 'gh-bite';
-    this.element.append(this.swarmed, ...this.bites, this.mark, this.hint, this.streak);
+    this.element.append(this.mark, this.hint, this.streak);
     const { events, localId } = options;
     this.unsubscribe = [
       events.on('combat:hit', ({ source, target, ko, damage }) => {
-        if (damage <= 0) return;
-        if (target === localId) this.biter = source;
-        else if (ko) this.struck = 'ko';
+        if (damage <= 0 || target === localId) return;
+        if (ko) this.struck = 'ko';
         else if (source === localId && this.struck === 'no') this.struck = 'hit';
         if (ko) this.fresh++;
       }),
@@ -89,25 +79,12 @@ export class HordeFeedback {
       );
       this.struck = 'no';
     }
-    if (this.biter !== null) this.showBite(this.biter);
-    this.biter = null;
     this.updateStreak(dt);
     const pile = this.options.pile();
     if (pile !== this.pile) {
       this.pile = pile;
-      this.swarmed.style.opacity = String(Math.min(0.85, pile * 0.15));
       this.hint.classList.toggle('gh-on', pile >= 3);
     }
-  }
-
-  private showBite(id: string): void {
-    const bearing = this.options.bearingOf(id);
-    if (bearing === null) return;
-    const bite = this.bites[this.nextBite]!;
-    this.nextBite = (this.nextBite + 1) % BITES;
-    bite.style.rotate = `${bearing}rad`;
-    bite.getAnimations().forEach((a) => a.cancel());
-    bite.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 480, easing: 'ease-in' });
   }
 
   private updateStreak(dt: number): void {

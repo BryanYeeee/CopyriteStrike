@@ -35,6 +35,24 @@ function bone(out: Matrix4, a: Vector3, b: Vector3, front: Vector3): void {
   out.makeBasis(_x, _y, _z).setPosition(a);
 }
 
+/** How big one is against the model, 0.94–1.08. */
+export function bodySize(seed: number): number {
+  return 0.94 + 0.14 * seed;
+}
+
+/** Where a body is as a whole: turned, tumbling about its middle, and climbing out of the sand. */
+export function placeBody(g: Gnasher, at: Vector3, yaw: number, spin: number, out: Matrix4): Matrix4 {
+  const size = bodySize(g.seed);
+  const buried = g.phase === 'emerge' ? clamp(g.remaining / EMERGE, 0, 1) : 0;
+  _yaw.setFromAxisAngle(UP, yaw + Math.PI);
+  _q.setFromAxisAngle(_axis.set(g.spinX, 0, g.spinZ), spin).multiply(_yaw);
+  _v.set(0, -MIDDLE, 0).applyQuaternion(_q).add(at);
+  _v.y += MIDDLE - buried * buried * 1.5;
+  // A fresh hit squashes it along the blow and springs back.
+  const squash = g.sinceHit < 0.16 ? (1 - g.sinceHit / 0.16) * (g.hitstop > 0 ? 1 : Math.cos(g.sinceHit * 40)) : 0;
+  return out.compose(_v, _q, _scale.set(size * (1 + 0.2 * squash), size * (1 - 0.22 * squash), size * (1 + 0.2 * squash)));
+}
+
 export class GnasherRig {
   readonly root = new Matrix4();
   readonly pelvis = new Matrix4();
@@ -54,8 +72,14 @@ export class GnasherRig {
   private gape = 0.3;
   private lag = 0;
 
-  /** `now` is any steadily rising clock (s). `fresh` replants it, after a spell unseen. */
-  pose(g: Gnasher, at: Vector3, yaw: number, spin: number, now: number, dt: number, fresh: boolean): void {
+  /**
+   * `now` is any steadily rising clock (s). `fresh` replants it, after a spell unseen, `stride`
+   * strides into its run.
+   */
+  pose(
+    g: Gnasher, at: Vector3, yaw: number, spin: number, now: number, dt: number, fresh: boolean,
+    stride = g.seed * 7,
+  ): void {
     const speed = Math.hypot(g.velocity.x, g.velocity.z);
     const reset = fresh || this.owner !== g;
     const { phase } = g;
@@ -66,7 +90,8 @@ export class GnasherRig {
     const snap = reset ? 1 : 0;
     this.upright = snap ? upright : damp(this.upright, upright, 9, dt);
     this.aloft = snap ? Number(airborne) : damp(this.aloft, Number(airborne), airborne ? 22 : 15, dt);
-    if (reset || (airborne && this.aloft > 0.95)) this.gait.reset(at.x, at.z, yaw, g.seed * 7);
+    if (airborne && (reset || this.aloft > 0.95)) this.gait.reset(at.x, at.z, yaw, stride);
+    else if (reset) this.gait.resume(at.x, at.z, yaw, speed, this.upright, stride);
     else if (!airborne) this.gait.advance(at.x, at.z, yaw, speed, this.upright, dt);
     this.owner = g;
 
@@ -77,16 +102,8 @@ export class GnasherRig {
     const crouch = phase === 'crouch' ? MathUtils.smoothstep(g.clock, 0, 0.14)
       : phase === 'skid' ? 1 - clamp(g.clock / 0.3, 0, 1) : 0;
 
-    // The whole body: turned, tumbling about its middle, and climbing out of the sand.
-    const size = 0.94 + 0.14 * g.seed;
     const buried = phase === 'emerge' ? clamp(g.remaining / EMERGE, 0, 1) : 0;
-    _yaw.setFromAxisAngle(UP, yaw + Math.PI);
-    _q.setFromAxisAngle(_axis.set(g.spinX, 0, g.spinZ), spin).multiply(_yaw);
-    _v.set(0, -MIDDLE, 0).applyQuaternion(_q).add(at);
-    _v.y += MIDDLE - buried * buried * 1.5;
-    // A fresh hit squashes it along the blow and springs back.
-    const squash = g.sinceHit < 0.16 ? (1 - g.sinceHit / 0.16) * (g.hitstop > 0 ? 1 : Math.cos(g.sinceHit * 40)) : 0;
-    this.root.compose(_v, _q, _scale.set(size * (1 + 0.2 * squash), size * (1 - 0.22 * squash), size * (1 + 0.2 * squash)));
+    placeBody(g, at, yaw, spin, this.root);
     _inverse.copy(this.root).invert();
 
     // Spine: gathered as the hind feet land, stretched out as the fore feet reach.

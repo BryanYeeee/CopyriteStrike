@@ -44,6 +44,7 @@ import { Environment } from '../render/Environment';
 import { Renderer } from '../render/Renderer';
 import { GameHud } from '../ui/GameHud';
 import { renderPortrait } from '../ui/portrait';
+import { BiteOverlay } from '../vfx/BiteOverlay';
 import { ExplosionFlash } from '../vfx/ExplosionFlash';
 import { Gore } from '../vfx/Gore';
 import { HitSparks } from '../vfx/HitSparks';
@@ -210,7 +211,16 @@ export class Game {
     const pack = arena ? new GnasherPack(combat, events, tuning.gnashers, tuning.combat, random) : null;
     const packView = pack ? new GnasherView() : null;
     const gore = pack ? new Gore(tuning.vfx, events) : null;
-    if (packView && gore) scene.add(packView.root, gore.root);
+    const bites = pack ? new BiteOverlay({
+      events, localId: fighter.id, pile: () => pack.pile,
+      bearingOf: (id) => {
+        const from = combat.get(id)?.position;
+        if (!from) return null;
+        const { x, z } = fighter.position;
+        return camera.yaw - Math.atan2(x - from.x, z - from.z);
+      },
+    }) : null;
+    if (packView && gore && bites) scene.add(packView.root, gore.root, bites.mesh);
     let lastFreeze = -Infinity;
     events.on('gnasher:kills', ({ count }) => {
       const t = tuning.gnashers;
@@ -395,12 +405,6 @@ export class Game {
       simTime: () => fighter.motor.simTime,
       hordeSize: () => (horde?.alive ?? 0) + (pack?.alive ?? 0),
       pile: () => pack?.pile ?? 0,
-      bearingOf: (id) => {
-        const from = combat.get(id)?.position;
-        if (!from) return null;
-        const { x, z } = fighter.position;
-        return camera.yaw - Math.atan2(x - from.x, z - from.z);
-      },
       hordeZone: () => horde?.members.length ? zoneAt(fighter.position) + 1 : 0,
       onTarget: () => fighter.aim.target !== null,
       project: (x, y, z) => {
@@ -642,9 +646,10 @@ export class Game {
         if (horde && hordeView) {
           hordeView.update(horde.members, renderer.camera, snap.position, alpha, tuning.graphics.night);
         }
-        if (pack && packView && gore) {
+        if (pack && packView && gore && bites) {
           packView.update(pack.members, pack.souls, renderer.camera, alpha, frameDt, tuning.graphics.night);
           gore.update(frameDt, renderer.camera);
+          bites.update(frameDt);
         }
         environment.update(renderer.camera);
         drawMotorDebug(debugDraw, fighter, snap);

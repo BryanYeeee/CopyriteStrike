@@ -16,13 +16,17 @@ import { Souls } from './Souls';
 import type { GnasherTuning } from './tuning';
 
 /** Living Gnashers, and bodies in all (the dead stay a moment). Sizes the render batches. */
-export const GNASHER_LIMIT = 200;
-export const GNASHER_BODIES = 260;
+export const GNASHER_LIMIT = 4000;
+export const GNASHER_BODIES = 4400;
 
 /** The climb out of the sand; the view raises it over the last of the phase. */
 export const EMERGE = 0.55;
 const RISE = 0.32;
 const TAU = Math.PI * 2;
+/** Bearings this far apart never line up, so any number spread evenly. */
+const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+/** Sand each one comes up through (m²). */
+const PLOT = 3.6;
 
 const _goal = new Vector3(), _dir = new Vector3(), _along = new Vector3();
 
@@ -31,7 +35,7 @@ export class GnasherPack {
   readonly souls = new Souls();
   alive = 0;
   private readonly pack: PackContext;
-  private readonly grid = new PackGrid();
+  private readonly grid = new PackGrid(GNASHER_BODIES);
   private readonly afoot: Hunt;
   private readonly attack: Pounce;
   private readonly freeBodies = Array.from({ length: GNASHER_BODIES }, (_, i) => GNASHER_BODIES - 1 - i);
@@ -66,8 +70,9 @@ export class GnasherPack {
   spawn(player: Combatant, count = this.tuning.packSize): void {
     const start = this.random() * TAU;
     for (let i = 0; i < count && this.alive < GNASHER_LIMIT && this.freeBodies.length; i++) {
-      const bearing = start + (i / count) * TAU + (this.random() - 0.5) * 0.3;
-      if (!this.findSand(player.position, bearing, _goal)) return;
+      const bearing = start + i * GOLDEN + (this.random() - 0.5) * 0.3;
+      const radius = Math.sqrt(this.tuning.spawnRadius ** 2 + (i * PLOT) / Math.PI);
+      if (!this.findSand(player.position, bearing, radius, _goal)) return;
       const g = new Gnasher(`gnasher-${++this.serial}`, this.freeBodies.pop()!, this.random(), this.tuning);
       g.position.copy(_goal);
       g.previous.copy(_goal);
@@ -105,6 +110,7 @@ export class GnasherPack {
       }
       this.attack.shake(this.members, this.dodged);
       this.grid.fill(this.members);
+      this.afoot.muster(this.members);
       for (const g of this.members) this.step(g, dt);
       this.bowl();
       this.grid.empty();
@@ -120,10 +126,10 @@ export class GnasherPack {
     this.pack.show('soul', at, 0, 0, 0, 0);
   };
 
-  private findSand(from: Vector3, bearing: number, out: Vector3): boolean {
+  private findSand(from: Vector3, bearing: number, radius: number, out: Vector3): boolean {
     // Farther rings reach the arena from the gate tunnel.
     for (let i = 0; i < 90; i++) {
-      const r = this.tuning.spawnRadius * (0.85 + 0.3 * this.random()) + Math.max(0, i - 6);
+      const r = radius * (0.9 + 0.2 * this.random()) + Math.max(0, i - 6);
       const a = bearing + (i ? (this.random() - 0.5) * Math.min(TAU, i * 0.4) : 0);
       out.set(from.x + Math.sin(a) * r, 0, from.z + Math.cos(a) * r);
       if (clearSpawn(out.x, out.z, 0.2)) return true;
@@ -200,7 +206,7 @@ export class GnasherPack {
     for (const g of this.members) {
       if (!g.flying || g.reel || g.hitstop > 0 || g.position.y > 1.6) continue;
       const speed = Math.hypot(g.velocity.x, g.velocity.z);
-      if (speed < t.bowlSpeed) continue;
+      if (speed < t.bowlSpeed || g.chain >= t.bowlChain) continue;
       const p = g.position;
       for (const q of this.grid.gather(p, 1)) {
         if (q === g || q.flying || q.phase === 'emerge' || q.bowledBy === g.id || q.defeated) continue;
@@ -213,6 +219,7 @@ export class GnasherPack {
           .addScaledVector(_along.copy(g.velocity).setY(0), 1.4 / speed).normalize();
         _goal.copy(q.position).y += q.height / 2;
         this.combat.dealHit(q, this.spec, _dir, g.id, 'gnasher.bowl', _goal);
+        q.chain = g.chain + 1;
         g.velocity.x *= 0.85;
         g.velocity.z *= 0.85;
       }

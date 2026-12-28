@@ -5,7 +5,9 @@ import { Armor } from '../Armor';
 
 const hide = 0x6d5160, dark = 0x3a2733, raw = 0xa65a5f, bone = 0xe0d0ae, claw = 0x1b1319;
 const gum = 0xb0122f, throat = 0x3d0412, tooth = 0xfff4d8, tongue = 0xf0506e, spit = 0xd9fff2;
-const emission = new Map([[tooth, 1.25], [spit, 1.5], [tongue, 1.2]]);
+/** Teeth, spit and tongues catch the light. */
+export const gnasherGlow: ReadonlyMap<number, number> = new Map([[tooth, 1.25], [spit, 1.5], [tongue, 1.2]]);
+export const gnasherColors = { hide, dark, bone, gum, tooth, tongue } as const;
 
 export type GnasherPart =
   | 'pelvis' | 'chest' | 'head' | 'jaw' | 'tongue' | 'drool'
@@ -29,7 +31,7 @@ function fangs(part: Armor, y: number, sign: 1 | -1, count: number, wide: number
 }
 
 export function gnasherParts(): Record<GnasherPart, BufferGeometry> {
-  const make = () => new Armor(emission);
+  const make = () => new Armor(gnasherGlow);
   const pelvis = make(), chest = make(), head = make(), jaw = make();
   const licker = make(), drool = make(), thigh = make(), shin = make(), foot = make();
   const upper = make(), forearm = make(), hand = make();

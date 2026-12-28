@@ -53,8 +53,8 @@ export class Gnasher implements Combatant {
   bearing = 0;
   /** The last body that bowled it over, so one body hits it once. */
   bowledBy = '';
-  /** Next in its grid cell. */
-  next = -1;
+  /** Bodies between it and the blow that started this: 0 if it was hit directly. */
+  chain = 0;
   private bounces = 0;
   private landing?: Landing;
 
@@ -79,6 +79,7 @@ export class Gnasher implements Combatant {
   launch(v: Vector3, stun: number, stop: number, _effect?: string, landing?: Landing): void {
     const t = this.tuning;
     this.hitstop = stop * t.hitstop;
+    this.chain = 0;
     if (this.phase !== 'dead') this.begin('stun', Math.max(0.15, stun));
     if (this.reel?.pinned) return;
     this.reel = null;

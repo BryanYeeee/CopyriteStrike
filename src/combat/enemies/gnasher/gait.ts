@@ -62,6 +62,30 @@ export class Gait {
     }
   }
 
+  /** Picks up in mid-stride at `phase`, running along `yaw`, as if it had been running all along. */
+  resume(x: number, z: number, yaw: number, speed: number, upright: number, phase: number): void {
+    this.phase = phase;
+    this.lastX = x;
+    this.lastZ = z;
+    this.dirX = -Math.sin(yaw);
+    this.dirZ = -Math.cos(yaw);
+    const stride = strideLength(speed), duty = dutyFactor(speed);
+    const reach = duty * stride * clamp(speed, 0, 1);
+    for (let i = 0; i < 4; i++) {
+      const foot = this.feet[i];
+      const cycle = phase + lerp(GALLOP[i], WALK[i], upright);
+      const t = this.before[i] = cycle - Math.floor(cycle);
+      this.under(i, x, z, yaw, upright, foot);
+      const ahead = reach * (t < duty ? 0.5 - t / duty : -0.5);
+      foot.x += this.dirX * ahead;
+      foot.z += this.dirZ * ahead;
+      foot.y = foot.swing = 0;
+      foot.planted = t < duty;
+      this.error[i].x = this.error[i].z = 0;
+    }
+    this.advance(x, z, yaw, speed, upright, 0); // places the feet in the air
+  }
+
   /**
    * Moves on to where the body is now. `speed` is the body's own (m/s), which shapes the stride;
    * only the distance covered since the last call turns it over.

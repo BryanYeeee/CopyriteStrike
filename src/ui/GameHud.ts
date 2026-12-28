@@ -43,9 +43,8 @@ export interface GameHudOptions {
   simTime(): number;
   hordeSize?(): number;
   hordeZone?(): number;
-  /** Bodies hanging on the player, and where one is: radians clockwise from straight ahead. */
+  /** Bodies hanging on the player. */
   pile(): number;
-  bearingOf(id: string): number | null;
   /** Whether the crosshair rests on someone. */
   onTarget(): boolean;
   project: Project;
@@ -102,7 +101,7 @@ export class GameHud {
 
     const popups = this.popups = new DamagePopups(options.project);
     this.feedback = new HordeFeedback({
-      events, localId: local.id, pile: () => options.pile(), bearingOf: (id) => options.bearingOf(id),
+      events, localId: local.id, pile: () => options.pile(),
     });
     const bold = !!local.ui.decor?.bold;
     this.root.classList.toggle('gh-bold-decor', bold);

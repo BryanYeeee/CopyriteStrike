@@ -1,6 +1,5 @@
-/* Hit marker, bite arcs, swarmed vignette and kill streak (docs/gnashers.md §5). */
-.gh-feedback,
-.gh-swarmed {
+/* Hit marker, dodge hint and kill streak (docs/gnashers.md §5). */
+.gh-feedback {
   position: absolute;
   inset: 0;
 }
@@ -27,27 +26,6 @@
 
 .gh-hitmark.gh-ko path {
   fill: #ff2b3f;
-}
-
-/* An arc 120 px out, turned toward whoever bit. */
-.gh-bite {
-  position: absolute;
-  top: calc(50% - 130px);
-  left: calc(50% - 130px);
-  width: 260px;
-  height: 260px;
-  border: 9px solid transparent;
-  border-top-color: #ff2038;
-  border-radius: 50%;
-  clip-path: polygon(50% 50%, 22% 0, 78% 0);
-  filter: drop-shadow(0 0 6px rgba(255, 20, 40, 0.8));
-  opacity: 0;
-}
-
-.gh-swarmed {
-  opacity: 0;
-  background: radial-gradient(ellipse at center, transparent 48%, rgba(150, 0, 20, 0.55) 82%, rgba(70, 0, 10, 0.9));
-  transition: opacity 0.12s;
 }
 
 .gh-shake-off {

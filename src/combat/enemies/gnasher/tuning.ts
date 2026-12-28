@@ -4,7 +4,7 @@ import { defineSection, int, num, type SectionValues } from '../../../config/par
 export const gnasherSection = defineSection({
   id: 'gnashers', label: 'Gnashers (7)', scope: 'common', order: 27, collapsed: true,
   params: {
-    packSize: int('Pack size', 16, 1, 60),
+    packSize: int('Pack size', 320, 1, 1000),
     spawnRadius: num('Spawn radius', 15, 6, 40, 1, 'm'),
     health: num('Health', 4, 1, 40, 0.5, '%'),
     speed: num('Gallop speed', 20, 4, 35, 0.5, 'm/s'),
@@ -32,6 +32,7 @@ export const gnasherSection = defineSection({
     bodyBounce: num('Body bounce', 0.45, 0, 0.9, 0.05, '×'),
     skidFriction: num('Skid friction', 26, 2, 80, 1, 'm/s²'),
     bowlSpeed: num('Bowls others over above', 9, 2, 30, 0.5, 'm/s'),
+    bowlChain: int('Longest bowling chain', 3, 0, 12),
     bowlShare: num('Bowled speed', 0.7, 0, 1, 0.05, '×'),
     bowlDamage: num('Bowling damage', 1.5, 0, 10, 0.25, '%'),
     corpseTime: num('Bodies burst after', 0.75, 0.1, 5, 0.05, 's'),

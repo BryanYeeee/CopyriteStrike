@@ -11,7 +11,7 @@ import { clearSpawn } from '../arenaFloor';
 import type { Gnasher } from './Gnasher';
 import { GNASHER_LIMIT, GnasherPack } from './GnasherPack';
 import { GnasherRig } from './GnasherRig';
-import { GnasherView } from './GnasherView';
+import { GnasherView, RIGS } from './GnasherView';
 
 beforeAll(async () => { await RAPIER.init(); });
 
@@ -22,6 +22,7 @@ function setup(at: [number, number, number] = [0, 0, 95]) {
   installArena(sim.physics, sim.anchors);
   sim.place(...at);
   const tuning = registerCommonSections(new TuningStore(), { debugUrl: false }).gnashers;
+  tuning.packSize = 16;
   const pack = new GnasherPack(sim.combat, sim.events, tuning, sim.combatTuning, mulberry32(7));
   return { sim, pack, tuning, tick: () => pack.tick(SIM_DT, sim.fighter) };
 }
@@ -124,13 +125,46 @@ it('bowls the ones behind over with a thrown body', () => {
 
 it('caps the pack and clears it away whole', () => {
   const { pack, sim, tick } = setup();
-  pack.spawn(sim.fighter, 500);
+  pack.spawn(sim.fighter, GNASHER_LIMIT + 500);
   expect(pack.alive).toBe(GNASHER_LIMIT);
   sim.run(0.5, tick);
   pack.clear();
   expect(sim.combat.all).toEqual([sim.fighter]);
   pack.spawn(sim.fighter, 5);
   expect(pack.alive).toBe(5);
+});
+
+it('packs a full crowd in around the player without it trampling itself', () => {
+  const { pack, sim, tick, tuning } = setup([0, 0, 40]);
+  tuning.maxPile = 0;
+  tuning.leapInterval = 2;
+  pack.spawn(sim.fighter, GNASHER_LIMIT);
+  sim.run(8, tick);
+  expect(pack.alive).toBe(GNASHER_LIMIT);
+  const { x, z } = sim.fighter.position;
+  const far = pack.members.map((g) => Math.hypot(g.position.x - x, g.position.z - z)).sort((a, b) => a - b);
+  expect(far[10]).toBeLessThan(9);
+  expect(far[GNASHER_LIMIT * 0.95]).toBeLessThan(55);
+  const cells = new Map<string, number>();
+  for (const g of pack.members) {
+    const key = `${Math.floor(g.position.x / 4)},${Math.floor(g.position.z / 4)}`;
+    cells.set(key, (cells.get(key) ?? 0) + 1);
+  }
+  // Sixteen square metres each, and nobody standing in a heap.
+  expect(Math.max(...cells.values())).toBeLessThan(24);
+}, 20000);
+
+it('lets one blow knock on through only so many bodies', () => {
+  const { pack, sim, tick, tuning } = setup();
+  tuning.leapInterval = 2;
+  tuning.health = 1; // every bowled body dies, and flies at its fastest
+  pack.spawn(sim.fighter, 400);
+  sim.run(5, tick);
+  const g = pack.members.find((m) => m.phase === 'hunt')!;
+  strike(sim, g, new Vector3(1, 0, 0));
+  sim.run(4, tick);
+  expect(pack.alive).toBeLessThan(400);
+  expect(pack.alive).toBeGreaterThan(300);
 });
 
 it('keeps every planted foot exactly where it landed, within reach of its limb', () => {
@@ -172,6 +206,23 @@ it('keeps every planted foot exactly where it landed, within reach of its limb',
   expect(stretched / (6 * 60 * 12)).toBeLessThan(0.05);
 });
 
+it('fully poses only the nearest of a crowd, and hands them over in step', () => {
+  const { pack, sim, tick } = setup([0, 0, 40]);
+  pack.spawn(sim.fighter, 1500);
+  const camera = new PerspectiveCamera(72, 1.6, 0.1, 400);
+  const view = new GnasherView();
+  sim.run(3, () => {
+    tick();
+    const { x, z } = sim.fighter.position;
+    camera.position.set(x, 3, z + 6);
+    camera.lookAt(x, 1, z - 10);
+    view.update(pack.members, pack.souls, camera, 1, SIM_DT, false);
+    expect((view.root.children[0] as InstancedMesh).count).toBeLessThanOrEqual(RIGS);
+  });
+  expect((view.root.children[0] as InstancedMesh).count).toBeGreaterThan(RIGS / 2);
+  expect(view.crowd.mesh.count).toBeGreaterThan(100);
+});
+
 it('draws the pack in one batch per body part, and nothing once it is gone', () => {
   const { pack, sim, tick } = setup();
   pack.spawn(sim.fighter, 30);
@@ -184,8 +235,8 @@ it('draws the pack in one batch per body part, and nothing once it is gone', () 
     view.update(pack.members, pack.souls, camera, 1, SIM_DT, false);
   });
   const meshes = view.root.children as InstancedMesh[];
-  expect(meshes).toHaveLength(14);
-  expect(meshes[0].count).toBeGreaterThan(20);
+  expect(meshes).toHaveLength(15);
+  expect(meshes[0].count + view.crowd.mesh.count).toBeGreaterThan(20);
   for (const mesh of meshes) {
     const { array } = mesh.instanceMatrix;
     for (let i = 0; i < mesh.count * 16; i++) if (!Number.isFinite(array[i])) throw new Error('Bad pose');
