@@ -7,6 +7,8 @@ import { areAllies, CombatWorld } from '../combat/CombatWorld';
 import { testHit } from '../combat/debugHits';
 import { DUMMY_UI, DummyPresenter } from '../combat/dummy/DummyPresenter';
 import { ArenaHorde, SPAWN_LIMIT } from '../combat/enemies/ArenaHorde';
+import { GnasherPack } from '../combat/enemies/gnasher/GnasherPack';
+import { GnasherView } from '../combat/enemies/gnasher/GnasherView';
 import { HordeView } from '../combat/enemies/HordeView';
 import { Swarm } from '../combat/enemies/Swarm';
 import { Brawler, CRAWLER_SIZE, CRAWLER_SPAWNS } from '../combat/enemies/Brawler';
@@ -43,6 +45,7 @@ import { Renderer } from '../render/Renderer';
 import { GameHud } from '../ui/GameHud';
 import { renderPortrait } from '../ui/portrait';
 import { ExplosionFlash } from '../vfx/ExplosionFlash';
+import { Gore } from '../vfx/Gore';
 import { HitSparks } from '../vfx/HitSparks';
 import { ProjectileView } from '../vfx/ProjectileView';
 import { WebSplats } from '../vfx/WebSplats';
@@ -204,6 +207,18 @@ export class Game {
       hordeView.resize(0, SPAWN_LIMIT);
       scene.add(hordeView.root);
     }
+    const pack = arena ? new GnasherPack(combat, events, tuning.gnashers, tuning.combat, random) : null;
+    const packView = pack ? new GnasherView() : null;
+    const gore = pack ? new Gore(tuning.vfx, events) : null;
+    if (packView && gore) scene.add(packView.root, gore.root);
+    let lastFreeze = -Infinity;
+    events.on('gnasher:kills', ({ count }) => {
+      const t = tuning.gnashers;
+      camera.hitShake(9 + 2 * count);
+      if (fighter.motor.simTime - lastFreeze < t.freezeGap) return;
+      lastFreeze = fighter.motor.simTime;
+      loop.freeze(Math.min(t.freezeMax, t.killFreeze + t.freezePerKill * (count - 1)));
+    });
     const spawnKeys = [
       ['training.spawnSmall', 2], ['training.spawnMedium', 5], ['training.spawnLarge', 10],
     ] as const;
@@ -227,13 +242,20 @@ export class Game {
       if (horde && hordeView) {
         const count = useHorde ? Number(tuning.combat.hordeSize) : 0;
         const resized = count !== horde.base;
-        if (resized || restartHorde) horde.reset(count);
+        if (resized || restartHorde) {
+          horde.reset(count);
+          pack?.clear();
+        }
         if (resized) hordeView.resize(count, SPAWN_LIMIT);
         restartHorde = false;
         for (const [action, scale] of spawnKeys) {
           if (input.locked && frame.button(action).pressed) horde.spawn(scale, fighter, frame.cameraYaw);
         }
         if (input.locked) horde.tick(dt, fighter);
+      }
+      if (pack && input.locked) {
+        if (frame.button('training.spawnPack').pressed) pack.spawn(fighter);
+        pack.tick(dt, fighter);
       }
       if (enabled !== fighting) {
         fighting = enabled;
@@ -371,7 +393,14 @@ export class Game {
         meter: () => fighter.jumpMeter(),
       },
       simTime: () => fighter.motor.simTime,
-      hordeSize: () => horde?.alive ?? 0,
+      hordeSize: () => (horde?.alive ?? 0) + (pack?.alive ?? 0),
+      pile: () => pack?.pile ?? 0,
+      bearingOf: (id) => {
+        const from = combat.get(id)?.position;
+        if (!from) return null;
+        const { x, z } = fighter.position;
+        return camera.yaw - Math.atan2(x - from.x, z - from.z);
+      },
       hordeZone: () => horde?.members.length ? zoneAt(fighter.position) + 1 : 0,
       onTarget: () => fighter.aim.target !== null,
       project: (x, y, z) => {
@@ -613,6 +642,10 @@ export class Game {
         if (horde && hordeView) {
           hordeView.update(horde.members, renderer.camera, snap.position, alpha, tuning.graphics.night);
         }
+        if (pack && packView && gore) {
+          packView.update(pack.members, pack.souls, renderer.camera, alpha, frameDt, tuning.graphics.night);
+          gore.update(frameDt, renderer.camera);
+        }
         environment.update(renderer.camera);
         drawMotorDebug(debugDraw, fighter, snap);
         debugDraw.flush();
@@ -659,7 +692,7 @@ export class Game {
         }
         if (resolution) {
           const adaptive = tuning.graphics.adaptiveResolution && tuning.graphics.quality === 'auto'
-            && !!horde?.members.length && input.locked && !camera.backdropOffset;
+            && !!(horde?.members.length || pack?.members.length) && input.locked && !camera.backdropOffset;
           renderer.renderScale = resolution.sample(frameDt, adaptive);
         }
       },

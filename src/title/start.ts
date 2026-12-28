@@ -30,6 +30,7 @@ export function showTitle(parent: HTMLElement): Promise<void> {
     ['Reset dummy', 'training.resetDummy'], ['Toggle solo enemies', 'training.toggleEnemies'],
     ['Spawn small / medium / big enemy',
       'training.spawnSmall', 'training.spawnMedium', 'training.spawnLarge'],
+    ['Spawn a Gnasher pack', 'training.spawnPack'],
     ['Toggle night mode', 'graphics.night'],
   ];
   const controlsList = touchDevice() ? [

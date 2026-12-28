@@ -23,6 +23,8 @@ export class GameLoop {
   readonly stats = { frameDt: 0, ticks: 0, dropped: 0 };
 
   private accumulator = 0;
+  /** Display seconds the sim still stands still for. */
+  private frozen = 0;
   private pendingSteps = 0;
   private lastTime: number | null = null;
   private nextDue = 0;
@@ -56,6 +58,11 @@ export class GameLoop {
     if (this.paused) this.pendingSteps++;
   }
 
+  /** Holds the sim for a few display frames, to land a blow. The longest request wins. */
+  freeze(seconds: number): void {
+    this.frozen = Math.max(this.frozen, seconds);
+  }
+
   /** Processes one display frame at time `now` (ms). */
   frame(now: number): void {
     const cap = Number(this.settings.fpsCap) || 0; // 'off' → 0
@@ -77,7 +84,9 @@ export class GameLoop {
     if (this.paused) {
       for (; this.pendingSteps > 0; this.pendingSteps--, ticks++) this.callbacks.fixedUpdate(SIM_DT);
     } else {
-      this.accumulator += frameDt * this.settings.timeScale;
+      const held = Math.min(this.frozen, frameDt);
+      this.frozen -= held;
+      this.accumulator += (frameDt - held) * this.settings.timeScale;
       // The epsilon stops float error from deferring a tick by a whole frame.
       while (this.accumulator >= SIM_DT - 1e-9 && ticks < MAX_STEPS) {
         this.callbacks.fixedUpdate(SIM_DT);

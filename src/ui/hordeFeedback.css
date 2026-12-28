@@ -1,0 +1,119 @@
+/* Hit marker, bite arcs, swarmed vignette and kill streak (docs/gnashers.md §5). */
+.gh-feedback,
+.gh-swarmed {
+  position: absolute;
+  inset: 0;
+}
+
+.gh-hitmark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  opacity: 0;
+}
+
+.gh-hitmark svg {
+  display: block;
+  overflow: visible;
+}
+
+.gh-hitmark path {
+  fill: #fff;
+  stroke: var(--ink);
+  stroke-width: 1.5px;
+  paint-order: stroke;
+}
+
+.gh-hitmark.gh-ko path {
+  fill: #ff2b3f;
+}
+
+/* An arc 120 px out, turned toward whoever bit. */
+.gh-bite {
+  position: absolute;
+  top: calc(50% - 130px);
+  left: calc(50% - 130px);
+  width: 260px;
+  height: 260px;
+  border: 9px solid transparent;
+  border-top-color: #ff2038;
+  border-radius: 50%;
+  clip-path: polygon(50% 50%, 22% 0, 78% 0);
+  filter: drop-shadow(0 0 6px rgba(255, 20, 40, 0.8));
+  opacity: 0;
+}
+
+.gh-swarmed {
+  opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 48%, rgba(150, 0, 20, 0.55) 82%, rgba(70, 0, 10, 0.9));
+  transition: opacity 0.12s;
+}
+
+.gh-shake-off {
+  position: absolute;
+  top: 62%;
+  left: 50%;
+  translate: -50% 0;
+  font-size: calc(24px * var(--hud-scale));
+  letter-spacing: 1px;
+  color: #fff;
+  text-shadow: -1px -1px 0 var(--ink), 1px -1px 0 var(--ink), -1px 1px 0 var(--ink), 3px 3px 0 #e11d2a;
+  opacity: 0;
+}
+
+.gh-shake-off.gh-on {
+  opacity: 1;
+  animation: gh-rattle 0.12s linear infinite alternate;
+}
+
+@keyframes gh-rattle {
+  from { transform: translate(-2px, 1px) rotate(-1deg); }
+  to { transform: translate(2px, -1px) rotate(1deg); }
+}
+
+.gh-streak {
+  position: absolute;
+  top: calc(var(--hud-margin) + 78px * var(--hud-scale));
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+.gh-streak.gh-on {
+  opacity: 1;
+}
+
+.gh-streak b {
+  font-size: calc(58px * var(--hud-scale));
+  line-height: 1;
+  color: #fff;
+  text-shadow: -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink), 4px 4px 0 #e11d2a;
+}
+
+.gh-streak span {
+  font-size: calc(17px * var(--hud-scale));
+  letter-spacing: 3px;
+  color: #fff;
+  text-shadow: 1px 1px 0 var(--ink), -1px -1px 0 var(--ink);
+}
+
+.gh-streak i {
+  width: calc(110px * var(--hud-scale));
+  height: 4px;
+  margin-top: 5px;
+  background: #ff2b3f;
+  transform-origin: center;
+}
+
+.gh-streak.gh-hot b {
+  color: #ffd23f;
+}
+
+.gh-streak.gh-hot span {
+  color: #ffd23f;
+}

@@ -107,3 +107,7 @@
     -1px -1px 0 var(--ink), 1px -1px 0 var(--ink), -1px 1px 0 var(--ink), 3px 3px 0 #e11d2a;
   opacity: 0;
 }
+
+.gh-popups .gh-ko {
+  color: #ffd23f;
+}

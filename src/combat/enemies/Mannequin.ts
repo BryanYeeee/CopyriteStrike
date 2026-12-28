@@ -6,6 +6,7 @@ import type { Combatant, Landing, Reel, Tethered } from '../types';
 import { crouchAmount, SWEEP } from './GiantRig';
 import { LEGION_HEIGHT, legionType, type Legion } from './legion';
 import { BASE_RADIUS, confine } from './arenaFloor';
+import { leash, reelIn } from './hold';
 import type { Patrol } from './patrol';
 
 export type Motion = 'patrol' | 'return' | 'chase' | 'circle' | 'dodge' | 'jump' | 'windup' | 'punch' | 'charge' | 'vault' | 'staff' | 'sweep' | 'stun';
@@ -98,19 +99,7 @@ export class Mannequin implements Combatant {
     const p = this.position, v = this.velocity, reel = this.reel;
     if (reel) {
       this.begin('stun', reel.stun);
-      reel.timeLeft -= dt;
-      v.copy(reel.point).sub(p).multiplyScalar(1 / dt);
-      if (!reel.follow) v.clampLength(0, reel.speed);
-      p.addScaledVector(v, dt);
-      if (!reel.follow && (reel.timeLeft <= 0 || p.distanceToSquared(reel.point) < 0.002)) {
-        if ((reel.hold ?? 0) > 0) {
-          reel.pinned = true;
-          reel.hold! -= dt;
-        } else {
-          this.reel = null;
-          v.set(0, reel.popUp, 0);
-        }
-      }
+      reelIn(this, reel, dt);
     } else {
       if (!this.grounded || v.y > 0) v.y -= tuning.dummyGravity * dt;
       if (this.phase === 'stun' || this.tether) {
@@ -119,11 +108,7 @@ export class Mannequin implements Combatant {
         v.z *= drag;
       }
       p.addScaledVector(v, dt);
-      if (this.tether) {
-        const { point, length, holdDrag } = this.tether;
-        p.sub(point).clampLength(0, length).add(point);
-        v.multiplyScalar(Math.exp(-holdDrag * dt));
-      }
+      leash(this, dt);
     }
     this.grounded = p.y <= 0 && v.y <= 0;
     if (this.grounded) {

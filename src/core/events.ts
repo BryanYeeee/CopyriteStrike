@@ -46,6 +46,13 @@ export interface GameEvents {
   'combat:explosion': { x: number; y: number; z: number; radius: number; lightColor?: number; particlesOnly?: boolean };
   'combat:reset': { target: string };
   'combat:slammed': { target: string; x: number; y: number; z: number };
+  /** Something a Gnasher did that shows: (dx, dy, dz) is which way it goes, `power` how hard (m/s). */
+  'gnasher:burst': {
+    kind: 'emerge' | 'leap' | 'latch' | 'slam' | 'shed' | 'kill' | 'pop' | 'soul';
+    x: number; y: number; z: number; dx: number; dy: number; dz: number; power: number;
+  };
+  /** How many died this tick. */
+  'gnasher:kills': { count: number };
   'training:resetDummy': void;
   /** Spawns the enemies, or clears them all away. */
   'training:toggleEnemies': void;

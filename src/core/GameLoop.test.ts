@@ -31,6 +31,15 @@ describe('GameLoop', () => {
     expect(log.ticks).toBeLessThanOrEqual(120);
   });
 
+  it('holds the sim for a freeze, keeps drawing, then carries on', () => {
+    const { loop, log } = setup();
+    loop.freeze(0.1);
+    run(loop, 60, 0.5);
+    expect(log.renders).toBe(30);
+    expect(log.ticks).toBeGreaterThanOrEqual(23);
+    expect(log.ticks).toBeLessThanOrEqual(24);
+  });
+
   it('reports the interpolation alpha', () => {
     const { loop, log } = setup();
     loop.frame(SIM_DT * 1500); // 1.5 ticks

@@ -12,6 +12,7 @@ import { Crosshair } from './Crosshair';
 import { DamagePopups, type Project } from './DamagePopups';
 import { cornerDecor, panelDecor } from './decor';
 import { FighterCard } from './FighterCard';
+import { HordeFeedback } from './HordeFeedback';
 import { hudScale } from './layout';
 import { KeyboardView, type KeyboardSource } from './KeyboardView';
 import { MouseView, type MouseSource } from './MouseView';
@@ -42,6 +43,9 @@ export interface GameHudOptions {
   simTime(): number;
   hordeSize?(): number;
   hordeZone?(): number;
+  /** Bodies hanging on the player, and where one is: radians clockwise from straight ahead. */
+  pile(): number;
+  bearingOf(id: string): number | null;
   /** Whether the crosshair rests on someone. */
   onTarget(): boolean;
   project: Project;
@@ -52,6 +56,7 @@ export class GameHud {
   private readonly regions = {} as Record<HudRegion, HTMLElement>;
   private readonly crosshair = new Crosshair();
   private readonly popups: DamagePopups;
+  private readonly feedback: HordeFeedback;
   private readonly clock = new ClockView();
   /** Every card and the meter; the local player has two entries. */
   private readonly cards: (FighterCard | PlayerMeter)[];
@@ -96,11 +101,14 @@ export class GameHud {
     if (others.length) this.regions['top-centre'].append(this.clock.element);
 
     const popups = this.popups = new DamagePopups(options.project);
+    this.feedback = new HordeFeedback({
+      events, localId: local.id, pile: () => options.pile(), bearingOf: (id) => options.bearingOf(id),
+    });
     const bold = !!local.ui.decor?.bold;
     this.root.classList.toggle('gh-bold-decor', bold);
     this.root.append(
       ...cornerDecor(local.ui.decor), // behind every panel
-      popups.element, ...REGIONS.map((name) => this.regions[name]),
+      this.feedback.element, popups.element, ...REGIONS.map((name) => this.regions[name]),
     );
     parent.append(this.root);
     this.updateTheme();
@@ -128,6 +136,7 @@ export class GameHud {
 
   dispose(): void {
     window.removeEventListener('resize', this.onResize);
+    this.feedback.dispose();
     for (const unsubscribe of this.unsubscribe) unsubscribe();
     this.root.remove();
   }
@@ -144,6 +153,7 @@ export class GameHud {
 
   update(frameDt: number): void {
     this.popups.flush();
+    this.feedback.frame(frameDt);
     this.keyboard.frame(); // keys and buttons light the frame they go down
     this.mouse.frame();
     this.elapsed += frameDt;

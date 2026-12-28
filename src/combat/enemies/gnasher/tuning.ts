@@ -1,0 +1,46 @@
+// The Gnasher pack (docs/gnashers.md).
+import { defineSection, int, num, type SectionValues } from '../../../config/params';
+
+export const gnasherSection = defineSection({
+  id: 'gnashers', label: 'Gnashers (7)', scope: 'common', order: 27, collapsed: true,
+  params: {
+    packSize: int('Pack size', 16, 1, 60),
+    spawnRadius: num('Spawn radius', 15, 6, 40, 1, 'm'),
+    health: num('Health', 4, 1, 40, 0.5, '%'),
+    speed: num('Gallop speed', 20, 4, 35, 0.5, 'm/s'),
+    speedSpread: num('Speed spread', 0.15, 0, 0.5, 0.01, '×', { hint: 'How much individuals differ' }),
+    accel: num('Acceleration', 75, 10, 200, 5, 'm/s²'),
+    turnRate: num('Turn rate', 640, 90, 1440, 10, 'deg/s'),
+    ringRadius: num('Encircle radius', 5, 2.5, 12, 0.25, 'm'),
+    prowlSpeed: num('Prowl speed', 2.6, 0.5, 8, 0.1, 'm/s'),
+    windup: num('Pounce windup', 0.34, 0.1, 1, 0.01, 's'),
+    leapInterval: num('Time between pounces', 0.17, 0.03, 2, 0.01, 's'),
+    leapSpeed: num('Pounce speed', 15, 6, 30, 0.5, 'm/s'),
+    maxPile: int('Most on you at once', 6, 1, 8),
+    latchDamage: num('Pounce damage', 1.5, 0, 15, 0.25, '%'),
+    biteDamage: num('Bite damage', 0.6, 0, 8, 0.1, '%'),
+    biteInterval: num('Bite interval', 0.42, 0.1, 2, 0.02, 's'),
+    grip: num('Longest grip', 2.4, 0.3, 8, 0.1, 's'),
+    pileSlow: num('Slow per body', 0.09, 0, 0.2, 0.01, '×'),
+    shakeSpeed: num('Thrown off above', 17, 8, 40, 0.5, 'm/s', { hint: 'Dodges and air jumps always throw them off' }),
+    shedSpeed: num('Thrown off at', 15, 4, 30, 0.5, 'm/s'),
+    shedDamage: num('Thrown off damage', 1, 0, 10, 0.25, '%'),
+    leastKnockback: num('Least knockback', 9, 0, 30, 0.5, 'm/s'),
+    killKnockback: num('Least kill knockback', 18, 0, 40, 0.5, 'm/s'),
+    knockPop: num('Knock-up', 5, 0, 15, 0.5, 'm/s'),
+    hitstop: num('Hitstop', 1.6, 0, 4, 0.1, '×', { hint: 'Of the usual hitstop' }),
+    bodyBounce: num('Body bounce', 0.45, 0, 0.9, 0.05, '×'),
+    skidFriction: num('Skid friction', 26, 2, 80, 1, 'm/s²'),
+    bowlSpeed: num('Bowls others over above', 9, 2, 30, 0.5, 'm/s'),
+    bowlShare: num('Bowled speed', 0.7, 0, 1, 0.05, '×'),
+    bowlDamage: num('Bowling damage', 1.5, 0, 10, 0.25, '%'),
+    corpseTime: num('Bodies burst after', 0.75, 0.1, 5, 0.05, 's'),
+    soulHeal: num('Soul heals', 0.3, 0, 5, 0.1, '%'),
+    killFreeze: num('Kill freeze', 0.035, 0, 0.15, 0.005, 's'),
+    freezePerKill: num('Freeze per extra kill', 0.012, 0, 0.05, 0.002, 's'),
+    freezeMax: num('Longest freeze', 0.11, 0, 0.3, 0.01, 's'),
+    freezeGap: num('Time between freezes', 0.22, 0, 1, 0.01, 's'),
+  },
+});
+
+export type GnasherTuning = SectionValues<typeof gnasherSection>;

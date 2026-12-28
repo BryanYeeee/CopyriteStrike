@@ -9,9 +9,10 @@
 | `slide` | ControlLeft, KeyC | Ctrl per design; C is the safe alternative (§5) |
 | `ability.primary` / `ability.secondary` / `ability.tertiary` | Mouse0 + KeyQ / Mouse2 + KeyE / Mouse1 | LMB / RMB / MMB. Q and E are keyboard aliases for primary and secondary. Spidass: `spidass-kit.md` §1 |
 | `ability.q` / `ability.e` | — | reserved slots; use only through separate rebindable slot actions |
-| `ability.d1` … `ability.d7` | Digit1 … Digit7 | Spidass uses 1–4; 5–7 reserved |
-| `ability.d8` / `ability.d9` / `ability.d0` | — | unbound; their keys spawn enemies |
+| `ability.d1` … `ability.d6` | Digit1 … Digit6 | Spidass uses 1–4; 5–6 reserved |
+| `ability.d7` / `ability.d8` / `ability.d9` / `ability.d0` | — | unbound; their keys spawn enemies |
 | `training.spawnSmall` / `training.spawnMedium` / `training.spawnLarge` | Digit8 / Digit9 / Digit0 | Colosseum only; read from the `InputFrame` (`arena-horde.md`) |
+| `training.spawnPack` | Digit7 | Colosseum only: a Gnasher pack (`gnashers.md`) |
 | `debug.panel` | F1 | handled on keydown; works while paused |
 | `debug.hud` | F2 | |
 | `debug.draw` | F3 | master toggle for debug draw |
@@ -122,4 +123,4 @@ The full kit is in `characters/m-man.md`. LMB = LMB or Q, RMB = RMB or E. RMB ta
 | 3 | Sky Breaker (airborne) | Sky Breaker | spike |
 | 4 (hold) | Music Man | — | — |
 
-LMB while primed behind a flanked enemy smashes. P resets the dummies; F8 spawns or clears enemies; in the Colosseum 8, 9 and 0 spawn a small, medium or big one.
+LMB while primed behind a flanked enemy smashes. P resets the dummies; F8 spawns or clears enemies; in the Colosseum 8, 9 and 0 spawn a small, medium or big one, and 7 a Gnasher pack.
