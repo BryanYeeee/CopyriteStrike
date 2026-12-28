@@ -11,6 +11,7 @@ import { createSim, testLevel } from '../../movement/testHarness';
 import { Layer } from '../../physics/collisionGroups';
 import { createHit } from '../../physics/PhysicsWorld';
 import { createEyeTower } from './eyeTower';
+import { GolbArrival } from './GolbArrival';
 import { createGiant } from './giant';
 import { ARC, ARENA_TARGETS, BAYS, columns, GATE, installArena, OPPONENTS, RX, RZ, SPAWN, TOWER } from './layout';
 import { closeDistance } from './pursuit';
@@ -33,9 +34,29 @@ it('matches the 360 m square sandbox floor area without counting the spawn vault
   expect(new Set(columns.map((c) => c.height)).size).toBeGreaterThan(6);
 });
 
-it('puts a solid giant above the centre while keeping the ground lane open', () => {
+it('reveals the giant on the third kill, adds solid terrain only at the end and resets cleanly', () => {
   const { physics } = setup();
-  const { body } = createGiant(physics, { value: false });
+  const giant = createGiant(physics, { value: false });
+  const { body, fragments } = giant;
+  const shade = { value: 0 };
+  const arrival = new GolbArrival(giant, shade);
+  const above = () => physics.raycast(new Vector3(0, 2, 0), new Vector3(0, 1, 0), 30, Layer.WORLD, createHit());
+  arrival.tick(9, 2);
+  expect(above()).toBe(false);
+  expect(body.visible || fragments.visible || arrival.storm.visible || arrival.playing).toBe(false);
+  expect(shade.value).toBe(0);
+  arrival.tick(1, 3);
+  expect(arrival.playing && arrival.storm.visible).toBe(true);
+  expect(body.visible).toBe(false);
+  arrival.tick(2, 3);
+  expect(body.visible && fragments.visible).toBe(true);
+  expect(body.position.y).toBeGreaterThan(0);
+  expect(above()).toBe(false);
+  arrival.tick(5, 3);
+  arrival.tick(1, 4);
+  expect(arrival.playing || arrival.storm.visible).toBe(false);
+  expect(body.position.y).toBeCloseTo(0);
+  expect(shade.value).toBe(1);
   const bounds = new Box3().setFromObject(body);
   expect(bounds.min.y).toBeGreaterThan(12);
   expect(bounds.max.y - bounds.min.y).toBeGreaterThan(90);
@@ -43,6 +64,12 @@ it('puts a solid giant above the centre while keeping the ground lane open', () 
   expect(physics.raycast(new Vector3(0, 2, 60), new Vector3(0, 0, -1), 120, Layer.WORLD, hit)).toBe(false);
   expect(physics.raycast(new Vector3(0, 2, 0), new Vector3(0, 1, 0), 30, Layer.WORLD, hit)).toBe(true);
   expect(hit.distance).toBeCloseTo(15);
+  arrival.reset();
+  expect(above() || body.visible || fragments.visible).toBe(false);
+  arrival.tick(3, 3);
+  expect(arrival.playing).toBe(true);
+  arrival.reset();
+  expect(arrival.playing || arrival.storm.visible || body.visible || fragments.visible || above()).toBe(false);
 });
 
 it('keeps the tower clear of the giant and lines up their peaks', () => {

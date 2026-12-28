@@ -263,6 +263,7 @@ export class Game {
         if (resized || restartHorde) {
           horde.reset(count);
           pack?.clear();
+          arena?.arrival.reset();
           gore?.clear();
         }
         if (resized) hordeView.resize(count, SPAWN_LIMIT);
@@ -275,6 +276,7 @@ export class Game {
       if (pack && input.locked) {
         if (frame.button('training.spawnPack').pressed) pack.spawn(fighter);
         pack.tick(dt, fighter, frame.cameraYaw);
+        if (!pack.blood.grab) arena?.arrival.tick(dt, pack.blood.breakerKills);
       }
       if (enabled !== fighting) {
         fighting = enabled;
@@ -607,10 +609,14 @@ export class Game {
       suspended: () => overlay.suspended && !remotes?.hasPlayers,
       beginFrame: (frameDt) => {
         input.beginFrame();
-        if (!pack?.blood.grab) camera.applyLook(input.mouseDelta.x, input.mouseDelta.y, frameDt);
+        if (!pack?.blood.grab && !arena?.arrival.playing) camera.applyLook(input.mouseDelta.x, input.mouseDelta.y, frameDt);
       },
       fixedUpdate: (dt) => {
         const frame = input.sampleTick(camera.yaw, camera.pitch, camera.aimPosition);
+        if (arena?.arrival.playing && pack && !restartHorde) {
+          if (input.locked) arena.arrival.tick(dt, pack.blood.breakerKills);
+          return;
+        }
         // The struggle owns jump until release. Keep the arena frozen in the close-up.
         if (pack?.blood.grab && !restartHorde) {
           if (remotes?.hasPlayers) {
@@ -651,6 +657,16 @@ export class Game {
       render: (alpha, frameDt) => {
         lobby?.publish(def.id, fighter.form(), fighter.motor.snapshot, fighter.radius, fighter.height);
         remotes?.update(frameDt);
+        const revealing = arena?.arrival.playing && !characterWheel.open && !restartHorde;
+        ui.classList.toggle('golb-arrival', !!revealing);
+        if (arena && revealing) {
+          cutscene?.hide();
+          arena.arrival.frame(renderer.camera.aspect);
+          environment.update(arena.arrival.camera);
+          arena.update(tuning.graphics.night, frameDt, fighter.position, false);
+          renderer.render(scenery, null, (webgl) => webgl.render(scenery, arena.arrival.camera));
+          return;
+        }
         if (pack?.blood.grab && !characterWheel.open && !restartHorde) {
           cutscene ??= new BreakerCutscene(ui);
           cutscene.update(pack.blood.grab, def, renderer.camera.aspect);

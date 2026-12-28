@@ -145,10 +145,20 @@ export function createGiant(physics: PhysicsWorld, night: T.IUniform<boolean>) {
   }
   const paint = celMaterial(night);
   const body = batch('Colosseum giant', paint);
-  // Rapier copies the solid surface before we expand it into the ink outline.
+  // Preserve the unexpanded hull for the collider that goes live after the descent.
   const hull = weld(body);
-  addTerrain(physics, hull.attributes.position.array as Float32Array, new Uint32Array(hull.index!.array));
-  physics.refreshQueries();
+  const points = new Float32Array(hull.attributes.position.array);
+  const indices = new Uint32Array(hull.index!.array);
+  let remove: (() => void) | undefined;
+  function solid(enabled: boolean) {
+    if (enabled === !!remove) return;
+    if (enabled) remove = addTerrain(physics, points, indices);
+    else {
+      remove?.();
+      remove = undefined;
+    }
+    physics.refreshQueries();
+  }
   outline(body, hull, 0.38);
 
   for (const [x, y, r] of eyes) {
@@ -175,5 +185,6 @@ export function createGiant(physics: PhysicsWorld, night: T.IUniform<boolean>) {
   }
   const fragments = batch('Drifting fragments', paint);
   outline(fragments, weld(fragments), 0.23);
-  return { body, fragments };
+  body.visible = fragments.visible = false;
+  return { body, fragments, solid };
 }

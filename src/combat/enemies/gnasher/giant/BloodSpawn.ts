@@ -20,6 +20,7 @@ export class BloodSpawn {
   readonly corpses: Breaker[] = [];
   forming: Breaker | null = null;
   elapsed = 0;
+  breakerKills = 0;
   grab: BreakerGrab | null = null;
   private grace = 0;
   private serial = 0;
@@ -35,6 +36,7 @@ export class BloodSpawn {
     for (const b of this.breakers) this.context.combat.remove(b);
     this.spots.length = this.breakers.length = this.corpses.length = 0;
     this.forming = null;
+    this.breakerKills = 0;
     this.elapsed = this.retry = this.grace = 0;
     this.grab = null;
   }
@@ -56,6 +58,8 @@ export class BloodSpawn {
       const b = this.corpses[i];
       b.tickFlight(dt);
       if (b.remaining <= 0) {
+        // Count once the death burst has played, including kills from escaping a grab.
+        this.breakerKills++;
         this.drop(b.position);
         this.corpses.splice(i, 1);
       }

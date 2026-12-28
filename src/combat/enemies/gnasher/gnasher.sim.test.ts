@@ -23,7 +23,6 @@ function setup(at: [number, number, number] = [0, 0, 95]) {
   installArena(sim.physics, sim.anchors);
   sim.place(...at);
   const tuning = registerCommonSections(new TuningStore(), { debugUrl: false }).gnashers;
-  tuning.packSize = 16;
   const pack = new GnasherPack(sim.combat, sim.events, tuning, sim.combatTuning, mulberry32(7));
   return { sim, pack, tuning, tick: () => pack.tick(SIM_DT, sim.fighter) };
 }
@@ -36,7 +35,7 @@ it('claws out of open sand all round, even from the gate tunnel', () => {
   for (const at of [[0, 0, 95], SPAWN] as [number, number, number][]) {
     const { pack, sim } = setup(at);
     pack.spawn(sim.fighter);
-    expect(pack.alive).toBe(16);
+    expect(pack.alive).toBe(339);
     expect(pack.members.every((g) => clearSpawn(g.position.x, g.position.z))).toBe(true);
   }
 });
@@ -55,7 +54,7 @@ it('runs a sprinting fighter down and closes in from every side', () => {
 
 it('piles on, bites and drags, up to its limit, until a dodge throws every one off', () => {
   const { pack, sim, tick, tuning } = setup();
-  pack.spawn(sim.fighter);
+  pack.spawn(sim.fighter, 16);
   let most = 0;
   sim.run(5, () => { tick(); most = Math.max(most, pack.pile); });
   expect(most).toBeGreaterThanOrEqual(4);
@@ -289,12 +288,23 @@ it('keeps one spot per burst indefinitely and consumes exactly 113 for a targeta
   expect(blood.spots).toHaveLength(0);
 });
 
-it('cancels a gathering orb on reset, including a whole wave killed in one tick', () => {
+it('turns one default summon into three Breakers with no leftover blood', () => {
   const { sim, pack, tick } = setup();
-  pack.spawn(sim.fighter, 320);
+  pack.spawn(sim.fighter);
   for (const g of pack.members) sim.combat.damagePercent(g, 10, 'player', 'test');
   sim.run(2, tick);
-  expect(pack.blood.spots).toHaveLength(320);
+  sim.motor.teleport(new Vector3(0, 20, 95));
+  for (let i = 0; i < 12 / SIM_DT; i++) pack.blood.tick(SIM_DT, sim.fighter, 0);
+  expect(pack.blood.breakers).toHaveLength(3);
+  expect(pack.blood.spots).toHaveLength(0);
+});
+
+it('cancels a gathering orb on reset, including a whole wave killed in one tick', () => {
+  const { sim, pack, tick } = setup();
+  pack.spawn(sim.fighter);
+  for (const g of pack.members) sim.combat.damagePercent(g, 10, 'player', 'test');
+  sim.run(2, tick);
+  expect(pack.blood.spots).toHaveLength(339);
   expect(pack.blood.forming).not.toBeNull();
   pack.clear();
   sim.run(6, tick);
@@ -479,4 +489,20 @@ it('can finish a Breaker by escaping, bursts once and leaves one pool after deat
   expect(blood.spots).toHaveLength(1);
   expect(blood.spots[0].y).toBe(0);
   expect(sim.fighter.percent).toBe(0);
+});
+
+it('counts only completed Breaker deaths, including three in a single wave', () => {
+  const { blood, sim, run } = breakerArena();
+  sim.motor.teleport(new Vector3(0, 20, 95));
+  for (let i = 0; i < 226; i++) blood.drop(sim.fighter.position);
+  run(9);
+  expect(blood.breakers).toHaveLength(3);
+  expect(blood.breakerKills).toBe(0);
+  for (const b of blood.breakers) sim.combat.damagePercent(b, 125, 'player', 'test');
+  run(2);
+  expect(blood.breakerKills).toBe(3);
+  run(2);
+  expect(blood.breakerKills).toBe(3);
+  blood.clear();
+  expect(blood.breakerKills).toBe(0);
 });

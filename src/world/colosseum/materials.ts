@@ -70,7 +70,7 @@ const fragmentShader = `
  uniform bool night,zoneLines;
  uniform vec4 people[${MAX_PEOPLE}];
  uniform int peopleCount;
- uniform float clock;
+ uniform float clock, giantShade;
  const vec2 axes=vec2(${RX.toFixed(3)},${RZ.toFixed(3)});
  const float gate=${GATE.toFixed(3)};
  uniform sampler2D crowdAtlas;
@@ -115,6 +115,8 @@ const fragmentShader = `
      color=shadeSurface(albedo,n,q/6.,0.,shade*(1.-edge*.46)*(1.-tunnel*.71),0.);
      if(night)color+=tunnel*albedo*vec3(.12,.086,.061);
      color*=1.-.65*tunnel*smoothstep(9.,13.,abs(p.x));
+     // The airborne giant arrives after the static shadow bake.
+     color*=1.-giantShade*(1.-smoothstep(15.,48.,length(q+vec2(11.,-7.))))*.55;
      float lightVisibility=1.-tunnel;
      for(int i=0;i<peopleCount;i++){
        vec3 delta=p-people[i].xyz;
@@ -211,6 +213,7 @@ export function materials(lights: NightLights) {
     people: { value: Array.from({ length: MAX_PEOPLE }, () => new T.Vector4()) },
     peopleCount: { value: 0 },
     clock: { value: 0 },
+    giantShade: { value: 0 },
   };
   const make = (kind: Parameters<typeof surfaceMap>[0], defines: Record<string, number> = {}) =>
     new T.ShaderMaterial({

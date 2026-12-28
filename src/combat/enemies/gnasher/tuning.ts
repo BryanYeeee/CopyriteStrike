@@ -5,7 +5,6 @@ export const gnasherSection = defineSection({
   id: 'gnashers', label: 'Gnashers (7)', scope: 'common', order: 27, collapsed: true,
   params: {
     size: num('Body size', 1.8, 0.5, 3, 0.1, '×', { hint: '1 is about as big as J Christ' }),
-    packSize: int('Pack size', 320, 1, 1000),
     spawnRadius: num('Spawn radius', 15, 6, 40, 1, 'm'),
     health: num('Health', 4, 1, 40, 0.5, '%'),
     speed: num('Gallop speed', 20, 4, 35, 0.5, 'm/s'),

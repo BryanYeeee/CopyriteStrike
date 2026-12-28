@@ -4,6 +4,7 @@ import type { PhysicsWorld } from '../../physics/PhysicsWorld';
 import type { AnchorRegistry } from '../AnchorRegistry';
 import { buildArchitecture } from './architecture';
 import { createEyeTower } from './eyeTower';
+import { GolbArrival } from './GolbArrival';
 import { createGiant } from './giant';
 import { installArena } from './layout';
 import { prepareLighting } from './lighting';
@@ -26,10 +27,12 @@ export function createColosseum(
   const { uniforms } = surfaces;
   const giant = createGiant(physics, uniforms.night);
   const tower = createEyeTower(physics, uniforms.clock);
-  scene.add(giant.body, tower.shaft);
-  prepareLighting(renderer, scene, uniforms, giant.body);
-  scene.add(giant.fragments, tower.eye);
+  scene.add(tower.shaft);
+  prepareLighting(renderer, scene, uniforms);
+  const arrival = new GolbArrival(giant, uniforms.giantShade);
+  scene.add(giant.body, giant.fragments, tower.eye, arrival.storm);
   return {
+    arrival,
     update(night: boolean, dt: number, player: T.Vector3, zoneLines: boolean) {
       uniforms.clock.value += dt;
       tower.look(player);

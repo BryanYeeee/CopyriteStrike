@@ -1,6 +1,6 @@
 # Gnashers
 
-A pack enemy for the Colosseum, separate from the mannequin horde (`arena-horde.md`). Eyeless, all teeth and tongue, about 1.8 times J Christ's size (*Body size*, live). They gallop on all fours, surround you, and pile on. Press **7** to call a pack of 320 out of the sand around you; press it again for more (4,000 at most). *Pack size* sets how many each press brings; `GNASHER_LIMIT` in `GnasherPack.ts` is the ceiling. P, F4 and F8 clear them. Adjust the pack settings in the F1 panel under **Gnashers (7)**.
+A pack enemy for the Colosseum, separate from the mannequin horde (`arena-horde.md`). Eyeless, all teeth and tongue, about 1.8 times J Christ's size (*Body size*, live). They gallop on all fours, surround you, and pile on. Press **7** to summon **339 Gnashers**. Clearing one pack supplies exactly 113 spots for each of three Breakers. Repeated summons respect the 4,000 live Gnasher limit. P, F4 and F8 clear them. Adjust the pack settings in the F1 panel under **Gnashers (7)**.
 
 ## Breaker spawn
 
@@ -14,6 +14,10 @@ Breakers pursue at the live Gnasher *Gallop speed* (20 m/s by default).
 
 - Within 8 m the Breaker reaches for you. Dodge past the claws during the windup or get caught. In the close-up, press **Space** (Jump) **8 times in 3 seconds**. Holding counts once. F and J are held in separate claws and share one escape attempt. Escape launches you clear without damage, deals 15 damage to the Breaker and stuns it for 2.5 seconds. Stars mark the opening for follow-up hits. Failure adds 100% damage before normal defenses. A two-second grace period prevents immediate repeat grabs.
 - From 30 m away it marks a 9 m radius landing zone, charges for 1.05 seconds, then leaps up to 65 m. Leave the circle or get more than 3 m off the ground before impact to avoid the 30% slam.
+
+## GOLB arrival
+
+The third Breaker death burst in the encounter triggers a seven-second cutscene. The kills can come from different waves. Local combat pauses as red clouds circle and GOLB descends into the centre of the Colosseum. The giant stays idle above the sand. His collision mesh becomes active when the scene finishes. More kills cannot replay it until the pack resets (P, F4 or F8).
 
 ## Large model previews
 

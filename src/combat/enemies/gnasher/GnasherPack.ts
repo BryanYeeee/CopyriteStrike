@@ -8,8 +8,8 @@ import type { CombatTuning } from '../../tuning';
 import type { Combatant, HitSpec } from '../../types';
 import { clearSpawn } from '../arenaFloor';
 import { Gnasher } from './Gnasher';
-import type { Breaker } from './giant/Breaker';
-import { BloodSpawn } from './giant/BloodSpawn';
+import { type Breaker, BREAKER_LIMIT } from './giant/Breaker';
+import { BLOOD_COST, BloodSpawn } from './giant/BloodSpawn';
 import { Hunt, SPACING } from './Hunt';
 import { PackContext } from './PackContext';
 import { PackGrid } from './PackGrid';
@@ -71,7 +71,7 @@ export class GnasherPack {
   }
 
   /** A pack claws out of the sand all round the player. */
-  spawn(player: Combatant, count = this.tuning.packSize): void {
+  spawn(player: Combatant, count = BLOOD_COST * BREAKER_LIMIT): void {
     const start = this.random() * TAU;
     for (let i = 0; i < count && this.alive < GNASHER_LIMIT && this.freeBodies.length; i++) {
       const bearing = start + i * GOLDEN + (this.random() - 0.5) * 0.3;
