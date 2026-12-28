@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Gnasher models · Copyrite Strike</title>
+    <link rel="icon" href="/emblem.png" />
+    <style>
+      body {
+        margin: 0;
+        font:
+          600 14px system-ui,
+          sans-serif;
+        color: #2e2626;
+        background: #f2e4cd;
+      }
+      canvas {
+        display: block;
+        cursor: grab;
+      }
+      canvas:active {
+        cursor: grabbing;
+      }
+      header,
+      nav,
+      footer {
+        position: fixed;
+        margin: clamp(15px, 3vw, 42px);
+      }
+      header {
+        top: 0;
+        text-shadow:
+          0 0 8px #f2e4cd,
+          0 0 3px #f2e4cd;
+        pointer-events: none;
+        text-transform: uppercase;
+        letter-spacing: 0.16em;
+        font-size: 11px;
+      }
+      h1 {
+        margin: 4px 0;
+        letter-spacing: 0;
+        font:
+          italic clamp(32px, 4.1vw, 64px) / 1 Impact,
+          'Arial Black',
+          sans-serif;
+      }
+      output {
+        letter-spacing: 0.06em;
+      }
+      nav,
+      footer {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        background: #302b2b;
+        padding: 4px;
+        border-radius: 8px;
+      }
+      nav {
+        top: 0;
+        right: 0;
+      }
+      footer {
+        bottom: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        margin: 0 0 20px;
+      }
+      button {
+        cursor: pointer;
+        border: 0;
+        background: none;
+        color: #fff3df;
+        padding: 10px 15px;
+        border-radius: 5px;
+        font: inherit;
+        white-space: nowrap;
+      }
+      button:hover {
+        background: #514948;
+      }
+      button[aria-pressed='true'] {
+        color: #221c1c;
+        background: #f8bd55;
+      }
+      @media (max-width: 680px) {
+        nav {
+          top: 104px;
+          left: 0;
+          right: auto;
+          margin-top: 0;
+        }
+        button {
+          font-size: 12px;
+          padding: 9px 7px;
+        }
+        footer {
+          flex-wrap: wrap;
+          justify-content: center;
+          width: max-content;
+          max-width: 92vw;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas aria-label="3D model. Drag to orbit, scroll to zoom and right-drag to pan."></canvas>
+    <header>
+      Gnasher &nbsp; / &nbsp; Model study
+      <h1></h1>
+      <output></output>
+    </header>
+    <nav aria-label="Variant">
+      <button aria-pressed="true">Breaker</button>
+      <button aria-pressed="false">Harvester (legacy)</button>
+    </nav>
+    <footer aria-label="Model controls">
+      <button id="front">Front</button><button id="side">Side</button><button id="head">Face</button>
+      <button id="rotate" aria-pressed="false">Rotate</button>
+      <button id="compare" aria-pressed="true">Scale reference</button>
+    </footer>
+    <script type="module" src="/src/preview/gnashers.ts"></script>
+  </body>
+</html>

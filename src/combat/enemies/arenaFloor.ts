@@ -30,6 +30,8 @@ blocks.forEach(({ x, z, half }, i) => {
 
 export function clearSpawn(x: number, z: number, pad = 0): boolean {
   if ((x / (RX - 3 - pad)) ** 2 + (z / (RZ - 3 - pad)) ** 2 > 1) return false;
+  // Giant footprints can extend beyond the nine metres covered by the lookup grid.
+  if (pad > 8) return blocks.every(b => Math.max(Math.abs(x - b.x), Math.abs(z - b.z)) > b.half + 0.1 + pad);
   const b = blocks[nearby[cell(x, z)] - 1];
   return !b || Math.max(Math.abs(x - b.x), Math.abs(z - b.z)) > b.half + 0.1 + pad;
 }

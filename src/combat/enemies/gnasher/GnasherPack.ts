@@ -8,6 +8,8 @@ import type { CombatTuning } from '../../tuning';
 import type { Combatant, HitSpec } from '../../types';
 import { clearSpawn } from '../arenaFloor';
 import { Gnasher } from './Gnasher';
+import type { Breaker } from './giant/Breaker';
+import { BloodSpawn } from './giant/BloodSpawn';
 import { Hunt, SPACING } from './Hunt';
 import { PackContext } from './PackContext';
 import { PackGrid } from './PackGrid';
@@ -33,6 +35,7 @@ const _goal = new Vector3(), _dir = new Vector3(), _along = new Vector3();
 export class GnasherPack {
   readonly members: Gnasher[] = [];
   readonly souls = new Souls();
+  readonly blood: BloodSpawn;
   alive = 0;
   private readonly pack: PackContext;
   private readonly grid = new PackGrid(GNASHER_BODIES);
@@ -53,6 +56,7 @@ export class GnasherPack {
     private readonly random: () => number,
   ) {
     this.pack = new PackContext(combat, events, tuning, combatTuning, random);
+    this.blood = new BloodSpawn(this.pack);
     this.afoot = new Hunt(this.pack, this.grid);
     this.attack = new Pounce(this.pack);
     const dodge = (): void => void (this.dodged = true);
@@ -95,9 +99,10 @@ export class GnasherPack {
     this.members.length = this.alive = 0;
     this.attack.clear();
     this.souls.clear();
+    this.blood.clear();
   }
 
-  tick(dt: number, player: Combatant): void {
+  tick(dt: number, player: Combatant, cameraYaw = player.facingYaw): void {
     this.pack.player = player;
     this.time += dt;
     this.attack.tick(dt);
@@ -112,12 +117,15 @@ export class GnasherPack {
       this.grid.fill(this.members, SPACING * this.tuning.size);
       this.afoot.muster(this.members);
       for (const g of this.members) this.step(g, dt);
-      this.bowl();
+      this.bowl(this.members, 1.1 * this.tuning.size);
+      this.bowl(this.blood.breakers, 5);
+      this.bowl(this.blood.corpses, 5);
       this.grid.empty();
       this.attack.pounce(this.members);
       this.bury();
       this.attack.weighDown(this.members);
     }
+    this.blood.tick(dt, player, cameraYaw);
     this.dodged = false;
   }
 
@@ -201,16 +209,16 @@ export class GnasherPack {
   }
 
   /** Flying bodies knock down whoever they hit. */
-  private bowl(): void {
+  private bowl(bodies: readonly (Gnasher | Breaker)[], reach: number): void {
     const t = this.tuning;
-    for (const g of this.members) {
+    for (const g of bodies) {
       if (!g.flying || g.reel || g.hitstop > 0 || g.position.y > 1.6 * t.size) continue;
       const speed = Math.hypot(g.velocity.x, g.velocity.z);
       if (speed < t.bowlSpeed || g.chain >= t.bowlChain) continue;
       const p = g.position;
-      for (const q of this.grid.gather(p, 1.1 * t.size)) {
+      for (const q of this.grid.gather(p, reach)) {
         if (q === g || q.flying || q.phase === 'emerge' || q.bowledBy === g.id || q.defeated) continue;
-        if (p.distanceToSquared(q.position) > (1.1 * t.size) ** 2) continue;
+        if (p.distanceToSquared(q.position) > reach ** 2) continue;
         q.bowledBy = g.id;
         this.spec.damage = t.bowlDamage;
         this.spec.fixedLaunch = speed * t.bowlShare;
@@ -249,6 +257,7 @@ export class GnasherPack {
       const g = this.members[i];
       if (g.phase !== 'dead' || g.remaining > 0) continue;
       this.pack.show('pop', g.position, g.velocity.x, 0, g.velocity.z, 7);
+      this.blood.drop(g.position);
       this.souls.drop(g.position.x, g.position.y + 0.6, g.position.z, g.velocity.x * 0.3, g.velocity.z * 0.3);
       this.freeBodies.push(g.body);
       this.members[i] = this.members[this.members.length - 1];

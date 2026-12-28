@@ -23,7 +23,7 @@ export class PackContext {
   ) {}
 
   /** Announces something to see, reusing one payload. */
-  show(kind: BurstKind, at: Vector3, dx: number, dy: number, dz: number, power: number): void {
+  show(kind: BurstKind, at: Vector3, dx: number, dy: number, dz: number, power: number, size = this.tuning.size): void {
     const b = this.burst;
     b.kind = kind;
     b.x = at.x;
@@ -33,7 +33,7 @@ export class PackContext {
     b.dy = dy;
     b.dz = dz;
     b.power = power;
-    b.size = this.tuning.size;
+    b.size = size;
     this.events.emit('gnasher:burst', b);
   }
 }

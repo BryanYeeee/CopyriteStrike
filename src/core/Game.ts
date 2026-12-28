@@ -8,6 +8,8 @@ import { testHit } from '../combat/debugHits';
 import { DUMMY_UI, DummyPresenter } from '../combat/dummy/DummyPresenter';
 import { ArenaHorde, SPAWN_LIMIT } from '../combat/enemies/ArenaHorde';
 import { GnasherPack } from '../combat/enemies/gnasher/GnasherPack';
+import { BreakerCutscene } from '../combat/enemies/gnasher/giant/BreakerCutscene';
+import { BloodSpawnView } from '../combat/enemies/gnasher/giant/BloodSpawnView';
 import { GnasherView } from '../combat/enemies/gnasher/GnasherView';
 import { HordeView } from '../combat/enemies/HordeView';
 import { Swarm } from '../combat/enemies/Swarm';
@@ -211,6 +213,8 @@ export class Game {
     }
     const pack = arena ? new GnasherPack(combat, events, tuning.gnashers, tuning.combat, random) : null;
     const packView = pack ? new GnasherView() : null;
+    let cutscene: BreakerCutscene | undefined;
+    const bloodView = pack ? new BloodSpawnView() : null;
     const gore = pack ? new Gore(tuning.vfx, events) : null;
     const bites = pack ? new BiteOverlay({
       events, localId: fighter.id, pile: () => pack.pile,
@@ -221,7 +225,7 @@ export class Game {
         return camera.yaw - Math.atan2(x - from.x, z - from.z);
       },
     }) : null;
-    if (packView && gore && bites) scene.add(packView.root, gore.root, bites.mesh);
+    if (packView && gore && bites && bloodView) scene.add(packView.root, gore.root, bites.mesh, bloodView.root);
     let lastFreeze = -Infinity;
     events.on('gnasher:kills', ({ count }) => {
       const t = tuning.gnashers;
@@ -241,7 +245,10 @@ export class Game {
     };
     // The Colosseum always loads empty, even if the horde was on when it was last closed.
     if (arena) store.set('combat', 'enemies', false);
-    events.on('training:toggleEnemies', () => store.set('combat', 'enemies', !tuning.combat.enemies));
+    events.on('training:toggleEnemies', () => {
+      store.set('combat', 'enemies', !tuning.combat.enemies);
+      restartHorde = true;
+    });
     events.on('training:resetDummy', resetEnemies);
     events.on('combat:reset', ({ target }) => {
       if (target === playerIdentity.id) resetEnemies();
@@ -256,6 +263,7 @@ export class Game {
         if (resized || restartHorde) {
           horde.reset(count);
           pack?.clear();
+          gore?.clear();
         }
         if (resized) hordeView.resize(count, SPAWN_LIMIT);
         restartHorde = false;
@@ -266,7 +274,7 @@ export class Game {
       }
       if (pack && input.locked) {
         if (frame.button('training.spawnPack').pressed) pack.spawn(fighter);
-        pack.tick(dt, fighter);
+        pack.tick(dt, fighter, frame.cameraYaw);
       }
       if (enabled !== fighting) {
         fighting = enabled;
@@ -409,7 +417,7 @@ export class Game {
         meter: () => fighter.jumpMeter(),
       },
       simTime: () => fighter.motor.simTime,
-      hordeSize: () => (horde?.alive ?? 0) + (pack?.alive ?? 0),
+      hordeSize: () => (horde?.alive ?? 0) + (pack?.alive ?? 0) + (pack?.blood.breakers.length ?? 0),
       pile: () => pack?.pile ?? 0,
       hordeZone: () => horde?.members.length ? zoneAt(fighter.position) + 1 : 0,
       onTarget: () => fighter.aim.target !== null,
@@ -599,10 +607,20 @@ export class Game {
       suspended: () => overlay.suspended && !remotes?.hasPlayers,
       beginFrame: (frameDt) => {
         input.beginFrame();
-        camera.applyLook(input.mouseDelta.x, input.mouseDelta.y, frameDt);
+        if (!pack?.blood.grab) camera.applyLook(input.mouseDelta.x, input.mouseDelta.y, frameDt);
       },
       fixedUpdate: (dt) => {
         const frame = input.sampleTick(camera.yaw, camera.pitch, camera.aimPosition);
+        // The struggle owns jump until release. Keep the arena frozen in the close-up.
+        if (pack?.blood.grab && !restartHorde) {
+          if (remotes?.hasPlayers) {
+            physics.flushEdits();
+            physics.step();
+            remoteShots?.tick(dt);
+          }
+          if (input.locked) pack.blood.tick(dt, fighter, frame.cameraYaw, frame.button('jump').pressed);
+          return;
+        }
         physics.flushEdits();
         if (remotes) physics.step();
         combat.tickEffects(dt);
@@ -631,11 +649,18 @@ export class Game {
         telemetry.sample(fighter.motor.snapshot, fighter.motor.simTime);
       },
       render: (alpha, frameDt) => {
+        lobby?.publish(def.id, fighter.form(), fighter.motor.snapshot, fighter.radius, fighter.height);
+        remotes?.update(frameDt);
+        if (pack?.blood.grab && !characterWheel.open && !restartHorde) {
+          cutscene ??= new BreakerCutscene(ui);
+          cutscene.update(pack.blood.grab, def, renderer.camera.aspect);
+          renderer.render(cutscene.scene, null, cutscene.draw);
+          return;
+        }
+        cutscene?.hide();
         const snap = fighter.motor.interpolate(alpha);
         camera.update(snap, frameDt, characterWheel.open);
         presenter.update(snap, frameDt, camera.selectionBlend);
-        lobby?.publish(def.id, fighter.form(), fighter.motor.snapshot, fighter.radius, fighter.height);
-        remotes?.update(frameDt);
         if (debugDraw.on('anchors')) {
           for (const anchor of anchors.all) debugDraw.cross(anchor.position, 0.6, 0x555566);
         }
@@ -658,7 +683,8 @@ export class Game {
         }
         if (pack && packView && gore && bites) {
           packView.update(pack.members, pack.souls, renderer.camera, alpha, frameDt, tuning.graphics.night);
-          gore.update(frameDt, renderer.camera);
+          bloodView?.update(pack.blood, renderer.camera, tuning.graphics.night, tuning.vfx.goreAmount > 0);
+          gore.update(frameDt, renderer.camera, !!pack.blood.forming);
           bites.update(frameDt);
         }
         environment.update(renderer.camera);
@@ -708,7 +734,7 @@ export class Game {
         }
         if (resolution) {
           const adaptive = tuning.graphics.adaptiveResolution && tuning.graphics.quality === 'auto'
-            && !!(horde?.members.length || pack?.members.length) && input.locked && !camera.backdropOffset;
+            && !!(horde?.members.length || pack?.members.length || bloodView?.root.visible) && input.locked && !camera.backdropOffset;
           renderer.renderScale = resolution.sample(frameDt, adaptive);
         }
       },

@@ -80,10 +80,26 @@ export class Gore {
     this.root.add(this.bits, this.pools, this.stars, this.rings);
     events.on('gnasher:burst', (b) => this.burst(b));
     events.on('combat:hit', ({ target, x, y, z, ko, launchSpeed }) => {
+      if (target.startsWith('breaker-')) {
+        this.star(x, y, z, ko ? 3.5 : 2.1);
+        this.spray(x, y, z, 0, 2, 0, launchSpeed > 0 ? 32 : 16, 9, BLOOD, 0.26, 1.35, true);
+        return;
+      }
       if (!target.startsWith('gnasher')) return;
       this.star(x, y, z, ko ? 1.5 : 0.8);
       this.spray(x, y, z, 0, 0, 0, ko ? 0 : launchSpeed > 0 ? 10 : 4, 5, BLOOD, 0.11, 0.6, true);
     });
+  }
+
+  clear(): void {
+    this.age.fill(Infinity);
+    this.stainAge.fill(Infinity);
+    this.starAge.fill(Infinity);
+    this.ringAge.fill(Infinity);
+    for (const mesh of [this.bits, this.pools, this.stars, this.rings]) {
+      mesh.visible = false;
+      for (let i = 0; i < mesh.count; i++) mesh.setMatrixAt(i, GONE);
+    }
   }
 
   private burst({ kind, x, y, z, dx, dy, dz, power, size: s }: GameEvents['gnasher:burst']): void {
@@ -106,7 +122,7 @@ export class Gore {
         this.spray(x, y + 0.4 * s, z, dx * 0.3, 6, dz * 0.3, 22, 6, BLOOD, 0.18 * s, 0.8, true);
         this.spray(x, y + 0.4 * s, z, dx * 0.3, 5, dz * 0.3, 6, 5, MEAT, 0.24 * s, 0.9, true);
         this.spray(x, y + 0.4 * s, z, dx * 0.3, 5, dz * 0.3, 4, 5, HIDE, 0.28 * s, 0.9, false);
-        this.stain(x, z, 0.95 * s);
+        // BloodSpawn owns the persistent pool. Spray still leaves temporary specks.
         break;
       case 'shed':
         this.ring(x, y, z, 5 + s, 0xffffff);
@@ -179,9 +195,10 @@ export class Gore {
     this.rings.visible = true;
   }
 
-  update(frameDt: number, camera: THREE.Camera): void {
+  update(frameDt: number, camera: THREE.Camera, gathering = false): void {
     if (this.bits.visible) this.moveBits(frameDt);
-    if (this.pools.visible) this.dryStains(frameDt);
+    // Pull the incidental splatter away as the main pools rise.
+    if (this.pools.visible) this.dryStains(gathering ? frameDt * 5 : frameDt);
     if (this.stars.visible) this.burnStars(frameDt, camera);
     if (this.rings.visible) this.growRings(frameDt);
   }

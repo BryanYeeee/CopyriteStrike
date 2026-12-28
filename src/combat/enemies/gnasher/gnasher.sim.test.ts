@@ -11,6 +11,7 @@ import { clearSpawn } from '../arenaFloor';
 import type { Gnasher } from './Gnasher';
 import { GNASHER_LIMIT, GnasherPack } from './GnasherPack';
 import { GnasherRig } from './GnasherRig';
+import { BloodSpawnView } from './giant/BloodSpawnView';
 import { GnasherView, RIGS } from './GnasherView';
 
 beforeAll(async () => { await RAPIER.init(); });
@@ -244,4 +245,238 @@ it('draws the pack in one batch per body part, and nothing once it is gone', () 
   pack.clear();
   view.update(pack.members, pack.souls, camera, 1, SIM_DT, false);
   expect(meshes.every((m) => !m.visible)).toBe(true);
+});
+
+it('keeps one spot per burst indefinitely and consumes exactly 113 for a targetable Breaker', () => {
+  const { sim, pack, tick } = setup([...SPAWN]);
+  const kill = (count: number) => {
+    pack.spawn(sim.fighter, count);
+    for (const g of pack.members) sim.combat.damagePercent(g, 10, 'player', 'test');
+  };
+  kill(112);
+  sim.run(10, tick);
+  const blood = pack.blood;
+  expect(blood.spots).toHaveLength(112);
+  expect(blood.spots.every(p => p.y === 0)).toBe(true);
+  expect(blood.forming).toBeNull();
+  kill(1);
+  sim.run(1.2, tick);
+  const first = blood.forming!;
+  expect(first.displayName).toBe('Breaker');
+  expect(clearSpawn(first.position.x, first.position.z)).toBe(true);
+  expect(sim.combat.get(first.id)).toBeUndefined();
+  kill(116);
+  sim.run(1.5, tick);
+  expect(blood.spots).toHaveLength(229);
+  expect(blood.forming).toBe(first);
+  sim.run(3, tick);
+  expect(blood.breakers).toEqual([first]);
+  expect(sim.combat.get(first.id)).toBe(first);
+  expect(blood.spots).toHaveLength(116);
+  expect(blood.forming!.position.distanceTo(first.position)).toBeGreaterThan(20);
+  sim.run(5, tick);
+  expect(blood.spots).toHaveLength(3);
+  expect(blood.breakers).toHaveLength(2);
+  expect(sim.fighter.percent).toBe(30); // The first Breaker slams the gate.
+  sim.combat.damagePercent(first, 150, 'player', 'test');
+  tick();
+  expect(sim.combat.get(first.id)).toBeUndefined();
+  expect(blood.spots).toHaveLength(3);
+  expect(blood.breakers).toHaveLength(1);
+  pack.clear();
+  expect(sim.combat.all).toEqual([sim.fighter]);
+  expect(blood.breakers).toHaveLength(0);
+  expect(blood.spots).toHaveLength(0);
+});
+
+it('cancels a gathering orb on reset, including a whole wave killed in one tick', () => {
+  const { sim, pack, tick } = setup();
+  pack.spawn(sim.fighter, 320);
+  for (const g of pack.members) sim.combat.damagePercent(g, 10, 'player', 'test');
+  sim.run(2, tick);
+  expect(pack.blood.spots).toHaveLength(320);
+  expect(pack.blood.forming).not.toBeNull();
+  pack.clear();
+  sim.run(6, tick);
+  expect(pack.blood.spots).toHaveLength(0);
+  expect(pack.blood.forming).toBeNull();
+  expect(pack.blood.breakers).toHaveLength(0);
+});
+
+it('renders one orb for a large queue, then culls the landed Breaker behind the camera', () => {
+  const { sim, pack } = setup();
+  const blood = pack.blood;
+  const camera = new PerspectiveCamera(72, 1.6, 0.1, 400);
+  camera.position.set(0, 3, 95);
+  const view = new BloodSpawnView();
+  const draw = () => {
+    camera.updateMatrixWorld();
+    view.update(blood, camera, false, true);
+    return view.root.children.filter(m => m.visible) as InstancedMesh[];
+  };
+  for (let i = 0; i < 600; i++) blood.drop(new Vector3(i % 30, 0, 90 - Math.floor(i / 30)));
+  expect(draw().map(m => m.count)).toEqual([600]);
+  const run = (seconds: number) => sim.run(seconds, () => blood.tick(SIM_DT, sim.fighter, 0));
+  run(2.95);
+  expect(draw()).toHaveLength(2);
+  expect(draw().filter(m => m.isInstancedMesh).map(m => m.count)).toEqual([487]);
+  run(1.25);
+  expect(blood.breakers).toHaveLength(1);
+  expect(draw().map(m => m.count).sort((a, b) => a - b)).toEqual([1, 1, 487]);
+  camera.rotation.y = Math.PI;
+  expect(draw().map(m => m.count)).toEqual([487]);
+  pack.clear();
+  draw();
+  expect(view.root.visible).toBe(false);
+});
+
+function breakerArena() {
+  const { pack, sim, tuning } = setup();
+  const blood = pack.blood;
+  const run = (seconds: number, press = false) => {
+    for (let i = 0; i < Math.round(seconds / SIM_DT); i++) blood.tick(SIM_DT, sim.fighter, 0, press && i === 0);
+  };
+  for (let i = 0; i < 113; i++) blood.drop(sim.fighter.position);
+  run(4.2);
+  return { blood, sim, tuning, run, b: blood.breakers[0] };
+}
+
+it('uses live Gnasher speed and frees the player after eight distinct presses', () => {
+  const { blood, sim, tuning, run, b } = breakerArena();
+  tuning.speed = 14;
+  run(0.7);
+  expect(b.velocity.length()).toBeCloseTo(14);
+  run(1.7);
+  expect(blood.grab?.owner).toBe(b);
+  for (let i = 0; i < 8; i++) run(0.2, true);
+  expect(blood.grab?.result).toBe('escaped');
+  run(0.5);
+  expect(blood.grab).toBeNull();
+  expect(sim.fighter.percent).toBe(0);
+  expect(sim.fighter.velocity.y).toBeGreaterThan(0);
+  expect(b.percent).toBe(15);
+  expect(b.phase).toBe('stun');
+  run(2);
+  expect(b.phase).toBe('stun');
+  expect(b.position.z).toBeLessThan(84);
+  run(0.7);
+  expect(b.phase).toBe('hunt');
+  expect(b.percent).toBe(15);
+});
+
+it('adds 100 percentage points once if the player fails to escape', () => {
+  const { blood, sim, run } = breakerArena();
+  sim.fighter.percent = 11;
+  run(2);
+  expect(blood.grab).not.toBeNull();
+  run(0.5, true);
+  expect(blood.grab?.taps).toBe(1);
+  run(3.5);
+  expect(blood.grab).toBeNull();
+  expect(sim.fighter.percent).toBe(111);
+  expect(blood.breakers[0].percent).toBe(0);
+});
+
+it.each([true, false])('locks the slam position during charge and hits only on landing (evade=%s)', evade => {
+  const { sim, run, b } = breakerArena();
+  b.position.set(0,0,52);
+  run(0.6);
+  expect(b.phase).toBe('charge');
+  expect(b.target.z).toBeCloseTo(95);
+  if (evade) sim.motor.teleport(new Vector3(16,0,95));
+  run(1.35);
+  expect(b.phase).toBe('leap');
+  expect(b.position.y).toBeGreaterThan(8);
+  expect(sim.fighter.percent).toBe(0);
+  run(0.85);
+  expect(b.phase).toBe('impact');
+  expect(b.position.y).toBe(0);
+  expect(sim.fighter.percent).toBe(evade ? 0 : 30);
+});
+
+it('caps the field at three, saves surplus blood and replaces a defeated Breaker', () => {
+  const { blood, sim, run, b } = breakerArena();
+  sim.motor.teleport(new Vector3(0,20,95));
+  for (let i = 0; i < 340; i++) blood.drop(sim.fighter.position);
+  run(16);
+  expect(blood.breakers).toHaveLength(3);
+  expect(blood.forming).toBeNull();
+  expect(blood.spots).toHaveLength(114);
+  sim.combat.damagePercent(b, 120, 'player', 'test');
+  run(0.2);
+  expect(blood.breakers).toHaveLength(2);
+  expect(blood.forming).not.toBeNull();
+  run(4.2);
+  expect(blood.breakers).toHaveLength(3);
+  expect(blood.spots).toHaveLength(2); // One surplus spot plus the dead Breaker.
+});
+
+it('lets the fighter evade the reach, and reset cancels a later capture without damage', () => {
+  const { blood, sim, run, b } = breakerArena();
+  run(1.5);
+  expect(b.phase).toBe('reach');
+  sim.motor.teleport(new Vector3(0, 0, 102));
+  run(0.5);
+  expect(b.phase).toBe('recover');
+  expect(blood.grab).toBeNull();
+  run(2.5);
+  expect(blood.grab?.owner).toBe(b);
+  blood.clear();
+  run(4);
+  expect(blood.grab).toBeNull();
+  expect(sim.fighter.percent).toBe(0);
+});
+
+
+it('interrupts a slam, holds the impact, then bounces, skids and resumes the hunt', () => {
+  const { b, sim, run } = breakerArena();
+  b.position.z = 52;
+  run(0.7);
+  expect(b.phase).toBe('charge');
+  const bursts: string[] = [];
+  sim.events.on('gnasher:burst', e => bursts.push(e.kind));
+  sim.combat.dealHit(b, { ...hit, fixedLaunch: 20 }, new Vector3(0, 0, -1), 'player', 'test', b.position);
+  expect(b.phase).toBe('stun');
+  expect(b.hitstop).toBeGreaterThan(0);
+  run(SIM_DT);
+  expect(b.position.z).toBe(52);
+  run(0.25);
+  expect(b.position.z).toBeLessThan(51);
+  expect(b.position.y).toBeGreaterThan(0);
+  run(0.45);
+  expect(bursts).toContain('slam');
+  run(1.2);
+  expect(b.grounded).toBe(true);
+  expect(b.position.y).toBe(0);
+  expect(b.phase).toBe('charge');
+  expect(sim.fighter.percent).toBe(0);
+});
+
+it('pushes a Breaker into the wall and rebounds without dealing damage', () => {
+  const { b, run } = breakerArena();
+  b.position.set(218, 0, 0);
+  b.push(new Vector3(25, 0, 0));
+  run(0.18);
+  expect(b.velocity.x).toBeLessThan(0);
+  expect(b.percent).toBe(0);
+});
+
+it('can finish a Breaker by escaping, bursts once and leaves one pool after death', () => {
+  const { b, sim, run, blood } = breakerArena();
+  const seen: string[] = [];
+  sim.events.on('gnasher:burst', e => seen.push(e.kind));
+  b.percent = 105;
+  run(2);
+  for (let i = 0; i < 8; i++) run(0.15, true);
+  run(0.45);
+  expect(blood.grab).toBeNull();
+  expect(sim.combat.get(b.id)).toBeUndefined();
+  expect(blood.breakers).toHaveLength(0);
+  expect(seen).toContain('kill');
+  expect(blood.spots).toHaveLength(0);
+  run(2);
+  expect(seen.filter(kind => kind === 'pop')).toHaveLength(1);
+  expect(blood.spots).toHaveLength(1);
+  expect(blood.spots[0].y).toBe(0);
+  expect(sim.fighter.percent).toBe(0);
 });
