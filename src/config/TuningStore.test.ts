@@ -119,13 +119,13 @@ describe('TuningStore defaults and reset', () => {
 });
 
 describe('TuningStore persistence', () => {
-  it('defaults only the Colosseum to the mixed horde and respects saved choices', () => {
+  it('starts the Colosseum empty with the mixed horde on F8, and respects saved choices', () => {
     const arena = { debugUrl: false, colosseum: true };
     expect(registerCommonSections(new TuningStore(), arena).combat).toMatchObject({
-      enemies: true, arenaEnemies: 'Horde', hordeSize: '1250',
+      enemies: false, arenaEnemies: 'Horde', hordeSize: '1250',
     });
     expect(registerCommonSections(new TuningStore(), { debugUrl: false }).combat.enemies).toBe(false);
-    const saved = { enemies: false, arenaEnemies: 'Crawlers', hordeSize: '100' };
+    const saved = { enemies: true, arenaEnemies: 'Crawlers', hordeSize: '100' };
     const { storage } = fakeStorage({ combat: saved });
     expect(registerCommonSections(new TuningStore({ storage }), arena).combat).toMatchObject(saved);
   });

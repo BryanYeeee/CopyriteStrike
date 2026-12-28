@@ -23,7 +23,7 @@ export function registerCommonSections(store: TuningStore, options: {
     input: store.register(inputSection),
     graphics: store.register(graphicsSection, { defaults: options.graphics }),
     combat: store.register(combatSection, {
-      defaults: options.colosseum ? { enemies: true, arenaEnemies: 'Horde' } : undefined,
+      defaults: options.colosseum ? { arenaEnemies: 'Horde' } : undefined,
     }),
     vfx: store.register(vfxSection),
     ui: store.register(uiSection),

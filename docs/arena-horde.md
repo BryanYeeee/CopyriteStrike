@@ -1,6 +1,16 @@
 # Colosseum Horde
 
-The solo Colosseum defaults to **Horde → 1,250 (mixed sizes)**. Up to 375 enemies can pursue the fighter at once.
+The solo Colosseum starts with no enemies. Spawn them one at a time, or press **F8** for the full **Horde → 1,250 (mixed sizes)**, of which up to 375 can pursue the fighter at once.
+
+| Key | Spawns |
+| --- | --- |
+| **8** | small: a 2× staff guard (hooded and unhooded in turn) |
+| **9** | medium: a 5× Legion unit (cycles through the three designs) |
+| **0** | big: a 10× armored giant |
+
+A spawned enemy appears on open sand ahead of the camera, 12 m away by default (**F1 → Combat → Enemy spawn distance**). From the gate tunnel that is the near edge of the arena. It pursues at once and ignores the pursuit zones below. Up to 50 of each size can be alive at a time. **P**, **F4** or switching the horde on or off clears them. The keys work alongside the horde.
+
+The horde:
 
 | Scale | Enemies | Height | Collision radius | HP |
 | --- | ---: | ---: | ---: | ---: |
@@ -8,9 +18,9 @@ The solo Colosseum defaults to **Horde → 1,250 (mixed sizes)**. Up to 375 enem
 | 5× | 200 | 8.00 m | 1.70 m | 18 |
 | 10× | 50 | 18.60 m | 3.40 m | 120 |
 
-The **5,000 (2× size)** preset uses the same staff guards as the mixed horde. The other counts use regular 1.86 m mannequins. Pick a different count, Practice, or the three Crawlers on the fighter selection screen. Saved settings take precedence. Counts from 25,000 up are stress tests and may make the game unresponsive on slower machines.
+The **5,000 (2× size)** preset uses the same staff guards as the mixed horde. The other counts use regular 1.86 m mannequins. Pick a different count, Practice, or the three Crawlers on the fighter selection screen. The count is saved, but every page load starts empty. Counts from 25,000 up are stress tests and may make the game unresponsive on slower machines.
 
-- **F8** toggles the selected enemy group. **P** resets the practice targets and enemies. **F4** also respawns the player.
+- **F8** toggles the selected enemy group. **P** resets the practice targets and the horde, and clears spawned enemies. **F4** also respawns the player.
 - **Esc** pauses the match. **Tab** opens the fighter wheel. **F1 → Combat** adjusts the count, pursuit speed, leap chance, punch damage and time between attacks. Changing the count restarts the horde.
 - The clock shows your zone and remaining enemies. It reads **Arena clear** after the last kill. **F2** shows the frame rate. Browser settings are saved locally.
 

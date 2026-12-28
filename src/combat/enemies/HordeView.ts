@@ -122,7 +122,8 @@ export class HordeView {
     this.root.renderOrder = -1;
   }
 
-  resize(count: number): void {
+  /** Allocates for a preset, plus `room` more of each hand-spawned size. */
+  resize(count: number, room = 0): void {
     this.giants?.dispose();
     this.giants = undefined;
     for (const b of this.batches) {
@@ -132,32 +133,34 @@ export class HordeView {
     this.root.clear();
     this.legionBatches.clear();
     this.batches.length = 0;
-    if (!count) return;
+    if (!count && !room) return;
     for (let lod = 0; lod < 5; lod++) {
-      const b = batch(lod, count);
+      const b = batch(lod, Math.max(1, count));
       this.batches.push(b);
       this.root.add(b.mesh);
     }
     const groups = hordeGroups(count);
-    const guards = groups.find(g => g.scale === 2);
+    const capacity = (scale: number, share = 1) =>
+      Math.ceil((groups.find(g => g.scale === scale)?.count ?? 0) * share) + room;
+    const guards = capacity(2, 0.5); // the preset splits evenly between the two hoods
     if (guards) {
       for (const kind of ['guard', 'hood'] as const) {
         for (let lod = 0; lod < 5; lod++) {
-          const b = batch(lod, Math.ceil(guards.count / 2), kind);
+          const b = batch(lod, guards, kind);
           this.batches.push(b);
           this.root.add(b.mesh);
         }
       }
     }
-    const giants = groups.find(g => g.scale === 10);
+    const giants = capacity(10);
     if (giants) {
-      this.giants = new GiantView(giants.count);
+      this.giants = new GiantView(giants);
       this.root.add(this.giants.root);
     }
-    const legion = groups.find(g => g.scale === 5);
+    const legion = capacity(5);
     if (legion) {
       for (const kind of legionNames) {
-        const tiers = Array.from({ length: 4 }, (_, lod) => batch(lod, legion.count, kind));
+        const tiers = Array.from({ length: 4 }, (_, lod) => batch(lod, legion, kind));
         this.legionBatches.set(kind, tiers);
         this.batches.push(...tiers);
         for (const b of tiers) this.root.add(b.mesh);
@@ -166,6 +169,7 @@ export class HordeView {
   }
 
   update(members: readonly Mannequin[], camera: PerspectiveCamera, player: Vector3, alpha: number, night: boolean): void {
+    this.root.visible = members.length > 0;
     if (!members.length) return;
     camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(this.clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -197,7 +201,7 @@ export class HordeView {
         continue;
       }
       const b = m.guard
-        ? this.batches[5 + (m.index % 2) * 5 + guardDetail(d2)]
+        ? this.batches[5 + (m.variant % 2) * 5 + guardDetail(d2)]
         : m.legion ? this.legionBatches.get(m.legion)![legionDetail(d2)]
         : this.batches[detail(d2 / (m.scale ** 2))];
       const slot = b.g.instanceCount++;

@@ -7,7 +7,7 @@ import { createSim, testLevel } from '../../movement/testHarness';
 import { columns, GATE, installArena, RX, RZ, SPAWN, WIDTH } from '../../world/colosseum/layout';
 import { zoneAt, ZONE_ANGLE } from '../../world/colosseum/zones';
 import { createCombatHit } from '../CombatWorld';
-import { ArenaHorde, detail } from './ArenaHorde';
+import { ArenaHorde, detail, SPAWN_LIMIT } from './ArenaHorde';
 import { BASE_RADIUS, clearSpawn, confine } from './arenaFloor';
 import { CROUCH, GiantRig, SWEEP, SWING } from './GiantRig';
 import { guardMesh } from './guardMesh';
@@ -524,4 +524,72 @@ it('keeps local defenders at different depths throughout the oval', () => {
       expect(near.length, `zone ${i} at ${r}`).toBeGreaterThanOrEqual(6);
     }
   }
+});
+
+it.each([2, 5, 10] as const)('spawns one %i× enemy on the sand ahead of the gate, and it comes to attack', scale => {
+  const { crowd, sim, tick } = setup(0);
+  const m = crowd.spawn(scale, sim.fighter, 0)!;
+  expect(crowd.members).toEqual([m]);
+  expect(crowd.alive).toBe(1);
+  expect(sim.combat.get(m.id)).toBe(m);
+  expect(clearSpawn(m.position.x, m.position.z, BASE_RADIUS * (scale - 1))).toBe(true);
+  expect(m.position.z).toBeLessThan(sim.fighter.position.z);
+  let hits = 0;
+  sim.events.on('combat:hit', e => { if (e.ability.startsWith('horde.')) hits++; });
+  sim.run(12, tick);
+  expect(hits).toBeGreaterThan(0);
+});
+
+it('spawns apart, pursues across every sector and clears on reset', () => {
+  const { crowd, sim, tick } = setup(0);
+  sim.place(0, 0, 4); // the ten sectors meet here
+  const near = crowd.spawn(10, sim.fighter, 0)!;
+  const beside = crowd.spawn(10, sim.fighter, 0)!;
+  expect(near.position.distanceTo(sim.fighter.position))
+    .toBeCloseTo(sim.combatTuning.enemySpawnDistance + near.radius);
+  expect(near.position.distanceTo(beside.position)).toBeGreaterThanOrEqual(9.5);
+  for (let i = 0; i < 60; i++) {
+    tick();
+    expect([near.phase, beside.phase]).not.toContain('return');
+  }
+  crowd.reset(0);
+  expect(crowd.alive).toBe(0);
+  expect(sim.combat.all).toEqual([sim.fighter]);
+});
+
+it('caps each spawned size, reuses dead slots and keeps cycling the Legion looks', () => {
+  const { crowd, sim, tick } = setup(0);
+  sim.place(0, 0, 100);
+  const names: string[] = [];
+  for (let i = 0; i < 4; i++) {
+    const m = crowd.spawn(5, sim.fighter, 0)!;
+    names.push(m.displayName);
+    sim.combat.damagePercent(m, 18, 'player', 'test');
+    tick();
+    expect(crowd.alive).toBe(0);
+  }
+  expect(crowd.members).toHaveLength(1);
+  expect(new Set(names).size).toBe(3);
+  for (let i = 0; i < SPAWN_LIMIT; i++) expect(crowd.spawn(2, sim.fighter, 0)).not.toBeNull();
+  expect(crowd.spawn(2, sim.fighter, 0)).toBeNull();
+  expect(crowd.spawn(10, sim.fighter, 0)).not.toBeNull();
+  const view = new HordeView();
+  view.resize(0, SPAWN_LIMIT);
+  const camera = new PerspectiveCamera(70, 1, 0.1, 400);
+  camera.position.set(0, 1, 100);
+  view.update(crowd.members, camera, sim.fighter.position, 1, false);
+  expect(view.root.visible).toBe(true);
+  crowd.reset(0);
+  view.update(crowd.members, camera, sim.fighter.position, 1, false);
+  expect(view.root.visible).toBe(false);
+  view.resize(0);
+});
+
+it('spawns into a running preset without disturbing its members', () => {
+  const { crowd, sim, tick } = setup(1250);
+  const m = crowd.spawn(5, sim.fighter, 0)!;
+  expect(m.index).toBe(1250);
+  expect(crowd.base).toBe(1250);
+  tick();
+  expect(crowd.alive).toBe(1251);
 });

@@ -2,7 +2,7 @@
 
 Start Game or `/?world=colosseum` opens the arena. The former `?world=approach` bookmark opens the same map. The v2 exploration worlds are legacy. The original sandbox and its shared practice lobby remain accessible at `/?world=training`.
 
-The oval has 129,600 square metres of playable ground before the tunnels. The player enters under red standards. Swarmers are off by default. Press **F8** to toggle the three solo opponents at the opposite entrance under blue standards. Hold the right mouse button as Spidass to attach to a column. F4 returns the fighter to the entry tunnel.
+The oval has 129,600 square metres of playable ground before the tunnels. The player enters under red standards. There are no enemies at first. Press **8**, **9** or **0** to spawn a small, medium or big one ahead of you, or **F8** to toggle the selected enemy group ([arena-horde.md](arena-horde.md)). Hold the right mouse button as Spidass to attach to a column. F4 returns the fighter to the entry tunnel.
 
 Three practice dummies stand just beyond the player entrance. The standard target is slightly left of centre, the moving target circles farther left, and the heavy target is on the right. Press **P** to reset their positions and damage.
 

@@ -28,6 +28,8 @@ export class Mannequin implements Combatant {
   readonly post: Vector3;
   readonly homeZone: number;
   patrol?: Patrol;
+  /** Pursues in every sector. Set on enemies spawned by hand. */
+  roams = false;
   readonly position = new Vector3();
   readonly previous = new Vector3();
   readonly velocity = new Vector3();
@@ -50,14 +52,15 @@ export class Mannequin implements Combatant {
   stride = 0;
   next = -1;
 
-  constructor(readonly index: number, x: number, z: number, readonly scale: number) {
+  /** `variant` picks the look within a size. */
+  constructor(readonly index: number, x: number, z: number, readonly scale: number, readonly variant = index) {
     this.post = new Vector3(x, 0, z);
     this.homeZone = zoneAt(this.post);
     this.giant = scale === 10;
     this.guard = scale === 2;
     // Regular 1× mannequins are persistent stress-test targets.
     this.maxHealth = this.giant ? 120 : scale === 5 ? 18 : this.guard ? 3 : Infinity;
-    if (scale === 5) this.legion = legionType(index);
+    if (scale === 5) this.legion = legionType(variant);
     this.displayName = this.giant ? 'Armored Giant' : this.guard ? 'Staff Guard' : this.legion ?? 'Mannequin';
     this.radius = BASE_RADIUS * scale;
     this.id = 'horde-' + index;

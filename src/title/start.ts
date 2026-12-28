@@ -28,6 +28,8 @@ export function showTitle(parent: HTMLElement): Promise<void> {
     ['Primary', 'ability.primary'], ['Secondary', 'ability.secondary'],
     ['Tertiary', 'ability.tertiary'], ['Fighter wheel', 'ui.characterWheel.toggle'],
     ['Reset dummy', 'training.resetDummy'], ['Toggle solo enemies', 'training.toggleEnemies'],
+    ['Spawn small / medium / big enemy',
+      'training.spawnSmall', 'training.spawnMedium', 'training.spawnLarge'],
     ['Toggle night mode', 'graphics.night'],
   ];
   const controlsList = touchDevice() ? [

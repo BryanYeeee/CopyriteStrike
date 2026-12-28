@@ -6,7 +6,7 @@ import { SoulOutlinePass } from '../render/SoulOutlinePass';
 import { areAllies, CombatWorld } from '../combat/CombatWorld';
 import { testHit } from '../combat/debugHits';
 import { DUMMY_UI, DummyPresenter } from '../combat/dummy/DummyPresenter';
-import { ArenaHorde } from '../combat/enemies/ArenaHorde';
+import { ArenaHorde, SPAWN_LIMIT } from '../combat/enemies/ArenaHorde';
 import { HordeView } from '../combat/enemies/HordeView';
 import { Swarm } from '../combat/enemies/Swarm';
 import { Brawler, CRAWLER_SIZE, CRAWLER_SPAWNS } from '../combat/enemies/Brawler';
@@ -29,6 +29,7 @@ import { findFighter, listFighters } from '../fighters/registry';
 import { STORAGE_KEYS } from './constants';
 import { DEFAULT_BINDINGS, keyLabel } from '../input/bindings';
 import { CharacterWheel } from '../input/CharacterWheel';
+import type { InputFrame } from '../input/actions';
 import { InputManager } from '../input/InputManager';
 import { PlayOverlay } from '../input/PlayOverlay';
 import { LobbyClient, lobbyUrl } from '../multiplayer/LobbyClient';
@@ -199,29 +200,40 @@ export class Game {
     const horde = arena ? new ArenaHorde(combat, physics, tuning.combat, random) : null;
     const resolution = horde ? new ArenaResolution(renderer.webgl.getContext() as WebGL2RenderingContext) : null;
     const hordeView = horde ? new HordeView() : null;
-    if (hordeView) scene.add(hordeView.root);
+    if (hordeView) {
+      hordeView.resize(0, SPAWN_LIMIT);
+      scene.add(hordeView.root);
+    }
+    const spawnKeys = [
+      ['training.spawnSmall', 2], ['training.spawnMedium', 5], ['training.spawnLarge', 10],
+    ] as const;
     let fighting = false; // original crawler squad
     let restartHorde = false;
     const resetEnemies = () => {
       swarm.reset();
       restartHorde = true;
     };
+    // The Colosseum always loads empty, even if the horde was on when it was last closed.
+    if (arena) store.set('combat', 'enemies', false);
     events.on('training:toggleEnemies', () => store.set('combat', 'enemies', !tuning.combat.enemies));
     events.on('training:resetDummy', resetEnemies);
     events.on('combat:reset', ({ target }) => {
       if (target === playerIdentity.id) resetEnemies();
     });
-    const updateEnemies = (dt: number) => {
+    const updateEnemies = (dt: number, frame: InputFrame) => {
       const soloEnemies = tuning.combat.enemies && !remotes?.hasPlayers;
       const useHorde = soloEnemies && !!arena && tuning.combat.arenaEnemies === 'Horde';
       const enabled = soloEnemies && !useHorde;
       if (horde && hordeView) {
         const count = useHorde ? Number(tuning.combat.hordeSize) : 0;
-        const resized = count !== horde.members.length;
-        if (resized || (restartHorde && count)) horde.reset(count);
-        if (resized) hordeView.resize(count);
+        const resized = count !== horde.base;
+        if (resized || restartHorde) horde.reset(count);
+        if (resized) hordeView.resize(count, SPAWN_LIMIT);
         restartHorde = false;
-        if (count && input.locked) horde.tick(dt, fighter);
+        for (const [action, scale] of spawnKeys) {
+          if (input.locked && frame.button(action).pressed) horde.spawn(scale, fighter, frame.cameraYaw);
+        }
+        if (input.locked) horde.tick(dt, fighter);
       }
       if (enabled !== fighting) {
         fighting = enabled;
@@ -570,7 +582,7 @@ export class Game {
           const effects = combat.effectsFor(big.id);
           big.tick(dt, effects.root > 0, effects.slow);
         }
-        updateEnemies(dt);
+        updateEnemies(dt, frame);
         projectiles.tick(dt);
         remoteShots?.tick(dt);
         telemetry.sample(fighter.motor.snapshot, fighter.motor.simTime);

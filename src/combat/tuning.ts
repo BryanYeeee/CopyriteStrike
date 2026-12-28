@@ -29,6 +29,7 @@ export const combatSection = defineSection({
     arenaEnemies: choice('Colosseum enemies', 'Crawlers', ['Crawlers', 'Horde']),
     hordeSize: choice('Horde count', MIXED_COUNT, HORDE_SIZES, { hint: '1,250 mixes 2×, 5× and 10× enemies. 5,000 uses 2× enemies.' }),
     hordeAttackInterval: num('Horde attack interval', 0.95, 0.45, 4, 0.05, 's'),
+    enemySpawnDistance: num('Enemy spawn distance (8/9/0)', 12, 4, 60, 1, 'm', { hint: 'From you to the near side of its body' }),
     enemySpeed: num('Enemy pursuit', 16.2, 1, 24, 0.1, 'm/s'),
     enemyLeapChance: num('Enemy leap chance', 35, 0, 100, 1, '%'),
     enemyPunchDamage: num('Enemy punch damage', 6, 0, 30, 1, '%'),

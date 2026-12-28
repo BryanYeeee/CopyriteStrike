@@ -12,6 +12,7 @@ import { approach, BASE_RADIUS, cell, clearSpawn, STRIDE } from './arenaFloor';
 import { CHARGE, FLIGHT, RAISE, SLAM, STAFF, staffContact } from './staff';
 import { Mannequin } from './Mannequin';
 import { onPatrol, patrolRoute } from './patrol';
+import { spawnAhead } from './spawnAhead';
 import { CROUCH, GiantRig, SWEEP, SWING } from './GiantRig';
 
 const _from = new Vector3(), _to = new Vector3(), _dir = new Vector3();
@@ -20,6 +21,8 @@ const _hand = new Vector3(), _travel = new Vector3();
 const _low = new Vector3(), _high = new Vector3();
 export const WINDUP = 0.42;
 export const PUNCH = 0.24;
+/** Living hand-spawned enemies of each size. Also sizes their render batches. */
+export const SPAWN_LIMIT = 50;
 
 export function detail(distanceSq: number): number {
   return distanceSq < 36 ? 0 : distanceSq < 256 ? 1 : distanceSq < 1296 ? 2 : distanceSq < 5625 ? 3 : 4;
@@ -30,7 +33,10 @@ export class ArenaHorde {
   // Stable slots are shared by the separation grids, spawn quotas and render variants.
   readonly members: Mannequin[] = [];
   alive = 0;
-  private readonly grids: { scale: number; head: Int32Array; start: number; end: number }[] = [];
+  /** How many of the members came from the preset. Hand-spawned ones follow them. */
+  base = 0;
+  private spawned = 0;
+  private readonly grids: { scale: number; head: Int32Array }[] = [];
   private readonly separation = new Vector3();
   private readonly hit: HitSpec = { damage: 0, baseKnockback: 4.5, knockbackGrowth: 2, launchAngle: 20 };
   private untilAttack = 0;
@@ -53,7 +59,8 @@ export class ArenaHorde {
     for (let i = this.members.length - 1; i >= 0; i--) {
       if (!this.members[i].retired) this.combat.remove(this.members[i]);
     }
-    this.alive = count;
+    this.alive = this.base = count;
+    this.spawned = 0;
     this.members.length = this.frame = this.first = 0;
     this.grids.length = 0;
     this.untilAttack = 0.65;
@@ -67,9 +74,7 @@ export class ArenaHorde {
     // Place large bodies first. Contiguous zone quotas preserve the guard and Legion variant cycles.
     for (const group of groups) {
       const { scale } = group;
-      const end = this.members.length + group.count;
-      const head = new Int32Array(STRIDE * STRIDE).fill(-1);
-      this.grids.push({ scale, head, start: this.members.length, end });
+      const head = this.grid(scale);
       const pad = BASE_RADIUS * (scale - 1);
       for (let zone = 0; zone < ZONE_COUNT; zone++) {
         const quota = Math.floor(group.count / ZONE_COUNT) + Number(zone < group.count % ZONE_COUNT);
@@ -107,6 +112,35 @@ export class ArenaHorde {
     if (mixed) for (const grid of this.grids) grid.head.fill(-1);
   }
 
+  /** Adds one enemy of a preset size ahead of the player. Null when its size is full. */
+  spawn(scale: 2 | 5 | 10, player: Combatant, yaw: number): Mannequin | null {
+    let living = 0, index = this.members.length;
+    for (let i = this.base; i < this.members.length; i++) {
+      const m = this.members[i];
+      if (m.retired) index = i; // reuse the slot of a dead one
+      else if (m.scale === scale) living++;
+    }
+    if (living >= SPAWN_LIMIT) return null;
+    const distance = this.tuning.enemySpawnDistance + BASE_RADIUS * scale;
+    if (!spawnAhead(player.position, yaw, distance, scale, this.members, _to)) return null;
+    const m = new Mannequin(index, _to.x, _to.z, scale, this.spawned++);
+    m.roams = true;
+    m.facingYaw = Math.atan2(_to.x - player.position.x, _to.z - player.position.z);
+    this.grid(scale);
+    this.members[index] = m;
+    this.combat.add(m);
+    this.alive++;
+    return m;
+  }
+
+  /** The separation grid for one size, created on first use. */
+  private grid(scale: number): Int32Array {
+    for (const grid of this.grids) if (grid.scale === scale) return grid.head;
+    const head = new Int32Array(STRIDE * STRIDE).fill(-1);
+    this.grids.push({ scale, head });
+    return head;
+  }
+
   private insert(m: Mannequin, head: Int32Array): void {
     const key = cell(m.previous.x, m.previous.z, m.scale);
     m.next = head[key];
@@ -120,22 +154,19 @@ export class ArenaHorde {
     this.frame++;
     const playerZone = zoneAt(player.position);
     // Build the grid before moving anyone. Use previous positions for symmetric separation.
-    for (const { head, start, end } of this.grids) {
-      for (let i = start; i < end; i++) {
-        const m = this.members[i];
-        if (m.retired) continue;
-        // Defer unregistering until area hits and periodic effects have finished iterating.
-        if (m.defeated) {
-          this.combat.remove(m);
-          m.retired = true;
-          m.tether = m.reel = null;
-          m.velocity.set(0, 0, 0);
-          this.alive--;
-          continue;
-        }
-        m.previous.copy(m.position);
-        this.insert(m, head);
+    for (const m of this.members) {
+      if (m.retired) continue;
+      // Defer unregistering until area hits and periodic effects have finished iterating.
+      if (m.defeated) {
+        this.combat.remove(m);
+        m.retired = true;
+        m.tether = m.reel = null;
+        m.velocity.set(0, 0, 0);
+        this.alive--;
+        continue;
       }
+      m.previous.copy(m.position);
+      this.insert(m, this.grid(m.scale));
     }
     for (let i = 0; i < this.members.length; i++) {
       const m = this.members[(i + this.first) % this.members.length];
@@ -155,7 +186,7 @@ export class ArenaHorde {
       m.remaining -= dt;
       if (interrupted) {
         if (!m.reel && !m.tether && m.remaining <= 0 && m.grounded) m.begin('chase', 0);
-      } else if (!canPursue(m.homeZone, playerZone) || !canPursue(m.homeZone, zoneAt(p))) {
+      } else if (!m.roams && (!canPursue(m.homeZone, playerZone) || !canPursue(m.homeZone, zoneAt(p)))) {
         // Cancel actions before contact checks. External launches and tethers remain physical.
         m.begin('return', 0);
         const distanceSq = (m.post.x - p.x) ** 2 + (m.post.z - p.z) ** 2;
@@ -219,18 +250,14 @@ export class ArenaHorde {
       m.move(dt, this.tuning);
       // Dodges, separation, and committed jumps must also obey the home boundary.
       // A fighter can still knock an enemy out, and it can walk back from there.
-      if (!interrupted && m.phase !== 'return' && !canPursue(m.homeZone, zoneAt(p))) {
+      if (!interrupted && !m.roams && m.phase !== 'return' && !canPursue(m.homeZone, zoneAt(p))) {
         p.x = m.previous.x;
         p.z = m.previous.z;
         m.velocity.x = m.velocity.z = 0;
       }
     }
-    for (const { head, scale, start, end } of this.grids) {
-      for (let i = start; i < end; i++) {
-        if (this.members[i].retired) continue;
-        const p = this.members[i].previous;
-        head[cell(p.x, p.z, scale)] = -1;
-      }
+    for (const m of this.members) {
+      if (!m.retired) this.grid(m.scale)[cell(m.previous.x, m.previous.z, m.scale)] = -1;
     }
     this.first = (this.first + 1) % this.members.length;
   }
