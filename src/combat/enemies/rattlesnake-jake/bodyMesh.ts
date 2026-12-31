@@ -1,4 +1,4 @@
-// Jake's body in one mesh: hide and ammunition belts, straight as a rod. The shader bends it along
+// Rattlesnake Jake's body in one mesh: hide and ammunition belts, straight as a rod. The shader bends it along
 // the spine. Across it is in radii, along it in metres (+z toward the head), `back` from the head.
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three';
 import { BELTS, BODY, LENGTH } from './anatomy';

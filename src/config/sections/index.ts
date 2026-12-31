@@ -1,4 +1,4 @@
-import { jakeSection } from '../../combat/enemies/jake/tuning';
+import { rattlesnakeJakeSection } from '../../combat/enemies/rattlesnake-jake/tuning';
 import { gnasherSection } from '../../combat/enemies/gnasher/tuning';
 import { combatSection } from '../../combat/tuning';
 import { uiSection } from '../../ui/tuning';
@@ -10,7 +10,7 @@ import { graphicsSection, type GraphicsTuning } from './graphics';
 import { inputSection } from './input';
 
 export const COMMON_SECTIONS = [
-  cameraSection, inputSection, graphicsSection, combatSection, gnasherSection, jakeSection, vfxSection,
+  cameraSection, inputSection, graphicsSection, combatSection, gnasherSection, rattlesnakeJakeSection, vfxSection,
   uiSection, debugSection,
 ];
 
@@ -28,7 +28,7 @@ export function registerCommonSections(store: TuningStore, options: {
       defaults: options.colosseum ? { arenaEnemies: 'Horde' } : undefined,
     }),
     gnashers: store.register(gnasherSection),
-    jake: store.register(jakeSection),
+    jake: store.register(rattlesnakeJakeSection),
     vfx: store.register(vfxSection),
     ui: store.register(uiSection),
     debug: store.register(debugSection, { defaults: { showHud: options.debugUrl } }),

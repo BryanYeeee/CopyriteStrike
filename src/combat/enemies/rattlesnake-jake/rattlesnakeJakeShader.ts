@@ -1,4 +1,4 @@
-// How Jake is drawn: one GPU-bent body in rattlesnake hide, and lighting shared with his head, hat
+// How Rattlesnake Jake is drawn: one GPU-bent body in rattlesnake hide, and lighting shared with his head, hat
 // and gun.
 import { DataTexture, FloatType, NearestFilter, RGBAFormat } from 'three';
 import { BELTS, FOOT, HEAD, LENGTH } from './anatomy';
@@ -76,7 +76,7 @@ export const rigidVertex = `
   }
 `;
 
-export const jakeFragment = `
+export const rattlesnakeJakeFragment = `
   ${varyings}
   uniform float night, clock, hurt, fury, heat, ash;
   float rand(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }

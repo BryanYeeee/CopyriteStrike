@@ -18,7 +18,7 @@ interface Hooks {
   distance(x: number, z: number): number;
 }
 
-export function jakeFx(gore: Gore, events: EventBus<GameEvents>, hooks: Hooks): void {
+export function rattlesnakeJakeFx(gore: Gore, events: EventBus<GameEvents>, hooks: Hooks): void {
   /** Weaker the further off it is. */
   const shake = (size: number, x: number, z: number): void => hooks.shake(size / (1 + hooks.distance(x, z) / 60));
 

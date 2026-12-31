@@ -1,4 +1,4 @@
-// What Jake wears: the hat, in head units with its brim at the origin; the tail gun, in metres
+// What Rattlesnake Jake wears: the hat, in head units with its brim at the origin; the tail gun, in metres
 // along +Z from the end of his tail; and the shells it fires.
 import { type BufferGeometry, Color } from 'three';
 import { GUN, GUN_RADIUS } from './anatomy';

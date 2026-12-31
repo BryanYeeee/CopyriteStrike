@@ -3,7 +3,7 @@ import { defineSection, num, type SectionValues } from '../../../config/params';
 
 const RAGE = 'Once every belt is broken';
 
-export const jakeSection = defineSection({
+export const rattlesnakeJakeSection = defineSection({
   id: 'jake', label: 'Rattlesnake Jake (-)', scope: 'common', order: 28, collapsed: true,
   params: {
     girth: num('Thickness', 1, 0.4, 1.3, 0.05, '×', { hint: '1 is a body 3 M-Men in radius and a head of 4' }),
@@ -36,4 +36,4 @@ export const jakeSection = defineSection({
   },
 });
 
-export type JakeTuning = SectionValues<typeof jakeSection>;
+export type RattlesnakeJakeTuning = SectionValues<typeof rattlesnakeJakeSection>;

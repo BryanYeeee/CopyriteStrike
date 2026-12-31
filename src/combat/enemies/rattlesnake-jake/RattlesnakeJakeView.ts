@@ -7,11 +7,11 @@ import { bodyGeometry, shadowGeometry } from './bodyMesh';
 import { hatGeometry } from './gearMesh';
 import { GunView } from './GunView';
 import { EYES, headGeometry, HINGE, jawGeometry, tongueGeometry } from './headMesh';
-import { DYING, type Jake } from './Jake';
+import { DYING, type RattlesnakeJake } from './RattlesnakeJake';
 import {
-  auraFragment, auraVertex, bodyVertex, glareFragment, glareVertex, jakeFragment, rigidVertex, SAMPLES, shadowFragment, shadowVertex,
+  auraFragment, auraVertex, bodyVertex, glareFragment, glareVertex, rattlesnakeJakeFragment, rigidVertex, SAMPLES, shadowFragment, shadowVertex,
   SPACING, spineTexture,
-} from './jakeShader';
+} from './rattlesnakeJakeShader';
 
 /** How long the shield takes to fly apart (s). */
 const SHATTER = 0.9;
@@ -20,7 +20,7 @@ const TURN = 0.95, NOD = 0.55;
 const _at = new T.Vector3(), _way = new T.Vector3(), _up = new T.Vector3(), _side = new T.Vector3(), _m = new T.Matrix4();
 const Y = new T.Vector3(0, 1, 0);
 
-export class JakeView {
+export class RattlesnakeJakeView {
   readonly root = new T.Group();
   private readonly spine = spineTexture();
   private readonly shared = {
@@ -28,7 +28,7 @@ export class JakeView {
     power: { value: 1 }, end: { value: 0 }, spine: { value: this.spine }, belts: { value: BELTS.map(() => new T.Vector3(1, 0, 1)) },
   };
   private readonly rigid = new T.ShaderMaterial({
-    vertexShader: rigidVertex, fragmentShader: jakeFragment, vertexColors: true, side: T.DoubleSide,
+    vertexShader: rigidVertex, fragmentShader: rattlesnakeJakeFragment, vertexColors: true, side: T.DoubleSide,
     // Only the head goes red when it is hit.
     uniforms: this.shared,
   });
@@ -50,7 +50,7 @@ export class JakeView {
 
   constructor() {
     const body = new T.Mesh(bodyGeometry(), new T.ShaderMaterial({
-      vertexShader: bodyVertex, fragmentShader: jakeFragment, vertexColors: true,
+      vertexShader: bodyVertex, fragmentShader: rattlesnakeJakeFragment, vertexColors: true,
       uniforms: { ...this.shared, hurt: { value: 0 } },
     }));
     const shadow = new T.Mesh(shadowGeometry(), new T.ShaderMaterial({
@@ -86,7 +86,7 @@ export class JakeView {
     since!.value = 0;
   }
 
-  update(jake: Jake, alpha: number, dt: number, night: boolean): void {
+  update(jake: RattlesnakeJake, alpha: number, dt: number, night: boolean): void {
     this.root.visible = jake.alive;
     if (!jake.alive) return;
     const { shared, head } = this, { spine, phase } = jake, pose = spine.interpolate(alpha);

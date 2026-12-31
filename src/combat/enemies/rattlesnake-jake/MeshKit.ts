@@ -1,4 +1,4 @@
-// Gathers vertices for Jake's meshes. Each carries `part`: glow, which belt it belongs to + 1 (or
+// Gathers vertices for Rattlesnake Jake's meshes. Each carries `part`: glow, which belt it belongs to + 1 (or
 // 1 for the hide of his head), and how metallic it is. Those on the body also say how far back.
 import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from 'three';
 

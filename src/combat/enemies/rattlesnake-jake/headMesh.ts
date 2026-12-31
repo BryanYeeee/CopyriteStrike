@@ -1,4 +1,4 @@
-// Jake's head: a broad, blunt viper's under heavy brows. It faces +Z and is one unit from its
+// Rattlesnake Jake's head: a broad, blunt viper's under heavy brows. It faces +Z and is one unit from its
 // middle to its cheek.
 import { BufferGeometry, Color, Float32BufferAttribute, MeshStandardMaterial } from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';

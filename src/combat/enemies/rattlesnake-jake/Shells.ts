@@ -6,7 +6,7 @@ import { SOLIDS } from '../../../physics/collisionGroups';
 import { createHit, type PhysicsWorld } from '../../../physics/PhysicsWorld';
 import type { CombatWorld } from '../../CombatWorld';
 import type { Combatant, CoverHit, HitSpec } from '../../types';
-import type { JakeTuning } from './tuning';
+import type { RattlesnakeJakeTuning } from './tuning';
 
 export const SHELLS = 8;
 /** A shell's radius (m), and how long it flies at most (s). */
@@ -33,7 +33,7 @@ export class Shells {
   private readonly cover: CoverHit = { kind: 'jake.shell', point: new Vector3(), dir: new Vector3() };
 
   constructor(
-    private readonly physics: PhysicsWorld, private readonly combat: CombatWorld, private readonly tuning: JakeTuning,
+    private readonly physics: PhysicsWorld, private readonly combat: CombatWorld, private readonly tuning: RattlesnakeJakeTuning,
     private readonly source: string, private readonly onBlast: (at: Vector3) => void,
   ) {}
 

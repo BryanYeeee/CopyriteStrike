@@ -4,8 +4,8 @@ import * as T from 'three';
 import { damp } from '../../../core/math';
 import { GUN, LENGTH } from './anatomy';
 import { barrelGeometry, gunGeometry, shellGeometry } from './gearMesh';
-import type { Jake } from './Jake';
-import { jakeFragment, rigidVertex } from './jakeShader';
+import type { RattlesnakeJake } from './RattlesnakeJake';
+import { rattlesnakeJakeFragment, rigidVertex } from './rattlesnakeJakeShader';
 import { SHELL, type Shell, SHELLS } from './Shells';
 
 type Uniforms = Record<string, T.IUniform>;
@@ -38,7 +38,7 @@ export class GunView {
 
   constructor(shared: Uniforms) {
     const metal = (uniforms: Uniforms): T.ShaderMaterial => new T.ShaderMaterial({
-      vertexShader: rigidVertex, fragmentShader: jakeFragment, vertexColors: true, side: T.DoubleSide, uniforms: { ...shared, ...uniforms },
+      vertexShader: rigidVertex, fragmentShader: rattlesnakeJakeFragment, vertexColors: true, side: T.DoubleSide, uniforms: { ...shared, ...uniforms },
     });
     const iron = metal({ heat: this.heat, ash: this.ash, hurt: this.hurt });
     this.barrels = new T.Mesh(barrelGeometry(), iron);
@@ -63,7 +63,7 @@ export class GunView {
     }
   }
 
-  update(jake: Jake, alpha: number, dt: number): void {
+  update(jake: RattlesnakeJake, alpha: number, dt: number): void {
     const { gun, line } = this, { spine, phase } = jake, { aim, sinceShot, broken } = jake.gun;
     const kick = Math.exp(-sinceShot * 7);
     gun.visible = phase !== 'dead';

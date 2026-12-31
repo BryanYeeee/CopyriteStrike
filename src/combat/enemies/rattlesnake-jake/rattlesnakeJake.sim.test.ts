@@ -10,7 +10,7 @@ import { columns, installArena, SPAWN } from '../../../world/colosseum/layout';
 import { mulberry32 } from '../../../world/levelKit';
 import type { Combatant } from '../../types';
 import { BELTS, LENGTH, STALK } from './anatomy';
-import { DYING, Jake } from './Jake';
+import { DYING, RattlesnakeJake } from './RattlesnakeJake';
 
 beforeAll(async () => { await RAPIER.init(); });
 
@@ -24,7 +24,7 @@ function setup(seed: number, calm = false) {
   installArena(sim.physics, sim.anchors);
   sim.place(20, 0, 60);
   const tuning = registerCommonSections(new TuningStore(), { debugUrl: false }).jake;
-  const jake = new Jake(sim.combat, sim.events, sim.physics, tuning, mulberry32(seed));
+  const jake = new RattlesnakeJake(sim.combat, sim.events, sim.physics, tuning, mulberry32(seed));
   const told: Partial<Record<GameEvents['jake:moment']['kind'], number>> = {};
   sim.events.on('jake:moment', ({ kind }) => { told[kind] = (told[kind] ?? 0) + 1; });
   const hits: string[] = [];

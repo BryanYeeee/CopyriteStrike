@@ -1,8 +1,8 @@
-// A part of Jake that can be hit: an ammunition belt, the head or the tail gun. Sim only.
+// A part of Rattlesnake Jake that can be hit: an ammunition belt, the head or the tail gun. Sim only.
 import { Vector3 } from 'three';
 import type { Combatant, Reel, Tethered } from '../../types';
 
-export class JakePart implements Combatant {
+export class RattlesnakeJakePart implements Combatant {
   readonly teamId = 'practice-opposition';
   /** The bottom of its ball, or of its post. */
   readonly position = new Vector3();

@@ -7,8 +7,8 @@ import { areAllies, CombatWorld } from '../combat/CombatWorld';
 import { testHit } from '../combat/debugHits';
 import { DUMMY_UI, DummyPresenter } from '../combat/dummy/DummyPresenter';
 import { ArenaHorde, SPAWN_LIMIT } from '../combat/enemies/ArenaHorde';
-import { Jake } from '../combat/enemies/jake/Jake';
-import { JakeView } from '../combat/enemies/jake/JakeView';
+import { RattlesnakeJake } from '../combat/enemies/rattlesnake-jake/RattlesnakeJake';
+import { RattlesnakeJakeView } from '../combat/enemies/rattlesnake-jake/RattlesnakeJakeView';
 import { GnasherPack } from '../combat/enemies/gnasher/GnasherPack';
 import { BreakerCutscene } from '../combat/enemies/gnasher/giant/BreakerCutscene';
 import { BloodSpawnView } from '../combat/enemies/gnasher/giant/BloodSpawnView';
@@ -50,7 +50,7 @@ import { GameHud } from '../ui/GameHud';
 import { renderPortrait } from '../ui/portrait';
 import { BiteOverlay } from '../vfx/BiteOverlay';
 import { ExplosionFlash } from '../vfx/ExplosionFlash';
-import { jakeFx } from '../vfx/JakeFx';
+import { rattlesnakeJakeFx } from '../vfx/RattlesnakeJakeFx';
 import { Gore } from '../vfx/Gore';
 import { HitSparks } from '../vfx/HitSparks';
 import { ProjectileView } from '../vfx/ProjectileView';
@@ -228,12 +228,12 @@ export class Game {
         return camera.yaw - Math.atan2(x - from.x, z - from.z);
       },
     }) : null;
-    const jake = arena ? new Jake(combat, events, physics, tuning.jake, random) : null;
-    const jakeView = jake ? new JakeView() : null;
+    const jake = arena ? new RattlesnakeJake(combat, events, physics, tuning.jake, random) : null;
+    const jakeView = jake ? new RattlesnakeJakeView() : null;
     const carry = (delta: Vector3): void => { fighter.motor.character.move(delta, false, false); };
     if (jakeView && gore) {
       scene.add(jakeView.root);
-      jakeFx(gore, events, {
+      rattlesnakeJakeFx(gore, events, {
         shake: (size) => camera.rattle(size),
         freeze: (seconds) => loop.freeze(seconds),
         block: (x, y, z) => jakeView.block(x, y, z),

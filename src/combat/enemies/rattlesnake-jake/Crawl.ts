@@ -4,9 +4,9 @@ import { MathUtils } from 'three';
 import { angleDelta, clamp, damp, moveToward } from '../../../core/math';
 import type { Combatant } from '../../types';
 import { BODY, HEAD } from './anatomy';
-import type { JakePhase } from './Jake';
+import type { RattlesnakeJakePhase } from './RattlesnakeJake';
 import { RIPPLE, type Spine } from './Spine';
-import type { JakeTuning } from './tuning';
+import type { RattlesnakeJakeTuning } from './tuning';
 import { Weave, yawTo } from './Weave';
 
 /** He comes up this steeply (rad), out of an arc this wide (m), this fast (m/s). */
@@ -46,7 +46,7 @@ export class Crawl {
   private curl = 0;
   private readonly at = { x: 0, z: 0 };
 
-  constructor(private readonly spine: Spine, private readonly tuning: JakeTuning, private readonly random: () => number) {
+  constructor(private readonly spine: Spine, private readonly tuning: RattlesnakeJakeTuning, private readonly random: () => number) {
     this.weave = new Weave(random);
   }
 
@@ -98,7 +98,7 @@ export class Crawl {
   }
 
   /** Moves the head at `rage` times his usual speed. `daze`: 0 for a crawl to a stop, 1 for none. Returns whether he ran into something. */
-  step(dt: number, phase: JakePhase, daze: number, rage: number, player: Combatant): boolean {
+  step(dt: number, phase: RattlesnakeJakePhase, daze: number, rage: number, player: Combatant): boolean {
     const t = this.tuning, { spine, at } = this, cruise = t.speed * rage;
     const pace = phase === 'erupt' ? BURST : phase === 'rush' ? t.rushSpeed * (1 + (rage - 1) * 0.5)
       : phase === 'stalk' ? cruise * 1.2 : cruise * daze;
@@ -141,7 +141,7 @@ export class Crawl {
     return clamp((neck / (HEAD * girth) - 0.3) / 1.05, -1.5, 0.3);
   }
 
-  private turn(dt: number, ds: number, phase: JakePhase, player: Combatant): void {
+  private turn(dt: number, ds: number, phase: RattlesnakeJakePhase, player: Combatant): void {
     const { weave, x, z, spine } = this, { girth, rushCommit, zigzag } = this.tuning;
     const toPlayer = yawTo(player.position.x - x, player.position.z - z);
     if (phase === 'rush') {

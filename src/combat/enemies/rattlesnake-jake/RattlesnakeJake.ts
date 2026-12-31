@@ -11,13 +11,13 @@ import type { Combatant, HitSpec } from '../../types';
 import { BELTS, GUN, GUN_RADIUS, HEAD, LENGTH, STALK } from './anatomy';
 import { Crawl } from './Crawl';
 import { Hide } from './Hide';
-import { JakePart } from './JakePart';
+import { RattlesnakeJakePart } from './RattlesnakeJakePart';
 import { Shells } from './Shells';
 import { Spine } from './Spine';
 import { TailGun } from './TailGun';
-import type { JakeTuning } from './tuning';
+import type { RattlesnakeJakeTuning } from './tuning';
 
-export type JakePhase = 'erupt' | 'slither' | 'stalk' | 'warn' | 'rush' | 'recover' | 'stunned' | 'dead';
+export type RattlesnakeJakePhase = 'erupt' | 'slither' | 'stalk' | 'warn' | 'rush' | 'recover' | 'stunned' | 'dead';
 type Moment = GameEvents['jake:moment']['kind'];
 
 /** A rush starts from at least this far off (m), and carries on this far past the player. */
@@ -32,14 +32,14 @@ export const DYING = 3.4;
 const POST = STALK * 0.35;
 const _head = new Vector3(), _way = new Vector3(), _at = new Vector3(), _dir = new Vector3();
 
-export class Jake {
+export class RattlesnakeJake {
   readonly spine = new Spine();
-  readonly head = new JakePart('jake-head', 'Rattlesnake Jake', (at) => this.block('block', at));
-  readonly belts = BELTS.map((_, i) => new JakePart(`jake-belt-${i}`, 'Ammunition belt'));
-  readonly tail = new JakePart('jake-gun', 'Tail gun', (at) => this.block('clang', at));
+  readonly head = new RattlesnakeJakePart('jake-head', 'Rattlesnake Jake', (at) => this.block('block', at));
+  readonly belts = BELTS.map((_, i) => new RattlesnakeJakePart(`jake-belt-${i}`, 'Ammunition belt'));
+  readonly tail = new RattlesnakeJakePart('jake-gun', 'Tail gun', (at) => this.block('clang', at));
   readonly shells: Shells;
   readonly gun: TailGun;
-  phase: JakePhase = 'erupt';
+  phase: RattlesnakeJakePhase = 'erupt';
   alive = false;
   /** Seconds in this phase. */
   time = 0;
@@ -65,7 +65,7 @@ export class Jake {
     private readonly combat: CombatWorld,
     private readonly events: EventBus<GameEvents>,
     physics: PhysicsWorld,
-    private readonly tuning: JakeTuning,
+    private readonly tuning: RattlesnakeJakeTuning,
     private readonly random: () => number,
   ) {
     this.crawl = new Crawl(this.spine, tuning, random);
@@ -155,7 +155,7 @@ export class Jake {
     this.kickUpSand(dt);
   }
 
-  private begin(phase: JakePhase): void {
+  private begin(phase: RattlesnakeJakePhase): void {
     this.phase = phase;
     this.time = 0;
   }

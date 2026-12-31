@@ -6,7 +6,7 @@ import type { Combatant } from '../../types';
 import { GUN, LENGTH } from './anatomy';
 import type { Shells } from './Shells';
 import type { Spine } from './Spine';
-import type { JakeTuning } from './tuning';
+import type { RattlesnakeJakeTuning } from './tuning';
 
 /** Enraged, he takes this share of the usual time to aim. */
 const HASTY = 0.6;
@@ -24,7 +24,7 @@ export class TailGun {
   private untilShot = 0;
 
   constructor(
-    private readonly spine: Spine, private readonly shells: Shells, private readonly tuning: JakeTuning,
+    private readonly spine: Spine, private readonly shells: Shells, private readonly tuning: RattlesnakeJakeTuning,
     private readonly tell: (kind: 'aim' | 'fire', at: Vector3) => void,
   ) {}
 
