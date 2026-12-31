@@ -1,6 +1,7 @@
 // Separate entry point. Inspect geometry without booting a game, physics or a lobby.
 import * as T from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { BASILISK_SCALE, basiliskModel } from '../combat/enemies/basilisk/model';
 import { giantGnasher } from '../combat/enemies/gnasher/giant/model';
 import { Gnasher } from '../combat/enemies/gnasher/Gnasher';
 import { GnasherRig } from '../combat/enemies/gnasher/GnasherRig';
@@ -70,7 +71,7 @@ grid.material.opacity = 0.105;
 grid.position.y = 0.009;
 scene.add(grid);
 
-const models = [giantGnasher('Breaker'), giantGnasher('Harvester')];
+const models = [giantGnasher('Breaker'), giantGnasher('Harvester'), basiliskModel()];
 const reference = scaleReference();
 scene.add(...models, reference);
 const variants = document.querySelectorAll('nav button');
@@ -89,7 +90,7 @@ function draw() {
 function view(angle: number, face = false) {
   const body = models[selected].children[0];
   const focus = face
-    ? body.getObjectByName('Skull')!.localToWorld(new T.Vector3(0, -0.55, 1.25))
+    ? body.getObjectByName('Skull')!.localToWorld(models[selected].userData.size ? new T.Vector3() : new T.Vector3(0, -0.55, 1.25))
     : new T.Vector3(0, size.y * 0.495, 0);
   const halfHeight = face
     ? Math.max(5.25, 4 / camera.aspect)
@@ -109,11 +110,13 @@ function show(index: number) {
     variants[i].setAttribute('aria-pressed', String(model.visible));
   });
   const model = models[index];
-  const bounds = new T.Box3().setFromObject(model, true);
-  bounds.getSize(size);
+  // The Basilisk is bent on the GPU, so it brings its own size, and is shown smaller than it is.
+  const own = model.userData.size as T.Vector3 | undefined, real = own ? 1 / BASILISK_SCALE : 1;
+  if (own) size.copy(own);
+  else new T.Box3().setFromObject(model, true).getSize(size);
   reference.position.set(-1.55, 0, 4.5);
   document.querySelector('h1')!.textContent = model.name;
-  document.querySelector('output')!.textContent = size.y.toFixed(1) + ' m tall  /  ' + size.x.toFixed(1) + ' m wide';
+  document.querySelector('output')!.textContent = (size.y * real).toFixed(1) + ' m tall  /  ' + (size.x * real).toFixed(1) + ' m wide';
   renderer.shadowMap.needsUpdate = true;
   view(0);
 }

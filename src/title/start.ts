@@ -31,7 +31,7 @@ export function showTitle(parent: HTMLElement): Promise<void> {
     ['Spawn small / medium / big enemy',
       'training.spawnSmall', 'training.spawnMedium', 'training.spawnLarge'],
     ['Spawn a Gnasher pack', 'training.spawnPack'],
-    ['Summon the Basilisk', 'training.spawnBasilisk'],
+    ['Summon Rattlesnake Jake', 'training.spawnJake'],
     ['Toggle night mode', 'graphics.night'],
   ];
   const controlsList = touchDevice() ? [

@@ -21,7 +21,7 @@ The third Breaker death burst in the encounter triggers a seven-second cutscene.
 
 ## Large model previews
 
-Open [the 3D viewer](http://localhost:5173/gnashers.html) with the dev server running. Drag to orbit, scroll to zoom, and use **Scale reference** to show or hide a regular Gnasher. The viewer opens on Breaker. Harvester is preserved as a legacy model available only in the viewer.
+Open [the 3D viewer](http://localhost:5173/gnashers.html) with the dev server running. Drag to orbit, scroll to zoom, and use **Scale reference** to show or hide a regular Gnasher. The viewer opens on Breaker. Harvester and the Basilisk are preserved as models available only in the viewer.
 
 `src/combat/enemies/gnasher/giant/model.ts` builds the two rest poses in metres, facing +Z. The jaw, tongue and limb segments have individual pivots. The viewer has its own entry point and loads independently of the game.
 

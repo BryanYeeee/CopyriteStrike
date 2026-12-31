@@ -1,4 +1,4 @@
-// The Basilisk's body in one mesh: skin, spines and armour rings, straight as a rod. The shader
+// The saved Basilisk's body in one mesh: skin, spines and armour rings, straight as a rod. The shader
 // bends it along the spine. Across it is in radii, along it in metres, `back` from the head.
 import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from 'three';
 import { LENGTH, RINGS } from './anatomy';

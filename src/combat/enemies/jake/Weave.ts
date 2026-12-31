@@ -1,5 +1,5 @@
-// Where it means to go: in and out of the columns, wrapping itself round one now and then, and
-// never into a wall. Sim only.
+// Where he means to go: in and out of the columns, winding round one now and then, keeping off the
+// walls and, wherever he can, off his own coils. Sim only.
 import { angleDelta, clamp } from '../../../core/math';
 import { columns, GATE, RX, TOWER } from '../../../world/colosseum/layout';
 import { BODY, HEAD } from './anatomy';
@@ -14,17 +14,16 @@ const pillars: Pillar[] = [
 ];
 /** GOLB, once he has landed. */
 const giant: Pillar = { x: 0, z: 0, r: 26 };
-const GIVE_UP = 16;
-const LOOK = 62;
+const GIVE_UP = 14;
+/** How far ahead he swerves round a column (m). */
+const LOOK = 46;
+/** Ways he could turn off his course (rad), and how far down each he looks, in steps (m). */
+const WAYS = [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6, 2.2, -2.2, 2.9, -2.9];
+const STRIDE = 9, STRIDES = 21;
 
 export const yawTo = (dx: number, dz: number): number => Math.atan2(-dx, -dz);
 
-/** Ways round its own body it considers (rad). */
-const DETOURS = [0, 0.4, -0.4, 0.8, -0.8, 1.25, -1.25];
-
 export class Weave {
-  /** Coiled round a column, where the zigzag would throw it off. */
-  coiling = false;
   private pillar: Pillar = pillars[1]!;
   private side = 1;
   /** Radians left to go round. */
@@ -32,7 +31,7 @@ export class Weave {
   private bearing = 0;
   private time = Infinity;
   private pillars: readonly Pillar[] = pillars;
-  /** When it last went round each one. */
+  /** When he last went round each one. */
   private readonly seen = new Map<Pillar, number>();
   private clock = 0;
   private detour = 0;
@@ -42,7 +41,6 @@ export class Weave {
 
   reset(): void {
     this.time = Infinity;
-    this.coiling = false;
     this.seen.clear();
     this.detour = this.untilLook = 0;
   }
@@ -51,7 +49,7 @@ export class Weave {
     if (landed !== (this.pillars !== pillars)) this.pillars = landed ? [...pillars, giant] : pillars;
   }
 
-  /** How near its head's centre may come to a pillar (m). */
+  /** How near his head's centre may come to a pillar (m). */
   private room(p: Pillar, girth: number, slim = 1): number {
     return p.r + HEAD * girth * slim + 0.5;
   }
@@ -63,9 +61,9 @@ export class Weave {
     const { pillar } = this;
     let dx = x - pillar.x, dz = z - pillar.z;
     const bearing = Math.atan2(dx, dz), distance = Math.hypot(dx, dz);
-    const ring = this.room(pillar, girth) + 3;
-    if (this.time > GIVE_UP + this.left * 8) this.choose(x, z, yaw);
-    else if (distance < ring * 1.7) {
+    const ring = this.room(pillar, girth) + 7;
+    if (this.time > GIVE_UP + this.left * 4) this.choose(x, z, yaw);
+    else if (distance < ring * 1.8) {
       this.left -= Math.abs(angleDelta(this.bearing, bearing));
       if (this.left <= 0) this.choose(x, z, yaw);
     }
@@ -82,9 +80,9 @@ export class Weave {
     let best = -Infinity;
     for (const p of this.pillars) {
       const dx = p.x - x, dz = p.z - z, distance = Math.hypot(dx, dz);
-      if (p === last || distance < 34 || distance > 150) continue;
+      if (p === last || distance < 34 || distance > 190) continue;
       const turn = Math.abs(angleDelta(yaw, yawTo(dx, dz)));
-      const score = this.random() * 1.6 - turn - Math.max(0, distance - 90) * 0.012
+      const score = this.random() * 1.6 - turn - Math.max(0, distance - 120) * 0.012
         - 2.4 * Math.max(0, 1 - (this.clock - (this.seen.get(p) ?? -99)) / 32);
       if (score <= best) continue;
       best = score;
@@ -92,31 +90,50 @@ export class Weave {
     }
     this.seen.set(this.pillar, this.clock);
     this.side = -this.side;
-    this.coiling = this.random() < 0.3;
-    this.left = this.coiling ? 3.2 + 3.4 * this.random() : 0.7 + 0.9 * this.random();
+    this.left = this.random() < 0.25 ? 3 + 2.6 * this.random() : 0.5 + 0.8 * this.random();
     this.time = 0;
     this.bearing = Math.atan2(x - this.pillar.x, z - this.pillar.z);
   }
 
-  /** `yaw`, bent toward open sand when its own body lies that way. */
-  uncross(trail: Trail, yaw: number, girth: number, dt: number): number {
+  /** `course`, or the nearest way to it that doesn't lead over his own coils or into a wall. */
+  plan(trail: Trail, x: number, z: number, yaw: number, course: number, girth: number, dt: number): number {
     this.untilLook -= dt;
     if (this.untilLook <= 0) {
-      this.untilLook = 0.15;
+      this.untilLook = 0.1;
       let least = Infinity, best = 0;
-      for (const way of DETOURS) {
-        const cost = trail.crowding(-Math.sin(yaw + way), -Math.cos(yaw + way), girth)
-          + Math.abs(way) * 1.6 + Math.abs(way - this.detour) * 0.7;
+      for (const way of WAYS) {
+        const cost = Math.abs(way) * 1.1 + Math.abs(way - this.detour) * 0.45;
         if (cost >= least) continue;
-        least = cost;
+        const total = cost + this.trouble(trail, x, z, yaw, course + way, girth, least - cost);
+        if (total >= least) continue;
+        least = total;
         best = way;
       }
       this.detour = best;
     }
-    return yaw + this.detour;
+    return course + this.detour;
   }
 
-  /** `yaw`, turned aside from whatever stands in the way. */
+  /** What turning to `to` and carrying on would run into, up to `most`. */
+  private trouble(trail: Trail, x: number, z: number, yaw: number, to: number, girth: number, most: number): number {
+    const clear = (2 * BODY + 4) * girth;
+    let sum = 0;
+    for (let i = 1; i <= STRIDES && sum < most; i++) {
+      yaw += clamp(angleDelta(yaw, to), -STRIDE / 26, STRIDE / 26);
+      x -= Math.sin(yaw) * STRIDE;
+      z -= Math.cos(yaw) * STRIDE;
+      const weight = 1.25 - i / STRIDES;
+      sum += weight * trail.crowding(x, z, i * STRIDE, clear);
+      const edge = Math.hypot(x / (RX - HEAD * girth - 8), z / (GATE - HEAD * girth - 8));
+      if (edge > 1) sum += weight * (1.2 + (edge - 1) * 12);
+      for (const p of this.pillars) {
+        if (Math.hypot(x - p.x, z - p.z) < this.room(p, girth) - 3) sum += weight * 0.8;
+      }
+    }
+    return sum;
+  }
+
+  /** `yaw`, turned aside from any column close ahead. */
   steer(x: number, z: number, yaw: number, girth: number): number {
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     let nearest = LOOK, turned = yaw;
@@ -127,8 +144,9 @@ export class Weave {
       if (along <= 0 || Math.abs(aside) >= room) continue;
       nearest = distance - room;
       const graze = Math.asin(clamp(room / distance, 0, 1));
-      // Whichever way round is shorter.
-      turned = yawTo(dx, dz) + (aside > 0 ? -1 : 1) * graze;
+      // Whichever way round is shorter, and only as much as it is near.
+      const whole = angleDelta(yaw, yawTo(dx, dz) + (aside > 0 ? -1 : 1) * graze);
+      turned = yaw + whole * clamp(1.35 - nearest / LOOK, 0, 1);
     }
     // The wall: run along it, bending inward.
     const ax = RX - HEAD * girth - 6, az = GATE - HEAD * girth - 6;
@@ -137,8 +155,9 @@ export class Weave {
     if (out > 1) {
       const nx = x / (ax * ax), nz = z / (az * az);
       const way = fx * nz - fz * nx > 0 ? 1 : -1;
-      const along = yawTo(way * nz, -way * nx), inward = yawTo(-nx, -nz);
-      turned = along + clamp(angleDelta(along, inward), -1, 1) * Math.min(0.9, (out - 1) * 1.6);
+      const wall = yawTo(way * nz, -way * nx), inward = yawTo(-nx, -nz);
+      const safe = wall + clamp(angleDelta(wall, inward), -1, 1) * Math.min(0.9, (out - 1) * 1.6);
+      turned += angleDelta(turned, safe) * Math.min(1, (out - 1) * 4);
     }
     return turned;
   }
@@ -149,8 +168,8 @@ export class Weave {
     for (const o of this.pillars) {
       const dx = p.x - o.x, dz = p.z - o.z, distance = Math.hypot(dx, dz) || 1, room = this.room(o, girth, slim);
       if (distance >= room) continue;
-      // Eased out, so leaving a rush close to one doesn't jolt it.
-      const out = Math.min(room, Math.max(distance + 0.25, o.r + BODY * girth + 0.3));
+      // Eased out, so leaving a rush close to one doesn't jolt him.
+      const out = Math.min(room, Math.max(distance + 0.25, o.r + (BODY + 2.3) * girth));
       p.x = o.x + (dx / distance) * out;
       p.z = o.z + (dz / distance) * out;
     }
@@ -162,7 +181,7 @@ export class Weave {
     return Math.hypot(p.x - x, p.z - z);
   }
 
-  /** Whether it could charge straight from here to there. */
+  /** Whether he could charge straight from here to there. */
   open(x: number, z: number, tx: number, tz: number, girth: number): boolean {
     const dx = tx - x, dz = tz - z, length = Math.hypot(dx, dz) || 1;
     return this.pillars.every((p) => {

@@ -1,5 +1,5 @@
 .gh-boss {
-  --venom: #35ff86;
+  --ember: #ff8a24;
   display: grid;
   justify-items: center;
   gap: 5px;
@@ -23,21 +23,21 @@
   text-transform: uppercase;
 }
 
-.gh-boss-rings {
+.gh-boss-belts {
   display: flex;
   gap: 5px;
   width: 100%;
 }
 
-.gh-boss-rings i {
+.gh-boss-belts i {
   flex: 1;
   height: 9px;
   transform: skewX(-24deg);
   border: 2px solid var(--ink);
-  background: linear-gradient(90deg, var(--venom) calc(var(--left) * 100%), #1c2b25 0);
+  background: linear-gradient(90deg, var(--ember) calc(var(--left) * 100%), #2e2118 0);
 }
 
-.gh-boss-rings .gh-broken {
+.gh-boss-belts .gh-broken {
   opacity: 0.4;
   background: #14100f;
 }
@@ -58,7 +58,26 @@
 }
 
 .gh-shielded .gh-boss-head i {
-  background: #4d6b5c;
+  background: #7a5a42;
+}
+
+.gh-boss-gun {
+  width: 60%;
+  height: 7px;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  background: #1d1d20;
+}
+
+.gh-boss-gun i {
+  display: block;
+  height: 100%;
+  background: #b9bcc4;
+  transform-origin: left;
+}
+
+.gh-shielded .gh-boss-gun {
+  display: none;
 }
 
 .gh-boss span {
@@ -68,7 +87,7 @@
   text-transform: uppercase;
 }
 
-.gh-blocked .gh-boss-rings {
+.gh-blocked .gh-boss-belts {
   animation: gh-boss-blocked 0.4s ease-out;
 }
 

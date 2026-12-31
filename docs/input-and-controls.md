@@ -13,7 +13,7 @@
 | `ability.d7` / `ability.d8` / `ability.d9` / `ability.d0` | — | unbound; their keys spawn enemies |
 | `training.spawnSmall` / `training.spawnMedium` / `training.spawnLarge` | Digit8 / Digit9 / Digit0 | Colosseum only; read from the `InputFrame` (`arena-horde.md`) |
 | `training.spawnPack` | Digit7 | Colosseum only: a Gnasher pack (`gnashers.md`) |
-| `training.spawnBasilisk` | Minus | Colosseum only: the Basilisk, one at a time (`basilisk.md`) |
+| `training.spawnJake` | Minus | Colosseum only: Rattlesnake Jake, one at a time (`rattlesnake-jake.md`) |
 | `debug.panel` | F1 | handled on keydown; works while paused |
 | `debug.hud` | F2 | |
 | `debug.draw` | F3 | master toggle for debug draw |

@@ -1,4 +1,4 @@
-// The Basilisk's head and tail blade. The head faces +Z and is one unit across from its middle to
+// The saved Basilisk's head and tail blade. The head faces +Z and is one unit across from its middle to
 // its cheek; the blade points along +Z and is one unit long.
 import { BufferGeometry, Color, Float32BufferAttribute, MeshStandardMaterial } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';

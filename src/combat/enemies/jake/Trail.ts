@@ -1,7 +1,7 @@
 // The path the head has taken, which the rest of the body follows exactly: a snake's body never
 // slips sideways, so its coils stay put while it pours through them. Sim only.
 import type { Vector3 } from 'three';
-import { BODY, LENGTH } from './anatomy';
+import { BODY, FOOTPRINT, LENGTH } from './anatomy';
 
 const STEP = 1;
 const SIZE = 1024;
@@ -11,7 +11,9 @@ const START = Math.ceil(LENGTH) + 24;
 /** The body can't cross itself nearer the head than this (m). */
 const STIFF = 6 * BODY;
 /** How steeply it climbs over itself. */
-const CLIMB = 0.52;
+const CLIMB = 0.34;
+/** How steeply it hangs between what it rests on and the sand. */
+const DROOP = 0.32;
 /** Held up by nothing, and by itself (the arch it bursts out of the sand in). */
 const NOTHING = -1, ITSELF = Infinity;
 
@@ -61,6 +63,17 @@ export class Trail {
     this.hz = z;
     this.hy = lift;
     this.travelled = this.last + gap;
+    this.soften();
+  }
+
+  /** Rounds off the corners he was jostled into, over the first stretch of his neck. */
+  private soften(): void {
+    const { x, z, last } = this;
+    for (let s = last - 24; s < last - 2; s++) {
+      const k = s & MASK, a = (s - 1) & MASK, b = (s + 1) & MASK;
+      x[k] = x[k]! + ((x[a]! + x[b]!) / 2 - x[k]!) * 0.3;
+      z[k] = z[k]! + ((z[a]! + z[b]!) / 2 - z[k]!) * 0.3;
+    }
   }
 
   /** The path `back` metres behind `from` (m travelled): x and z, with the lift in y. */
@@ -86,15 +99,15 @@ export class Trail {
     const wide = 2 * BODY * girth;
     let most = 0;
     this.over = NOTHING;
-    for (let s = Math.ceil(this.travelled - LENGTH); s < this.travelled - STIFF; s += 2) {
+    for (let s = Math.ceil(this.travelled - FOOTPRINT); s < this.travelled - STIFF; s += 2) {
       const k = s & MASK;
       if (this.lift[k] < -BODY) continue;
       const dx = this.x[k] - this.hx, dz = this.z[k] - this.hz;
       const aside = dx * fz - dz * fx;
       if (Math.abs(aside) >= wide) continue;
       const along = Math.abs(dx * fx + dz * fz);
-      const top = this.lift[k] + 0.93 * wide * Math.sqrt(1 - (aside / wide) ** 2);
-      const need = top - CLIMB * Math.max(0, along - 0.4 * wide);
+      const top = this.lift[k] + 0.95 * wide * Math.sqrt(1 - (aside / wide) ** 2);
+      const need = top - CLIMB * Math.max(0, along - 0.3 * wide);
       if (need <= most) continue;
       most = need;
       this.over = s;
@@ -103,28 +116,39 @@ export class Trail {
     return Math.min(most, 3.8 * BODY * girth);
   }
 
-  /** How much of its own body lies along `(fx, fz)` from the head: 0 for open sand. */
-  crowding(fx: number, fz: number, girth: number): number {
-    const wide = 2.1 * BODY * girth;
+  /**
+   * How much of his own body would be in the way at `(x, z)` by the time the head has gone `ahead`
+   * metres to get there: the tail will have moved on by as much. 0 for open sand.
+   */
+  crowding(x: number, z: number, ahead: number, reach: number): number {
+    const near = reach * reach;
     let sum = 0;
-    for (let s = Math.ceil(this.travelled - LENGTH + 30); s < this.travelled - STIFF; s += 4) {
+    for (let s = Math.ceil(this.travelled + ahead - FOOTPRINT); s < this.travelled - STIFF; s += 5) {
       const k = s & MASK;
-      const dx = this.x[k] - this.hx, dz = this.z[k] - this.hz;
-      const along = dx * fx + dz * fz;
-      if (along < 6 || along > 78 || Math.abs(dx * fz - dz * fx) > wide) continue;
-      sum += (1 + this.lift[k] / BODY) * (1.2 - along / 100);
+      const dx = this.x[k]! - x, dz = this.z[k]! - z;
+      if (dx * dx + dz * dz < near) sum += 1 + this.lift[k]! / BODY;
     }
     return sum;
   }
 
-  /** Lets coils down onto the sand once whatever held them up has slid out from under. */
+  /**
+   * Lets coils down onto the sand once whatever held them up has slid out from under. He is too
+   * stiff to step down: what is let down hangs in a slope from what still rests on something.
+   */
   settle(dt: number): void {
-    const tail = this.travelled - LENGTH;
-    for (let s = Math.ceil(tail); s <= this.last; s++) {
+    const { lift, last } = this;
+    const tail = Math.ceil(this.travelled - FOOTPRINT);
+    for (let s = tail; s <= last; s++) {
       const k = s & MASK;
-      const lift = this.lift[k];
-      if (lift <= 0 || this.rests[k] >= tail) continue;
-      this.lift[k] = Math.max(0, lift - (1.5 + 2.4 * lift) * dt);
+      if (lift[k]! <= 0 || this.rests[k]! >= tail) continue;
+      const least = Math.max(lift[(s - 1) & MASK]!, s < last ? lift[(s + 1) & MASK]! : this.hy) - DROOP;
+      lift[k] = Math.max(0, least, lift[k]! - Math.min(9, 1.5 + 1.2 * lift[k]!) * dt);
+    }
+    // And no kinks.
+    for (let s = tail + 1; s < last; s++) {
+      const k = s & MASK;
+      if (lift[k]! <= 0 || this.rests[k]! === ITSELF) continue;
+      lift[k] = lift[k]! + ((lift[(s - 1) & MASK]! + lift[(s + 1) & MASK]!) / 2 - lift[k]!) * 0.4;
     }
   }
 }

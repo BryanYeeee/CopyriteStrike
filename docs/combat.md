@@ -78,7 +78,7 @@ findInCone(origin, dir, maxAngleDeg, maxDist, ignoreId, visible: (c) => boolean)
 forEachInRadius(center, radius, ignoreId, fn: (c, distance) => void): void
 dealHit(target, spec, dir, source: string, ability: string, at: Vector3): void
 ```
-A `shielded` target takes nothing: `dealHit` only calls its `blocked(at)`. An `immovable` one can't be carried. Both are for the Basilisk (`basilisk.md`).
+A `shielded` target takes nothing: `dealHit` only calls its `blocked(at)`. An `immovable` one can't be carried. Both are for Rattlesnake Jake (`rattlesnake-jake.md`).
 
 `dealHit` adds damage, computes the launch (§4), calls `target.launch` and emits `combat:hit`. `CombatHit` is `{ combatant, distance, point }`. Combatant queries ignore the level. Callers that need blocking also `physics.raycast` against `SOLIDS` and take the nearer hit.
 

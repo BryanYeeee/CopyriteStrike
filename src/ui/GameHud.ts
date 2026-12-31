@@ -127,7 +127,7 @@ export class GameHud {
     );
 
     this.unsubscribe.push(
-      events.on('basilisk:moment', ({ kind }) => kind === 'block' && this.boss.blocked()),
+      events.on('jake:moment', ({ kind }) => (kind === 'block' || kind === 'clang') && this.boss.blocked()),
       events.on('combat:hit', ({ target, percent, damage, x, y, z, ko }) => {
         if (damage <= 0) return;
         for (const card of this.cardsFor(target)) card.meter.hit(percent);

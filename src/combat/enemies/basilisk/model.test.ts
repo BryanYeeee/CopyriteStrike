@@ -1,3 +1,4 @@
+// The Basilisk is only a saved model now; Rattlesnake Jake took its place.
 import type { BufferGeometry } from 'three';
 import { expect, it } from 'vitest';
 import { BODY, HEAD, LENGTH, radiusAt } from './anatomy';

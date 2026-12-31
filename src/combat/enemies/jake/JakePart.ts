@@ -1,16 +1,17 @@
-// A part of a Basilisk that can be hit: one armour ring, or the head. Sim only.
+// A part of Jake that can be hit: an ammunition belt, the head or the tail gun. Sim only.
 import { Vector3 } from 'three';
 import type { Combatant, Reel, Tethered } from '../../types';
 
-export class BasiliskPart implements Combatant {
+export class JakePart implements Combatant {
   readonly teamId = 'practice-opposition';
-  /** The bottom of its ball. */
+  /** The bottom of its ball, or of its post. */
   readonly position = new Vector3();
   readonly velocity = new Vector3();
   readonly weight = 1000;
   readonly immovable = true;
   readonly grounded = true;
   radius = 1;
+  height = 2;
   facingYaw = 0;
   percent = 0;
   health = 1;
@@ -22,8 +23,9 @@ export class BasiliskPart implements Combatant {
 
   constructor(readonly id: string, readonly displayName: string, private readonly onBlock?: (at: Vector3) => void) {}
 
-  get height(): number { return 2 * this.radius; }
   get defeated(): boolean { return this.percent >= this.health; }
+  /** What it has left, 0–1. */
+  get left(): number { return Math.max(0, 1 - this.percent / this.health); }
   /** Nothing can haul it anywhere, so a grab ends as soon as it starts. */
   get reel(): Reel | null { return null; }
   set reel(_: Reel | null) { /* let go */ }
@@ -32,10 +34,18 @@ export class BasiliskPart implements Combatant {
   launch(): void { /* too heavy */ }
   push(): void { /* too heavy */ }
 
-  /** Centres it on `(x, y, z)`. */
-  place(x: number, y: number, z: number, radius: number, yaw: number): void {
+  /** Whole again. */
+  mend(): void {
+    this.percent = this.felt = 0;
+    this.sinceHit = Infinity;
+  }
+
+  /** Centres it on `(x, y, z)`, reaching down to `foot` if that is lower. */
+  place(x: number, y: number, z: number, radius: number, yaw: number, foot = Infinity): void {
+    const bottom = Math.min(foot, y - radius);
     this.radius = radius;
-    this.position.set(x, y - radius, z);
+    this.height = y + radius - bottom;
+    this.position.set(x, bottom, z);
     this.facingYaw = yaw;
   }
 

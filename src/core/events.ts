@@ -58,10 +58,11 @@ export interface GameEvents {
   /** How many died this tick. */
   'gnasher:kills': { count: number };
   /**
-   * What a Basilisk did. `index` is the ring for `ring`, a radius (m) for `burst` and a speed for `sand`.
+   * What Rattlesnake Jake did. `index` is the belt for `belt`, a radius (m) for `burst` and a speed for `sand`.
    */
-  'basilisk:moment': {
-    kind: 'erupt' | 'warn' | 'rush' | 'bite' | 'crash' | 'block' | 'ring' | 'aura' | 'death' | 'burst' | 'gone' | 'sand';
+  'jake:moment': {
+    kind: 'erupt' | 'warn' | 'rush' | 'bite' | 'crash' | 'block' | 'belt' | 'aura' | 'rage' | 'death' | 'burst' | 'gone' | 'sand'
+      | 'aim' | 'fire' | 'blast' | 'clang' | 'gun';
     x: number; y: number; z: number; index: number;
   };
   'training:resetDummy': void;
