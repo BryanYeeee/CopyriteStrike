@@ -2,7 +2,7 @@
 import { Vector3 } from 'three';
 import type { EventBus } from '../core/EventBus';
 import type { GameEvents } from '../core/events';
-import { SOLIDS } from '../physics/collisionGroups';
+import { FOOTING } from '../physics/collisionGroups';
 import { createHit, type PhysicsQueries } from '../physics/PhysicsWorld';
 import { areAllies, createCombatHit, type CombatWorld } from './CombatWorld';
 import type { Combatant, HitSpec } from './types';
@@ -163,7 +163,7 @@ export class Projectiles {
     const length = _dir.length();
     if (length > 0) _dir.divideScalar(length);
     const wall = length > 0 &&
-      this.physics.raycast(p.position, _dir, length + kind.radius, SOLIDS, this.world)
+      this.physics.raycast(p.position, _dir, length + kind.radius, FOOTING, this.world)
       ? Math.max(0, this.world.distance - kind.radius) : Infinity;
     this.sweepKind = kind;
     this.sweepOwner = this.combat.get(p.ownerId);

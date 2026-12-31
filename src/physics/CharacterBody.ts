@@ -1,7 +1,7 @@
 // Kinematic capsule + Rapier's character controller (collide-and-slide only).
 import RAPIER from '@dimforge/rapier3d-compat';
 import { MathUtils, Quaternion, Vector3 } from 'three';
-import { interactionGroups, Layer, SOLIDS } from './collisionGroups';
+import { FOOTING, interactionGroups, Layer } from './collisionGroups';
 import type { Hit, PhysicsWorld } from './PhysicsWorld';
 
 export type Profile = 'standing' | 'low';
@@ -28,8 +28,8 @@ const RISING = 1e-3;
 const MAX_COLLISIONS = 8;
 const IDENTITY = new Quaternion();
 const DOWN = new Vector3(0, -1, 0);
-const GROUPS = interactionGroups(Layer.CHARACTER, SOLIDS);
-const PLAYER_GROUPS = interactionGroups(Layer.CHARACTER, SOLIDS | Layer.REMOTE_PLAYER);
+const GROUPS = interactionGroups(Layer.CHARACTER, FOOTING);
+const PLAYER_GROUPS = interactionGroups(Layer.CHARACTER, FOOTING | Layer.REMOTE_PLAYER);
 const _origin = new Vector3();
 
 export class CharacterBody {
@@ -177,7 +177,7 @@ export class CharacterBody {
   /** The face normal of the surface straight below, without the sphere's edge rounding. */
   surfaceBelow(reach: number, out: Hit): boolean {
     _origin.copy(this.position).y += this.dimensions.radius;
-    return this.world.raycast(_origin, DOWN, this.dimensions.radius + reach, SOLIDS, out);
+    return this.world.raycast(_origin, DOWN, this.dimensions.radius + reach, FOOTING, out);
   }
 
   teleport(position: Vector3): void {

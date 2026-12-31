@@ -131,6 +131,11 @@ export class GolbArrival {
     return this.time.value > 0 && this.time.value < DURATION;
   }
 
+  /** Standing in the middle of the arena. */
+  get landed(): boolean {
+    return this.time.value >= DURATION;
+  }
+
   reset(): void {
     this.time.value = this.shade.value = 0;
     this.storm.visible = false;

@@ -106,7 +106,7 @@ export class CombatWorld {
   }
 
   damagePercent(target: Combatant, amount: number, source: string, ability: string): number {
-    if (target.defeated) return 0;
+    if (target.defeated || target.shielded) return 0;
     const before = target.percent;
     target.percent = Math.min(MAX_PERCENT, before + this.effectiveDamage(target, amount, source));
     const damage = target.percent - before;
@@ -207,6 +207,10 @@ export class CombatWorld {
     target: Combatant, spec: HitSpec, dir: Vector3, source: string, ability: string, at: Vector3,
   ): void {
     if (target.defeated) return;
+    if (target.shielded) {
+      target.blocked?.(at);
+      return;
+    }
     const t = this.tuning;
     const damage = this.effectiveDamage(target, spec.damage, source);
     target.percent = Math.min(MAX_PERCENT, target.percent + damage);

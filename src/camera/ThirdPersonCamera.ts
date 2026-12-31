@@ -7,6 +7,7 @@ import { Layer } from '../physics/collisionGroups';
 import { createHit, type PhysicsQueries } from '../physics/PhysicsWorld';
 
 /** How long a tracked look is held past its turn (s). */
+const BLOCKS_VIEW = Layer.WORLD | Layer.CREATURE;
 const TRACK_HOLD = 0.15;
 const MIN_DISTANCE = 0.6;
 const MAX_DIP = 0.35;
@@ -254,7 +255,7 @@ export class ThirdPersonCamera {
     const length = _toLook.length();
     if (length < 1e-3) return;
     _toLook.divideScalar(length);
-    if (this.physics.castSphere(_head, PIVOT_RADIUS, _toLook, length, Layer.WORLD, this.hit)) {
+    if (this.physics.castSphere(_head, PIVOT_RADIUS, _toLook, length, BLOCKS_VIEW, this.hit)) {
       _look.copy(_head).addScaledVector(_toLook, this.hit.distance);
     }
   }
@@ -263,7 +264,7 @@ export class ThirdPersonCamera {
     const c = this.tuning;
     _back.copy(_forward).negate();
     let clear = wanted;
-    if (this.physics.castSphere(_look, c.collisionRadius, _back, wanted, Layer.WORLD, this.hit)) {
+    if (this.physics.castSphere(_look, c.collisionRadius, _back, wanted, BLOCKS_VIEW, this.hit)) {
       // Keep a little distance from the player, but never at the price of entering the wall.
       const padded = Math.max(MIN_DISTANCE, this.hit.distance - c.collisionPadding);
       clear = Math.min(this.hit.distance, padded);
@@ -306,7 +307,7 @@ export class ThirdPersonCamera {
     _look.lerp(_target, t);
     const distance = lerp(this.distance, this.selectHeight * framing, t);
     this.offset.set(0, 0, 0);
-    if (this.physics.castSphere(_look, c.collisionRadius, _back, distance, Layer.WORLD, this.hit)) {
+    if (this.physics.castSphere(_look, c.collisionRadius, _back, distance, BLOCKS_VIEW, this.hit)) {
       this.offset.copy(_back).multiplyScalar(Math.max(0, this.hit.distance - c.collisionPadding) - distance);
     }
     this.camera.position.copy(_look).addScaledVector(_back, distance);

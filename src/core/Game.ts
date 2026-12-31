@@ -7,6 +7,8 @@ import { areAllies, CombatWorld } from '../combat/CombatWorld';
 import { testHit } from '../combat/debugHits';
 import { DUMMY_UI, DummyPresenter } from '../combat/dummy/DummyPresenter';
 import { ArenaHorde, SPAWN_LIMIT } from '../combat/enemies/ArenaHorde';
+import { Basilisk } from '../combat/enemies/basilisk/Basilisk';
+import { BasiliskView } from '../combat/enemies/basilisk/BasiliskView';
 import { GnasherPack } from '../combat/enemies/gnasher/GnasherPack';
 import { BreakerCutscene } from '../combat/enemies/gnasher/giant/BreakerCutscene';
 import { BloodSpawnView } from '../combat/enemies/gnasher/giant/BloodSpawnView';
@@ -48,6 +50,7 @@ import { GameHud } from '../ui/GameHud';
 import { renderPortrait } from '../ui/portrait';
 import { BiteOverlay } from '../vfx/BiteOverlay';
 import { ExplosionFlash } from '../vfx/ExplosionFlash';
+import { basiliskFx } from '../vfx/BasiliskFx';
 import { Gore } from '../vfx/Gore';
 import { HitSparks } from '../vfx/HitSparks';
 import { ProjectileView } from '../vfx/ProjectileView';
@@ -225,6 +228,18 @@ export class Game {
         return camera.yaw - Math.atan2(x - from.x, z - from.z);
       },
     }) : null;
+    const basilisk = arena ? new Basilisk(combat, events, physics, tuning.basilisk, random) : null;
+    const basiliskView = basilisk ? new BasiliskView() : null;
+    const carry = (delta: Vector3): void => { fighter.motor.character.move(delta, false, false); };
+    if (basiliskView && gore) {
+      scene.add(basiliskView.root);
+      basiliskFx(gore, events, {
+        shake: (size) => camera.rattle(size),
+        freeze: (seconds) => loop.freeze(seconds),
+        block: (x, y, z) => basiliskView.block(x, y, z),
+        distance: (x, z) => Math.hypot(x - fighter.position.x, z - fighter.position.z),
+      });
+    }
     if (packView && gore && bites && bloodView) scene.add(packView.root, gore.root, bites.mesh, bloodView.root);
     let lastFreeze = -Infinity;
     events.on('gnasher:kills', ({ count }) => {
@@ -263,6 +278,7 @@ export class Game {
         if (resized || restartHorde) {
           horde.reset(count);
           pack?.clear();
+          basilisk?.clear();
           arena?.arrival.reset();
           gore?.clear();
         }
@@ -277,6 +293,10 @@ export class Game {
         if (frame.button('training.spawnPack').pressed) pack.spawn(fighter);
         pack.tick(dt, fighter, frame.cameraYaw);
         if (!pack.blood.grab) arena?.arrival.tick(dt, pack.blood.breakerKills);
+      }
+      if (basilisk && input.locked) {
+        if (frame.button('training.spawnBasilisk').pressed) basilisk.spawn(fighter);
+        basilisk.tick(dt, fighter, !!arena?.arrival.landed, carry);
       }
       if (enabled !== fighting) {
         fighting = enabled;
@@ -421,6 +441,7 @@ export class Game {
       simTime: () => fighter.motor.simTime,
       hordeSize: () => (horde?.alive ?? 0) + (pack?.alive ?? 0) + (pack?.blood.breakers.length ?? 0),
       pile: () => pack?.pile ?? 0,
+      boss: () => basilisk?.status() ?? null,
       hordeZone: () => horde?.members.length ? zoneAt(fighter.position) + 1 : 0,
       onTarget: () => fighter.aim.target !== null,
       project: (x, y, z) => {
@@ -697,6 +718,7 @@ export class Game {
         if (horde && hordeView) {
           hordeView.update(horde.members, renderer.camera, snap.position, alpha, tuning.graphics.night);
         }
+        if (basilisk) basiliskView?.update(basilisk, alpha, frameDt, tuning.graphics.night);
         if (pack && packView && gore && bites) {
           packView.update(pack.members, pack.souls, renderer.camera, alpha, frameDt, tuning.graphics.night);
           bloodView?.update(pack.blood, renderer.camera, tuning.graphics.night, tuning.vfx.goreAmount > 0);
@@ -750,7 +772,7 @@ export class Game {
         }
         if (resolution) {
           const adaptive = tuning.graphics.adaptiveResolution && tuning.graphics.quality === 'auto'
-            && !!(horde?.members.length || pack?.members.length || bloodView?.root.visible) && input.locked && !camera.backdropOffset;
+            && !!(horde?.members.length || pack?.members.length || bloodView?.root.visible || basilisk?.alive) && input.locked && !camera.backdropOffset;
           renderer.renderScale = resolution.sample(frameDt, adaptive);
         }
       },

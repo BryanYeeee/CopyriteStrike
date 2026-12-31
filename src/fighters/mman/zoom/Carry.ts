@@ -71,7 +71,7 @@ export class Carry {
   letBe(): void { this.regrab.start(REGRAB); }
 
   pick(ctx: AbilityContext, target: Combatant, dt: number): void {
-    if (!this.regrab.ready || target.reel || !ctx.gate.allows('carry')) return;
+    if (!this.regrab.ready || target.reel || target.immovable || !ctx.gate.allows('carry')) return;
     this.target = target;
     this.punching = null;
     this.reel.hold = Infinity;

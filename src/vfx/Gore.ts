@@ -138,7 +138,7 @@ export class Gore {
   }
 
   /** `count` bits from a point, carried by `(dx, dy, dz)` and scattered at `scatter` (m/s). */
-  private spray(
+  spray(
     x: number, y: number, z: number, dx: number, dy: number, dz: number, count: number, scatter: number,
     color: number, size: number, life: number, stains: boolean,
   ): void {
@@ -175,7 +175,7 @@ export class Gore {
     this.pools.visible = true;
   }
 
-  private star(x: number, y: number, z: number, size: number): void {
+  star(x: number, y: number, z: number, size: number): void {
     const i = this.nextStar;
     this.nextStar = (i + 1) % STARS;
     this.starAge[i] = 0;
@@ -185,7 +185,7 @@ export class Gore {
     this.stars.visible = true;
   }
 
-  private ring(x: number, y: number, z: number, size: number, color: number): void {
+  ring(x: number, y: number, z: number, size: number, color: number): void {
     const i = this.nextRing;
     this.nextRing = (i + 1) % RINGS;
     this.ringAge[i] = 0;

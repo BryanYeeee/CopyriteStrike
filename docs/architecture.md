@@ -64,7 +64,7 @@ render(alpha, frameDt)
 
 **physics/**
 - `PhysicsWorld.ts` owns the `RAPIER.World` with gravity 0 (the motor applies its own gravity). It handles static collider creation, `step()`, and the query helpers `raycast`, `castSphere`, `castCapsule` and `overlapsCapsule`, which return plain objects, never Rapier types.
-- `collisionGroups.ts`: `WORLD` (level solids), `CHARACTER`, `CAMERA_IGNORE` (thin props the camera passes through, such as lamp posts).
+- `collisionGroups.ts`: `WORLD` (level solids), `CHARACTER`, `CAMERA_IGNORE` (thin props the camera passes through, such as lamp posts), `CREATURE` (a giant's body, laid by `SolidTube`: stops characters, shots, aim and the camera through `FOOTING`, but not the `SOLIDS` sight lines to its own parts).
 - `CharacterBody.ts` combines a kinematic-position body, a capsule collider and a `KinematicCharacterController`. Its API: `move(desired, {snap, autostep}) → MoveResult {applied: Vector3, collisions: {normal, point}[]}`, `setProfile('standing' | 'low')`, `canStand(): boolean`, `probeGround(): GroundHit`, `teleport(pos)`. The origin is at the feet: the collider is offset up by half its height, so swapping profiles keeps the feet fixed.
 - KCC setup: offset (skin) 0.02 m, up +Y, max climb angle and autostep from the `collision` section, autostep min width 0.2 m, no impulses to dynamic bodies. Snap-to-ground and autostep are enabled per state (see `movement-system.md` §5).
 

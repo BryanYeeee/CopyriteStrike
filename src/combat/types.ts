@@ -80,6 +80,11 @@ export interface Combatant extends CombatIdentity {
   percent: number;
   /** Only enemies with a finite damage budget can be defeated. */
   readonly defeated?: boolean;
+  /** Nothing gets through to it: a hit only calls `blocked`. */
+  readonly shielded?: boolean;
+  blocked?(at: Vector3): void;
+  /** Too big to grab, carry or drag. */
+  readonly immovable?: boolean;
   /** Set each tick by whoever holds it; null when free. */
   tether: Tethered | null;
   /** Set by whoever yanks it; any launch or reset clears it. */

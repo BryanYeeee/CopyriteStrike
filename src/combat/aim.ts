@@ -1,6 +1,6 @@
 // The crosshair ray and what it rests on (docs/combat.md §6). Sim.
 import { Vector3 } from 'three';
-import { SOLIDS } from '../physics/collisionGroups';
+import { FOOTING } from '../physics/collisionGroups';
 import { createHit, type PhysicsQueries } from '../physics/PhysicsWorld';
 import { createCombatHit, type CombatWorld } from './CombatWorld';
 import type { AimResult } from './types';
@@ -29,7 +29,7 @@ export function computeAim(
   out.distance = range;
   out.target = null;
   out.collider = null;
-  if (physics.raycast(out.origin, out.dir, range, SOLIDS, level)) {
+  if (physics.raycast(out.origin, out.dir, range, FOOTING, level)) {
     out.distance = level.distance;
     out.collider = level.collider;
   }

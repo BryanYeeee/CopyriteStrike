@@ -32,6 +32,7 @@ export const DEFAULT_BINDINGS: Bindings = {
   'training.spawnMedium': ['Digit9'],
   'training.spawnLarge': ['Digit0'],
   'training.spawnPack': ['Digit7'],
+  'training.spawnBasilisk': ['Minus'],
   'graphics.night': ['KeyN'],
   'debug.panel': ['F1'],
   'debug.hud': ['F2'],

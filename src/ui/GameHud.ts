@@ -7,6 +7,7 @@ import type { EventBus } from '../core/EventBus';
 import type { GameEvents } from '../core/events';
 import type { Roster } from '../core/roster';
 import { AbilityTray, type TraySlot } from './AbilityTray';
+import { BossBar, type BossStatus } from './BossBar';
 import { ClockView } from './ClockView';
 import { Crosshair } from './Crosshair';
 import { DamagePopups, type Project } from './DamagePopups';
@@ -45,6 +46,8 @@ export interface GameHudOptions {
   simTime(): number;
   hordeSize?(): number;
   hordeZone?(): number;
+  /** The giant being fought, if there is one. */
+  boss?(): BossStatus | null;
   /** Bodies hanging on the player. */
   pile(): number;
   /** Whether the crosshair rests on someone. */
@@ -59,6 +62,7 @@ export class GameHud {
   private readonly popups: DamagePopups;
   private readonly feedback: HordeFeedback;
   private readonly clock = new ClockView();
+  private readonly boss = new BossBar();
   /** Every card and the meter; the local player has two entries. */
   private readonly cards: (FighterCard | PlayerMeter)[];
   private readonly abilities: AbilityTray;
@@ -101,6 +105,7 @@ export class GameHud {
       ...panelDecor(local.ui.decor, 'gh-clock-left'), ...panelDecor(local.ui.decor, 'gh-clock-right'),
     );
     if (others.length) this.regions['top-centre'].append(this.clock.element);
+    this.regions['top-centre'].append(this.boss.element);
 
     const popups = this.popups = new DamagePopups(options.project);
     this.feedback = new HordeFeedback({
@@ -122,6 +127,7 @@ export class GameHud {
     );
 
     this.unsubscribe.push(
+      events.on('basilisk:moment', ({ kind }) => kind === 'block' && this.boss.blocked()),
       events.on('combat:hit', ({ target, percent, damage, x, y, z, ko }) => {
         if (damage <= 0) return;
         for (const card of this.cardsFor(target)) card.meter.hit(percent);
@@ -168,6 +174,7 @@ export class GameHud {
     const count = this.options.hordeSize?.() ?? 0;
     this.clock.setHorde(count, this.options.hordeZone?.());
     this.clock.setTime(this.options.simTime() - this.clockSince);
+    this.boss.set(this.options.boss?.() ?? null);
     for (const card of this.cards) card.update();
     this.abilities.update();
     this.keyboard.update();

@@ -78,6 +78,8 @@ findInCone(origin, dir, maxAngleDeg, maxDist, ignoreId, visible: (c) => boolean)
 forEachInRadius(center, radius, ignoreId, fn: (c, distance) => void): void
 dealHit(target, spec, dir, source: string, ability: string, at: Vector3): void
 ```
+A `shielded` target takes nothing: `dealHit` only calls its `blocked(at)`. An `immovable` one can't be carried. Both are for the Basilisk (`basilisk.md`).
+
 `dealHit` adds damage, computes the launch (§4), calls `target.launch` and emits `combat:hit`. `CombatHit` is `{ combatant, distance, point }`. Combatant queries ignore the level. Callers that need blocking also `physics.raycast` against `SOLIDS` and take the nearer hit.
 
 ## 6. Aim (`aim.ts`)
@@ -85,7 +87,7 @@ dealHit(target, spec, dir, source: string, ability: string, at: Vector3): void
 ```
 o = frame.cameraPosition; d = intents.cameraForward
 t0 = max(0, (chest − o)·d)                 // start level with the player; nothing behind them counts
-hit = nearer of physics.raycast(o + d·t0, d, aimRange, SOLIDS) and combat.raycast(same, ignore self)
+hit = nearer of physics.raycast(o + d·t0, d, aimRange, FOOTING) and combat.raycast(same, ignore self)
 AimResult { origin: o + d·t0, dir: d, point, distance, target: Combatant | null }   // miss: point = o + d·(t0 + aimRange)
 ```
 The Fighter computes it once per tick, before its abilities, into `ctx.aim`. Shots leave from a sim hand point (`spidass-kit.md` §1) and travel toward `aim.point`.
@@ -109,7 +111,7 @@ spawn(kind, origin, velocity, ownerId): Projectile | null
 Kinds read live tuning through getters and never copy it.
 Each tick:
 1. `age += dt`. Once past `straightTime`, apply `v.y −= gravity·dt`.
-2. Sweep `prev → next` against the world (`physics.raycast`, length + radius, `SOLIDS`) and against combatants (`combat.sweep`, ignoring the owner).
+2. Sweep `prev → next` against the world (`physics.raycast`, length + radius, `FOOTING`) and against combatants (`combat.sweep`, ignoring the owner).
 3. The nearer hit wins. A combatant hit calls `dealHit` with the projectile's velocity as the direction. A world hit emits `combat:impact`. Either way, `onImpact` runs and the projectile is freed.
 4. When the lifetime ends, `onExpire` runs and the projectile is freed.
 
