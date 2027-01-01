@@ -90,7 +90,7 @@ export class RattlesnakeJakeView {
   /** Hands the line of his body to the GPU, the neck bent to meet his head. Call once the head is placed. */
   private drawSpine(spine: Spine, pose: Pose): void {
     const data = this.spine.image.data as Float32Array, { head, neck } = this;
-    neck.aim(spine, head.position, _way.set(0, 0, 1).applyQuaternion(head.quaternion), head.scale.z, pose);
+    neck.aim(spine, head.position, head.quaternion, head.scale.z, pose);
     for (let i = 0; i < SAMPLES; i++) {
       const back = i * SPACING;
       spine.at(back, _at, pose);

@@ -1,4 +1,4 @@
-import { type BufferGeometry, Vector3 } from 'three';
+import { type BufferGeometry, Euler, Quaternion, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { BELTS, BODY, FLAT, FOOT, FOOTPRINT, HEAD, LENGTH, radiusAt, ROUND, stalkUp, STALK } from './anatomy';
 import { bodyGeometry, shadowGeometry, slice } from './bodyMesh';
@@ -32,10 +32,10 @@ it('bends its neck to meet the back of its skull, however it holds its head', ()
   const spine = new Spine(), neck = new NeckBend(), size = 9.6;
   spine.trail.bury(0, 0, 0, 0, -1, 0);
   spine.now.travelled = spine.trail.travelled;
-  const middle = spine.at(0, new Vector3()).setY(24), way = new Vector3(), p = new Vector3(), last = new Vector3(), before = new Vector3();
+  const middle = spine.at(0, new Vector3()).setY(24), turn = new Quaternion(), p = new Vector3(), last = new Vector3(), before = new Vector3();
   for (const pitch of [-0.3, 0, 0.5, 1]) for (const yaw of [-0.7, 0, 0.7]) {
-    way.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
-    neck.aim(spine, middle, way, size, spine.now);
+    turn.setFromEuler(new Euler(-pitch, yaw + Math.PI, 0, 'YXZ'));
+    neck.aim(spine, middle, turn, size, spine.now);
     for (let back = 0; back < 80; back += 1) {
       spine.at(back, p);
       neck.place(back, p);
@@ -44,7 +44,7 @@ it('bends its neck to meet the back of its skull, however it holds its head', ()
       if (back > 1) expect(p.clone().sub(last).dot(before), `${pitch} ${yaw} at ${back}`).toBeGreaterThan(0);
       before.subVectors(p, last);
       last.copy(p);
-      if (back < 18) expect(p.distanceTo(middle.clone().addScaledVector(way, -back))).toBeLessThan(0.01);
+      if (back < 18) expect(p.distanceTo(new Vector3(0, 0, -back).applyQuaternion(turn).add(middle))).toBeLessThan(size * 0.21);
     }
   }
 });

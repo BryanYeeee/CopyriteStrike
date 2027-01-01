@@ -6,7 +6,7 @@ const { smoothstep } = MathUtils;
 /** How much flatter and longer he is than he was carved. */
 export const LOW = 0.85, LONG = 1.1;
 /** How wide he is at his snout, his cheeks and the back of his skull, as a share of the carving. */
-const SNOUT = 0.76, CHEEK = 1.36, BACK = 0.98;
+const SNOUT = 0.76, CHEEK = 1.36, BACK = 0.84;
 
 /** How much wider than carved he is at this height and depth: widest low on his cheeks. */
 export function widen(y: number, z: number): number {

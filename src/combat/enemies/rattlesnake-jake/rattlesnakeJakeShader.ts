@@ -140,6 +140,8 @@ export const rattlesnakeJakeFragment = `
         float d = dot(o, o);
         if (d < d0) { d1 = d0; d0 = d; near = c; } else if (d < d1) d1 = d;
       }
+      // At the back of his skull they give way to the neck's scales one by one.
+      if (near.z / 13. + .35 * rand(near.xy + near.z) < -1.58) discard;
       float fine = 1. - smoothstep(.35, 1.2, length(fwidth(p)));
       float seam = 1. - smoothstep(.02, .2, sqrt(d1) - sqrt(d0));
       n = normalize(n + fine * .38 * (rand3(near) - .5) - fine * seam * .25 * v);
