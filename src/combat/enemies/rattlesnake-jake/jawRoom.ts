@@ -1,9 +1,10 @@
 // Keeps Rattlesnake Jake's chin out of the sand. In head units, in the head's own space. Render only.
 import type { Vector3 } from 'three';
-import { HINGE, LONG, LOW } from './headMesh';
+import { shape } from './faceShape';
+import { HINGE } from './headMesh';
 
 /** The underside of his jaw while it is shut: half its width, then where. */
-const CHIN = ([[0.5, -0.6, -1.3], [0.68, -0.68, -0.6], [0.7, -0.71, 0.2], [0.65, -0.68, 0.95], [0.54, -0.62, 1.5], [0.33, -0.5, 1.8]] as const).map(([x, y, z]) => [x, y * LOW, z * LONG] as const);
+const CHIN = ([[0.6, -0.6, -1.3], [0.81, -0.68, -0.6], [0.83, -0.71, 0.2], [0.77, -0.68, 0.95], [0.64, -0.62, 1.5], [0.39, -0.5, 1.8]] as const).map(([x, y, z]) => shape(x, y, z));
 const BACK = CHIN.slice(0, 2), FRONT = CHIN.slice(2);
 
 /** How far the lowest of his jaw is above the middle of his head, opened by `angle`. `up`: which way is up. */

@@ -31,7 +31,7 @@ const { smoothstep } = MathUtils;
 
 /** The body's radius `back` metres behind the head: a neck, a long trunk and a thick tail. */
 export function radiusAt(back: number): number {
-  const neck = 0.76 + 0.24 * smoothstep(back, 6, 60);
+  const neck = 0.9 + 0.1 * smoothstep(back, 6, 60);
   return BODY * neck * (1 - 0.73 * smoothstep(back, 205, LENGTH - 20));
 }
 

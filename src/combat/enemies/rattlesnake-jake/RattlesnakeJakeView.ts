@@ -6,7 +6,7 @@ import { BELTS, HEAD } from './anatomy';
 import { bodyGeometry, shadowGeometry } from './bodyMesh';
 import { hatGeometry } from './gearMesh';
 import { GunView } from './GunView';
-import { EYES, fangGeometry, headGeometry, HINGE, jawGeometry, LOW, ROOTS, SKULL, tongueGeometry } from './headMesh';
+import { EYES, fangGeometry, headGeometry, HINGE, jawGeometry, ROOTS, SKULL, tongueGeometry } from './headMesh';
 import { chinUp, jawRoom } from './jawRoom';
 import { NeckBend } from './neckBend';
 import { DYING, type RattlesnakeJake } from './RattlesnakeJake';
@@ -68,8 +68,8 @@ export class RattlesnakeJakeView {
     this.fangs.position.set(...ROOTS);
     this.tongue.position.set(0, -0.08, 0.3);
     const hat = new T.Mesh(hatGeometry(), this.rigid);
-    hat.position.set(0, 1.075 * LOW - 0.05, -0.1);
-    hat.rotation.set(-0.03, 0, -0.05);
+    hat.position.set(0, 0.68, -0.06);
+    hat.rotation.set(0, 0, -0.05);
     this.head.add(new T.Mesh(headGeometry(), this.rigid), this.jaw, this.fangs, this.tongue, hat);
     const disc = new T.PlaneGeometry(2, 2), burn = new T.ShaderMaterial({
       vertexShader: glareVertex, fragmentShader: glareFragment, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
@@ -177,7 +177,7 @@ export class RattlesnakeJakeView {
     this.aura.visible = !jake.enraged || (phase === 'stunned' && jake.time < SHATTER);
     this.aura.quaternion.copy(head.quaternion);
     this.aura.position.copy(head.position).addScaledVector(_way, HEAD * spine.girth * 0.05).addScaledVector(_up, HEAD * spine.girth * 0.3);
-    this.aura.scale.set(2.1, 1.65, 2.5).multiplyScalar(HEAD * spine.girth);
+    this.aura.scale.set(2.5, 1.65, 2.5).multiplyScalar(HEAD * spine.girth);
     this.gun.update(jake, jake.shells.size, alpha, dt);
   }
 }

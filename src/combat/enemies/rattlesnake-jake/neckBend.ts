@@ -1,7 +1,7 @@
 // Bends the front of Rattlesnake Jake's body to meet the back of his skull however he holds his head, so
 // the two never come apart. It only changes what is drawn. Render only.
 import { MathUtils, Vector3 } from 'three';
-import { LONG } from './headMesh';
+import { LONG } from './faceShape';
 import type { Pose, Spine } from './Spine';
 
 const { smoothstep } = MathUtils;

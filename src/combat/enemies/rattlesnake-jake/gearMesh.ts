@@ -5,20 +5,23 @@ import { GUN, GUN_RADIUS } from './anatomy';
 import { circle, MeshKit, type P, type Stuff } from './MeshKit';
 
 const felt: Stuff = { color: new Color(0x1f1a19) }, worn: Stuff = { color: new Color(0x342b27) };
-const band: Stuff = { color: new Color(0x5a3c24) }, lace: Stuff = { color: new Color(0xa98a5c) };
+const band: Stuff = { color: new Color(0x2e2019) }, wire: Stuff = { color: new Color(0x8a8580), metal: 1 };
 const steel: Stuff = { color: new Color(0x5a5b60), metal: 1 }, bright: Stuff = { color: new Color(0x9a9a98), metal: 1 };
 const black: Stuff = { color: new Color(0x17171a), metal: 1 }, rust: Stuff = { color: new Color(0x4d3a2c), metal: 0.6 };
 const hot: Stuff = { color: new Color(0xff5a10), glow: 1 };
 
-/** Flat, black and wide-brimmed, a little battered, with a laced band. */
+/** How much wider than it is long his hat is. */
+const BROAD = 1.28;
+
+/** Flat, black and wide-brimmed, a little battered, with barbed wire for a band. */
 export function hatGeometry(): BufferGeometry {
   const kit = new MeshKit(), sides = 44;
   // Rings lie flat, counter-clockwise seen from above.
   const ring = (radius: number, y: number, curl = 0): P[] => Array.from({ length: sides }, (_, k) => {
     const a = (k / sides) * Math.PI * 2, x = Math.cos(a), z = -Math.sin(a);
     const ragged = curl ? 1 + 0.022 * Math.sin(k * 5.3) + (k % 11 === 4 ? -0.035 : 0) : 1;
-    // The sides turn up, the front dips.
-    return [x * radius * ragged, y + curl * (x * x * 0.2 - Math.max(0, z) * 0.13), z * radius * 1.06 * ragged] as const;
+    // The sides turn up a touch, the front dips.
+    return [x * radius * ragged * BROAD, y + curl * (x * x * 0.07 - Math.max(0, z) * 0.05), z * radius * 1.06 * ragged] as const;
   });
   const top = [ring(1.92, 0.02, 1), ring(1.4, 0.03, 0.42), ring(0.86, 0.045)];
   const under = [ring(0.7, -0.05), ring(1.4, -0.035, 0.42), ring(1.92, -0.03, 1)];
@@ -30,12 +33,20 @@ export function hatGeometry(): BufferGeometry {
   kit.cap(crown[5]!, worn);
   kit.skin([ring(0.905, 0.04), ring(0.9, 0.24)], band);
   kit.skin([ring(0.9, 0.24), ring(0.85, 0.25)], band);
-  for (let k = 0; k < 26; k++) {
-    // Rawhide laced over the band, crossing back and forth.
-    const a = (k / 26) * Math.PI * 2, b = a + 0.19;
-    const p = (t: number, y: number, out = 0.925): P => [Math.cos(t) * out, y, -Math.sin(t) * out * 1.06];
-    const [low, high] = k % 2 ? [0.06, 0.22] : [0.22, 0.06];
-    kit.quad(p(a, low - 0.022), p(b, high - 0.022), p(b, high + 0.022), p(a, low + 0.022), lace);
+  // Two strands of wire twisted round the band, with a barb at every other crossing.
+  const p = (a: number, y: number, out: number): P => [Math.cos(a) * out * BROAD, y, -Math.sin(a) * out * 1.06];
+  const turns = 30, steps = turns * 4, wave = (k: number, side: number): number => 0.13 + side * 0.035 * Math.sin((k / 4) * Math.PI);
+  for (let k = 0; k < steps; k++) {
+    const a = (k / steps) * Math.PI * 2, b = ((k + 1) / steps) * Math.PI * 2;
+    for (const side of [-1, 1]) {
+      const y = wave(k, side), to = wave(k + 1, side);
+      kit.quad(p(a, y - 0.016, 0.935), p(b, to - 0.016, 0.935), p(b, to, 0.96), p(a, y, 0.96), wire);
+      kit.quad(p(a, y, 0.96), p(b, to, 0.96), p(b, to + 0.016, 0.935), p(a, y + 0.016, 0.935), wire);
+    }
+    if (k % 8) continue;
+    for (const [lean, high] of [[0.035, 0.11], [-0.035, 0.11], [0.03, -0.1], [-0.03, -0.1]] as const) {
+      kit.quad(p(a - 0.012, 0.13, 0.95), p(a + 0.012, 0.13, 0.95), p(a + lean, 0.13 + high, 1.02), p(a + lean, 0.13 + high, 1.02), wire);
+    }
   }
   return kit.build();
 }

@@ -132,7 +132,7 @@ export const rattlesnakeJakeFragment = `
       albedo = mix(albedo, vec3(.68, .58, .4) * (1. - .55 * smoothstep(.82, 1., plate) * fine), belly);
     } else if (vInfo.z > .25) {
       // Pebbled scales over his face: the nearest of a scatter of points.
-      vec3 p = vSkin.xyz * 8.5, base = floor(p - .5), near = vec3(0.);
+      vec3 p = vSkin.xyz * 13., base = floor(p - .5), near = vec3(0.);
       float d0 = 9., d1 = 9.;
       for (int i = 0; i < 8; i++) {
         vec3 c = base + vec3(float(i & 1), float((i >> 1) & 1), float(i >> 2));
@@ -146,7 +146,7 @@ export const rattlesnakeJakeFragment = `
       albedo *= mix(1., (.68 + .62 * rand(near.xy + near.z)) * (1. - .72 * seam), fine);
       // Dark streaks back from the eyes and over the crown.
       float streak = smoothstep(.17, .05, abs(vSkin.y - .43 + .1 * vSkin.z)) * smoothstep(.6, .1, vSkin.z) * step(.4, abs(vSkin.x));
-      albedo *= 1. - .6 * max(streak, smoothstep(.68, .9, vSkin.y) * .6);
+      albedo *= 1. - .6 * max(streak, smoothstep(.5, .7, vSkin.y) * .6);
     }
     albedo *= 1. - .75 * ash;
     vec3 l = vec3(.522, .788, -.326);
