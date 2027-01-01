@@ -108,9 +108,15 @@ export interface MotorSnapshot {
   sprintHeld: boolean;
   sprintConfirmed: boolean;
   attachPoint: Vector3 | null;
+  /** How fast whatever they stand on carries them (m/s), on top of `velocity`. */
+  readonly carried: Vector3;
+  /** From the interpolated position to the latest tick's (m). */
+  readonly lag: Vector3;
 }
 
 export interface MotorApi {
+  /** How far something they ride has moved them since their last tick (m). */
+  readonly carriedStep: Readonly<Vector3>;
   /** World point carried by this movement state or ability into the snapshot. */
   attachPoint: Vector3 | null;
   /** The active movement values: the base set or a temporary profile. Read it at use time. */

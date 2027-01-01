@@ -24,6 +24,8 @@ export function createSnapshot(): MotorSnapshot {
     sprintHeld: false,
     sprintConfirmed: false,
     attachPoint: null,
+    carried: new Vector3(),
+    lag: new Vector3(),
   };
 }
 
@@ -48,6 +50,7 @@ export function copySnapshot(from: MotorSnapshot, to: MotorSnapshot): void {
   to.sprintHeld = from.sprintHeld;
   to.sprintConfirmed = from.sprintConfirmed;
   to.attachPoint = from.attachPoint;
+  to.carried.copy(from.carried);
 }
 
 /** Position and facing interpolate; everything else is the latest tick's. */
@@ -56,6 +59,7 @@ export function interpolateSnapshot(
 ): MotorSnapshot {
   copySnapshot(current, out);
   out.position.lerpVectors(previous.position, current.position, alpha);
+  out.lag.subVectors(current.position, out.position);
   out.facingYaw = previous.facingYaw + angleDelta(previous.facingYaw, current.facingYaw) * alpha;
   return out;
 }

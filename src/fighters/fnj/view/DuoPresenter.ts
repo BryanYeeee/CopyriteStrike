@@ -29,6 +29,7 @@ import { SwapCue } from './SwapCue';
 const _dir = new Vector3();
 const _side = new Vector3();
 const _destination = new Vector3();
+const _ride = new Vector3();
 const SELECT_SPACING = 0.49 * SIZE;
 const BLADE_LENGTH = 1.47 * SIZE;
 const FOLLOW_SHARPNESS = 40;
@@ -256,12 +257,19 @@ export class DuoPresenter implements CharacterPresenter {
     const feet = this.partnerFeet;
     const target = snap.attachPoint ?? slot(snap.position, yaw, side, REST.spacing, REST.lane, _destination);
     const { blue, launch } = this;
+    // Riding something: where it stands is measured from the leader, who is drawn between ticks.
+    const ridden = snap.carried.lengthSq() > 1 && !launch.active && !blue.active;
+    if (ridden) {
+      _ride.copy(target).sub(snap.lag);
+      feet.addScaledVector(snap.carried, dt);
+      this.lastFeet.addScaledVector(snap.carried, dt);
+    }
     const fresh = !this.initialized || feet.distanceTo(target) > SNAP_DISTANCE;
-    if (fresh) feet.copy(target);
+    if (fresh) feet.copy(ridden ? _ride : target);
     else {
       // The slot moves in sim ticks. Carry the partner along with the leader between them.
       if (launch.moving && !blue.active) feet.addScaledVector(snap.velocity, dt);
-      feet.lerp(target, 1 - Math.exp(-(launch.flying ? FLY_SHARPNESS : launch.settling || FOLLOW_SHARPNESS) * dt));
+      feet.lerp(ridden ? _ride : target, 1 - Math.exp(-(launch.flying ? FLY_SHARPNESS : launch.settling || FOLLOW_SHARPNESS) * dt));
     }
     if (!snap.grounded && !launch.active && !blue.active) feet.y = snap.position.y;
     if (fresh) this.lastFeet.copy(feet);

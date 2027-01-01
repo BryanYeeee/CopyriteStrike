@@ -77,7 +77,7 @@ export class RattlesnakeJake {
     this.hide = new Hide(physics, this.spine);
     this.shells = new Shells(physics, combat, tuning, this.tail.id, ({ x, y, z }, homing) => {
       this.tell('blast', x, y, z, Number(homing));
-      events.emit('combat:explosion', { x, y, z, radius: tuning.blastRadius, lightColor: homing ? 0x9dff2a : 0xff8a2a });
+      events.emit('combat:explosion', { x, y, z, radius: tuning.blastRadius, lightColor: homing ? 0xff5a1e : 0xff8a2a });
     }, ({ x, y, z }) => this.tell('loose', x, y, z));
     this.bite = new Bite(combat, this.spine, tuning, this.head.id, ({ x, y, z }) => this.tell('bite', x, y, z));
     this.gun = new TailGun(this.spine, this.shells, tuning, (kind, { x, y, z }) => this.tell(kind, x, y, z, Number(this.enraged)));

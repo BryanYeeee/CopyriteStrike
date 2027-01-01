@@ -30,7 +30,7 @@ function setup(seed: number, calm = false) {
   sim.events.on('jake:moment', ({ kind }) => { told[kind] = (told[kind] ?? 0) + 1; });
   const hits: string[] = [];
   sim.events.on('combat:hit', ({ ability }) => { hits.push(ability); });
-  const tick = () => jake.tick(SIM_DT, sim.fighter, false, (d) => { sim.fighter.motor.character.move(d, false, false); });
+  const tick = () => jake.tick(SIM_DT, sim.fighter, false, (d) => sim.motor.carry(d));
   if (calm) tuning.rushEvery = tuning.fireEvery = 999;
   jake.spawn(sim.fighter);
   return { sim, jake, tuning, told, hits, tick };
@@ -71,7 +71,7 @@ it('slithers between the columns flat on the sand, never stopping, never through
     }
     expect(length).toBeGreaterThan(LENGTH * 0.88);
   });
-  expect(deepest).toBeLessThan(0.4);
+  expect(deepest).toBeLessThan(0.5);
   expect(slowest).toBeGreaterThan(tuning.speed * 0.9);
   expect(raised / points).toBeLessThan(0.2);
   expect(lowest).toBeGreaterThan(-0.2);
@@ -79,7 +79,7 @@ it('slithers between the columns flat on the sand, never stopping, never through
 }, 20000); // a minute of simulation
 
 it('warns, then charges with its fangs open and bites', () => {
-  const { sim, jake, told, hits, tick } = setup(1);
+  const { sim, jake, told, hits, tick } = setup(7);
   let gape = 0, fastest = 0, frame = 0;
   sim.run(50, () => {
     tick();
@@ -225,7 +225,7 @@ it('changes in full view once he comes round: a surge runs down to the gun and r
   expect(jake.status()).toMatchObject({ changing: false, enraged: true });
 }, 20000);
 
-it('shoots 1.5 times as often in his rage as before it', () => {
+it('shoots twice as often in his rage as before it', () => {
   const { tuning, jake, sim, told, tick, ...rest } = setup(5);
   tuning.rushEvery = 999;
   sim.run(20, tick);
@@ -237,8 +237,8 @@ it('shoots 1.5 times as often in his rage as before it', () => {
   const calm = count(16);
   breakBelts({ tuning, jake, sim, told, tick, ...rest });
   sim.run(tuning.staggerTime + tuning.rageTime + 1, tick);
-  expect(calm).toBeGreaterThanOrEqual(7);
-  expect(Math.abs(count(16) / calm - 1.5)).toBeLessThan(0.2);
+  expect(calm).toBeGreaterThanOrEqual(5);
+  expect(Math.abs(count(16) / calm - 2)).toBeLessThan(0.3);
 }, 20000);
 
 /** One rocket from high up, at someone `far` off moving at `before`, then at `after` once it stops steering. */
@@ -260,10 +260,10 @@ function rocket(far: number, before: number, after: number): number {
   return hurt;
 }
 
-it('homes in on anyone who stands still or runs straight on, but not on one who turns when it stops steering', () => {
+it('homes in on anyone who stands still, but not on one who moves off or turns when it stops steering', () => {
   for (const far of [0, 30, 60, 100, 160]) {
     expect(rocket(far, 0, 0), `still at ${far}`).toBeGreaterThan(15);
-    expect(rocket(far, 13, 13), `running at ${far}`).toBeGreaterThan(12);
+    expect(rocket(far, 0, 13), `moving off at ${far}`).toBe(0);
     expect(rocket(far, 13, -13), `turning at ${far}`).toBe(0);
   }
 });

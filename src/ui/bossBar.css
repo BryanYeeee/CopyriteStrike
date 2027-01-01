@@ -97,36 +97,36 @@
   }
 }
 
-/* He is turning: the whole bar throbs, then comes up in venom green. */
+/* He is turning: the whole bar throbs, then comes up burning like his eyes. */
 .gh-changing {
-  background: rgb(36 70 6 / 0.72);
+  background: rgb(92 26 4 / 0.72);
   animation: gh-boss-changing 0.42s ease-in-out infinite alternate;
 }
 
 .gh-changing span {
-  color: #b8ff5c;
+  color: #ffb45c;
   font-size: 15px;
 }
 
 .gh-enraged {
-  outline: 2px solid #8dff1e;
+  outline: 2px solid #ff4a08;
   animation: gh-boss-enraged 0.7s ease-out;
 }
 
 .gh-enraged b {
-  color: #b8ff5c;
+  color: #ffb45c;
   font-size: 17px;
   letter-spacing: 0.14em;
 }
 
 .gh-enraged .gh-boss-gun i {
-  background: #8dff1e;
+  background: #ff4a08;
 }
 
 @keyframes gh-boss-changing {
   to {
     transform: scale(1.06);
-    background: rgb(74 140 10 / 0.8);
+    background: rgb(190 56 6 / 0.8);
   }
 }
 

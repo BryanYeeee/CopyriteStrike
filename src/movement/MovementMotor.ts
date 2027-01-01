@@ -32,6 +32,7 @@ export class MovementMotor implements MotorApi, MotorContext {
   airJumpsLeft = 0;
   airRollsLeft = 0;
   attachPoint: Vector3 | null = null;
+  readonly carriedStep = new Vector3();
   emit: EventBus<GameEvents>['emit'];
 
   private active: MovementTuningSet;
@@ -149,6 +150,12 @@ export class MovementMotor implements MotorApi, MotorContext {
     copySnapshot(this.latest, this.previous); // no streak through the world
   }
 
+  /** Moves them with something they stand on, stopping at walls. It is not their own velocity. */
+  carry(delta: Vector3): void {
+    this.character.move(delta, false, false);
+    this.carriedStep.add(this.character.applied);
+  }
+
   /** Spawn or respawn: at rest, in the air, everything refilled. */
   reset(position: Vector3, facingYaw: number): void {
     this.current?.exit(this, 'air');
@@ -163,6 +170,7 @@ export class MovementMotor implements MotorApi, MotorContext {
     this.wall.touching = false;
     this.wall.timeSinceTouch = Infinity;
     this.attachPoint = null;
+    this.carriedStep.set(0, 0, 0);
     this.headBlocked = false;
     this.measuredVy = 0;
     this.timeInState = 0;
@@ -202,6 +210,8 @@ export class MovementMotor implements MotorApi, MotorContext {
     this.timeInState += dt;
     [this.previous, this.latest] = [this.latest, this.previous];
     this.writeSnapshot(this.latest);
+    this.latest.carried.copy(this.carriedStep).divideScalar(dt);
+    this.carriedStep.set(0, 0, 0);
   }
 
   interpolate(alpha: number): MotorSnapshot {

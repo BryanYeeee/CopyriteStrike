@@ -230,7 +230,7 @@ export class Game {
     }) : null;
     const jake = arena ? new RattlesnakeJake(combat, events, physics, tuning.jake, random) : null;
     const jakeView = jake ? new RattlesnakeJakeView() : null;
-    const carry = (delta: Vector3): void => { fighter.motor.character.move(delta, false, false); };
+    const carry = (delta: Vector3): void => { fighter.motor.carry(delta); };
     if (jakeView && gore) {
       scene.add(jakeView.root);
       rattlesnakeJakeFx(gore, events, {

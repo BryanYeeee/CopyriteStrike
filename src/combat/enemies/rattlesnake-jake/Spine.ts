@@ -2,7 +2,7 @@
 // the neck and tail do on top. Shared by the sim and the view.
 import { MathUtils, Vector3 } from 'three';
 import { lerp } from '../../../core/math';
-import { BODY, FOOT, HEAD, radiusAt, RIDE, STALK, stalkRun, stalkUp } from './anatomy';
+import { BODY, dipAt, FOOT, HEAD, radiusAt, RIDE, STALK, stalkRun, stalkUp } from './anatomy';
 import { Trail } from './Trail';
 
 const { smoothstep } = MathUtils;
@@ -49,7 +49,9 @@ export class Spine {
     const ground = standing ? FOOT + stalkRun(u) : back;
     trail.at(ground, out, p.travelled);
     const grown = smoothstep(out.y, -BODY, 2);
-    out.y += this.radius(back) * RIDE;
+    // Not where he lies on top of himself.
+    const dip = back > FOOT - 64 ? dipAt(back) * girth * grown * (1 - smoothstep(out.y, 0, 2)) : 0;
+    out.y += this.radius(back) * RIDE - dip;
     if (standing) out.y += grown * stalkUp(u);
     if (back < NECK) out.y += grown * HEAD * girth * (0.3 + 1.05 * p.rear) * (1 - smoothstep(back, 0, NECK));
     const width = grown * p.ripple * smoothstep(back, 6, 64) * (1 - 0.7 * smoothstep(back, FOOT - 60, FOOT));

@@ -25,7 +25,7 @@ export class RattlesnakeJakeView {
   private readonly spine = spineTexture();
   private readonly shared = {
     night: { value: 0 }, clock: { value: 0 }, hurt: { value: 0 }, fury: { value: 0 }, heat: { value: 1 }, ash: { value: 0 },
-    venom: { value: 0 }, surge: { value: 0 }, smoulder: { value: 0 },
+    surge: { value: 0 }, smoulder: { value: 0 },
     power: { value: 1 }, end: { value: 0 }, spine: { value: this.spine }, belts: { value: BELTS.map(() => new T.Vector3(1, 0, 1)) },
   };
   private readonly rigid = new T.ShaderMaterial({
@@ -63,7 +63,7 @@ export class RattlesnakeJakeView {
     this.fangs.position.set(...ROOTS);
     this.tongue.position.set(0, -0.08, 0.3);
     const hat = new T.Mesh(hatGeometry(), this.rigid);
-    hat.position.set(0, 0.68, -0.2);
+    hat.position.set(0, 1.035, -0.14);
     hat.rotation.set(0.05, 0, -0.05);
     this.head.add(new T.Mesh(headGeometry(), this.rigid), this.jaw, this.fangs, this.tongue, hat);
     const disc = new T.PlaneGeometry(2, 2), burn = new T.ShaderMaterial({
@@ -139,8 +139,8 @@ export class RattlesnakeJakeView {
     }
     head.visible = phase !== 'dead' || jake.time < DYING - 0.05;
     const shut = (1 - Math.min(1, jake.gape * 4)) * Number(phase !== 'dead');
-    this.jaw.rotation.x = 0.93 * jake.gape - 0.035 * shut;
-    this.jaw.position.y = HINGE[1] + 0.13 * shut;
+    this.jaw.rotation.x = 0.93 * jake.gape;
+    this.jaw.position.y = HINGE[1] + 0.03 * shut;
     // The upper jaw lifts too, so the fangs swing forward.
     head.rotateX(-0.5 * jake.gape * (phase === 'warn' ? 0.7 : 1));
     // Folded flat along the roof of his mouth until he opens it.

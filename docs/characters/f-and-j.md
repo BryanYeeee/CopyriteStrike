@@ -51,7 +51,7 @@ actions: { rules: FNJ_RULES, busy: ['roll', 'airRoll'] },
 
 ## 2. The two bodies
 - Their models are F's, gold J's and blue J's rigs in `view/look.ts` and `blue/body.ts`, and the four sword models in `view/SwordView.ts`. Extend them; never make replacement characters.
-- They share one damage meter, and only the leader can be hit. The partner stays on this side of walls and stands on slopes.
+- They share one damage meter, and only the leader can be hit. The partner stays on this side of walls and stands on slopes. On a giant's back it is carried along with the leader, and tucks in closer where its own spot would be off the edge.
 - They always face the same way at speed, and Tab frames both.
 
 ## 3. Fit with the existing systems

@@ -38,10 +38,17 @@ export function radiusAt(back: number): number {
 /** Where the tail starts to stand up (m behind the head). */
 export const FOOT = LENGTH - STALK;
 
+/**
+ * Just ahead of the stalk he lies this deep in the sand (m), so his back is a ramp low enough to hop
+ * onto and walk up. This is how deep he lies `back` metres behind the head.
+ */
+const DIP = 2.9;
+export const dipAt = (back: number): number => DIP * smoothstep(back, FOOT - 64, FOOT - 14) * (1 - smoothstep(back, FOOT + 9, FOOT + 24));
+
 /** The stalk's shape, a step a metre: how far along the ground and up each point of it is. */
 const run = new Float64Array(STALK + 2), up = new Float64Array(STALK + 2);
 for (let i = 1; i < run.length; i++) {
-  const lean = 1.4 * smoothstep(i, 0, STALK * 0.45);
+  const lean = 1.45 * smoothstep(i, 8, 26);
   run[i] = run[i - 1]! + Math.cos(lean);
   up[i] = up[i - 1]! + Math.sin(lean);
 }

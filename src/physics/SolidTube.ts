@@ -7,7 +7,7 @@ import { interactionGroups, Layer } from './collisionGroups';
 import type { PhysicsWorld } from './PhysicsWorld';
 
 const SOLID = interactionGroups(Layer.CREATURE, 0xffff);
-const GHOST = interactionGroups(0, 0);
+const GHOST = interactionGroups(Layer.RIDDEN, 0xffff);
 const UP = new Vector3(0, 1, 0);
 /** Half the plate's thickness (m). */
 const THICK = 0.3;

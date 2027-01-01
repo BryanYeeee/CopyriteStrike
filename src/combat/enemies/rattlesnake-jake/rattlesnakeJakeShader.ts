@@ -78,7 +78,7 @@ export const rigidVertex = `
 
 export const rattlesnakeJakeFragment = `
   ${varyings}
-  uniform float night, clock, hurt, fury, heat, ash, venom, surge, smoulder;
+  uniform float night, clock, hurt, fury, heat, ash, surge, smoulder;
   float rand(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
   vec3 rand3(vec3 p) {
     return fract(sin(vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)))) * 43758.5);
@@ -145,8 +145,8 @@ export const rattlesnakeJakeFragment = `
       n = normalize(n + fine * .38 * (rand3(near) - .5) - fine * seam * .25 * v);
       albedo *= mix(1., (.68 + .62 * rand(near.xy + near.z)) * (1. - .72 * seam), fine);
       // Dark streaks back from the eyes and over the crown.
-      float streak = smoothstep(.17, .05, abs(vSkin.y - .3 + .12 * vSkin.z)) * smoothstep(.6, .1, vSkin.z) * step(.4, abs(vSkin.x));
-      albedo *= 1. - .6 * max(streak, smoothstep(.62, .9, vSkin.y) * .6);
+      float streak = smoothstep(.17, .05, abs(vSkin.y - .5 + .12 * vSkin.z)) * smoothstep(.6, .1, vSkin.z) * step(.4, abs(vSkin.x));
+      albedo *= 1. - .6 * max(streak, smoothstep(.8, 1.05, vSkin.y) * .6);
     }
     albedo *= 1. - .75 * ash;
     vec3 l = vec3(.522, .788, -.326);
@@ -159,13 +159,13 @@ export const rattlesnakeJakeFragment = `
     vec3 tint = albedo * (sky * low + 1.5 * sun) + vec3(1., .93, .85) * (shine * spec * (1. - ash) + .1 * rim);
     tint *= mix(vec3(1.), vec3(.34, .44, .66), night);
     float beat = .85 + .15 * sin(clock * 6.);
-    tint += mix(vTint, vec3(.13, .6, 0.), venom) * vInfo.x * beat * (1. + 1.1 * fury) * heat;
+    tint += vTint * vInfo.x * beat * (1. + 1.1 * fury) * heat;
     if (vInfo.z > .75) {
       // The surge that remakes him: a bright front running down to the gun, and seams that go on glowing behind it.
       float behind = surge - vSkin.x, front = exp(-abs(behind) / (behind > 0. ? 26. : 5.)) * step(.001, smoulder);
       float pulse = .55 + .45 * sin(vSkin.x * .09 - clock * 7.);
-      tint *= 1. - .6 * min(front, 1.);
-      tint += vec3(.16, .8, 0.) * (front * (.8 + 2.2 * seamGlow) * smoulder + step(0., behind) * seamGlow * pulse * .5 * min(smoulder, 1.));
+      tint *= 1. - .88 * min(front, 1.);
+      tint += vec3(1., .2, .012) * (front * (.55 + 1.9 * seamGlow) * smoulder + step(0., behind) * seamGlow * pulse * .5 * min(smoulder, 1.));
     }
     tint += vec3(1., .1, .03) * hurt * (.25 + 1.4 * rim);
     tint = mix(tint, vec3(2.4), clamp(vInfo.y + .6 * hurt * hurt, 0., 1.));
