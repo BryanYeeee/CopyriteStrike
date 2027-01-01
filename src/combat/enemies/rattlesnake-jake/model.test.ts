@@ -44,7 +44,7 @@ it('bends its neck to meet the back of its skull, however it holds its head', ()
       if (back > 1) expect(p.clone().sub(last).dot(before), `${pitch} ${yaw} at ${back}`).toBeGreaterThan(0);
       before.subVectors(p, last);
       last.copy(p);
-      if (back < 16) expect(p.distanceTo(middle.clone().addScaledVector(way, -back))).toBeLessThan(0.01);
+      if (back < 18) expect(p.distanceTo(middle.clone().addScaledVector(way, -back))).toBeLessThan(0.01);
     }
   }
 });

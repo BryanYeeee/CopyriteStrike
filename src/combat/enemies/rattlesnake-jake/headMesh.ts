@@ -6,14 +6,16 @@ import { type Ring, Sculpt } from '../gnasher/giant/Sculpt';
 
 const HIDE = 0xa98d62, PALE = 0xd6c194, BROW = 0x7d6442, LIP = 0x2a1c13, TOOTH = 0xf2e6c4;
 const GUM = 0xb9655c, MAW = 0x4a1214, TONGUE = 0x1c1013, SOCKET = 0x0b0605, EYE = 0xff4a08, IRIS = 0xffb01e;
-/** How much narrower he is than he was carved, and how big his head is drawn (in `HEAD`s). */
-export const SLIM = 0.84, SKULL = 0.93;
+/** How much narrower, flatter and longer he is than he was carved, and how big his head is drawn (in `HEAD`s). */
+export const SLIM = 0.84, LOW = 0.85, LONG = 1.17, SKULL = 0.93;
+/** The jaw's hinge as carved. */
+const PIN = [0, -0.18, -0.75] as const;
 /** The jaw's hinge. */
-export const HINGE = [0, -0.18, -0.75] as const;
+export const HINGE = [0, PIN[1] * LOW, PIN[2] * LONG] as const;
 /** What the fangs swing on. */
-export const ROOTS = [0, -0.16, 1.34] as const;
+export const ROOTS = [0, -0.16 * LOW, 1.34 * LONG] as const;
 /** The middle of each eye. */
-export const EYES = [[-0.57 * SLIM, 0.68, 1.3], [0.57 * SLIM, 0.68, 1.3]] as const;
+export const EYES = [[-0.57 * SLIM, 0.68 * LOW, 1.3 * LONG], [0.57 * SLIM, 0.68 * LOW, 1.3 * LONG]] as const;
 const spare = new MeshStandardMaterial();
 
 function tag(geometry: BufferGeometry, glow: number, hide: number, metal: number): BufferGeometry {
@@ -121,7 +123,7 @@ export function headGeometry(): BufferGeometry {
     part(1, 0, 0, (s) => both(s, EYE, [[0.64, 0.68, 1.02, 0.05, 0.04], [0.65, 0.68, 1.16, 0.19, 0.145], [0.64, 0.68, 1.36, 0.215, 0.165], [0.6, 0.675, 1.48, 0.165, 0.13], [0.58, 0.67, 1.55, 0.03, 0.02]], 16)),
     part(1, 0, 0, (s) => both(s, IRIS, [[0.64, 0.68, 1.4, 0.165, 0.135], [0.61, 0.68, 1.5, 0.115, 0.1], [0.58, 0.675, 1.57, 0.02, 0.02]], 14)),
     part(0, 0, 0, (s) => both(s, 0x010101, [[0.62, 0.82, 1.44, 0.01, 0.02], [0.61, 0.76, 1.53, 0.026, 0.04], [0.6, 0.675, 1.57, 0.036, 0.04], [0.61, 0.59, 1.53, 0.026, 0.04], [0.62, 0.53, 1.44, 0.01, 0.02]], 6)),
-  ])!.scale(SLIM, 1, 1);
+  ])!.scale(SLIM, LOW, LONG);
 }
 
 /** Long and curved, out of a fleshy sheath. They hang from `ROOTS`, which is the origin. */
@@ -145,7 +147,7 @@ export function jawGeometry(): BufferGeometry {
       s.sweep(MAW, [[0, -0.15, 0.3, 0.12, 0.04], [0, -0.13, 0.9, 0.14, 0.05], [0, -0.14, 1.15, 0.05, 0.03]], 8);
     })),
     part(0, 0, 0.5, (s) => both(s, TOOTH, [[0.26, -0.18, 1.44, 0.05], [0.28, 0.02, 1.48, 0.035], [0.29, 0.18, 1.44, 0.003]], 7)),
-  ])!.translate(-HINGE[0], -HINGE[1], -HINGE[2]).scale(SLIM, 1, 1);
+  ])!.translate(-PIN[0], -PIN[1], -PIN[2]).scale(SLIM, LOW, LONG);
 }
 
 /** Its root is at the origin, so it can flick in and out. */

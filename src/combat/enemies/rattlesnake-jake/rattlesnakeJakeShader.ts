@@ -145,8 +145,8 @@ export const rattlesnakeJakeFragment = `
       n = normalize(n + fine * .38 * (rand3(near) - .5) - fine * seam * .25 * v);
       albedo *= mix(1., (.68 + .62 * rand(near.xy + near.z)) * (1. - .72 * seam), fine);
       // Dark streaks back from the eyes and over the crown.
-      float streak = smoothstep(.17, .05, abs(vSkin.y - .5 + .12 * vSkin.z)) * smoothstep(.6, .1, vSkin.z) * step(.4, abs(vSkin.x));
-      albedo *= 1. - .6 * max(streak, smoothstep(.8, 1.05, vSkin.y) * .6);
+      float streak = smoothstep(.17, .05, abs(vSkin.y - .43 + .1 * vSkin.z)) * smoothstep(.6, .1, vSkin.z) * step(.4, abs(vSkin.x));
+      albedo *= 1. - .6 * max(streak, smoothstep(.68, .9, vSkin.y) * .6);
     }
     albedo *= 1. - .75 * ash;
     vec3 l = vec3(.522, .788, -.326);
