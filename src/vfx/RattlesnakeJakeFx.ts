@@ -5,7 +5,7 @@ import type { GameEvents } from '../core/events';
 import type { Gore } from './Gore';
 
 const SAND = 0xd9b67d, EMBER = 0xff7a1c, FLASH = 0xffc64a, BRASS = 0xc98f35, LEATHER = 0x3a2216, IRON = 0x55565c;
-const SMOKE = 0x3b3431, BLOOD = 0xc3102c, BRIGHT = 0xff3247, SCALE = 0x8a6c40;
+const SMOKE = 0x3b3431, BLOOD = 0xc3102c, BRIGHT = 0xff3247, SCALE = 0x8a6c40, VENOM = 0x8dff1e;
 
 interface Hooks {
   /** Shakes the view (m). */
@@ -89,28 +89,58 @@ export function rattlesnakeJakeFx(gore: Gore, events: EventBus<GameEvents>, hook
         hooks.freeze(0.16);
         shake(0.3, x, z);
         break;
+      case 'wake':
+        // He comes round, and it starts.
+        gore.star(x, y, z, 12);
+        for (const size of [22, 44]) gore.ring(x, y, z, size, VENOM);
+        gore.spray(x, y, z, 0, 9, 0, 50, 14, VENOM, 0.4, 1.2, false);
+        shake(0.2, x, z);
+        break;
+      case 'surge':
+        gore.ring(x, y, z, 6 + index * 2.4, VENOM);
+        gore.spray(x, y + index * 0.8, z, 0, 10, 0, 7, 7, VENOM, 0.36, 0.9, false);
+        gore.spray(x, 0.4, z, 0, 5, 0, 5, 9, SAND, 0.6, 0.9, false);
+        break;
+      case 'armed':
+        // The gun tears itself open into a rocket launcher.
+        gore.star(x, y, z, 20);
+        for (const size of [22, 42, 70]) gore.ring(x, y, z, size, VENOM);
+        gore.spray(x, y, z, 0, 5, 0, 110, 30, VENOM, 0.5, 1.5, false);
+        gore.spray(x, y, z, 0, 8, 0, 34, 18, IRON, 0.6, 1.7, false);
+        hooks.freeze(0.12);
+        shake(0.28, x, z);
+        break;
       case 'rage':
-        for (const size of [30, 60, 95]) gore.ring(x, y, z, size, BRIGHT);
+        gore.star(x, y, z, 18);
+        for (const size of [30, 60, 95]) gore.ring(x, y, z, size, VENOM);
+        gore.ring(x, 0.5, z, 120, SAND);
+        gore.spray(x, 0.5, z, 0, 9, 0, 90, 30, SAND, 0.8, 1.4, false);
         gore.spray(x, y, z, 0, 4, 0, 60, 26, EMBER, 0.45, 1.1, false);
+        hooks.freeze(0.1);
         shake(0.34, x, z);
         break;
       case 'aim':
-        gore.ring(x, y, z, 9, EMBER);
+        gore.ring(x, y, z, 9, index ? VENOM : EMBER);
         break;
       case 'fire':
         gore.star(x, y, z, 8);
-        gore.ring(x, y, z, 14, FLASH);
-        gore.spray(x, y, z, 0, 2, 0, 30, 20, FLASH, 0.4, 0.5, false);
+        gore.ring(x, y, z, 14, index ? VENOM : FLASH);
+        gore.spray(x, y, z, 0, 2, 0, 30, 20, index ? VENOM : FLASH, 0.4, 0.5, false);
         gore.spray(x, y, z, 0, 4, 0, 18, 7, SMOKE, 0.9, 1.4, false);
         shake(0.1, x, z);
         break;
       case 'blast':
         gore.star(x, y, z, 9);
-        gore.ring(x, Math.max(0.4, y), z, 20, EMBER);
+        gore.ring(x, Math.max(0.4, y), z, 20, index ? VENOM : EMBER);
         gore.spray(x, y, z, 0, 11, 0, 46, 17, SAND, 0.65, 1.3, false);
-        gore.spray(x, y, z, 0, 7, 0, 40, 21, EMBER, 0.42, 0.7, false);
+        gore.spray(x, y, z, 0, 7, 0, 40, 21, index ? VENOM : EMBER, 0.42, 0.7, false);
         gore.spray(x, y, z, 0, 7, 0, 16, 8, SMOKE, 1, 1.6, false);
         shake(0.2, x, z);
+        break;
+      case 'loose':
+        // It has stopped steering: now is the time to step aside.
+        gore.star(x, y, z, 4);
+        gore.ring(x, y, z, 13, 0xff2a10);
         break;
       case 'gun':
         gore.star(x, y, z, 13);

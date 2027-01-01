@@ -11,6 +11,7 @@ import { mulberry32 } from '../../../world/levelKit';
 import type { Combatant } from '../../types';
 import { BELTS, LENGTH, STALK } from './anatomy';
 import { DYING, RattlesnakeJake } from './RattlesnakeJake';
+import { Shells } from './Shells';
 
 beforeAll(async () => { await RAPIER.init(); });
 
@@ -157,8 +158,8 @@ it('shells the player from his tail after a warning, and the blast is felt', () 
   let warned = 0;
   sim.events.on('jake:moment', ({ kind }) => { if (kind === 'fire') expect(told.aim).toBe(++warned); });
   sim.run(30, tick);
-  expect(told.fire).toBeGreaterThan(2);
-  expect(told.fire).toBeLessThan(7);
+  expect(told.fire).toBeGreaterThan(4);
+  expect(told.fire).toBeLessThan(16);
   expect(told.blast).toBeGreaterThan(1);
   expect(hits).toContain('jake.shell');
   expect(jake.gun.muzzle(at).y).toBeGreaterThan(15);
@@ -182,7 +183,7 @@ it('loses his temper once the belts are gone: faster, with more shots and more c
   }
   expect(angry.told.rage).toBe(1);
   expect(top).toBeGreaterThan(calm.tuning.speed * 1.3);
-  expect(angry.told.fire!).toBeGreaterThan(calm.told.fire! * 1.8);
+  expect(angry.told.fire!).toBeGreaterThan(calm.told.fire! * 1.15);
   expect(angry.told.rush!).toBeGreaterThan(calm.told.rush ?? 0);
 }, 20000);
 
@@ -202,6 +203,70 @@ it('lets the tail gun be broken, but only once the belts are, and then it never 
   sim.run(12, tick);
   expect(told.fire ?? 0).toBe(fired);
 }, 20000);
+
+it('changes in full view once he comes round: a surge runs down to the gun and remakes it, then he charges', () => {
+  const s = setup(4), { sim, jake, told, tick, tuning } = s;
+  sim.run(20, tick);
+  breakBelts(s);
+  expect(jake.phase).toBe('stunned');
+  expect(jake.status()!.changing).toBe(true);
+  sim.run(tuning.staggerTime + 0.1, tick);
+  expect(jake.phase).toBe('enrage');
+  expect(told.wake).toBe(1);
+  expect(jake.armed).toBe(false);
+  const fired = told.fire ?? 0;
+  sim.run(tuning.rageTime * 0.5, tick);
+  expect(jake.speed).toBe(0);
+  sim.run(tuning.rageTime * 0.5, tick);
+  expect(told.surge).toBeGreaterThan(30);
+  expect(told.armed).toBe(1);
+  expect(told.rage).toBe(1);
+  expect(told.fire ?? 0).toBe(fired);
+  expect(jake.status()).toMatchObject({ changing: false, enraged: true });
+}, 20000);
+
+it('shoots 1.5 times as often in his rage as before it', () => {
+  const { tuning, jake, sim, told, tick, ...rest } = setup(5);
+  tuning.rushEvery = 999;
+  sim.run(20, tick);
+  const count = (seconds: number) => {
+    const from = told.fire ?? 0;
+    sim.run(seconds, tick);
+    return (told.fire ?? 0) - from;
+  };
+  const calm = count(16);
+  breakBelts({ tuning, jake, sim, told, tick, ...rest });
+  sim.run(tuning.staggerTime + tuning.rageTime + 1, tick);
+  expect(calm).toBeGreaterThanOrEqual(7);
+  expect(Math.abs(count(16) / calm - 1.5)).toBeLessThan(0.2);
+}, 20000);
+
+/** One rocket from high up, at someone `far` off moving at `before`, then at `after` once it stops steering. */
+function rocket(far: number, before: number, after: number): number {
+  const tuning = registerCommonSections(new TuningStore(), { debugUrl: false }).jake;
+  const { physics, combat } = createSim({ level: { ...testLevel([], SPAWN), solids: [] } });
+  const victim = { position: new Vector3(0, 0, -far), velocity: new Vector3(before, 0, 0), radius: 0.4, height: 2 } as unknown as Combatant;
+  let hurt = 0, loose = Infinity, burst = false;
+  combat.dealHit = (_, { damage }) => { hurt = damage; return undefined as never; };
+  const shells = new Shells(physics, combat, tuning, 'gun', () => { burst = true; }, () => { loose = 0; });
+  shells.fire(new Vector3(0, 55, 0), new Vector3(0, 0.6, -1).normalize(), true);
+  for (let i = 0; i < 600 && !burst; i++) {
+    loose += SIM_DT;
+    if (loose > 0.25 && loose < 10) victim.velocity.x = after;
+    victim.position.addScaledVector(victim.velocity, SIM_DT);
+    shells.tick(SIM_DT, victim);
+  }
+  expect(burst).toBe(true);
+  return hurt;
+}
+
+it('homes in on anyone who stands still or runs straight on, but not on one who turns when it stops steering', () => {
+  for (const far of [0, 30, 60, 100, 160]) {
+    expect(rocket(far, 0, 0), `still at ${far}`).toBeGreaterThan(15);
+    expect(rocket(far, 13, 13), `running at ${far}`).toBeGreaterThan(12);
+    expect(rocket(far, 13, -13), `turning at ${far}`).toBe(0);
+  }
+});
 
 it('can be ridden: standing still on his back, you stay there', () => {
   for (const [seed, back] of [[1, 90], [2, 160], [3, 240]] as const) {

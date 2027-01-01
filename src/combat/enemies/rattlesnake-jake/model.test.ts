@@ -2,8 +2,8 @@ import type { BufferGeometry } from 'three';
 import { expect, it } from 'vitest';
 import { BELTS, BODY, FLAT, FOOT, FOOTPRINT, HEAD, LENGTH, radiusAt, ROUND, stalkUp, STALK } from './anatomy';
 import { bodyGeometry, shadowGeometry, slice } from './bodyMesh';
-import { barrelGeometry, gunGeometry, hatGeometry, shellGeometry } from './gearMesh';
-import { headGeometry, jawGeometry, tongueGeometry } from './headMesh';
+import { barrelGeometry, gunGeometry, hatGeometry, launcherGeometry, rocketGeometry, shellGeometry } from './gearMesh';
+import { fangGeometry, headGeometry, jawGeometry, tongueGeometry } from './headMesh';
 
 it('is a third of the arena wall long, three M-Men in radius and four across the cheek', () => {
   expect(LENGTH).toBeCloseTo(428.7, 0);
@@ -28,7 +28,7 @@ it('is the same shape to look at as it is to stand on', () => {
 it('builds sound meshes', () => {
   const meshes: [string, BufferGeometry][] = [
     ['body', bodyGeometry()], ['shadow', shadowGeometry()], ['head', headGeometry()], ['jaw', jawGeometry()], ['tongue', tongueGeometry()],
-    ['hat', hatGeometry()], ['gun', gunGeometry()], ['barrels', barrelGeometry()], ['shell', shellGeometry()],
+    ['hat', hatGeometry()], ['gun', gunGeometry()], ['barrels', barrelGeometry()], ['shell', shellGeometry()], ['fangs', fangGeometry()], ['launcher', launcherGeometry()], ['rocket', rocketGeometry()],
   ];
   for (const [name, geometry] of meshes) {
     for (const [key, attribute] of Object.entries(geometry.attributes)) {

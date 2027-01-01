@@ -7,8 +7,9 @@ import type { GameEvents } from '../../../core/events';
 import { clamp, damp } from '../../../core/math';
 import type { PhysicsWorld } from '../../../physics/PhysicsWorld';
 import type { CombatWorld } from '../../CombatWorld';
-import type { Combatant, HitSpec } from '../../types';
+import type { Combatant } from '../../types';
 import { BELTS, GUN, GUN_RADIUS, HEAD, LENGTH, STALK } from './anatomy';
+import { Bite } from './Bite';
 import { Crawl } from './Crawl';
 import { Hide } from './Hide';
 import { RattlesnakeJakePart } from './RattlesnakeJakePart';
@@ -17,7 +18,7 @@ import { Spine } from './Spine';
 import { TailGun } from './TailGun';
 import type { RattlesnakeJakeTuning } from './tuning';
 
-export type RattlesnakeJakePhase = 'erupt' | 'slither' | 'stalk' | 'warn' | 'rush' | 'recover' | 'stunned' | 'dead';
+export type RattlesnakeJakePhase = 'erupt' | 'slither' | 'stalk' | 'warn' | 'rush' | 'recover' | 'stunned' | 'enrage' | 'dead';
 type Moment = GameEvents['jake:moment']['kind'];
 
 /** A rush starts from at least this far off (m), and carries on this far past the player. */
@@ -30,7 +31,9 @@ const STRETCH = 58, RECKLESS = 34;
 export const DYING = 3.4;
 /** How far back from its tip the raised tail can be hit (m). */
 const POST = STALK * 0.35;
-const _head = new Vector3(), _way = new Vector3(), _at = new Vector3(), _dir = new Vector3();
+/** While he changes: when the surge from his head reaches the gun (share of the time), and how often it shows (m). */
+const ARMED = 0.62, SURGE = 12;
+const _at = new Vector3();
 
 export class RattlesnakeJake {
   readonly spine = new Spine();
@@ -46,20 +49,22 @@ export class RattlesnakeJake {
   /** How wide his mouth is, 0–1. */
   gape = 0;
   beltsLeft = BELTS.length;
+  /** How far he has changed into what he is once the belts are gone, 0–1. */
+  change = 0;
   /** What he has his eyes on. */
   readonly watched = new Vector3();
   private readonly parts = [...this.belts, this.tail, this.head];
-  private readonly bar = { name: 'Rattlesnake Jake', belts: BELTS.map(() => 1), head: 1, gun: 1, shielded: true };
+  private readonly bar = { name: 'Rattlesnake Jake', belts: BELTS.map(() => 1), head: 1, gun: 1, shielded: true, changing: false, enraged: false };
   private untilRush = 0;
   private stun = 0;
   private crashed = false;
-  private bitten = 0;
+  private surged = 0;
   private sinceBlock = 1;
   private sinceDust = 0;
   private burst = 0;
   private readonly crawl: Crawl;
   private readonly hide: Hide;
-  private readonly bite: HitSpec = { damage: 0, baseKnockback: 0, knockbackGrowth: 8, launchAngle: 40 };
+  private readonly bite: Bite;
 
   constructor(
     private readonly combat: CombatWorld,
@@ -70,16 +75,21 @@ export class RattlesnakeJake {
   ) {
     this.crawl = new Crawl(this.spine, tuning, random);
     this.hide = new Hide(physics, this.spine);
-    this.shells = new Shells(physics, combat, tuning, this.tail.id, ({ x, y, z }) => {
-      this.tell('blast', x, y, z);
-      events.emit('combat:explosion', { x, y, z, radius: tuning.blastRadius, lightColor: 0xff8a2a });
-    });
-    this.gun = new TailGun(this.spine, this.shells, tuning, (kind, { x, y, z }) => this.tell(kind, x, y, z));
+    this.shells = new Shells(physics, combat, tuning, this.tail.id, ({ x, y, z }, homing) => {
+      this.tell('blast', x, y, z, Number(homing));
+      events.emit('combat:explosion', { x, y, z, radius: tuning.blastRadius, lightColor: homing ? 0x9dff2a : 0xff8a2a });
+    }, ({ x, y, z }) => this.tell('loose', x, y, z));
+    this.bite = new Bite(combat, this.spine, tuning, this.head.id, ({ x, y, z }) => this.tell('bite', x, y, z));
+    this.gun = new TailGun(this.spine, this.shells, tuning, (kind, { x, y, z }) => this.tell(kind, x, y, z, Number(this.enraged)));
   }
 
   /** What is left of him once he starts to burst (m behind the head). */
   get end(): number { return this.phase === 'dead' ? LENGTH * (1 - clamp(this.time / DYING, 0, 1)) : LENGTH; }
   get enraged(): boolean { return this.beltsLeft === 0; }
+  /** How far down him the surge has got while he changes (m behind the head). */
+  get surge(): number { return (this.change / ARMED) * LENGTH; }
+  /** The gun has become a rocket launcher. */
+  get armed(): boolean { return this.change >= ARMED && !this.gun.broken; }
   get speed(): number { return this.crawl.speed; }
   /** The player is standing on him. */
   get ridden(): boolean { return this.hide.ridden; }
@@ -92,6 +102,8 @@ export class RattlesnakeJake {
     bar.head = this.head.left;
     bar.gun = this.gun.broken ? 0 : this.tail.left;
     bar.shielded = this.head.shielded;
+    bar.changing = this.phase === 'stunned' || this.phase === 'enrage';
+    bar.enraged = this.change >= 1;
     return bar;
   }
 
@@ -104,6 +116,7 @@ export class RattlesnakeJake {
     this.gun.reset();
     this.shells.clear();
     this.beltsLeft = BELTS.length;
+    this.change = this.surged = 0;
     this.untilRush = this.tuning.rushEvery;
     this.gape = 1;
     this.crashed = false;
@@ -136,7 +149,7 @@ export class RattlesnakeJake {
     this.spine.girth = this.tuning.girth;
     this.time += dt;
     this.sinceBlock += dt;
-    this.bitten -= dt;
+    this.bite.wait -= dt;
     this.watched.copy(player.position).y += player.height * 0.6;
     this.crawl.weave.setGiant(giant);
     this.checkParts(dt);
@@ -144,11 +157,14 @@ export class RattlesnakeJake {
     this.move(dt, player);
     this.spine.trail.settle(dt);
     const { phase } = this;
-    this.gun.tick(dt, player, this.enraged, phase === 'erupt' || phase === 'stunned' || phase === 'dead');
+    this.gun.tick(dt, player, this.enraged, phase === 'erupt' || phase === 'stunned' || phase === 'enrage' || phase === 'dead');
     this.shells.tick(dt, player);
     this.placeParts();
     if (phase === 'dead') this.fallApart();
-    else this.strike(player);
+    else if (this.crawl.speed >= 3 && phase !== 'stunned' && phase !== 'enrage' && (phase === 'rush' || !this.hide.ridden)) {
+      // His own rider is safe from everything but the fangs.
+      this.bite.tryHit(player, phase === 'rush');
+    }
     if (!this.alive) return;
     this.hide.lay(player, this.end);
     this.hide.touch(dt, player, this.end, move);
@@ -253,18 +269,41 @@ export class RattlesnakeJake {
         if (crawl.run <= 0) this.rest(0.8);
         break;
       case 'stunned':
+        if (this.time < this.stun) break;
+        this.begin('enrage');
+        this.spine.at(0, _at);
+        this.tell('wake', _at.x, _at.y, _at.z);
+        break;
+      case 'enrage':
+        this.transform();
+        break;
       case 'recover':
         if (this.time < this.stun) break;
-        // The first thing he does in a rage is charge.
-        this.untilRush = this.phase === 'stunned' ? 0.6 : this.rushGap;
-        if (this.phase === 'stunned') {
-          this.spine.at(0, _at);
-          this.tell('rage', _at.x, _at.y, _at.z);
-        }
+        this.untilRush = this.rushGap;
         this.begin('slither');
         break;
       case 'dead':
     }
+  }
+
+  /** A surge runs from his head down to the gun and remakes it; then he roars, and charges. */
+  private transform(): void {
+    const was = this.armed;
+    this.change = clamp(this.time / this.tuning.rageTime, 0, 1);
+    while (this.surged < Math.min(this.surge, LENGTH)) {
+      this.surged += SURGE;
+      this.spine.at(Math.min(this.surged, LENGTH), _at);
+      this.tell('surge', _at.x, _at.y, _at.z, this.spine.radius(this.surged));
+    }
+    if (this.armed && !was) {
+      this.gun.muzzle(_at);
+      this.tell('armed', _at.x, _at.y, _at.z);
+    }
+    if (this.change < 1) return;
+    this.untilRush = 0.6;
+    this.spine.at(0, _at);
+    this.tell('rage', _at.x, _at.y, _at.z);
+    this.begin('slither');
   }
 
   private rest(seconds: number): void {
@@ -277,18 +316,18 @@ export class RattlesnakeJake {
   private move(dt: number, player: Combatant): void {
     const { phase, spine, crawl, tuning } = this;
     // Only his belts going off ever stops him dead.
-    const pace = phase === 'stunned' || phase === 'dead' ? 0 : phase === 'warn' ? 0.7
+    const pace = phase === 'stunned' || phase === 'enrage' || phase === 'dead' ? 0 : phase === 'warn' ? 0.7
       : phase === 'recover' ? (this.crashed ? 0.5 : 0.95) : 1;
     if (crawl.step(dt, phase, pace, this.enraged ? tuning.rageSpeed : 1, player)) {
       this.rest(tuning.crashTime);
       this.crashed = true;
       this.tell('crash', crawl.x - Math.sin(crawl.yaw) * HEAD, 5, crawl.z - Math.cos(crawl.yaw) * HEAD);
     }
-    const rear = phase === 'warn' ? 0.85 : phase === 'rush' ? crawl.lunge(player) : phase === 'stunned' || phase === 'dead' ? -0.12
+    const rear = phase === 'enrage' ? 1.15 : phase === 'warn' ? 0.85 : phase === 'rush' ? crawl.lunge(player) : phase === 'stunned' || phase === 'dead' ? -0.12
       : phase === 'recover' ? 0 : phase === 'stalk' ? 0.16 : 0.08;
-    spine.now.rear = damp(spine.now.rear, rear, phase === 'warn' ? 4 : phase === 'rush' ? 8 : 2.5, dt);
-    const gape = phase === 'warn' || phase === 'erupt' ? 1 : phase === 'rush' ? (this.bitten > 0 ? 0.05 : 1)
-      : phase === 'stunned' ? 0.4 : phase === 'dead' ? 0.8 : phase === 'stalk' ? 0.35 : this.enraged ? 0.3 : 0.12;
+    spine.now.rear = damp(spine.now.rear, rear, phase === 'warn' || phase === 'enrage' ? 4 : phase === 'rush' ? 8 : 2.5, dt);
+    const gape = phase === 'enrage' ? clamp(this.change * 5 - 0.4, 0.1, 1) : phase === 'warn' || phase === 'erupt' ? 1 : phase === 'rush' ? (this.bite.wait > 0 ? 0.05 : 1)
+      : phase === 'stunned' ? 0.4 : phase === 'dead' ? 0.8 : phase === 'stalk' ? (this.enraged ? 0.5 : 0) : this.enraged ? 0.3 : 0;
     this.gape = damp(this.gape, gape, phase === 'rush' ? 24 : 7, dt);
   }
 
@@ -306,27 +345,6 @@ export class RattlesnakeJake {
     spine.at(LENGTH, _at);
     const top = _at.y + this.gun.way.y * GUN * girth * 0.5;
     this.tail.place((x + _at.x) / 2, Math.max(y, top), (z + _at.z) / 2, GUN_RADIUS * girth * 1.8, yaw, y > 0 ? 0 : y);
-  }
-
-  /** The bite, or a bump from a head that is only passing by. */
-  private strike(player: Combatant): void {
-    if (this.bitten > 0 || this.crawl.speed < 3 || this.phase === 'stunned') return;
-    const t = this.tuning, rushing = this.phase === 'rush';
-    // His own rider is safe from everything but the fangs.
-    if (this.hide.ridden && !rushing) return;
-    this.spine.at(0, _head);
-    this.spine.heading(0, _way);
-    const { position: p, radius, height } = player;
-    if (rushing) _head.addScaledVector(_way, HEAD * t.girth * 0.55);
-    _at.set(p.x, clamp(_head.y, p.y + radius, p.y + height - radius), p.z);
-    if (_at.distanceTo(_head) > HEAD * t.girth * 0.74 + radius) return;
-    this.bitten = rushing ? 1.4 : 1;
-    // Knocked along with a rush, out of the way of anything slower.
-    _dir.subVectors(_at, _head).setY(0).normalize().addScaledVector(_way, rushing ? 1.3 : 0.4).setY(0);
-    this.bite.damage = rushing ? t.biteDamage : t.nudgeDamage;
-    this.bite.baseKnockback = rushing ? t.biteKnockback : 15;
-    this.combat.dealHit(player, this.bite, _dir.normalize(), this.head.id, rushing ? 'jake.bite' : 'jake.bump', _at);
-    if (rushing) this.tell('bite', _at.x, _at.y, _at.z);
   }
 
   /** Bursts from the tail up. */

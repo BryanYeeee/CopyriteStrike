@@ -96,3 +96,43 @@
     transform: scale(1.09, 1.7);
   }
 }
+
+/* He is turning: the whole bar throbs, then comes up in venom green. */
+.gh-changing {
+  background: rgb(36 70 6 / 0.72);
+  animation: gh-boss-changing 0.42s ease-in-out infinite alternate;
+}
+
+.gh-changing span {
+  color: #b8ff5c;
+  font-size: 15px;
+}
+
+.gh-enraged {
+  outline: 2px solid #8dff1e;
+  animation: gh-boss-enraged 0.7s ease-out;
+}
+
+.gh-enraged b {
+  color: #b8ff5c;
+  font-size: 17px;
+  letter-spacing: 0.14em;
+}
+
+.gh-enraged .gh-boss-gun i {
+  background: #8dff1e;
+}
+
+@keyframes gh-boss-changing {
+  to {
+    transform: scale(1.06);
+    background: rgb(74 140 10 / 0.8);
+  }
+}
+
+@keyframes gh-boss-enraged {
+  0% {
+    transform: scale(1.5);
+    filter: brightness(2.4);
+  }
+}

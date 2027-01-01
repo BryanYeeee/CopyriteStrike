@@ -58,11 +58,12 @@ export interface GameEvents {
   /** How many died this tick. */
   'gnasher:kills': { count: number };
   /**
-   * What Rattlesnake Jake did. `index` is the belt for `belt`, a radius (m) for `burst` and a speed for `sand`.
+   * What Rattlesnake Jake did. `index` is the belt for `belt`, a radius (m) for `burst` and `surge`,
+   * a speed for `sand`, and 1 for a rocket rather than a shell.
    */
   'jake:moment': {
     kind: 'erupt' | 'warn' | 'rush' | 'bite' | 'crash' | 'block' | 'belt' | 'aura' | 'rage' | 'death' | 'burst' | 'gone' | 'sand'
-      | 'aim' | 'fire' | 'blast' | 'clang' | 'gun';
+      | 'aim' | 'fire' | 'blast' | 'clang' | 'gun' | 'wake' | 'surge' | 'armed' | 'loose';
     x: number; y: number; z: number; index: number;
   };
   'training:resetDummy': void;

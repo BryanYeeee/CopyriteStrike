@@ -6,7 +6,7 @@ import { BELTS, HEAD } from './anatomy';
 import { bodyGeometry, shadowGeometry } from './bodyMesh';
 import { hatGeometry } from './gearMesh';
 import { GunView } from './GunView';
-import { EYES, headGeometry, HINGE, jawGeometry, tongueGeometry } from './headMesh';
+import { EYES, fangGeometry, headGeometry, HINGE, jawGeometry, ROOTS, tongueGeometry } from './headMesh';
 import { DYING, type RattlesnakeJake } from './RattlesnakeJake';
 import {
   auraFragment, auraVertex, bodyVertex, glareFragment, glareVertex, rattlesnakeJakeFragment, rigidVertex, SAMPLES, shadowFragment, shadowVertex,
@@ -25,6 +25,7 @@ export class RattlesnakeJakeView {
   private readonly spine = spineTexture();
   private readonly shared = {
     night: { value: 0 }, clock: { value: 0 }, hurt: { value: 0 }, fury: { value: 0 }, heat: { value: 1 }, ash: { value: 0 },
+    venom: { value: 0 }, surge: { value: 0 }, smoulder: { value: 0 },
     power: { value: 1 }, end: { value: 0 }, spine: { value: this.spine }, belts: { value: BELTS.map(() => new T.Vector3(1, 0, 1)) },
   };
   private readonly rigid = new T.ShaderMaterial({
@@ -34,6 +35,7 @@ export class RattlesnakeJakeView {
   });
   private readonly head = new T.Group();
   private readonly jaw = new T.Mesh(jawGeometry(), this.rigid);
+  private readonly fangs = new T.Mesh(fangGeometry(), this.rigid);
   private readonly tongue = new T.Mesh(tongueGeometry(), this.rigid);
   private readonly glare = { size: { value: 1 }, strength: { value: 1 } };
   private readonly aura = new T.Mesh(new T.IcosahedronGeometry(1, 5), new T.ShaderMaterial({
@@ -58,18 +60,19 @@ export class RattlesnakeJakeView {
       uniforms: this.shared,
     }));
     this.jaw.position.set(...HINGE);
+    this.fangs.position.set(...ROOTS);
     this.tongue.position.set(0, -0.08, 0.3);
     const hat = new T.Mesh(hatGeometry(), this.rigid);
-    hat.position.set(0, 0.81, -0.22);
+    hat.position.set(0, 0.68, -0.2);
     hat.rotation.set(0.05, 0, -0.05);
-    this.head.add(new T.Mesh(headGeometry(), this.rigid), this.jaw, this.tongue, hat);
+    this.head.add(new T.Mesh(headGeometry(), this.rigid), this.jaw, this.fangs, this.tongue, hat);
     const disc = new T.PlaneGeometry(2, 2), burn = new T.ShaderMaterial({
       vertexShader: glareVertex, fragmentShader: glareFragment, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
       uniforms: this.glare,
     });
     for (const [x, y, z] of EYES) {
       const eye = new T.Mesh(disc, burn);
-      eye.position.set(x * 1.05, y, z + 0.2);
+      eye.position.set(x * 1.08, y, z + 0.16);
       eye.renderOrder = 2;
       this.head.add(eye);
     }
@@ -100,7 +103,9 @@ export class RattlesnakeJakeView {
     }
     this.spine.needsUpdate = true;
     const dying = phase === 'dead' ? Math.min(1, jake.time / DYING) : 0;
-    const hunting = phase === 'warn' || phase === 'rush';
+    const hunting = phase === 'warn' || phase === 'rush' || phase === 'enrage';
+    shared.surge.value = jake.surge;
+    shared.smoulder.value = phase === 'enrage' ? 1.6 : damp(shared.smoulder.value, jake.change < 1 ? 0 : 0.7, 2, dt);
     shared.night.value = Number(night);
     shared.clock.value += dt;
     shared.end.value = jake.end;
@@ -127,15 +132,26 @@ export class RattlesnakeJakeView {
     head.rotateX(this.nod);
     if (phase === 'stunned') head.rotateZ(0.12 * Math.sin(jake.time * 5) * Math.exp(-jake.time * 0.4));
     if (phase === 'warn') head.rotateX(0.08 + 0.02 * Math.sin(jake.time * 46));
+    if (phase === 'enrage') {
+      // He throws his head back and shakes with it.
+      head.rotateX(-0.35 * Math.sin(Math.PI * Math.min(1, jake.change * 1.1)) + 0.03 * Math.sin(jake.time * 52));
+      head.rotateZ(0.07 * Math.sin(jake.time * 37) * jake.change);
+    }
     head.visible = phase !== 'dead' || jake.time < DYING - 0.05;
-    this.jaw.rotation.x = 0.9 * jake.gape;
+    const shut = (1 - Math.min(1, jake.gape * 4)) * Number(phase !== 'dead');
+    this.jaw.rotation.x = 0.93 * jake.gape - 0.035 * shut;
+    this.jaw.position.y = HINGE[1] + 0.13 * shut;
     // The upper jaw lifts too, so the fangs swing forward.
     head.rotateX(-0.5 * jake.gape * (phase === 'warn' ? 0.7 : 1));
+    // Folded flat along the roof of his mouth until he opens it.
+    const bared = T.MathUtils.smoothstep(jake.gape, 0.08, 0.6);
+    this.fangs.rotation.x = 1.42 * (1 - bared);
+    this.fangs.scale.setScalar(0.72 + 0.28 * bared);
     const flick = Math.max(0, Math.sin(shared.clock.value * 1.7)) ** 6;
     this.tongue.scale.z = 0.25 + Math.max(0.65 * jake.gape, flick);
     this.tongue.rotation.x = 0.1 + 0.55 * jake.gape + 0.14 * Math.sin(shared.clock.value * 23) * Math.max(flick, jake.gape);
     const alight = phase === 'dead' ? 1 - dying : phase === 'stunned' ? 0.4 : 1;
-    this.glare.strength.value = alight * (0.75 + 0.75 * shared.fury.value) * (0.92 + 0.08 * Math.sin(shared.clock.value * 9));
+    this.glare.strength.value = alight * (1 + 1.3 * Number(phase === 'enrage') * jake.change) * (0.75 + 0.75 * shared.fury.value) * (0.92 + 0.08 * Math.sin(shared.clock.value * 9));
     this.glare.size.value = HEAD * spine.girth * (0.5 + 0.28 * shared.fury.value);
 
     // His shield.
@@ -146,6 +162,6 @@ export class RattlesnakeJakeView {
     this.aura.quaternion.copy(head.quaternion);
     this.aura.position.copy(head.position).addScaledVector(_way, HEAD * spine.girth * 0.05).addScaledVector(_up, HEAD * spine.girth * 0.3);
     this.aura.scale.set(2.1, 1.65, 2.5).multiplyScalar(HEAD * spine.girth);
-    this.gun.update(jake, alpha, dt);
+    this.gun.update(jake, jake.shells.size, alpha, dt);
   }
 }

@@ -78,7 +78,7 @@ export const rigidVertex = `
 
 export const rattlesnakeJakeFragment = `
   ${varyings}
-  uniform float night, clock, hurt, fury, heat, ash;
+  uniform float night, clock, hurt, fury, heat, ash, venom, surge, smoulder;
   float rand(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
   vec3 rand3(vec3 p) {
     return fract(sin(vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)))) * 43758.5);
@@ -89,6 +89,7 @@ export const rattlesnakeJakeFragment = `
     vec3 v = normalize(cameraPosition - vAt);
     vec3 albedo = vTint * (1. - .85 * vInfo.x);
     float gloss = mix(20., 55., vInfo.w), shine = mix(.22, 1.1, vInfo.w);
+    float seamGlow = 0.;
     if (vInfo.z > .75) {
       // Big keeled scales down the back and sides, broad pale plates across the belly.
       float angle = vSkin.y, belly = smoothstep(2.25, 2.5, abs(angle));
@@ -127,6 +128,7 @@ export const rattlesnakeJakeFragment = `
       // Worn pale along the free edge, dark in the joints.
       albedo *= mix(1., (.74 + .5 * each) * (1. + .35 * smoothstep(.6, .92, edge) * over), fine);
       albedo *= mix(1., mix(1., .2, groove), fine * (1. - belly));
+      seamGlow = mix(.25, groove, fine) * (1. - belly);
       albedo = mix(albedo, vec3(.68, .58, .4) * (1. - .55 * smoothstep(.82, 1., plate) * fine), belly);
     } else if (vInfo.z > .25) {
       // Pebbled scales over his face: the nearest of a scatter of points.
@@ -157,7 +159,14 @@ export const rattlesnakeJakeFragment = `
     vec3 tint = albedo * (sky * low + 1.5 * sun) + vec3(1., .93, .85) * (shine * spec * (1. - ash) + .1 * rim);
     tint *= mix(vec3(1.), vec3(.34, .44, .66), night);
     float beat = .85 + .15 * sin(clock * 6.);
-    tint += vTint * vInfo.x * beat * (1. + 1.1 * fury) * heat;
+    tint += mix(vTint, vec3(.13, .6, 0.), venom) * vInfo.x * beat * (1. + 1.1 * fury) * heat;
+    if (vInfo.z > .75) {
+      // The surge that remakes him: a bright front running down to the gun, and seams that go on glowing behind it.
+      float behind = surge - vSkin.x, front = exp(-abs(behind) / (behind > 0. ? 26. : 5.)) * step(.001, smoulder);
+      float pulse = .55 + .45 * sin(vSkin.x * .09 - clock * 7.);
+      tint *= 1. - .6 * min(front, 1.);
+      tint += vec3(.16, .8, 0.) * (front * (.8 + 2.2 * seamGlow) * smoulder + step(0., behind) * seamGlow * pulse * .5 * min(smoulder, 1.));
+    }
     tint += vec3(1., .1, .03) * hurt * (.25 + 1.4 * rim);
     tint = mix(tint, vec3(2.4), clamp(vInfo.y + .6 * hurt * hurt, 0., 1.));
     gl_FragColor = vec4(tint, 1.);
@@ -241,6 +250,15 @@ export const glareVertex = `
     // Toward the camera a little, so his own brow doesn't slice it.
     p.xyz *= 1. - 2.2 / max(length(p.xyz), 4.);
     gl_Position = projectionMatrix * p;
+  }
+`;
+/** A soft round glow, on the same disc. */
+export const haloFragment = `
+  varying vec2 vUv2;
+  uniform vec3 color;
+  uniform float strength;
+  void main() {
+    gl_FragColor = vec4(color, strength * pow(max(0., 1. - length(vUv2)), 1.8));
   }
 `;
 export const glareFragment = `

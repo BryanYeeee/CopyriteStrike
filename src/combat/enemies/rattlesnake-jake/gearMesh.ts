@@ -1,5 +1,5 @@
 // What Rattlesnake Jake wears: the hat, in head units with its brim at the origin; the tail gun, in metres
-// along +Z from the end of his tail; and the shells it fires.
+// along +Z from the end of his tail, and what grows on it in his rage; and what it fires.
 import { type BufferGeometry, Color } from 'three';
 import { GUN, GUN_RADIUS } from './anatomy';
 import { circle, MeshKit, type P, type Stuff } from './MeshKit';
@@ -8,7 +8,7 @@ const felt: Stuff = { color: new Color(0x1f1a19) }, worn: Stuff = { color: new C
 const band: Stuff = { color: new Color(0x5a3c24) }, lace: Stuff = { color: new Color(0xa98a5c) };
 const steel: Stuff = { color: new Color(0x5a5b60), metal: 1 }, bright: Stuff = { color: new Color(0x9a9a98), metal: 1 };
 const black: Stuff = { color: new Color(0x17171a), metal: 1 }, rust: Stuff = { color: new Color(0x4d3a2c), metal: 0.6 };
-const hot: Stuff = { color: new Color(0xff5a10), glow: 1 };
+const hot: Stuff = { color: new Color(0xff5a10), glow: 1 }, venom: Stuff = { color: new Color(0x8dff1e), glow: 1 };
 
 /** Flat, black and wide-brimmed, a little battered, with a laced band. */
 export function hatGeometry(): BufferGeometry {
@@ -92,5 +92,56 @@ export function shellGeometry(): BufferGeometry {
   kit.skin([circle(0.8, -1.5, sides), circle(1, -1.3, sides), circle(1, 0.2, sides)], brass);
   kit.skin([circle(1.05, 0.2, sides), circle(1.05, 0.45, sides)], black);
   kit.skin([circle(0.96, 0.45, sides), circle(0.78, 1.25, sides), circle(0.4, 1.95, sides), circle(0.04, 2.25, sides)], { color: new Color(0xff5a10), glow: 0.8, metal: 1 });
+  return kit.build();
+}
+
+/** What breaks out of the gun when he is enraged: launch tubes round its middle and fangs round its mouth. */
+export function launcherGeometry(): BufferGeometry {
+  const kit = new MeshKit(), count = 5;
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2 + 0.3, out: P = [Math.cos(a), Math.sin(a), 0];
+    const at = (radius: number, z: number, off: number): P[] => circle(radius, z, 12, a, out[0] * off, out[1] * off);
+    // Each tube leans out from the gun and is full of venom.
+    kit.skin([at(0.7, 3, 2.9), at(1.25, 4.2, 3.5), at(1.25, 13.4, 3.7), at(1.5, 13.6, 3.7), at(1.5, 15, 3.75), at(1.05, 15, 3.75)], black);
+    kit.skin([at(1.05, 15, 3.75), at(0.95, 13.8, 3.75)], black);
+    kit.cap(at(0.95, 13.8, 3.75), venom);
+    for (const z of [5.4, 8.2, 11]) kit.skin([at(1.3, z, 3.6), at(1.36, z + 0.15, 3.6), at(1.36, z + 0.75, 3.6), at(1.3, z + 0.9, 3.6)], venom);
+    // A spine between each pair of tubes, and a fang curling in over the barrels.
+    const b = a + Math.PI / count, side: P = [-Math.sin(b), Math.cos(b), 0];
+    const p = (d: number, z: number, w: number): P => [Math.cos(b) * d + side[0] * w, Math.sin(b) * d + side[1] * w, z];
+    blade(kit, [p(2.3, 1, -0.4), p(2.3, 1, 0.4), p(5.2, 7.5, 0), p(2.1, 9, 0)], steel);
+    blade(kit, [p(1.9, GUN - 6.5, -0.5), p(1.9, GUN - 6.5, 0.5), p(3.9, GUN - 2.2, 0), p(1.7, GUN - 3, 0)], bright);
+    blade(kit, [p(3.0, GUN - 3.6, -0.3), p(3.0, GUN - 3.6, 0.3), p(2.1, GUN + 3.4, 0), p(2.6, GUN - 1.6, 0)], bright);
+  }
+  kit.skin([circle(1.9, GUN - 1.2, 20), circle(2.1, GUN - 1, 20), circle(2.1, GUN - 0.4, 20), circle(1.9, GUN - 0.2, 20)], venom);
+  return kit.build();
+}
+
+/** A tetrahedron, drawn from both sides. */
+function blade(kit: MeshKit, [a, b, c, d]: [P, P, P, P], stuff: Stuff): void {
+  kit.triangle(a, b, c, stuff);
+  kit.triangle(b, d, c, stuff);
+  kit.triangle(d, a, c, stuff);
+}
+
+/** A homing rocket, a unit in radius, nose along +Z: a viper's head on a finned iron body. */
+export function rocketGeometry(): BufferGeometry {
+  const kit = new MeshKit(), sides = 12, bone: Stuff = { color: new Color(0xf2e6c4) };
+  const oval = (r: number, z: number, flat: number): P[] => circle(r, z, sides).map(([x, y]) => [x, y * flat, z] as const);
+  kit.cap(circle(0.62, -2.3, sides).reverse(), venom);
+  kit.skin([circle(0.62, -2.3, sides), circle(0.74, -1.9, sides), circle(0.52, -1.5, sides), circle(0.56, 0.1, sides)], black);
+  for (const z of [-1.1, -0.5]) kit.skin([circle(0.58, z, sides), circle(0.64, z + 0.05, sides), circle(0.64, z + 0.25, sides), circle(0.58, z + 0.3, sides)], venom);
+  // The head: wide at the jaw, blunt at the snout.
+  kit.skin([oval(0.56, 0.1, 1), oval(0.98, 0.5, 0.72), oval(1, 0.9, 0.7), oval(0.78, 1.6, 0.66), oval(0.5, 2.05, 0.6), oval(0.06, 2.2, 0.6)], { color: new Color(0x26201a), metal: 0.5 });
+  for (const s of [-1, 1]) {
+    kit.cap(circle(0.19, 0, 8).map(([x, y]) => [s * (0.74 + y * 0.3), 0.42 - y * 0.22, 1.3 + x * s] as const), venom);
+    kit.cap(circle(0.19, 0, 8).map(([x, y]) => [s * (0.76 + y * 0.3), 0.42 - y * 0.22, 1.3 - x * s] as const), venom);
+    blade(kit, [[s * 0.3, -0.3, 1.9], [s * 0.52, -0.3, 1.8], [s * 0.4, -1.25, 1.55], [s * 0.4, -0.3, 1.55]], bone);
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4, c = Math.cos(a), d = Math.sin(a);
+    const p = (r: number, z: number, w = 0): P => [c * r - d * w, d * r + c * w, z];
+    blade(kit, [p(0.5, -0.9, 0.07), p(0.5, -0.9, -0.07), p(1.5, -2.6), p(0.5, -2.2)], steel);
+  }
   return kit.build();
 }

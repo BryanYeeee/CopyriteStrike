@@ -12,6 +12,9 @@ export interface BossStatus {
   /** What the tail gun has left, 0–1. */
   gun: number;
   shielded: boolean;
+  /** Reeling from the last belt, or turning into what comes next. */
+  changing: boolean;
+  enraged: boolean;
 }
 
 export class BossBar {
@@ -37,12 +40,12 @@ export class BossBar {
   }
 
   set(boss: BossStatus | null): void {
-    const key = boss ? `${boss.shielded}|${boss.head.toFixed(3)}|${boss.gun.toFixed(3)}|${boss.belts.map((r) => r.toFixed(2)).join()}` : '';
+    const key = boss ? `${boss.shielded}|${boss.changing}|${boss.enraged}|${boss.head.toFixed(3)}|${boss.gun.toFixed(3)}|${boss.belts.map((r) => r.toFixed(2)).join()}` : '';
     if (key === this.shown) return;
     this.shown = key;
     this.element.hidden = !boss;
     if (!boss) return;
-    this.name.textContent = boss.name;
+    this.name.textContent = boss.enraged ? `${boss.name}: enraged` : boss.name;
     while (this.pips.children.length < boss.belts.length) this.pips.append(document.createElement('i'));
     boss.belts.forEach((left, i) => {
       const pip = this.pips.children[i] as HTMLElement;
@@ -52,7 +55,9 @@ export class BossBar {
     this.fill.style.transform = `scaleX(${Math.max(0, boss.head).toFixed(3)})`;
     this.gun.style.transform = `scaleX(${boss.gun.toFixed(3)})`;
     this.element.classList.toggle('gh-shielded', boss.shielded);
-    this.hint.textContent = boss.shielded ? 'Break the ammo belts' : boss.gun > 0 ? 'Hit the head, or break the tail gun' : 'Gun down! Hit the head';
+    this.element.classList.toggle('gh-changing', boss.changing);
+    this.element.classList.toggle('gh-enraged', boss.enraged);
+    this.hint.textContent = boss.changing ? 'He\'s changing! Hit him now' : boss.shielded ? 'Break the ammo belts' : boss.gun > 0 ? 'Hit the head, or break the tail gun' : 'Gun down! Hit the head';
   }
 
   /** Something bounced off its shield: the belts light up. */

@@ -8,8 +8,8 @@ import type { Shells } from './Shells';
 import type { Spine } from './Spine';
 import type { RattlesnakeJakeTuning } from './tuning';
 
-/** Enraged, he takes this share of the usual time to aim. */
-const HASTY = 0.6;
+/** Enraged, he takes this share of the usual time to aim, and sends his rockets off this steeply. */
+const HASTY = 0.6, LOB = 0.6;
 const _root = new Vector3(), _to = new Vector3(), _idle = new Vector3(), _muzzle = new Vector3();
 
 export class TailGun {
@@ -64,7 +64,8 @@ export class TailGun {
     if (aiming) {
       if (!this.aim) this.tell('aim', this.muzzle(_muzzle));
       this.aim = clamp(1 - this.untilShot / aimTime, 0.001, 1);
-      this.lead(target, enraged);
+      this.lead(target);
+      if (enraged) _to.setY(0).normalize().setY(LOB).normalize();
     }
     const turn = aiming ? lerp(3, 16, MathUtils.smoothstep(this.aim, 0, 0.7)) : 2.2;
     const to = aiming ? _to : _idle;
@@ -73,17 +74,17 @@ export class TailGun {
     way.normalize();
     if (!aiming || this.untilShot > 0) return;
     this.muzzle(_muzzle);
-    this.shells.fire(_muzzle, way, t.shellSpeed * (enraged ? t.rageShell : 1));
+    this.shells.fire(_muzzle, way, enraged);
     this.tell('fire', _muzzle);
     this.sinceShot = this.aim = 0;
     this.untilShot = t.fireEvery * (enraged ? t.rageFire : 1);
   }
 
   /** The way to where they will be, in `_to`. */
-  private lead({ position: p, velocity: v, height }: Combatant, enraged: boolean): void {
+  private lead({ position: p, velocity: v, height }: Combatant): void {
     const t = this.tuning;
     const range = Math.max(0, _root.distanceTo(p) - GUN);
-    const ahead = (t.shellLead * range) / (t.shellSpeed * (enraged ? t.rageShell : 1));
+    const ahead = (t.shellLead * range) / t.shellSpeed;
     _to.set(p.x + v.x * ahead, p.y + height * 0.4, p.z + v.z * ahead).sub(_root).normalize();
   }
 }
