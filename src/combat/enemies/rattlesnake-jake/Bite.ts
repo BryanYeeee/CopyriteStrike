@@ -3,7 +3,7 @@ import { Vector3 } from 'three';
 import { clamp } from '../../../core/math';
 import type { CombatWorld } from '../../CombatWorld';
 import type { Combatant, HitSpec } from '../../types';
-import { HEAD } from './anatomy';
+import { HEAD, MOUTH } from './anatomy';
 import type { Spine } from './Spine';
 import type { RattlesnakeJakeTuning } from './tuning';
 
@@ -24,6 +24,8 @@ export class Bite {
     const t = this.tuning, { spec } = this, { position: p, radius, height } = player;
     this.spine.at(0, _head);
     this.spine.heading(0, _way);
+    // His mouth when it is open; otherwise his chin.
+    _head.y -= HEAD * t.girth * (rushing ? MOUTH : 0.45);
     if (rushing) _head.addScaledVector(_way, HEAD * t.girth * 0.55);
     _at.set(p.x, clamp(_head.y, p.y + radius, p.y + height - radius), p.z);
     if (_at.distanceTo(_head) > HEAD * t.girth * 0.74 + radius) return;

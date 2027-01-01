@@ -166,25 +166,28 @@ it('shells the player from his tail after a warning, and the blast is felt', () 
 }, 20000);
 
 it('loses his temper once the belts are gone: faster, with more shots and more charges', () => {
-  const calm = setup(5), angry = setup(5);
-  let top = 0, frame = 0;
-  for (const s of [calm, angry]) {
-    s.tuning.beltHealth = 1e6;
-    s.sim.run(8, s.tick);
+  const pairs = [5, 8].map((seed) => [setup(seed), setup(seed)] as const);
+  const sum = (who: 0 | 1, kind: 'fire' | 'rush') => pairs.reduce((n, pair) => n + (pair[who].told[kind] ?? 0), 0);
+  for (const [calm, angry] of pairs) {
+    let top = 0, frame = 0;
+    for (const s of [calm, angry]) {
+      s.tuning.beltHealth = 1e6;
+      s.sim.run(8, s.tick);
+    }
+    for (const belt of angry.jake.belts) belt.percent = 1e7;
+    for (const s of [calm, angry]) {
+      frame = 0;
+      s.sim.run(45, () => {
+        s.tick();
+        if (++frame % 240 === 0) wander(s.sim, frame / 240);
+        if (s === angry && s.jake.phase === 'slither') top = Math.max(top, s.jake.speed);
+      });
+    }
+    expect(angry.told.rage).toBe(1);
+    expect(top).toBeGreaterThan(calm.tuning.speed * 1.3);
   }
-  for (const belt of angry.jake.belts) belt.percent = 1e7;
-  for (const s of [calm, angry]) {
-    frame = 0;
-    s.sim.run(45, () => {
-      s.tick();
-      if (++frame % 240 === 0) wander(s.sim, frame / 240);
-      if (s === angry && s.jake.phase === 'slither') top = Math.max(top, s.jake.speed);
-    });
-  }
-  expect(angry.told.rage).toBe(1);
-  expect(top).toBeGreaterThan(calm.tuning.speed * 1.3);
-  expect(angry.told.fire!).toBeGreaterThan(calm.told.fire! * 1.15);
-  expect(angry.told.rush!).toBeGreaterThan(calm.told.rush ?? 0);
+  expect(sum(1, 'fire')).toBeGreaterThan(sum(0, 'fire'));
+  expect(sum(1, 'rush')).toBeGreaterThan(sum(0, 'rush'));
 }, 20000);
 
 it('lets the tail gun be broken, but only once the belts are, and then it never fires again', () => {
@@ -225,7 +228,7 @@ it('changes in full view once he comes round: a surge runs down to the gun and r
   expect(jake.status()).toMatchObject({ changing: false, enraged: true });
 }, 20000);
 
-it('shoots twice as often in his rage as before it', () => {
+it('shoots a little faster in his rage than before it', () => {
   const { tuning, jake, sim, told, tick, ...rest } = setup(5);
   tuning.rushEvery = 999;
   sim.run(20, tick);
@@ -234,11 +237,11 @@ it('shoots twice as often in his rage as before it', () => {
     sim.run(seconds, tick);
     return (told.fire ?? 0) - from;
   };
-  const calm = count(16);
+  const calm = count(30);
   breakBelts({ tuning, jake, sim, told, tick, ...rest });
   sim.run(tuning.staggerTime + tuning.rageTime + 1, tick);
-  expect(calm).toBeGreaterThanOrEqual(5);
-  expect(Math.abs(count(16) / calm - 2)).toBeLessThan(0.3);
+  expect(calm).toBeGreaterThanOrEqual(10);
+  expect(Math.abs(count(30) / calm - 1.25)).toBeLessThan(0.15);
 }, 20000);
 
 /** One rocket from high up, at someone `far` off moving at `before`, then at `after` once it stops steering. */

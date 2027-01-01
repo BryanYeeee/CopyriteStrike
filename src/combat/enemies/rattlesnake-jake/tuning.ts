@@ -37,7 +37,7 @@ export const rattlesnakeJakeSection = defineSection({
     crashTime: num('Dazed by hitting a column', 2.2, 0, 10, 0.25, 's'),
     rageSpeed: num('Enraged speed', 1.45, 1, 3, 0.05, '×', { hint: RAGE }),
     rageRush: num('Enraged time between rushes', 0.4, 0.05, 1, 0.05, '×', { hint: RAGE }),
-    rageFire: num('Enraged time between shots', 0.5, 0.05, 1, 0.01, '×', { hint: '0.5 is twice as often' }),
+    rageFire: num('Enraged time between shots', 0.8, 0.05, 1, 0.01, '×', { hint: '0.8 is 1.25 times as often' }),
   },
 });
 

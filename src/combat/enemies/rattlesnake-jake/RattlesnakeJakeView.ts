@@ -7,6 +7,7 @@ import { bodyGeometry, shadowGeometry } from './bodyMesh';
 import { hatGeometry } from './gearMesh';
 import { GunView } from './GunView';
 import { EYES, fangGeometry, headGeometry, HINGE, jawGeometry, ROOTS, tongueGeometry } from './headMesh';
+import { chinUp, jawRoom } from './jawRoom';
 import { DYING, type RattlesnakeJake } from './RattlesnakeJake';
 import {
   auraFragment, auraVertex, bodyVertex, glareFragment, glareVertex, rattlesnakeJakeFragment, rigidVertex, SAMPLES, shadowFragment, shadowVertex,
@@ -17,7 +18,7 @@ import {
 const SHATTER = 0.9;
 /** How far he turns his head to keep his eyes on the player (rad): to the side, and up or down. */
 const TURN = 0.95, NOD = 0.55;
-const _at = new T.Vector3(), _way = new T.Vector3(), _up = new T.Vector3(), _side = new T.Vector3(), _m = new T.Matrix4();
+const _at = new T.Vector3(), _way = new T.Vector3(), _up = new T.Vector3(), _side = new T.Vector3(), _m = new T.Matrix4(), _q = new T.Quaternion(), _top = new T.Vector3();
 const Y = new T.Vector3(0, 1, 0);
 
 export class RattlesnakeJakeView {
@@ -59,6 +60,7 @@ export class RattlesnakeJakeView {
       vertexShader: shadowVertex, fragmentShader: shadowFragment, transparent: true, depthWrite: false, side: T.DoubleSide,
       uniforms: this.shared,
     }));
+    this.jaw.name = 'jaw';
     this.jaw.position.set(...HINGE);
     this.fangs.position.set(...ROOTS);
     this.tongue.position.set(0, -0.08, 0.3);
@@ -127,7 +129,7 @@ export class RattlesnakeJakeView {
     const ahead = _at.dot(_way), aside = _at.dot(_side), above = _at.dot(_up);
     const looking = phase !== 'stunned' && phase !== 'dead' && phase !== 'erupt' && ahead > -Math.abs(aside) * 0.7;
     this.turn = damp(this.turn, looking ? clamp(Math.atan2(aside, ahead), -TURN, TURN) : 0, 5, dt);
-    this.nod = damp(this.nod, looking ? clamp(Math.atan2(-above, Math.hypot(ahead, aside)), -0.2, NOD) : 0, 5, dt);
+    this.nod = damp(this.nod, looking ? clamp(Math.atan2(-above, Math.hypot(ahead, aside)), -0.2, NOD) * (1 - 0.9 * jake.gape) : 0, 5, dt);
     head.rotateY(this.turn);
     head.rotateX(this.nod);
     if (phase === 'stunned') head.rotateZ(0.12 * Math.sin(jake.time * 5) * Math.exp(-jake.time * 0.4));
@@ -139,12 +141,15 @@ export class RattlesnakeJakeView {
     }
     head.visible = phase !== 'dead' || jake.time < DYING - 0.05;
     const shut = (1 - Math.min(1, jake.gape * 4)) * Number(phase !== 'dead');
-    this.jaw.rotation.x = 0.93 * jake.gape;
     this.jaw.position.y = HINGE[1] + 0.03 * shut;
     // The upper jaw lifts too, so the fangs swing forward.
     head.rotateX(-0.5 * jake.gape * (phase === 'warn' ? 0.7 : 1));
+    // Whatever he is looking at, he tips his chin up off the sand, and opens no wider than there is room for.
+    const room = Math.max(0, head.position.y / head.scale.y - 0.07);
+    for (let i = 0; i < 3; i++) head.rotateX(-chinUp(_top.copy(Y).applyQuaternion(_q.copy(head.quaternion).invert()), room));
+    this.jaw.rotation.x = jawRoom(_top.copy(Y).applyQuaternion(_q.copy(head.quaternion).invert()), room, 0.93 * jake.gape);
     // Folded flat along the roof of his mouth until he opens it.
-    const bared = T.MathUtils.smoothstep(jake.gape, 0.08, 0.6);
+    const bared = T.MathUtils.smoothstep(this.jaw.rotation.x, 0.25, 0.72);
     this.fangs.rotation.x = 1.42 * (1 - bared);
     this.fangs.scale.setScalar(0.72 + 0.28 * bared);
     const flick = Math.max(0, Math.sin(shared.clock.value * 1.7)) ** 6;

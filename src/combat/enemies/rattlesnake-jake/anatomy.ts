@@ -38,6 +38,9 @@ export function radiusAt(back: number): number {
 /** Where the tail starts to stand up (m behind the head). */
 export const FOOT = LENGTH - STALK;
 
+/** How far below the middle of his head his open mouth bites (in heads). */
+export const MOUTH = 1.25;
+
 /**
  * Just ahead of the stalk he lies this deep in the sand (m), so his back is a ramp low enough to hop
  * onto and walk up. This is how deep he lies `back` metres behind the head.

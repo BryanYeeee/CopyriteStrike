@@ -3,7 +3,7 @@
 import { MathUtils } from 'three';
 import { angleDelta, clamp, damp, moveToward } from '../../../core/math';
 import type { Combatant } from '../../types';
-import { BODY, HEAD } from './anatomy';
+import { BODY, HEAD, MOUTH } from './anatomy';
 import type { RattlesnakeJakePhase } from './RattlesnakeJake';
 import { RIPPLE, type Spine } from './Spine';
 import type { RattlesnakeJakeTuning } from './tuning';
@@ -13,8 +13,10 @@ import { Weave, yawTo } from './Weave';
 const STEEP = 1.32, ARC = 30, BURST = 34;
 /** He squeezes past columns closer than usual in a rush: his body still clears them. */
 const SLIM = 0.93;
-/** He ducks for the bite from this far off (m). */
+/** He aims the bite from this far off (m). */
 const DUCK = 48;
+/** How high he carries his neck in a charge, so that his open jaw clears the sand, and at most. */
+const HIGH = 1, HIGHEST = 1.3;
 /** The ripple runs down him this much faster than he moves (m/s), so no part of him is ever still. */
 const SLIP = 9;
 
@@ -133,12 +135,12 @@ export class Crawl {
     return crashed;
   }
 
-  /** How far to rear, or duck, to bring his jaws down on `player`. */
+  /** How far to rear to bring his open mouth to `player`. Never so low that it drags. */
   lunge(player: Combatant): number {
-    if (this.distance(player) > DUCK) return 0.02;
+    if (this.distance(player) > DUCK) return HIGH;
     const { girth } = this.tuning;
     const neck = player.position.y + 5 * girth - this.lift - this.spine.radius(0);
-    return clamp((neck / (HEAD * girth) - 0.3) / 1.05, -1.5, 0.3);
+    return clamp((neck / (HEAD * girth) + MOUTH - 0.3) / 1.05, HIGH, HIGHEST);
   }
 
   private turn(dt: number, ds: number, phase: RattlesnakeJakePhase, player: Combatant): void {

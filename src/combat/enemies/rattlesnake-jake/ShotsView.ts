@@ -1,5 +1,5 @@
-// Draws what the tail gun has in the air, and a mark on the sand for each: where a shell will land,
-// or who a rocket is after until it stops steering. Render only.
+// Draws what the tail gun has in the air, and a cog turning on the sand where each will land. A rocket has
+// no mark until it stops steering. Render only.
 import * as T from 'three';
 import { damp } from '../../../core/math';
 import { shellGeometry } from './gearMesh';
@@ -17,7 +17,7 @@ const HOT = 0xff5a14;
 /** The burn in his eyes. */
 const BURN = 0xff4a08;
 /** Plain and dark enough to show on bright sand. */
-const DANGER = 0xff1e08, SOUGHT = 0xc23a00;
+const DANGER = 0xff1e08;
 const _way = new T.Vector3();
 
 /** Not additive: that turns white against bright sand and sky. */
@@ -36,8 +36,6 @@ export function halo(color: number, size: number, strength: number): T.Mesh<T.Pl
   return mesh;
 }
 
-/** Where a shot will land is a plain ring; who a rocket is after is a cog, turning. */
-const ring = new T.RingGeometry(0.82, 1, 40).rotateX(-Math.PI / 2);
 const cog = toothed(new T.RingGeometry(0.76, 1, 84).rotateX(-Math.PI / 2), 84);
 function toothed(geometry: T.BufferGeometry, sides: number): T.BufferGeometry {
   const at = geometry.attributes.position!;
@@ -57,8 +55,6 @@ export class ShotsView {
   private readonly shells: T.Group[] = [];
   private readonly rockets: T.Group[] = [];
   private readonly marks: Mark[] = [];
-  /** Where the shot being lined up would land, or who the next rocket is for. */
-  private readonly sight: Mark;
 
   constructor(metal: T.Material) {
     const trail = new T.ConeGeometry(1, TRAIL, 10, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -TRAIL / 2 - 1.2);
@@ -73,7 +69,7 @@ export class ShotsView {
       return group;
     };
     const mark = (): Mark => {
-      const mesh = new T.Mesh(ring, new T.MeshBasicMaterial({ color: DANGER, transparent: true, depthWrite: false, side: T.DoubleSide }));
+      const mesh = new T.Mesh(cog, new T.MeshBasicMaterial({ color: DANGER, transparent: true, depthWrite: false, side: T.DoubleSide }));
       mesh.renderOrder = 2;
       this.root.add(mesh);
       return mesh;
@@ -84,22 +80,15 @@ export class ShotsView {
       this.rockets.push(build(rocket, metal, BURN, 0xffb01e, 0.7));
       this.marks.push(mark());
     }
-    this.sight = mark();
   }
 
   /** `muzzle` and `way`: where the gun points. Returns how far its shot would go (m). */
   update(jake: RattlesnakeJake, muzzle: T.Vector3, way: T.Vector3, size: number, alpha: number): number {
-    const { aim } = jake.gun, { sight } = this;
-    let reach = FAR;
-    if (jake.enraged) {
-      sight.visible = aim > 0;
-      if (aim > 0) this.seek(sight, jake, 10 - 5 * aim, aim * 0.9, 3 * aim);
-    } else reach = this.land(sight, muzzle, way, aim * 0.9, 9 - 4 * aim);
-    jake.shells.all.forEach((shell, i) => this.fly(jake, shell, i, size, alpha));
-    return reach;
+    jake.shells.all.forEach((shell, i) => this.fly(shell, i, size, alpha));
+    return landing(muzzle, way);
   }
 
-  private fly(jake: RattlesnakeJake, shell: Shell, i: number, size: number, alpha: number): void {
+  private fly(shell: Shell, i: number, size: number, alpha: number): void {
     const mark = this.marks[i]!, { homing, age } = shell, group = (homing ? this.rockets : this.shells)[i]!;
     this.shells[i]!.visible = shell.alive && !homing;
     this.rockets[i]!.visible = shell.alive && homing;
@@ -114,38 +103,19 @@ export class ShotsView {
     // It comes out of a barrel, and swells to its full size.
     group.scale.setScalar(size * damp(0.45, 1, 9, age));
     group.children[1]!.scale.z = Math.min(1, damp(0.05, 1, 5, age)) * (0.9 + 0.1 * Math.sin(age * 60));
-    if (homing && !shell.loose) {
-      this.seek(mark, jake, 4.5 + 0.5 * Math.sin(age * 14), 0.9, 3 + 2.4 * age);
-      return;
-    }
-    const away = this.land(mark, group.position, _way, 0.85, 1);
+    if (homing && !shell.loose) return;
+    const away = landing(group.position, _way);
+    if (away >= FAR) return;
+    mark.visible = true;
+    mark.position.set(group.position.x + _way.x * away, 0.14, group.position.z + _way.z * away);
+    mark.rotation.y = 2.4 * age;
     // It closes in as the shell comes down.
     const left = away / Math.max(1, shell.velocity.length());
     mark.scale.setScalar(size + 2.5 + Math.min(9, left * 8) + 0.4 * Math.sin(age * 30));
   }
+}
 
-  /** Puts `mark` under the player's feet. */
-  private seek(mark: Mark, { watched }: RattlesnakeJake, size: number, strength: number, turn: number): void {
-    mark.visible = true;
-    mark.geometry = cog;
-    mark.rotation.y = turn;
-    mark.position.set(watched.x, 0.14, watched.z);
-    mark.scale.setScalar(size);
-    mark.material.color.setHex(SOUGHT);
-    mark.material.opacity = strength;
-  }
-
-  /** Puts `mark` where a shot from `from` along `way` meets the sand. Returns how far off that is (m). */
-  private land(mark: Mark, from: T.Vector3, way: T.Vector3, strength: number, size: number): number {
-    const far = way.y < -0.03 ? from.y / -way.y : Infinity;
-    mark.visible = strength > 0 && far < FAR;
-    if (mark.visible) {
-      mark.geometry = ring;
-      mark.position.set(from.x + way.x * far, 0.12, from.z + way.z * far);
-      mark.scale.setScalar(size);
-      mark.material.color.setHex(DANGER);
-      mark.material.opacity = strength;
-    }
-    return Math.min(far, FAR);
-  }
+/** How far a shot from `from` along `way` goes before it meets the sand (m), up to `FAR`. */
+function landing(from: T.Vector3, way: T.Vector3): number {
+  return way.y < -0.03 ? Math.min(FAR, from.y / -way.y) : FAR;
 }

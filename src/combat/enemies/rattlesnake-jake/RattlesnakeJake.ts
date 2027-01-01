@@ -323,11 +323,11 @@ export class RattlesnakeJake {
       this.crashed = true;
       this.tell('crash', crawl.x - Math.sin(crawl.yaw) * HEAD, 5, crawl.z - Math.cos(crawl.yaw) * HEAD);
     }
-    const rear = phase === 'enrage' ? 1.15 : phase === 'warn' ? 0.85 : phase === 'rush' ? crawl.lunge(player) : phase === 'stunned' || phase === 'dead' ? -0.12
-      : phase === 'recover' ? 0 : phase === 'stalk' ? 0.16 : 0.08;
+    const rear = phase === 'enrage' ? 1.15 : phase === 'warn' ? 0.85 : phase === 'rush' ? crawl.lunge(player) : phase === 'stunned' || phase === 'dead' ? 0.28
+      : phase === 'stalk' ? (this.enraged ? 0.55 : 0.44) : this.enraged ? 0.46 : 0.38;
     spine.now.rear = damp(spine.now.rear, rear, phase === 'warn' || phase === 'enrage' ? 4 : phase === 'rush' ? 8 : 2.5, dt);
     const gape = phase === 'enrage' ? clamp(this.change * 5 - 0.4, 0.1, 1) : phase === 'warn' || phase === 'erupt' ? 1 : phase === 'rush' ? (this.bite.wait > 0 ? 0.05 : 1)
-      : phase === 'stunned' ? 0.4 : phase === 'dead' ? 0.8 : phase === 'stalk' ? (this.enraged ? 0.5 : 0) : this.enraged ? 0.3 : 0;
+      : phase === 'stunned' ? 0.15 : phase === 'dead' ? 0.8 : phase === 'stalk' ? (this.enraged ? 0.5 : 0) : this.enraged ? 0.3 : 0;
     this.gape = damp(this.gape, gape, phase === 'rush' ? 24 : 7, dt);
   }
 
@@ -338,7 +338,7 @@ export class RattlesnakeJake {
       belt.place(_at.x, _at.y, _at.z, spine.radius(BELTS[i]!) * 1.3, yaw);
     });
     spine.at(0, _at);
-    this.head.place(_at.x, _at.y, _at.z, HEAD * girth * (this.head.shielded ? 1.25 : 0.9), yaw);
+    this.head.place(_at.x, _at.y, _at.z, HEAD * girth * (this.head.shielded ? 1.25 : 0.9), yaw, Math.min(0, _at.y));
     // The whole raised tail counts, so it can be reached from the sand.
     spine.at(LENGTH - POST, _at);
     const { x, z, y } = _at;

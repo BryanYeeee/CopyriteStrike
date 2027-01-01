@@ -85,7 +85,7 @@ export class GunView {
 
     const muzzle = _root.addScaledVector(_way, GUN * spine.girth);
     const reach = this.shots.update(jake, muzzle, _way, size, alpha);
-    // A rocket needs no line: the mark under their feet says who it is for.
+    // A rocket needs no line: it goes up, and finds its own way.
     line.visible = aim > 0 && !jake.enraged;
     if (!line.visible) return;
     line.position.copy(muzzle);
