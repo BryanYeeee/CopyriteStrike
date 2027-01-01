@@ -25,7 +25,7 @@ export class Bite {
     this.spine.at(0, _head);
     this.spine.heading(0, _way);
     // His mouth when it is open; otherwise his chin.
-    _head.y -= HEAD * t.girth * (rushing ? MOUTH : 0.45);
+    _head.y -= HEAD * t.girth * (rushing ? MOUTH : 0.3);
     if (rushing) _head.addScaledVector(_way, HEAD * t.girth * 0.55);
     _at.set(p.x, clamp(_head.y, p.y + radius, p.y + height - radius), p.z);
     if (_at.distanceTo(_head) > HEAD * t.girth * 0.74 + radius) return;

@@ -6,9 +6,11 @@ import { BELTS, HEAD } from './anatomy';
 import { bodyGeometry, shadowGeometry } from './bodyMesh';
 import { hatGeometry } from './gearMesh';
 import { GunView } from './GunView';
-import { EYES, fangGeometry, headGeometry, HINGE, jawGeometry, ROOTS, tongueGeometry } from './headMesh';
+import { EYES, fangGeometry, headGeometry, HINGE, jawGeometry, ROOTS, SKULL, tongueGeometry } from './headMesh';
 import { chinUp, jawRoom } from './jawRoom';
+import { NeckBend } from './neckBend';
 import { DYING, type RattlesnakeJake } from './RattlesnakeJake';
+import type { Pose, Spine } from './Spine';
 import {
   auraFragment, auraVertex, bodyVertex, glareFragment, glareVertex, rattlesnakeJakeFragment, rigidVertex, SAMPLES, shadowFragment, shadowVertex,
   SPACING, spineTexture,
@@ -17,7 +19,7 @@ import {
 /** How long the shield takes to fly apart (s). */
 const SHATTER = 0.9;
 /** How far he turns his head to keep his eyes on the player (rad): to the side, and up or down. */
-const TURN = 0.95, NOD = 0.55;
+const TURN = 0.7, NOD = 0.55;
 const _at = new T.Vector3(), _way = new T.Vector3(), _up = new T.Vector3(), _side = new T.Vector3(), _m = new T.Matrix4(), _q = new T.Quaternion(), _top = new T.Vector3();
 const Y = new T.Vector3(0, 1, 0);
 
@@ -35,6 +37,7 @@ export class RattlesnakeJakeView {
     uniforms: this.shared,
   });
   private readonly head = new T.Group();
+  private readonly neck = new NeckBend();
   private readonly jaw = new T.Mesh(jawGeometry(), this.rigid);
   private readonly fangs = new T.Mesh(fangGeometry(), this.rigid);
   private readonly tongue = new T.Mesh(tongueGeometry(), this.rigid);
@@ -65,7 +68,7 @@ export class RattlesnakeJakeView {
     this.fangs.position.set(...ROOTS);
     this.tongue.position.set(0, -0.08, 0.3);
     const hat = new T.Mesh(hatGeometry(), this.rigid);
-    hat.position.set(0, 1.035, -0.14);
+    hat.position.set(0, 1.075, -0.14);
     hat.rotation.set(0.05, 0, -0.05);
     this.head.add(new T.Mesh(headGeometry(), this.rigid), this.jaw, this.fangs, this.tongue, hat);
     const disc = new T.PlaneGeometry(2, 2), burn = new T.ShaderMaterial({
@@ -84,6 +87,22 @@ export class RattlesnakeJakeView {
     this.root.visible = false;
   }
 
+  /** Hands the line of his body to the GPU, the neck bent to meet his head. Call once the head is placed. */
+  private drawSpine(spine: Spine, pose: Pose): void {
+    const data = this.spine.image.data as Float32Array, { head, neck } = this;
+    neck.aim(spine, head.position, _way.set(0, 0, 1).applyQuaternion(head.quaternion), head.scale.z, pose);
+    for (let i = 0; i < SAMPLES; i++) {
+      const back = i * SPACING;
+      spine.at(back, _at, pose);
+      neck.place(back, _at);
+      data[i * 4] = _at.x;
+      data[i * 4 + 1] = _at.y;
+      data[i * 4 + 2] = _at.z;
+      data[i * 4 + 3] = spine.radius(back) * neck.thickness(back);
+    }
+    this.spine.needsUpdate = true;
+  }
+
   /** Something bounced off the shield at `(x, y, z)`. */
   block(x: number, y: number, z: number): void {
     const { struck, since } = this.aura.material.uniforms;
@@ -95,15 +114,6 @@ export class RattlesnakeJakeView {
     this.root.visible = jake.alive;
     if (!jake.alive) return;
     const { shared, head } = this, { spine, phase } = jake, pose = spine.interpolate(alpha);
-    const data = this.spine.image.data as Float32Array;
-    for (let i = 0; i < SAMPLES; i++) {
-      spine.at(i * SPACING, _at, pose);
-      data[i * 4] = _at.x;
-      data[i * 4 + 1] = _at.y;
-      data[i * 4 + 2] = _at.z;
-      data[i * 4 + 3] = spine.radius(i * SPACING);
-    }
-    this.spine.needsUpdate = true;
     const dying = phase === 'dead' ? Math.min(1, jake.time / DYING) : 0;
     const hunting = phase === 'warn' || phase === 'rush' || phase === 'enrage';
     shared.surge.value = jake.surge;
@@ -124,7 +134,7 @@ export class RattlesnakeJakeView {
     _up.crossVectors(_way, _side);
     head.quaternion.setFromRotationMatrix(_m.makeBasis(_side, _up, _way));
     spine.at(0, head.position, pose);
-    head.scale.setScalar(HEAD * spine.girth);
+    head.scale.setScalar(HEAD * SKULL * spine.girth);
     _at.subVectors(jake.watched, head.position);
     const ahead = _at.dot(_way), aside = _at.dot(_side), above = _at.dot(_up);
     const looking = phase !== 'stunned' && phase !== 'dead' && phase !== 'erupt' && ahead > -Math.abs(aside) * 0.7;
@@ -149,6 +159,7 @@ export class RattlesnakeJakeView {
     for (let i = 0; i < 3; i++) head.rotateX(-chinUp(_top.copy(Y).applyQuaternion(_q.copy(head.quaternion).invert()), room));
     this.jaw.rotation.x = jawRoom(_top.copy(Y).applyQuaternion(_q.copy(head.quaternion).invert()), room, 0.93 * jake.gape);
     // Folded flat along the roof of his mouth until he opens it.
+    this.drawSpine(spine, pose);
     const bared = T.MathUtils.smoothstep(this.jaw.rotation.x, 0.25, 0.72);
     this.fangs.rotation.x = 1.42 * (1 - bared);
     this.fangs.scale.setScalar(0.72 + 0.28 * bared);

@@ -1,10 +1,12 @@
-import type { BufferGeometry } from 'three';
+import { type BufferGeometry, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { BELTS, BODY, FLAT, FOOT, FOOTPRINT, HEAD, LENGTH, radiusAt, ROUND, stalkUp, STALK } from './anatomy';
 import { bodyGeometry, shadowGeometry, slice } from './bodyMesh';
 import { barrelGeometry, gunGeometry, hatGeometry, shellGeometry } from './gearMesh';
 import { fangGeometry, headGeometry, jawGeometry, tongueGeometry } from './headMesh';
 import { cogGeometry, launcherGeometry, rocketGeometry, rodGeometry } from './launcherMesh';
+import { NeckBend } from './neckBend';
+import { Spine } from './Spine';
 
 it('is a third of the arena wall long, three M-Men in radius and four across the cheek', () => {
   expect(LENGTH).toBeCloseTo(428.7, 0);
@@ -23,6 +25,27 @@ it('is the same shape to look at as it is to stand on', () => {
   for (let a = 0; a < Math.PI * 2; a += 0.1) {
     const [x, y] = slice(a, 0.98).map((v) => Math.max(0, Math.abs(v) - FLAT)) as [number, number];
     expect(Math.abs(Math.hypot(x, y) - ROUND)).toBeLessThan(0.05);
+  }
+});
+
+it('bends its neck to meet the back of its skull, however it holds its head', () => {
+  const spine = new Spine(), neck = new NeckBend(), size = 9.6;
+  spine.trail.bury(0, 0, 0, 0, -1, 0);
+  spine.now.travelled = spine.trail.travelled;
+  const middle = spine.at(0, new Vector3()).setY(24), way = new Vector3(), p = new Vector3(), last = new Vector3(), before = new Vector3();
+  for (const pitch of [-0.3, 0, 0.5, 1]) for (const yaw of [-0.7, 0, 0.7]) {
+    way.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+    neck.aim(spine, middle, way, size, spine.now);
+    for (let back = 0; back < 80; back += 1) {
+      spine.at(back, p);
+      neck.place(back, p);
+      // In one piece, and never folded back on itself.
+      if (back) expect(p.distanceTo(last), `${pitch} ${yaw} at ${back}`).toBeLessThan(2);
+      if (back > 1) expect(p.clone().sub(last).dot(before), `${pitch} ${yaw} at ${back}`).toBeGreaterThan(0);
+      before.subVectors(p, last);
+      last.copy(p);
+      if (back < 16) expect(p.distanceTo(middle.clone().addScaledVector(way, -back))).toBeLessThan(0.01);
+    }
   }
 });
 

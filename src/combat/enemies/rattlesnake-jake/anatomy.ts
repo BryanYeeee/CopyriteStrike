@@ -31,7 +31,7 @@ const { smoothstep } = MathUtils;
 
 /** The body's radius `back` metres behind the head: a neck, a long trunk and a thick tail. */
 export function radiusAt(back: number): number {
-  const neck = 0.6 + 0.4 * smoothstep(back, 6, 60);
+  const neck = 0.76 + 0.24 * smoothstep(back, 6, 60);
   return BODY * neck * (1 - 0.73 * smoothstep(back, 205, LENGTH - 20));
 }
 
@@ -39,7 +39,7 @@ export function radiusAt(back: number): number {
 export const FOOT = LENGTH - STALK;
 
 /** How far below the middle of his head his open mouth bites (in heads). */
-export const MOUTH = 1.25;
+export const MOUTH = 1.05;
 
 /**
  * Just ahead of the stalk he lies this deep in the sand (m), so his back is a ramp low enough to hop

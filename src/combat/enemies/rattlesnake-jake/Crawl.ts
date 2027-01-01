@@ -16,7 +16,7 @@ const SLIM = 0.93;
 /** He aims the bite from this far off (m). */
 const DUCK = 48;
 /** How high he carries his neck in a charge, so that his open jaw clears the sand, and at most. */
-const HIGH = 1, HIGHEST = 1.3;
+const HIGH = 0.66, HIGHEST = 1.3;
 /** The ripple runs down him this much faster than he moves (m/s), so no part of him is ever still. */
 const SLIP = 9;
 

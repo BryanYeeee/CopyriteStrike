@@ -323,8 +323,8 @@ export class RattlesnakeJake {
       this.crashed = true;
       this.tell('crash', crawl.x - Math.sin(crawl.yaw) * HEAD, 5, crawl.z - Math.cos(crawl.yaw) * HEAD);
     }
-    const rear = phase === 'enrage' ? 1.15 : phase === 'warn' ? 0.85 : phase === 'rush' ? crawl.lunge(player) : phase === 'stunned' || phase === 'dead' ? 0.28
-      : phase === 'stalk' ? (this.enraged ? 0.55 : 0.44) : this.enraged ? 0.46 : 0.38;
+    const rear = phase === 'enrage' ? 1.9 : phase === 'warn' ? 0.85 : phase === 'rush' ? crawl.lunge(player) : phase === 'stunned' || phase === 'dead' ? -0.02
+      : phase === 'stalk' ? (this.enraged ? 0.28 : 0.16) : this.enraged ? 0.18 : 0.1;
     spine.now.rear = damp(spine.now.rear, rear, phase === 'warn' || phase === 'enrage' ? 4 : phase === 'rush' ? 8 : 2.5, dt);
     const gape = phase === 'enrage' ? clamp(this.change * 5 - 0.4, 0.1, 1) : phase === 'warn' || phase === 'erupt' ? 1 : phase === 'rush' ? (this.bite.wait > 0 ? 0.05 : 1)
       : phase === 'stunned' ? 0.15 : phase === 'dead' ? 0.8 : phase === 'stalk' ? (this.enraged ? 0.5 : 0) : this.enraged ? 0.3 : 0;

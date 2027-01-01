@@ -6,12 +6,14 @@ import { type Ring, Sculpt } from '../gnasher/giant/Sculpt';
 
 const HIDE = 0xa98d62, PALE = 0xd6c194, BROW = 0x7d6442, LIP = 0x2a1c13, TOOTH = 0xf2e6c4;
 const GUM = 0xb9655c, MAW = 0x4a1214, TONGUE = 0x1c1013, SOCKET = 0x0b0605, EYE = 0xff4a08, IRIS = 0xffb01e;
+/** How much narrower he is than he was carved, and how big his head is drawn (in `HEAD`s). */
+export const SLIM = 0.84, SKULL = 0.93;
 /** The jaw's hinge. */
 export const HINGE = [0, -0.18, -0.75] as const;
 /** What the fangs swing on. */
 export const ROOTS = [0, -0.16, 1.34] as const;
 /** The middle of each eye. */
-export const EYES = [[-0.57, 0.68, 1.3], [0.57, 0.68, 1.3]] as const;
+export const EYES = [[-0.57 * SLIM, 0.68, 1.3], [0.57 * SLIM, 0.68, 1.3]] as const;
 const spare = new MeshStandardMaterial();
 
 function tag(geometry: BufferGeometry, glow: number, hide: number, metal: number): BufferGeometry {
@@ -42,7 +44,7 @@ function smooth(geometry: BufferGeometry): BufferGeometry {
 
 type Slice = readonly [z: number, wide: number, top: number, bottom: number];
 
-/** A squared-off tube down the z axis through these slices, closed at the front. Paler below. */
+/** A squared-off tube down the z axis through these slices, closed at both ends. Paler below. */
 function loft(slices: readonly Slice[], pale: number): BufferGeometry {
   const sides = 28, points: number[] = [], colors: number[] = [], index: number[] = [];
   const top = new Color(HIDE), under = new Color(PALE), color = new Color();
@@ -60,7 +62,7 @@ function loft(slices: readonly Slice[], pale: number): BufferGeometry {
     }
   });
   const last = (slices.length - 1) * sides;
-  for (let k = 1; k < sides - 1; k++) index.push(last, last + k, last + k + 1);
+  for (let k = 1; k < sides - 1; k++) index.push(last, last + k, last + k + 1, 0, k + 1, k);
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(points, 3));
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
@@ -89,16 +91,16 @@ function scowl(geometry: BufferGeometry): BufferGeometry {
 export function headGeometry(): BufferGeometry {
   return mergeGeometries([
     scowl(loft([
-      [-2.1, 0.58, 0.5, -0.52], [-1.65, 0.72, 0.68, -0.44], [-1.15, 0.98, 0.84, -0.3], [-0.6, 1.07, 0.94, -0.2], [0, 1.07, 0.98, -0.18],
-      [0.5, 1.01, 0.97, -0.18], [0.85, 0.94, 0.9, -0.18], [1.1, 0.9, 0.91, -0.18], [1.27, 0.86, 0.86, -0.18], [1.42, 0.82, 0.68, -0.18], [1.58, 0.76, 0.58, -0.18], [1.74, 0.66, 0.52, -0.18],
+      [-2.1, 0.74, 0.56, -0.6], [-1.65, 0.84, 0.7, -0.56], [-1.15, 0.97, 0.84, -0.36], [-0.6, 1.02, 0.93, -0.2], [0, 1, 0.96, -0.18],
+      [0.5, 0.96, 0.95, -0.18], [0.85, 0.92, 0.9, -0.18], [1.1, 0.9, 0.91, -0.18], [1.27, 0.86, 0.86, -0.18], [1.42, 0.82, 0.68, -0.18], [1.58, 0.76, 0.58, -0.18], [1.74, 0.66, 0.52, -0.18],
       [1.84, 0.52, 0.43, -0.16], [1.9, 0.34, 0.3, -0.1], [1.92, 0.16, 0.18, -0.02],
     ], 0.16)),
     // Heavy lids slanting in over his eyes, a fold below, the glands that swell his cheeks, and the rims of his nostrils.
     part(0, 1, 0, (s) => {
-      both(s, BROW, [[0.9, 0.86, 0.6, 0.03, 0.03], [0.88, 0.9, 0.95, 0.13, 0.08], [0.76, 0.91, 1.24, 0.17, 0.08], [0.56, 0.84, 1.47, 0.15, 0.075], [0.32, 0.69, 1.6, 0.05, 0.035]], 10);
+      both(s, BROW, [[0.9, 0.86, 0.6, 0.03, 0.03], [0.86, 0.87, 0.95, 0.12, 0.07], [0.75, 0.88, 1.24, 0.17, 0.07], [0.56, 0.84, 1.47, 0.15, 0.075], [0.32, 0.69, 1.6, 0.05, 0.035]], 10);
       both(s, BROW, [[0.88, 0.8, 0.9, 0.02, 0.03], [0.88, 0.84, 1.12, 0.06, 0.08], [0.79, 0.84, 1.34, 0.07, 0.08], [0.63, 0.79, 1.48, 0.07, 0.075], [0.46, 0.71, 1.56, 0.06, 0.06], [0.32, 0.62, 1.6, 0.02, 0.02]], 10);
       both(s, BROW, [[0.86, 0.52, 0.92, 0.02, 0.02], [0.86, 0.5, 1.14, 0.07, 0.07], [0.77, 0.48, 1.36, 0.07, 0.07], [0.6, 0.5, 1.51, 0.055, 0.055], [0.44, 0.55, 1.58, 0.01, 0.01]], 9);
-      both(s, HIDE, [[0.76, 0.16, -1.5, 0.1, 0.12], [0.95, 0.18, -1.05, 0.22, 0.34], [1.0, 0.2, -0.5, 0.21, 0.38], [0.98, 0.2, 0.05, 0.15, 0.32], [0.94, 0.18, 0.5, 0.05, 0.12]], 12);
+      both(s, HIDE, [[0.8, 0.2, -1.5, 0.06, 0.08], [0.91, 0.2, -1.05, 0.12, 0.22], [0.95, 0.2, -0.5, 0.12, 0.24], [0.93, 0.18, 0.05, 0.1, 0.18], [0.92, 0.16, 0.5, 0.03, 0.06]], 12);
       both(s, HIDE, [[0.3, 0.28, 1.6, 0.06, 0.06], [0.33, 0.27, 1.78, 0.13, 0.12], [0.35, 0.26, 1.87, 0.1, 0.1]], 10);
     }),
     // The roll of his upper lip, which hides the gums.
@@ -110,7 +112,7 @@ export function headGeometry(): BufferGeometry {
       both(s, SOCKET, [[0.66, 0.3, 1.5, 0.09, 0.06], [0.79, 0.3, 1.58, 0.05, 0.045]], 8);
       both(s, SOCKET, [[0.58, 0.68, 0.98, 0.06, 0.05], [0.62, 0.68, 1.12, 0.21, 0.16], [0.62, 0.68, 1.33, 0.23, 0.175], [0.58, 0.67, 1.44, 0.12, 0.1]], 12);
       // The roof of his mouth and the dark of his throat.
-      s.sweep(0x1d0608, [[0, -0.34, -1.5, 0.3, 0.2], [0, -0.34, -1, 0.72, 0.4], [0, -0.34, -0.72, 0.84, 0.34]], 12);
+      s.sweep(0x1d0608, [[0, -0.3, -1.5, 0.3, 0.12], [0, -0.28, -1, 0.64, 0.24], [0, -0.28, -0.72, 0.76, 0.26]], 12);
       s.sweep(MAW, [[0, -0.1, -0.9, 0.7, 0.1], [0, -0.1, 0.1, 0.8, 0.1], [0, -0.1, 0.7, 0.74, 0.09]], 10);
       s.sweep(GUM, [[0, -0.1, 0.5, 0.76, 0.1], [0, -0.1, 1.1, 0.66, 0.1], [0, -0.09, 1.5, 0.54, 0.09], [0, -0.08, 1.74, 0.3, 0.05]], 12);
       both(s, GUM, [[0.3, -0.16, 0.5, 0.05, 0.05], [0.4, -0.2, 0.9, 0.13, 0.1], [0.42, -0.2, 1.3, 0.16, 0.12], [0.36, -0.15, 1.5, 0.05, 0.05]], 10);
@@ -119,7 +121,7 @@ export function headGeometry(): BufferGeometry {
     part(1, 0, 0, (s) => both(s, EYE, [[0.64, 0.68, 1.02, 0.05, 0.04], [0.65, 0.68, 1.16, 0.19, 0.145], [0.64, 0.68, 1.36, 0.215, 0.165], [0.6, 0.675, 1.48, 0.165, 0.13], [0.58, 0.67, 1.55, 0.03, 0.02]], 16)),
     part(1, 0, 0, (s) => both(s, IRIS, [[0.64, 0.68, 1.4, 0.165, 0.135], [0.61, 0.68, 1.5, 0.115, 0.1], [0.58, 0.675, 1.57, 0.02, 0.02]], 14)),
     part(0, 0, 0, (s) => both(s, 0x010101, [[0.62, 0.82, 1.44, 0.01, 0.02], [0.61, 0.76, 1.53, 0.026, 0.04], [0.6, 0.675, 1.57, 0.036, 0.04], [0.61, 0.59, 1.53, 0.026, 0.04], [0.62, 0.53, 1.44, 0.01, 0.02]], 6)),
-  ])!;
+  ])!.scale(SLIM, 1, 1);
 }
 
 /** Long and curved, out of a fleshy sheath. They hang from `ROOTS`, which is the origin. */
@@ -127,14 +129,14 @@ export function fangGeometry(): BufferGeometry {
   return mergeGeometries([
     part(0.16, 0, 0.5, (s) => both(s, TOOTH, [[0.42, 0.02, -0.06, 0.13], [0.44, -0.42, 0.13, 0.115], [0.44, -0.9, 0.14, 0.08], [0.43, -1.3, 0, 0.042], [0.42, -1.56, -0.16, 0.003]], 12)),
     part(0, 0, 0.2, (s) => both(s, GUM, [[0.42, 0.06, -0.12, 0.2], [0.43, -0.12, 0, 0.2], [0.44, -0.3, 0.08, 0.15], [0.44, -0.36, 0.1, 0.118]], 12)),
-  ])!;
+  ])!.scale(SLIM, 1, 1);
 }
 
 export function jawGeometry(): BufferGeometry {
   return mergeGeometries([
     scowl(loft([
-      [-1.35, 0.64, -0.2, -0.66], [-0.75, 0.98, -0.2, -0.86], [0, 1.04, -0.2, -0.9], [0.5, 0.99, -0.2, -0.88],
-      [0.95, 0.9, -0.2, -0.84], [1.3, 0.82, -0.2, -0.8], [1.55, 0.74, -0.2, -0.76], [1.7, 0.62, -0.2, -0.7], [1.8, 0.46, -0.2, -0.62], [1.84, 0.26, -0.22, -0.5],
+      [-1.6, 0.5, -0.28, -0.46], [-1.3, 0.72, -0.22, -0.58], [-0.75, 0.94, -0.2, -0.67], [0, 0.97, -0.2, -0.7], [0.5, 0.93, -0.2, -0.69],
+      [0.95, 0.86, -0.2, -0.66], [1.3, 0.79, -0.2, -0.63], [1.55, 0.71, -0.2, -0.6], [1.7, 0.6, -0.2, -0.56], [1.8, 0.45, -0.2, -0.5], [1.84, 0.26, -0.22, -0.42],
     ], -0.2)),
     scowl(part(0, 0, 0, (s) => {
       s.sweep(MAW, [[0, -0.21, -0.7, 0.7, 0.05], [0, -0.21, 0.2, 0.76, 0.05], [0, -0.21, 0.6, 0.7, 0.05]], 10);
@@ -143,7 +145,7 @@ export function jawGeometry(): BufferGeometry {
       s.sweep(MAW, [[0, -0.15, 0.3, 0.12, 0.04], [0, -0.13, 0.9, 0.14, 0.05], [0, -0.14, 1.15, 0.05, 0.03]], 8);
     })),
     part(0, 0, 0.5, (s) => both(s, TOOTH, [[0.26, -0.18, 1.44, 0.05], [0.28, 0.02, 1.48, 0.035], [0.29, 0.18, 1.44, 0.003]], 7)),
-  ])!.translate(-HINGE[0], -HINGE[1], -HINGE[2]);
+  ])!.translate(-HINGE[0], -HINGE[1], -HINGE[2]).scale(SLIM, 1, 1);
 }
 
 /** Its root is at the origin, so it can flick in and out. */
